@@ -9,7 +9,7 @@ Usage, from engine/::
 
     uv run python scripts/compare_groupings.py \\
         benchmarks/cross-cpu/m3-pro.auto.clusters.json \\
-        benchmarks/cross-cpu/epyc-9v74.threshold-0.159.clusters.json
+        benchmarks/cross-cpu/epyc-9v74.threshold-0.2076.clusters.json
 """
 
 from __future__ import annotations

@@ -199,16 +199,16 @@ Each text was encoded on its own, as on the Mac. Loading the model took a median
 
 ### Results differ a little between CPUs
 
-Each CPU repeats its own result byte for byte, and two separate runners with the EPYC 9V74 wrote identical files. Across CPUs the groups differ, even though the vectors match the published reference vectors as closely on the EPYC 9V74 (lowest cosine 0.9961) as on the Mac (0.9959):
+Each runner repeats its own result byte for byte, and the six x86 runs fell into two sets of identical results. The two EPYC 9V45 runners and two of the EPYC 9V74 runners wrote the same files, and the EPYC 7763 and the third 9V74 runner wrote other, again identical, files. So the CPU's name alone does not decide the result. A likely cause, which these files cannot confirm, is the set of vector instructions each virtual machine offers ONNX Runtime. The vectors match the published reference vectors equally closely everywhere (lowest cosine 0.9966 on the Mac and on every runner). Across machines the groups still differ:
 
-| CPU | Threshold | Groups | Unique voices | Pairs in the same group, as on the Mac |
-|---|---|---:|---:|---:|
-| Apple M3 Pro | automatic, chose 0.159 | 21 | 9 | 70 of 70 |
-| AMD EPYC 9V74 | automatic, chose 0.1828 | 20 | 15 | 50 of 70 |
-| AMD EPYC 9V74 | fixed at 0.159 | 20 | 12 | 57 of 70 |
-| AMD EPYC 7763 | automatic, chose 0.1903 | 20 | 17 | not kept |
+| Machine | Threshold | Groups | Unique voices | Pairs in one group | Of those, in one group on the Mac |
+|---|---|---:|---:|---:|---:|
+| Apple M3 Pro | automatic, chose 0.2076 | 19 | 20 | 47 | 47 |
+| AMD EPYC 9V45, and two of the 9V74 runners | automatic, chose 0.1478 | 21 | 9 | 70 | 47 |
+| AMD EPYC 7763, and the third 9V74 runner | automatic, chose 0.1781 | 20 | 14 | 59 | 47 |
+| AMD EPYC 9V74, both kinds of runner | fixed at 0.2076 | 19 | 20 | 47 | 45 |
 
-Two things add up. The 8-bit kernels round differently on each CPU, and after centring the similarities near the threshold are small numbers, so a merge that sits right at the threshold can go either way. And on this Wikithon the silhouette has two nearly equal peaks, near 0.16 and 0.20, so a small shift in the prior sends the search to the other peak. A wiki gets the same result every time from its own server, but a rerun on a different CPU can move answers that sit near the threshold. The results are in [`benchmarks/cross-cpu/`](benchmarks/cross-cpu/), [`scripts/compare_groupings.py`](scripts/compare_groupings.py) compares two of them, and [#24](https://github.com/raulilma/benang-merah/issues/24) tracks the fix.
+At their own automatic thresholds the runners keep every pair the Mac puts in one group, and add more answers to groups. Two things add up, as before [#28](https://github.com/raulilma/benang-merah/issues/28). The 8-bit kernels round differently on each machine, so even at the Mac's threshold two answers trade places: one joins a group and another leaves it. And on this Wikithon the silhouette is nearly flat: on the Mac it stays between 0.122 and 0.133 for every threshold the search tries from 0.148 to 0.228, so a tiny shift in the similarities moves the choice from one end of that range to the other. Encoding each answer on its own removed the dependence on other answers, not this. A wiki gets the same result every time from its own server, but a rerun on another machine can move answers that sit near the threshold. The results are in [`benchmarks/cross-cpu/`](benchmarks/cross-cpu/), [`scripts/compare_groupings.py`](scripts/compare_groupings.py) compares two of them, and [#24](https://github.com/raulilma/benang-merah/issues/24) tracks the fix.
 
 ## Embedding models
 
