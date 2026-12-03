@@ -38,13 +38,35 @@ python3 -m http.server --directory site 8000
 
 Then open http://localhost:8000/ for Indonesian or http://localhost:8000/en/ for English.
 
+## Check it
+
+[`tools/site-check/`](../tools/site-check/) loads both pages in a headless Chromium, in light and dark, at 320 px and 1280 px, first as loaded and then with every disclosure open. It fails when:
+
+- axe-core finds a WCAG 2.0, 2.1 or 2.2 violation at level A or AA;
+- a page logs a console error or throws an error;
+- a page requests anything from outside the site;
+- a page is wider than the window, so it scrolls sideways.
+
+[`.github/workflows/site.yml`](../.github/workflows/site.yml) runs it on every pull request that changes `site/`. To run it yourself you need Node.js 20 or newer, and Python 3 to serve the site. From the repository root:
+
+```sh
+cd tools/site-check
+npm ci
+npx playwright-core install --only-shell chromium
+npm run check
+```
+
+The third command downloads Chromium's headless shell once. To use a Chromium you already have, skip it and set `CHROMIUM_PATH` to its executable. The check lives outside `site/`, so nothing of it is published.
+
+axe-core cannot measure the contrast of text that sits over some decorative layers, so it leaves that text for review and the check does not fail on it. When you change colours, look at the contrast yourself.
+
 ## Rules the site keeps
 
 - **No build step and no dependencies.** Plain HTML, CSS and ES modules, with system fonts.
 - **Every request stays on the site.** The Content Security Policy in both pages allows only the site's own scripts, styles, images and data: no web fonts, analytics, trackers or CDNs.
 - **The same claims in both languages.** A change to the text goes into both pages, and into both halves of `strings.js`.
 - **Synthetic answers are labelled.** Every answer from the synthetic Wikithon carries a Synthetic tag, and the author's words come before any reading aid.
-- **Accessible.** The pages aim at WCAG 2.2 AA. Before a pull request that changes the layout, check both pages in light and dark, at 320 px and 1280 px, with an accessibility checker such as axe, and with the keyboard alone.
+- **Accessible.** The pages aim at WCAG 2.2 AA. The [check](#check-it) runs axe on both pages in light and dark, at 320 px and 1280 px, on every pull request that changes the site. Before one that changes the layout, also use both pages with the keyboard alone.
 
 ## Publishing
 
