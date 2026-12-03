@@ -46,7 +46,7 @@ Jawaban Wikithon terbit di wiki publik, tetapi mengelompokkannya dengan perangka
 - mengizinkan kontributor mana pun mengeluarkan jawabannya dari pengelompokan, tanpa perlu memberi alasan;
 - mengikuti proses persetujuannya sendiri untuk kontributor di bawah 18 tahun, dengan melibatkan orang tua atau wali bila diwajibkan hukum. Undang-Undang Pelindungan Data Pribadi (UU Nomor 27 Tahun 2022) menggolongkan data anak sebagai data pribadi yang bersifat spesifik dan mewajibkan persetujuan orang tua atau wali untuk memprosesnya.
 
-*Di dalam kode:* skrip ekspor melewati setiap halaman jawaban yang masuk kategori keluar (opt-out) dan hanya melaporkan berapa banyak yang dilewati.
+*Di dalam kode:* skrip ekspor melewati setiap halaman jawaban yang masuk kategori keluar (opt-out) dan melaporkan berapa banyak yang dilewati. Hanya dengan `--verbose` skrip itu juga mencantumkan judul halamannya, di konsol operator dan tidak pernah di berkas hasil ekspor.
 
 ## 8. Peduli saat seseorang sedang tidak baik-baik saja
 

@@ -46,7 +46,7 @@ Wikithon answers are published on a public wiki, but grouping them with software
 - let any contributor take their answer out of grouping, without giving a reason;
 - follow its own consent process for contributors under 18, involving a parent or guardian where the law requires it. Indonesia's Personal Data Protection Law (Law 27 of 2022) treats children's data as a specific category of personal data and requires consent from a parent or guardian to process it.
 
-*In the code:* the export script skips every response page in an opt-out category and reports only how many it skipped.
+*In the code:* the export script skips every response page in an opt-out category and reports how many it skipped. Only with `--verbose` does it also list their page titles, on the operator's console and never in the exported file.
 
 ## 8. Care when someone is not okay
 
