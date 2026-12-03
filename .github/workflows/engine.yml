@@ -1,0 +1,50 @@
+name: engine
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "engine/**"
+      - "schema/**"
+      - "data/synthetic/**"
+      - "tools/validate_json.py"
+      - ".github/workflows/engine.yml"
+  pull_request:
+    paths:
+      - "engine/**"
+      - "schema/**"
+      - "data/synthetic/**"
+      - "tools/validate_json.py"
+      - ".github/workflows/engine.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Engine (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+          cache-dependency-glob: engine/uv.lock
+      - name: Install from the lock file
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check
+      - name: Format
+        run: uv run ruff format --check
+      - name: Types
+        run: uv run mypy
+      - name: Tests (offline, hash backend)
+        run: uv run pytest
