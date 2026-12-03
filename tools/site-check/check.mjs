@@ -295,6 +295,8 @@ async function measureContrast(cdp, scheme) {
         foreground = over(l.color, foreground);
         background = over(l.color, background);
       }
+      /* Whole channel values, as the screen shows them, so the ratio is the one for the two colours reported. */
+      [foreground, background] = [foreground, background].map((c) => c.map((v, k) => (k < 3 ? Math.round(v) : v)));
       keep({ ...found, need, value: contrast(foreground, background), foreground, background });
     }
   });
