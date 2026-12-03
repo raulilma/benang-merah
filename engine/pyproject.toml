@@ -19,6 +19,9 @@ dependencies = [
   "tokenizers>=0.19",
 ]
 
+[project.scripts]
+benang-merah = "benang_merah.cli:main"
+
 [project.urls]
 Repository = "https://github.com/raulilma/benang-merah"
 Issues = "https://github.com/raulilma/benang-merah/issues"
