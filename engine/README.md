@@ -98,6 +98,19 @@ Three more rules:
 
 `--no-centre` turns centring off, and the output records the choice in `generator.settings.centre`. `centre_by_language` in `benang_merah.grouping` is public, so the evaluation can use the same function.
 
+As a sanity check, [`scripts/centring_check.py`](scripts/centring_check.py) compares response vectors without and with centring on the synthetic Wikithon, using the idea each invented answer was written to express (`meta.intended_idea`, which only this script reads). Its output is in [`benchmarks/centring.json`](benchmarks/centring.json).
+
+| Model | Vectors | Pair AUC | Nearest neighbour | Same idea, other language | Other idea, same language |
+|---|---|---:|---:|---:|---:|
+| `e5-small` | raw | 0.649 | 0.579 | 0.862 | 0.871 |
+| `e5-small` | centred | 0.793 | 0.702 | 0.124 | -0.033 |
+| `hash` | raw | 0.538 | 0.298 | 0.144 | 0.206 |
+| `hash` | centred | 0.617 | 0.421 | 0.023 | -0.027 |
+
+Pair AUC is the chance that a random pair of answers with the same intended idea is more similar than a random pair with different ideas (0.5 is chance). Nearest neighbour is the share of answers whose most similar other answer has the same idea, counting answers whose idea has at least two answers. The last two columns are mean cosine similarities. Without centring, `e5-small` rates another idea in the same language as closer than the same idea in another language (0.871 against 0.862); after centring the order is the right way round.
+
+These are 63 invented answers with 14 intended ideas, not real Wikithon answers. They show that centring does what it should on this set; they are not evidence that it works on real answers. The evaluation in #2 measures that.
+
 ### Groups and the threshold
 
 Responses are grouped by average linkage clustering on cosine distance: two groups merge while the mean similarity between their members is at least the threshold. A response that joins no group is a unique voice and is listed under `unique`. Nothing is dropped.
