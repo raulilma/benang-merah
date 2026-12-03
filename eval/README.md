@@ -1,0 +1,82 @@
+# Benang Merah evaluation
+
+Can a small multilingual model, running on CPU, put the same idea written in Balinese, Banjar, Buginese, Javanese, Madurese and Indonesian into the same group? How should the grouping threshold be set, and what does it cost on a CPU?
+
+This folder answers those questions on the [NusaX](data/nusax/README.md) parallel corpus. Vectors come from the engine's own `benang_merah.embed`, the model list from `benang_merah.models`, and centring by language and grouping from `benang_merah.grouping`, so the numbers describe the engine as it ships. The findings are written up in [docs/evaluation.md](../docs/evaluation.md).
+
+## Run it
+
+You need [uv](https://docs.astral.sh/uv/). From this folder:
+
+```sh
+uv sync
+uv run benang-merah-eval all
+```
+
+That runs every step for every model in the engine's registry, downloads each model once into the engine's cache, and deletes every model except the engine's default when its run is over. `python -m benang_merah_eval all` does the same inside the environment.
+
+| Option | Meaning |
+|---|---|
+| `--models e5-small,labse` | Only these registry models. |
+| `--cache-dir DIR` | Model cache folder. The default is the engine's (`BENANG_MERAH_CACHE`, else the platform cache folder). |
+| `--keep-models` | Keep every model in the cache after its run. |
+| `--no-summary` | With `all`: skip `summary.json` and `explorer.json`, for runs that take one model at a time. |
+
+Each step can also run on its own: `retrieval`, `threshold`, `grouping`, `ablation`, `stress`, `synthetic`, `cost`, and `summary` (which rebuilds `summary.json` and `explorer.json` from the other results and the cached vectors). `grouping`, `ablation`, `stress` and `synthetic` use the translation thresholds that `threshold` found, so run `threshold` first. `synthetic` runs the engine on the model itself, so the model must be in the cache or downloadable. `report` prints the Markdown tables of [docs/evaluation.md](../docs/evaluation.md) from the results; a test checks that the document still contains them.
+
+Vectors are cached in `eval/.work/` (ignored by git), keyed by the model files and the exact texts, so a step can be repeated without the model on disk. Every text the steps can ask for is encoded once, with 4 threads: each test and validation sentence, and the dictionary rendering of each local language sentence. The cost step sets its own thread counts and starts a fresh process for every measurement, so one measurement cannot warm up the next.
+
+Tests run offline with the engine's `hash` backend:
+
+```sh
+uv run pytest
+uv run ruff check && uv run ruff format --check && uv run mypy
+```
+
+## Steps
+
+Every step uses the fixed seed `20261203` and writes one JSON file in [`results/`](results/), with one entry per model. Each entry records the model card (files, revision, checksum), the machine, the software versions and the repository commit, and the result. Every result that depends on the vectors is given twice: for raw vectors, and for vectors centred by language as the engine ships them.
+
+| Step | File | What it measures |
+|---|---|---|
+| a | `retrieval.json` | For each language and Indonesian, how often a sentence's translation is the nearest of the 400 test sentences (top 1) or among the nearest five (top 5), both ways, with the mean reciprocal rank. |
+| b | `threshold.json` | On the validation split: cosine similarity of parallel and non-parallel pairs with the area under the ROC curve, and the engine's grouping at every threshold from 0.00 to 0.99 in steps of 0.01. The threshold with the best adjusted Rand index on the focus languages is the model's translation threshold: the similarity that best separates translations of one sentence from other sentences. Answers that share an idea in different words are less alike than translations, so for the engine it is a ceiling, not a starting point, and the registry holds no threshold. |
+| c | `grouping.json` | The engine's grouping of five disjoint samples of 80 test sentences, every text a response of its own, at the translation threshold (`fixed`) and with the engine's `auto` threshold as it ships: adjusted Rand index, NMI, cross-language pair recall and pair precision, for the focus languages, for all languages, and for each language with Indonesian. |
+| d | `ablation.json` | Retrieval and grouping with the engine's dictionary signal off and on, with NusaX-Lexicon as the dictionary, and how much of each language the lexicon covers. |
+| | `stress.json` | Grouping when each language mostly holds sentences that no other language has, picked at random or so that each language leans positive or negative: does centring by language still help when language and content go together? |
+| | `synthetic.json` | The engine's whole pipeline on the synthetic Wikithon (72 invented answers written for this repository, 63 of them with an intended idea), with its threshold search starting as it ships and from the translation threshold, scored against the intended ideas. A smoke check, not a benchmark. |
+| e | `cost.json` | Time to encode 1,000 test sentences with 1 and 2 threads, peak memory, model file size, and 100 paragraphs of eight sentences in batches of 32 and 8. |
+| | `summary.json` | Headline numbers for the demo site, and the recommended model. |
+| | `explorer.json` | 30 test sentences in every language, each with its three nearest texts in other languages. |
+
+## Files for the demo site
+
+Both files quote NusaX sentences or numbers derived from them, so they are shared under [CC BY-SA 4.0](data/nusax/LICENSE) and carry an `attribution` object (citation, source, commit, licence) that the site shows next to them.
+
+### `summary.json`
+
+| Field | Meaning |
+|---|---|
+| `question` | The question the evaluation answers. |
+| `recommended` | `model`, `translation_threshold` (that model's translation threshold for centred vectors: the similarity that best separates translations of one NusaX sentence from other sentences, not a threshold the engine uses), `reason` (how the rule in `summary.py` chose it), `rule` (the rule in words), `budget` (`threads`, `peak_memory_mb` and `encode_1000_seconds` for a server with 2 vCPUs), and `engine_default`, the registry's default model. |
+| `headline` | The row of the recommended model, as in `models`. |
+| `models` | One row per model, in registry order: `name`, `baseline` (true for `hash`), `description`, `licence`, `upstream`, `onnx_mb` and `download_mb`, `peak_memory_mb` (1,000 sentences, 2 threads), `encode_1000_seconds` by thread count, `paragraphs_by_batch_size`, `translation_threshold` (`centred` and `raw`), `grouping` on the focus languages by vectors (`raw`, `centred`) and threshold mode (`fixed` at the translation threshold, `auto` as the engine ships), `grouping_by_language` (ARI of each language grouped with Indonesian), `retrieval` top 1 and top 5 for the `focus`, `local` and `all` language groups, `retrieval_by_language` (`to_id`, `from_id` and their `mean`), `dictionary` (the ablation), `stress` (the stress test), `synthetic` (the smoke check by start, `data_driven` and `translation_threshold`: `threshold`, `groups`, `unique`, `ari`, `nmi`, `pair_recall`, `pair_precision`; `null` for a model it was not run on) and `checks` (for each language model other than the default: `fits_2_vcpus`, `retrieves_better_than_default` and `groups_synthetic_at_least_as_well`, `null` where not measured; `null` for the default and for `hash`). `hash` is a spelling-only baseline, not a language model. |
+| `languages` | Code, Indonesian and English name, and whether the language is one of the five focus languages. |
+| `limits` | Short limits in Indonesian (`id`) and English (`en`). |
+| `machine`, `measured_at` | Where and when the cost was measured. |
+| `details` | Link to the full write-up. |
+
+### `explorer.json`
+
+| Field | Meaning |
+|---|---|
+| `entries` | 30 items, each with a sentence `id`, `neighbours` (for every language, the three nearest texts in other languages as `{id, lang, similarity}`; a neighbour with the same `id` is the true translation) and `to_id` (for every language but Indonesian, the `rank` and `similarity` of the true Indonesian translation among all 400 Indonesian sentences, and the `nearest` Indonesian sentence with its `nearest_similarity`). |
+| `sentences` | Text by sentence id and language, for every entry, neighbour and nearest Indonesian sentence. |
+| `languages`, `model` | As in `summary.json`. Similarities are those of vectors centred by language, as the engine compares texts. |
+| `translation_threshold` | The model's translation threshold for centred vectors: the similarity that best separates translations of one NusaX sentence from other sentences. It is not a threshold the engine uses: answers that share an idea in different words are less alike than translations. |
+| `candidates_per_language` | 400: neighbours are searched among every test sentence. |
+| `about` | What the numbers mean, in plain English, for the site to show or adapt. |
+
+## Licence
+
+Code: [Apache License 2.0](../LICENSE). NusaX data and results that quote it: [CC BY-SA 4.0](data/nusax/LICENSE), with attribution to Winata et al. (2023). This README: [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt).

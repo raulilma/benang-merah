@@ -60,7 +60,7 @@ Teks lengkapnya ada di [docs/principles.md](docs/principles.md).
 |---|---|---|
 | [`schema/`](schema/) | JSON Schema untuk masukan dan hasil | |
 | `engine/` | Mesin pengelompokan dan alat baris perintah (Python) | [#1](https://github.com/raulilma/benang-merah/issues/1) |
-| `eval/` | Evaluasi lintas bahasa dengan NusaX, waktu proses di CPU | [#2](https://github.com/raulilma/benang-merah/issues/2) |
+| [`eval/`](eval/) | Evaluasi lintas bahasa dengan NusaX, waktu proses di CPU ([temuan, dalam bahasa Inggris](docs/evaluation.md)) | [#2](https://github.com/raulilma/benang-merah/issues/2) |
 | `mediawiki/` | Ekstensi MediaWiki dan wiki pengembangan | [#3](https://github.com/raulilma/benang-merah/issues/3) |
 | `site/` | Situs demo publik | [#4](https://github.com/raulilma/benang-merah/issues/4) |
 | `data/synthetic/` | Wikithon sintetis untuk pengujian dan demo | [#5](https://github.com/raulilma/benang-merah/issues/5) |

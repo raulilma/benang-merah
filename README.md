@@ -62,7 +62,7 @@ The full text is in [docs/principles.md](docs/principles.md).
 |---|---|---|
 | [`schema/`](schema/) | JSON Schemas for the input and the result | |
 | `engine/` | Grouping engine and command line tool (Python) | [#1](https://github.com/raulilma/benang-merah/issues/1) |
-| `eval/` | Cross-language evaluation on NusaX, CPU timings | [#2](https://github.com/raulilma/benang-merah/issues/2) |
+| [`eval/`](eval/) | Cross-language evaluation on NusaX, CPU timings ([findings](docs/evaluation.md)) | [#2](https://github.com/raulilma/benang-merah/issues/2) |
 | `mediawiki/` | MediaWiki extension and dev wiki | [#3](https://github.com/raulilma/benang-merah/issues/3) |
 | `site/` | Public demo site | [#4](https://github.com/raulilma/benang-merah/issues/4) |
 | `data/synthetic/` | Synthetic Wikithon for tests and the demo | [#5](https://github.com/raulilma/benang-merah/issues/5) |

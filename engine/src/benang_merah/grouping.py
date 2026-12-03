@@ -10,12 +10,12 @@ Groups. Average linkage clustering on cosine distance: two groups merge while
 the mean similarity between their members is at least the threshold.
 Responses left on their own are unique voices.
 
-Threshold. ``auto`` starts from a prior: the model's calibrated threshold in
-the registry (set by the evaluation in issue #2 on centred vectors), or, for
-a model without one, for vectors that were not centred and for the ``hash``
-test backend, the similarity that only 5% of all pairs of responses in this
-Wikithon reach. Every threshold within 0.05 of
-the prior, in steps of 0.01, is tried, and each grouping is scored by its
+Threshold. ``auto`` starts from a prior: the model's threshold in the
+registry, when one is set and the vectors are centred, and otherwise the
+similarity that only 5% of all pairs of responses in this Wikithon reach. No
+registry model has a threshold yet: one calibrated on NusaX translations is
+a ceiling for grouping by idea, not a start (see docs/evaluation.md). Every
+threshold within 0.05 of the prior, in steps of 0.01, is tried, and each grouping is scored by its
 mean silhouette (unique voices count 0). The highest score wins, and a tie
 goes to the stricter threshold: a wrong merge hides what people said, while
 a wrong split only leaves a curator one more merge to make.
@@ -48,7 +48,7 @@ Indonesian version, so counted as Indonesian they would outnumber the real
 Indonesian texts and drag that language's mean. The key never reaches the
 output."""
 FALLBACK_QUANTILE = 0.95
-"""Without a calibrated threshold, the prior is this quantile of pairwise similarity."""
+"""Without a registry threshold, the prior is this quantile of pairwise similarity."""
 WINDOW = 0.05
 STEP = 0.01
 
