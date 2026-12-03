@@ -2,7 +2,10 @@ name: benchmark
 
 # Measures the time and peak memory of a grouping run on GitHub's standard
 # Linux runner (x86_64), with the same script that produced the Mac numbers in
-# engine/README.md. Started by hand only; the JSON output is kept as an artifact.
+# engine/README.md. It also checks the model's vectors against the published
+# reference vectors on this CPU, and groups the synthetic Wikithon so the result
+# can be compared with other machines. Started by hand only; the JSON outputs
+# are kept as an artifact.
 
 on:
   workflow_dispatch:
@@ -31,7 +34,7 @@ permissions:
 
 jobs:
   benchmark:
-    name: Grouping time and memory (${{ inputs.model }}, ${{ inputs.threads }} threads)
+    name: Grouping time, memory and parity (${{ inputs.model }}, ${{ inputs.threads }} threads)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -51,6 +54,16 @@ jobs:
         run: uv sync --locked
       - name: Download and verify the model
         run: uv run benang-merah models --fetch "$MODEL"
+      - name: Compare the vectors with the reference vectors on this CPU
+        run: |
+          uv run pytest -m onnx -s -q \
+            "tests/test_onnx_parity.py::test_onnx_matches_sentence_transformers[$MODEL]"
+      - name: Group the synthetic Wikithon
+        run: |
+          uv run benang-merah group ../data/synthetic/responses.jsonl \
+            --wikithon ../data/synthetic/wikithon.json \
+            --dictionary ../data/synthetic/dictionary.tsv \
+            --model "$MODEL" -o "$RUNNER_TEMP/synthetic.clusters.json"
       - name: Run the benchmark
         run: |
           uv run python scripts/benchmark.py --model "$MODEL" --threads "$THREADS" \
@@ -77,5 +90,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: benchmark-${{ inputs.model }}-${{ inputs.threads }}-threads
-          path: ${{ runner.temp }}/cpu-linux-x86_64.json
+          path: |
+            ${{ runner.temp }}/cpu-linux-x86_64.json
+            ${{ runner.temp }}/synthetic.clusters.json
           if-no-files-found: error
