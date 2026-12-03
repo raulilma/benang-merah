@@ -1,0 +1,62 @@
+<noinclude>
+Shows one Wikithon response and stores its fields as Semantic MediaWiki properties. The property names are the ones that Benang Merah's <code>exportResponses.php</code> reads by default, plus Javanese, which this wiki adds in <code>$wgBenangMerahFieldMap</code>.
+
+Responses are written with [[Form:WikithonResponse]]. A response whose author ticks the opt out box joins [[:Category:Benang Merah opt-out]]: it is never exported, and [[Special:BenangMerah]] does not show its words.
+
+{| class="wikitable"
+! Parameter !! Property
+|-
+| wikithon || [[Property:Response wikithon]]
+|-
+| title_id, title_jv, title_ban, title_en || [[Property:Response title id]] and the others like it
+|-
+| text_id, text_jv, text_ban, text_en || [[Property:Response text id]] and the others like it
+|-
+| age_band || [[Property:Response age band]] (kept on the wiki, not exported unless a wiki maps it)
+|-
+| opt_out || puts the page in [[:Category:Benang Merah opt-out]] when set to yes
+|-
+| synthetic || shows that the response was written for testing
+|}
+</noinclude><includeonly>{{#ifeq:{{lc:{{{synthetic|}}}}}|yes|<div class="wikithon-response-synthetic" style="margin-bottom: 1em; padding: 0.5em 1em; border-left: 4px solid #a2a9b1; background: #f8f9fa;">'''Synthetic response.''' It was written for testing; no real person wrote it.</div>}}
+{{#set:Response wikithon={{{wikithon|}}}
+|Response title id={{{title_id|}}}
+|Response title jv={{{title_jv|}}}
+|Response title ban={{{title_ban|}}}
+|Response title en={{{title_en|}}}
+|Response text id={{{text_id|}}}
+|Response text jv={{{text_jv|}}}
+|Response text ban={{{text_ban|}}}
+|Response text en={{{text_en|}}}
+|Response age band={{{age_band|}}}
+}}
+'''Wikithon:''' [[{{{wikithon|}}}]]
+{{#if:{{{title_jv|}}}{{{text_jv|}}}|
+=== Javanese ===
+<div lang="jv">
+'''{{{title_jv|}}}'''
+
+{{{text_jv|}}}
+</div>}}
+{{#if:{{{title_ban|}}}{{{text_ban|}}}|
+=== Balinese ===
+<div lang="ban">
+'''{{{title_ban|}}}'''
+
+{{{text_ban|}}}
+</div>}}
+{{#if:{{{title_id|}}}{{{text_id|}}}|
+=== Indonesian ===
+<div lang="id">
+'''{{{title_id|}}}'''
+
+{{{text_id|}}}
+</div>}}
+{{#if:{{{title_en|}}}{{{text_en|}}}|
+=== English ===
+<div lang="en">
+'''{{{title_en|}}}'''
+
+{{{text_en|}}}
+</div>}}
+[[Category:WikithonResponse]]{{#switch:{{lc:{{{opt_out|}}}}}|yes|ya|true|on|1=[[Category:Benang Merah opt-out]]}}</includeonly>
