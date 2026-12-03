@@ -191,6 +191,19 @@ The same script ran on GitHub's standard Linux runner, through the hand-started 
 
 Loading the model took a median of 0.84 s and 0.70 s. A shared cloud runner is not a small dedicated server, so read these as the order of magnitude on x86, not a promise for any particular machine. On every machine measured so far, peak memory stayed under 700 MB.
 
+### Results differ a little between CPUs
+
+Each CPU repeats its own result byte for byte, and two separate runners with the EPYC 9V74 wrote identical files. Across CPUs the groups differ, even though the vectors match the published reference vectors as closely on the EPYC 9V74 (lowest cosine 0.9961) as on the Mac (0.9959):
+
+| CPU | Threshold | Groups | Unique voices | Pairs in the same group, as on the Mac |
+|---|---|---:|---:|---:|
+| Apple M3 Pro | automatic, chose 0.159 | 21 | 9 | 70 of 70 |
+| AMD EPYC 9V74 | automatic, chose 0.1828 | 20 | 15 | 50 of 70 |
+| AMD EPYC 9V74 | fixed at 0.159 | 20 | 12 | 57 of 70 |
+| AMD EPYC 7763 | automatic, chose 0.1903 | 20 | 17 | not kept |
+
+Two things add up. The 8-bit kernels round differently on each CPU, and after centring the similarities near the threshold are small numbers, so a merge that sits right at the threshold can go either way. And on this Wikithon the silhouette has two nearly equal peaks, near 0.16 and 0.20, so a small shift in the prior sends the search to the other peak. A wiki gets the same result every time from its own server, but a rerun on a different CPU can move answers that sit near the threshold. The results are in [`benchmarks/cross-cpu/`](benchmarks/cross-cpu/), [`scripts/compare_groupings.py`](scripts/compare_groupings.py) compares two of them, and [#24](https://github.com/raulilma/benang-merah/issues/24) tracks the fix.
+
 ## Embedding models
 
 | Name | Upstream model | Size of vector | Pooling | ONNX file | Download | Licence |
