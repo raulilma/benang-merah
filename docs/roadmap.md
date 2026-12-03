@@ -13,7 +13,7 @@ Built in the open, without any real Wikithon answers:
 - a MediaWiki extension where curation happens as ordinary wiki edits;
 - a public demo and the [principles](principles.md) that govern the work.
 
-Not there yet: anyone using it on a real Wikithon, any say from young contributors, and any measurement on the languages missing from public corpora, such as Sasak and Makassarese.
+Not there yet: anyone using it on a real Wikithon, any say from young contributors, any measurement on the languages missing from public corpora, such as Sasak and Makassarese, and a grouping threshold tuned on answers that share an idea in different words. Translation pairs cannot tell us that, as the [evaluation](evaluation.md) explains.
 
 ## What done looks like after twelve months
 
@@ -46,6 +46,7 @@ The fellowship year would run from June 2027 to May 2028. Each quarter has deliv
 - Run co-design sessions with young contributors in at least three language regions, online and in person.
 - Form the youth panel. Agree on consent and opt-out wording with them.
 - Start the speaker-made test set for at least two languages missing from public corpora.
+- Write, with speakers, a small set of answers that share an idea in different words and languages (written for the purpose, never taken from a real Wikithon), and use it to set the grouping threshold for each model.
 
 **Deliverables:** a design brief agreed with the youth panel; consent and opt-out text; test set plan with speakers. **Signal:** how many contributors took part, from how many regions and languages, and which decisions they made.
 

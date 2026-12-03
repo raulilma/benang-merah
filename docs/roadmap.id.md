@@ -13,7 +13,7 @@ Dibangun secara terbuka, tanpa satu pun jawaban Wikithon asli:
 - ekstensi MediaWiki tempat kurasi berlangsung sebagai suntingan wiki biasa;
 - demo publik dan [prinsip](principles.id.md) yang mengatur pekerjaan ini.
 
-Yang belum ada: pemakaian di Wikithon sungguhan, suara anak muda dalam menentukan arah, dan pengukuran untuk bahasa yang tidak ada di korpus publik, seperti bahasa Sasak dan Makassar.
+Yang belum ada: pemakaian di Wikithon sungguhan, suara anak muda dalam menentukan arah, pengukuran untuk bahasa yang tidak ada di korpus publik, seperti bahasa Sasak dan Makassar, dan ambang pengelompokan yang ditala pada jawaban yang menyuarakan gagasan sama dengan kata-kata berbeda. Pasangan terjemahan tidak bisa mengukur hal itu, seperti dijelaskan di [evaluasi](evaluation.md).
 
 ## Seperti apa "selesai" setelah dua belas bulan
 
@@ -46,6 +46,7 @@ Masa fellowship berjalan dari Juni 2027 sampai Mei 2028. Setiap kuartal punya ha
 - Mengadakan sesi rancang bersama dengan kontributor muda di setidaknya tiga wilayah bahasa, daring dan tatap muka.
 - Membentuk panel anak muda. Menyepakati kalimat persetujuan dan pilihan keluar bersama mereka.
 - Memulai set uji buatan penutur untuk setidaknya dua bahasa yang tidak ada di korpus publik.
+- Menulis bersama penutur satu set kecil jawaban yang menyuarakan gagasan sama dengan kata-kata dan bahasa berbeda (ditulis khusus untuk itu, tidak diambil dari Wikithon sungguhan), lalu memakainya untuk menetapkan ambang pengelompokan setiap model.
 
 **Hasil:** design brief yang disepakati panel anak muda; teks persetujuan dan pilihan keluar; rencana set uji bersama penutur. **Tanda:** berapa kontributor yang terlibat, dari berapa daerah dan bahasa, dan keputusan apa saja yang mereka ambil.
 
