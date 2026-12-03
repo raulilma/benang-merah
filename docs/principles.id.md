@@ -1,0 +1,83 @@
+# Prinsip menangani tulisan anak muda
+
+[English](principles.md)
+
+Jawaban yang diolah Benang Merah ditulis oleh orang berusia sekitar 16 sampai 21 tahun, dan banyak di antaranya belum genap 18 tahun. Mereka menulis supaya didengar oleh para pengambil keputusan, bukan untuk dijadikan bahan mentah. Prinsip-prinsip ini berlaku sebelum data asli mana pun disentuh. Setiap prinsip menyebutkan apa yang dilakukan kode untuk menjaganya, supaya bisa diperiksa, bukan sekadar dipercaya.
+
+## 1. Kata-kata mereka, makna mereka
+
+Kata-kata penulis selalu tampil lebih dulu. Alat bantu baca, entah teks penulis sendiri dalam bahasa lain atau glosa per kata dari kamus komunitas, ditampilkan setelah teks asli dan diberi label asal-usulnya. Terjemahan mesin tidak dipakai, dan tidak ada hasil buatan alat ini yang disajikan sebagai ucapan seorang anak muda. Label kelompok menyebutkan apakah label itu usulan mesin atau ditulis kurator.
+
+*Di dalam kode:* setiap kutipan memuat teks penulis dalam bahasa aslinya; glosa punya `source` bernilai `author` atau `dictionary`; label punya `source` bernilai `auto` atau `curator` ([format data](data-format.md)).
+
+## 2. Setiap suara berarti, termasuk yang berbeda
+
+Pengelompokan berguna karena memperlihatkan apa yang dirasakan banyak orang. Pengelompokan berbahaya kalau membuat satu jawaban yang berbeda menjadi hilang. Jawaban yang tidak masuk kelompok mana pun ditampilkan sebagai suara unik, dengan perhatian yang sama seperti kelompok. Tanda hanyalah saran untuk dicek manusia; tidak ada yang disembunyikan atau dihapus karena tanda itu. Besarnya kelompok menunjukkan berapa banyak orang yang mengangkat suatu gagasan, bukan apakah gagasan itu benar.
+
+*Di dalam kode:* setiap jawaban harus menjadi anggota satu kelompok, suara unik, atau ditandai kosong, tepat satu kali; `tools/validate_json.py` memeriksanya di setiap pull request.
+
+## 3. Gagasan, bukan orang
+
+Benang Merah mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, atau memprofilkan siapa pun. Alat ini tidak menebak suasana hati, kondisi mental, identitas, suku, agama, atau pandangan politik seseorang. Konteks seperti rentang usia atau sekolah tidak pernah masuk ke hasil; jumlah hanya disajikan per bahasa.
+
+*Di dalam kode:* kolom opsional `meta` pada masukan tidak pernah disalin ke keluaran mana pun, dan ada pengujian yang memastikannya.
+
+## 4. Tetap di rumah sendiri
+
+Pemrosesan berjalan di server milik organisasi sendiri. Jawaban tidak dikirim ke layanan AI pihak ketiga. Model diunduh sekali dari sumber publik dengan versi yang dikunci, lalu dijalankan tanpa internet di CPU biasa. Tidak ada telemetri, dan situs demo tidak memakai analitik atau pelacak.
+
+*Di dalam kode:* backend embedding memakai ONNX Runtime secara lokal; registri model mengunci setiap model pada revisi tertentu.
+
+## 5. Manusia yang memutuskan, dan bisa membatalkan
+
+Alat ini mengusulkan; manusia yang memutuskan. Kurator mengganti nama kelompok, mengonfirmasi atau menolaknya, menggabungkan kelompok, menandai prioritas, dan menambahkan catatan. Setiap tindakan itu adalah suntingan wiki biasa, lengkap dengan nama kurator, ringkasan, dan waktu di riwayat halaman, dan bisa dikembalikan seperti suntingan lain. Hak kurasi diberikan kepada kelompok pengguna tertentu, tidak kepada semua orang.
+
+*Di dalam kode:* hasil disimpan di halaman wiki; tindakan kurator melewati proses suntingan normal dengan token CSRF dan ringkasan suntingan; hak `benangmerah-curate` mengatur siapa yang boleh melakukannya.
+
+## 6. Terbuka untuk diperiksa
+
+Kodenya open source. Setiap hasil mencatat versi mesin, model embedding, dan pengaturan yang menghasilkannya, sehingga siapa pun bisa menjalankannya ulang. Evaluasinya diterbitkan lengkap dengan metode, angka, dan keterbatasannya, termasuk di bagian mana alat ini lemah.
+
+## 7. Persetujuan dan hak untuk tidak diikutkan
+
+Jawaban Wikithon terbit di wiki publik, tetapi mengelompokkannya dengan perangkat lunak adalah penggunaan baru yang belum tentu dibayangkan para kontributor. Wiki yang memakai Benang Merah sebaiknya:
+
+- menyebutkan di halaman dan formulir Wikithon bahwa jawaban dapat dikelompokkan oleh alat open source yang berjalan di server wiki itu sendiri, dan menautkan dokumen ini;
+- mengizinkan kontributor mana pun mengeluarkan jawabannya dari pengelompokan, tanpa perlu memberi alasan;
+- mengikuti proses persetujuannya sendiri untuk kontributor di bawah 18 tahun, dengan melibatkan orang tua atau wali bila diwajibkan hukum. Undang-Undang Pelindungan Data Pribadi (UU Nomor 27 Tahun 2022) menggolongkan data anak sebagai data pribadi yang bersifat spesifik dan mewajibkan persetujuan orang tua atau wali untuk memprosesnya.
+
+*Di dalam kode:* skrip ekspor melewati setiap halaman jawaban yang masuk kategori keluar (opt-out) dan hanya melaporkan berapa banyak yang dilewati.
+
+## 8. Peduli saat seseorang sedang tidak baik-baik saja
+
+Sebagian jawaban memperlihatkan bahwa penulisnya sedang kesulitan, terutama kalau pertanyaannya tentang kesejahteraan. Benang Merah bukan pendeteksi krisis dan tidak boleh dipakai sebagai pendeteksi krisis: deteksi risiko otomatis akan melewatkan sebagian orang dan salah melabeli yang lain. Yang bisa dilakukan alat ini adalah memastikan setiap jawaban dibaca oleh manusia. Wiki yang mengadakan Wikithon dengan topik sensitif sebaiknya menyepakati sebelum mulai: kepada siapa kurator melapor kalau ada jawaban yang mengkhawatirkan, dan bagaimana orang itu menindaklanjutinya.
+
+## 9. Kecil dan terjangkau
+
+Mesinnya berjalan di server CPU kecil dengan memori beberapa gigabita, memakai model berukuran ratusan megabita. Sebuah komunitas semestinya bisa menjalankannya, dan terus menjalankannya, tanpa GPU, akun cloud, atau vendor.
+
+## 10. Apa yang disimpan
+
+Mesin membaca satu berkas ekspor dan menulis satu berkas hasil. Mesin tidak menyimpan salinan jawaban dan tidak mencatat isi teksnya di log. Wiki tetap menyimpan riwayat suntingan halaman hasil seperti biasa, dan memang itu tujuannya: keputusan tentang gagasan siapa yang dikelompokkan bersama, dan alasannya, tetap terlihat.
+
+## Yang tidak akan dilakukan Benang Merah
+
+- Tidak memutuskan gagasan mana yang terbaik. Itu tugas juri dan komunitas.
+- Tidak menerjemahkan jawaban dengan mesin lalu menyajikannya sebagai kata-kata penulis.
+- Tidak memeringkat, memberi skor, atau memprofilkan kontributor.
+- Tidak mengirim jawaban keluar dari server organisasi.
+- Tidak menghapus atau menyembunyikan jawaban.
+
+## Pertanyaan untuk dijawab bersama anak muda
+
+Prinsip ini adalah titik awal. Ada pertanyaan yang tidak semestinya diputuskan pengelola sendirian, dan perlu dijawab bersama kontributor, fasilitator, dan juri:
+
+- Bagaimana kelompok sebaiknya diberi nama, dan siapa yang berhak menamainya?
+- Perlukah kontributor melihat kelompok tempat jawabannya masuk, dan bisa menyatakan tidak setuju?
+- Bagaimana menampilkan jawaban yang hanya ditulis dalam bahasa daerah kepada pembaca yang hanya membaca bahasa Indonesia, tanpa menghilangkan rasanya?
+- Kalimat seperti apa yang membuat pilihan keluar (opt-out) jelas bagi anak berusia enam belas tahun?
+- Kapan sebuah kelompok terlalu kecil untuk ditampilkan tanpa membuat anggotanya mudah dikenali?
+
+## Lisensi
+
+Dokumen ini berlisensi [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt).
