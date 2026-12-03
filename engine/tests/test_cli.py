@@ -61,6 +61,7 @@ def test_report_in_both_languages(tmp_path, capsys):
         (["group", RESPONSES, "--wikithon", RESPONSES, "--model", "hash"], "not valid JSON"),
         (["group", RESPONSES, "--wikithon", WIKITHON, "--dictionary-signal"], "needs --dictionary"),
         (["report", RESPONSES], "not valid JSON"),
+        (["report", WIKITHON], "not a clusters document, missing generated_at"),
     ],
 )
 def test_input_errors_exit_with_2(args, message, caplog):

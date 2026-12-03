@@ -109,6 +109,10 @@ def cmd_report(args: argparse.Namespace) -> int:
         doc = json.loads(Path(args.clusters).read_text(encoding="utf-8"))
     except json.JSONDecodeError as error:
         raise InputError(f"{args.clusters}: not valid JSON ({error.msg})") from None
+    needed = ("generated_at", "generator", "wikithon", "summary", "groups", "unique", "flags")
+    missing = [key for key in needed if key not in doc] if isinstance(doc, dict) else list(needed)
+    if missing:
+        raise InputError(f"{args.clusters}: not a clusters document, missing {', '.join(missing)}")
     _write(render(doc, args.lang), args.output)
     return 0
 
