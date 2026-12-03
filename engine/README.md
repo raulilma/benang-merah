@@ -182,16 +182,20 @@ On the synthetic Wikithon this run formed 19 groups, kept 20 unique voices and f
 
 ### On x86
 
-The same script ran on GitHub's standard Linux runner, through the hand-started [benchmark workflow](../.github/workflows/benchmark.yml): 2 threads, 4 logical cores, Linux 7.0 on x86_64, CPython 3.12.16 and the same package versions as on the Mac. The runners do not all have the same CPU, and two turned up, each with its own file:
+The same script ran on GitHub's standard Linux runner, through the hand-started [benchmark workflow](../.github/workflows/benchmark.yml): 2 threads, 4 logical cores, Linux 7.0 on x86_64, CPython 3.12.16 and the same package versions as on the Mac. The runners do not all have the same CPU. Six runs turned up three: two runs got an AMD EPYC 9V45, three an EPYC 9V74 and one an EPYC 7763. One of the three 9V74 runners behaved like the 7763 rather than like the other two (see the next section), so it has a file of its own:
 
 | CPU | Input | Wall time | CPU time | Peak memory |
 |---|---|---:|---:|---:|
-| AMD EPYC 7763 ([run](benchmarks/cpu-linux-x86_64-epyc-7763.json)) | Synthetic Wikithon | 1.75 s | 2.71 s | 595 MB |
-| | 1,000 recombined | 9.82 s | 17.99 s | 670 MB |
-| AMD EPYC 9V74 ([run](benchmarks/cpu-linux-x86_64-epyc-9v74.json)) | Synthetic Wikithon | 1.25 s | 1.88 s | 596 MB |
-| | 1,000 recombined | 5.57 s | 9.94 s | 674 MB |
+| AMD EPYC 7763 ([run](benchmarks/cpu-linux-x86_64-epyc-7763.json)) | Synthetic Wikithon | 1.67 s | 2.59 s | 556 MB |
+| | 1,000 recombined | 10.90 s | 20.24 s | 596 MB |
+| AMD EPYC 9V45 ([run](benchmarks/cpu-linux-x86_64-epyc-9v45.json)) | Synthetic Wikithon | 0.95 s | 1.45 s | 557 MB |
+| | 1,000 recombined | 4.32 s | 7.74 s | 601 MB |
+| AMD EPYC 9V74 ([run](benchmarks/cpu-linux-x86_64-epyc-9v74.json)) | Synthetic Wikithon | 1.32 s | 2.00 s | 556 MB |
+| | 1,000 recombined | 7.30 s | 13.38 s | 600 MB |
+| AMD EPYC 9V74, the runner like the 7763 ([run](benchmarks/cpu-linux-x86_64-epyc-9v74-like-7763.json)) | Synthetic Wikithon | 1.85 s | 2.88 s | 557 MB |
+| | 1,000 recombined | 12.14 s | 22.68 s | 596 MB |
 
-Loading the model took a median of 0.84 s and 0.70 s. A shared cloud runner is not a small dedicated server, so read these as the order of magnitude on x86, not a promise for any particular machine. On every machine measured so far, peak memory stayed under 700 MB.
+Each text was encoded on its own, as on the Mac. Loading the model took a median of 0.58 s to 0.87 s. A shared cloud runner is not a small dedicated server, so read these as the order of magnitude on x86, not a promise for any particular machine: the same CPU name came with 7.3 s and with 12.1 s for the 1,000 responses. On every machine measured so far, peak memory stayed under 700 MB.
 
 ### Results differ a little between CPUs
 
