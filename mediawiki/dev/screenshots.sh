@@ -11,7 +11,10 @@ set -euo pipefail
 
 DEV="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$DEV/../.." && pwd)"
-WORK="$DEV/.work"
+# The pictures come from the default MediaWiki 1.43 wiki unless
+# BENANG_MERAH_MEDIAWIKI says otherwise.
+# shellcheck source=versions.sh
+. "$DEV/versions.sh"
 MW="$WORK/mediawiki"
 browser="${1:?Give the path to chrome-headless-shell}"
 

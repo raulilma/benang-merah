@@ -20,6 +20,7 @@ eval/.work/
 vendor/
 mediawiki/BenangMerah/composer.lock
 mediawiki/dev/.work/
+mediawiki/dev/.work-1.47/
 *.sqlite
 *.sqlite3
 

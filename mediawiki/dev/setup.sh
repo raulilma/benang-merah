@@ -1,37 +1,36 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Build the Benang Merah development wiki: MediaWiki 1.43 LTS on SQLite with
-# Semantic MediaWiki, Page Forms and ParserFunctions, the BenangMerah extension
-# linked in, the synthetic Wikithon from data/synthetic as WikithonResponse
-# pages, and two grouping results: the example from docs/examples, and the
-# synthetic Wikithon as the engine in engine/ groups it on this machine.
+# Build the Benang Merah development wiki: MediaWiki on SQLite with Semantic
+# MediaWiki, Page Forms and ParserFunctions, the BenangMerah extension linked
+# in, the synthetic Wikithon from data/synthetic as WikithonResponse pages,
+# and two grouping results: the example from docs/examples, and the synthetic
+# Wikithon as the engine in engine/ groups it on this machine.
 #
-# Everything is written under mediawiki/dev/.work, which git ignores. Run it
-# again at any time: steps that are done are skipped. Delete .work to start
-# over.
+# MediaWiki 1.43 LTS is the default. BENANG_MERAH_MEDIAWIKI=1.47 builds on
+# MediaWiki 1.47 LTS instead, without Semantic MediaWiki, which does not
+# support 1.47 yet; versions.sh has the details.
 #
-# Needs PHP 8.1 or newer (with intl, mbstring, xml, pdo_sqlite), Composer 2,
-# curl, tar, python3 and uv. The engine's first run downloads its default
-# model (135 MB) into its cache folder, $BENANG_MERAH_CACHE when that is set.
+# Everything is written under mediawiki/dev/.work (.work-1.47 for 1.47),
+# which git ignores. Run it again at any time: steps that are done are
+# skipped. Delete the folder to start over.
 #
-# Usage: bash mediawiki/dev/setup.sh
+# Needs PHP 8.1 or newer for 1.43 and 8.3 or newer for 1.47 (with intl,
+# mbstring, xml, pdo_sqlite), Composer 2, curl, tar, python3 and uv. The
+# engine's first run downloads its default model (135 MB) into its cache
+# folder, $BENANG_MERAH_CACHE when that is set.
+#
+# Usage: [BENANG_MERAH_MEDIAWIKI=1.47] bash mediawiki/dev/setup.sh
 
 set -euo pipefail
 
 DEV="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$DEV/../.." && pwd)"
-WORK="$DEV/.work"
+# shellcheck source=versions.sh
+. "$DEV/versions.sh"
 MW="$WORK/mediawiki"
 STATE="$WORK/state"
-
-MW_VERSION=1.43.13
-# SHA-256 of the release tarball, whose GPG signature by the MediaWiki release
-# team was checked when this version was chosen.
-MW_SHA256=510eb7eff58edb5f785818d2cff994bd8e0ea6a1df8c04e5848d6c1012323e38
 MW_URL="https://releases.wikimedia.org/mediawiki/${MW_VERSION%.*}/mediawiki-$MW_VERSION.tar.gz"
-SMW_VERSION=7.4.1
-PAGEFORMS_VERSION=6.0.11
 
 log() {
 	printf '[setup] %s\n' "$*"
@@ -86,18 +85,22 @@ if [ ! -f "$STATE/mediawiki-$MW_VERSION" ]; then
 	touch "$STATE/mediawiki-$MW_VERSION"
 fi
 
-# 2. Semantic MediaWiki and Page Forms, through Composer as their
-# installation guides say.
-if [ ! -f "$STATE/composer-$SMW_VERSION-$PAGEFORMS_VERSION" ]; then
-	log "Installing Semantic MediaWiki $SMW_VERSION and Page Forms $PAGEFORMS_VERSION with Composer"
-	cat >"$MW/composer.local.json" <<EOF
-{
-	"require": {
-		"mediawiki/semantic-media-wiki": "$SMW_VERSION",
-		"mediawiki/page-forms": "$PAGEFORMS_VERSION"
-	}
-}
-EOF
+# 2. Semantic MediaWiki, where this MediaWiki has it, and Page Forms, through
+# Composer as their installation guides say.
+composer_state="$STATE/composer-${SMW_VERSION:-none}-$PAGEFORMS_VERSION"
+if [ ! -f "$composer_state" ]; then
+	if [ -n "$SMW_VERSION" ]; then
+		log "Installing Semantic MediaWiki $SMW_VERSION and Page Forms $PAGEFORMS_VERSION with Composer"
+	else
+		log "Installing Page Forms $PAGEFORMS_VERSION with Composer"
+	fi
+	{
+		printf '{\n\t"require": {\n'
+		if [ -n "$SMW_VERSION" ]; then
+			printf '\t\t"mediawiki/semantic-media-wiki": "%s",\n' "$SMW_VERSION"
+		fi
+		printf '\t\t"mediawiki/page-forms": "%s"\n\t}\n}\n' "$PAGEFORMS_VERSION"
+	} >"$MW/composer.local.json"
 	if ! (cd "$MW" && COMPOSER_CACHE_DIR="$WORK/composer-cache" composer update --no-dev \
 		--no-interaction --no-progress --prefer-dist) >"$WORK/logs/composer.log" 2>&1; then
 		echo "[setup] composer failed; the end of $WORK/logs/composer.log:" >&2
@@ -105,11 +108,11 @@ EOF
 		exit 1
 	fi
 	rm -rf "$WORK/composer-cache"
-	touch "$STATE/composer-$SMW_VERSION-$PAGEFORMS_VERSION"
+	touch "$composer_state"
 fi
 
 # 3. Accounts: an administrator and a curator, with random passwords kept in
-# .work/credentials.env.
+# credentials.env in the work folder.
 if [ ! -f "$WORK/credentials.env" ]; then
 	(
 		umask 077
@@ -139,20 +142,27 @@ if ! grep -qF "LocalSettings.dev.php" "$MW/LocalSettings.php"; then
 	printf "\nrequire_once '%s';\n" "$DEV/LocalSettings.dev.php" >>"$MW/LocalSettings.php"
 fi
 
-log "Updating the database (Semantic MediaWiki tables included)"
+log "Updating the database${SMW_VERSION:+ (Semantic MediaWiki tables included)}"
 run update update --quick
 run curator createAndPromote --force --custom-groups benangmerah-curator "$CURATOR_USER" "$CURATOR_PASS"
 
-# 5. Pages: properties, template, form, Wikithons and responses.
-python3 "$DEV/make_seed.py" "$WORK/seed.xml" >/dev/null
+# 5. Pages: properties (only with Semantic MediaWiki), template, form,
+# Wikithons and responses.
+if [ -n "$SMW_VERSION" ]; then
+	python3 "$DEV/make_seed.py" "$WORK/seed.xml" >/dev/null
+else
+	python3 "$DEV/make_seed.py" --without-smw "$WORK/seed.xml" >/dev/null
+fi
 seed_hash="$(sha256 "$WORK/seed.xml")"
 if [ ! -f "$STATE/seed-$seed_hash" ]; then
 	log "Importing $(grep -c '<page>' "$WORK/seed.xml") synthetic pages"
 	run import importDump --username-prefix=seed "$WORK/seed.xml"
 	run jobs-import runJobs
-	log "Rebuilding Semantic MediaWiki data"
-	run rebuild SemanticMediaWiki:rebuildData
-	run jobs-rebuild runJobs
+	if [ -n "$SMW_VERSION" ]; then
+		log "Rebuilding Semantic MediaWiki data"
+		run rebuild SemanticMediaWiki:rebuildData
+		run jobs-rebuild runJobs
+	fi
 	touch "$STATE/seed-$seed_hash"
 fi
 

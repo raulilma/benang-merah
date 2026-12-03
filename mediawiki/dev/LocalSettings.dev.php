@@ -5,7 +5,9 @@
 // at the end of the LocalSettings.php that the installer writes. The wiki
 // holds synthetic data only and is meant for localhost.
 
-$benangMerahDevWork = __DIR__ . '/.work';
+// The work folder this wiki was built in (.work, or .work-1.47 for MediaWiki
+// 1.47): setup.sh keeps MediaWiki in its mediawiki folder.
+$benangMerahDevWork = dirname( $IP );
 
 // The development server picks a free port when it starts, so web requests
 // take the server from the request. Command line scripts use a fixed one.
@@ -44,13 +46,17 @@ $wgExtraNamespaces[NS_WIKITHONRESPONSE_TALK] = 'WikithonResponse_talk';
 
 wfLoadExtension( 'ParserFunctions' );
 
-wfLoadExtension( 'SemanticMediaWiki' );
-$smwgConfigFileDir = "$benangMerahDevWork/data";
-$smwgNamespacesWithSemanticLinks[NS_WIKITHON] = true;
-$smwgNamespacesWithSemanticLinks[NS_WIKITHONRESPONSE] = true;
-// "Creation date", the default date in $wgBenangMerahFieldMap, is a special
-// property that Semantic MediaWiki only records when asked to.
-$smwgPageSpecialProperties = [ '_MDAT', '_CDAT' ];
+// Semantic MediaWiki, where setup.sh installed it. The MediaWiki 1.47 wiki
+// goes without it, because it does not support 1.47 yet (see versions.sh).
+if ( is_dir( "$IP/extensions/SemanticMediaWiki" ) ) {
+	wfLoadExtension( 'SemanticMediaWiki' );
+	$smwgConfigFileDir = "$benangMerahDevWork/data";
+	$smwgNamespacesWithSemanticLinks[NS_WIKITHON] = true;
+	$smwgNamespacesWithSemanticLinks[NS_WIKITHONRESPONSE] = true;
+	// "Creation date", the default date in $wgBenangMerahFieldMap, is a special
+	// property that Semantic MediaWiki only records when asked to.
+	$smwgPageSpecialProperties = [ '_MDAT', '_CDAT' ];
+}
 
 wfLoadExtension( 'PageForms' );
 
