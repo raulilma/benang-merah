@@ -22,7 +22,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from benang_merah_eval.engine import default_model
+from benang_merah_eval.engine import default_model, in_registry_order
 from benang_merah_eval.grouping import MODES
 from benang_merah_eval.jsonio import read_json
 from benang_merah_eval.nusax import FOCUS, LANGUAGE_NAMES, LANGUAGES, attribution
@@ -247,7 +247,8 @@ def _row(name: str, results: dict[str, dict[str, Any]]) -> dict[str, Any]:
 
 def build() -> dict[str, Any]:
     results = {step: _load(step) for step in (*STEPS, *OPTIONAL_STEPS)}
-    names = [name for name in results["retrieval"] if all(name in results[s] for s in STEPS)]
+    found = results["retrieval"]
+    names = in_registry_order(name for name in found if all(name in results[s] for s in STEPS))
     default = default_model()
     if default not in names or default not in results["synthetic"]:
         raise RuntimeError(f"summary needs every step for {default}, the engine's default")

@@ -16,6 +16,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from benang_merah_eval.engine import in_registry_order
 from benang_merah_eval.jsonio import read_json
 from benang_merah_eval.nusax import FOCUS, LANGUAGE_NAMES, LANGUAGES, PIVOT
 from benang_merah_eval.paths import EVAL_ROOT, RESULTS_DIR
@@ -40,7 +41,8 @@ def load() -> Results:
 
 
 def models(results: Results) -> list[str]:
-    return [name for name in results["retrieval"] if all(name in results[s] for s in STEPS)]
+    found = results["retrieval"]
+    return in_registry_order(name for name in found if all(name in results[s] for s in STEPS))
 
 
 def _table(header: Sequence[str], rows: Sequence[Sequence[str]], left: int = 1) -> str:

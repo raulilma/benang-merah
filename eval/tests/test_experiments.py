@@ -386,6 +386,13 @@ def row(
     }
 
 
+def test_models_are_listed_in_registry_order() -> None:
+    order = engine.evaluated_models()
+    assert engine.in_registry_order(reversed(order)) == order
+    first, second = order[:2]
+    assert engine.in_registry_order(["unknown", second, first]) == [first, second, "unknown"]
+
+
 def test_choose_keeps_the_default_unless_a_model_passes_every_check() -> None:
     rows = [
         row("default", 0.80),

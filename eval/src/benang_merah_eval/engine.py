@@ -37,6 +37,15 @@ def evaluated_models() -> list[str]:
     return list(registry.MODELS)
 
 
+def in_registry_order(names: Iterable[str]) -> list[str]:
+    """``names`` in registry order, so tables do not follow the order of the runs.
+
+    Names the registry does not know keep their order, after the others.
+    """
+    rank = {name: index for index, name in enumerate(registry.MODELS)}
+    return sorted(names, key=lambda name: rank.get(name, len(rank)))
+
+
 def is_baseline(name: str) -> bool:
     return registry.get_model(name).backend != "onnx"
 
