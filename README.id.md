@@ -8,6 +8,10 @@
 
 > **Status: prototipe awal, dimulai Desember 2026.** Ini proyek open source independen, tidak berafiliasi dengan dan tidak didukung oleh wiki, organisasi, atau penyandang dana mana pun yang disebut di sini. Repositori ini tidak memuat jawaban asli dari anak muda: pengujian dan demo memakai dataset sintetis yang ditulis khusus untuk proyek ini, dan evaluasinya memakai korpus riset berlisensi terbuka.
 
+**Coba sendiri.** [Situs demo](https://raulilma.github.io/benang-merah/) menunjukkan apa yang dilihat kurator untuk Wikithon sintetis: 72 jawaban rekaan dalam bahasa Indonesia, Jawa, dan Inggris, dikelompokkan menurut gagasan. Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, dan berapa biayanya di CPU biasa, ada di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris). [Ekstensi MediaWiki](mediawiki/), yang diuji di rilis dukungan jangka panjang 1.43 dan 1.47, menyimpan hasil yang sama di wiki, tempat kurator mengonfirmasi, mengganti nama, dan menggabungkan kelompok sebagai suntingan biasa.
+
+![Situs demo dengan Wikithon sintetis: pertanyaannya, berapa jawaban yang masuk kelompok atau berdiri sendiri, dan kelompok terbesar dengan bahasa, kata kunci, dan kata-kata penulisnya sendiri](docs/img/site-id.png)
+
 ## Kenapa
 
 Beberapa wiki komunitas di Indonesia mengadakan *Wikithon*: satu pertanyaan tentang isu publik diajukan, lalu anak muda menjawabnya secara tertulis dalam bahasa daerah seperti bahasa Bali, Banjar, Bugis, Jawa, atau Sasak, sering kali berdampingan dengan bahasa Indonesia dan Inggris. Satu pertanyaan bisa mendapat ratusan jawaban.
@@ -52,27 +56,28 @@ Perbandingan dengan Pol.is, Talk to the City, sensemaking tools dari Jigsaw, dan
 - **Kata-kata asli lebih dulu.** Terjemahan dan glosa adalah alat bantu baca, selalu diberi label.
 - **Manusia yang memutuskan.** Alat ini mengusulkan, kurator yang memutuskan. Setiap tindakan bisa dibatalkan.
 - **Gagasan, bukan orang.** Alat ini mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, atau memprofilkan siapa pun. Rentang usia dan sekolah tidak pernah masuk ke hasil.
-- **Kecil dan murah.** Berjalan di droplet CPU dengan memori beberapa GB. Tanpa GPU.
+- **Kecil dan murah.** Tanpa GPU. Mengelompokkan 1.000 jawaban pendek butuh 4,3 sampai 12,1 detik di runner cloud x86 dengan dua thread, tergantung CPU yang didapat, dengan memori puncak sekitar 600 MB ([pengukuran, dalam bahasa Inggris](engine/README.md#on-x86)).
 
 Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md).
 
 ## Isi repositori
 
-| Lokasi | Isi | Pelacakan |
-|---|---|---|
-| [`schema/`](schema/) | JSON Schema untuk masukan dan hasil | |
-| `engine/` | Mesin pengelompokan dan alat baris perintah (Python) | [#1](https://github.com/raulilma/benang-merah/issues/1) |
-| [`eval/`](eval/) | Evaluasi lintas bahasa dengan NusaX, waktu proses di CPU ([temuan, dalam bahasa Inggris](docs/evaluation.md)) | [#2](https://github.com/raulilma/benang-merah/issues/2) |
-| `mediawiki/` | Ekstensi MediaWiki dan wiki pengembangan | [#3](https://github.com/raulilma/benang-merah/issues/3) |
-| `site/` | Situs demo publik | [#4](https://github.com/raulilma/benang-merah/issues/4) |
-| `data/synthetic/` | Wikithon sintetis untuk pengujian dan demo | [#5](https://github.com/raulilma/benang-merah/issues/5) |
-| `docs/` | Format data, prinsip, peta jalan, evaluasi | [#6](https://github.com/raulilma/benang-merah/issues/6), [#7](https://github.com/raulilma/benang-merah/issues/7) |
+| Lokasi | Isi |
+|---|---|
+| [`engine/`](engine/) | Mesin pengelompokan dan alat baris perintah (Python, ONNX Runtime di CPU) |
+| [`eval/`](eval/) | Evaluasi lintas bahasa dengan NusaX, dan waktu proses di CPU ([temuan, dalam bahasa Inggris](docs/evaluation.md)) |
+| [`mediawiki/`](mediawiki/) | Ekstensi MediaWiki dan wiki pengembangan |
+| [`site/`](site/) | Situs demo publik |
+| [`data/synthetic/`](data/synthetic/) | Wikithon sintetis untuk pengujian dan demo |
+| [`schema/`](schema/) | JSON Schema untuk masukan dan hasil |
+| [`docs/`](docs/) | [Format data](docs/data-format.md), [prinsip](docs/principles.id.md), [peta jalan](docs/roadmap.id.md), [evaluasi](docs/evaluation.md), [karya terkait](docs/related-work.md) |
+| [`tools/`](tools/) | Pemeriksaan repositori, [pemeriksaan situs](tools/site-check/), dan skrip yang mengambil gambar demo di atas |
 
 ## Data
 
 - **Tidak ada jawaban asli di sini.** Tulisan anak muda tidak diterbitkan ulang di repositori ini, di pengujian, maupun di demo.
 - **Wikithon sintetis.** Pengujian dan demo memakai jawaban rekaan yang ditandai sintetis di setiap berkas.
-- **NusaX** ([Winata dkk., 2023](https://aclanthology.org/2023.eacl-main.57/)) menyediakan kalimat yang sama dalam bahasa Indonesia, Inggris, dan sepuluh bahasa daerah. Korpus ini dipakai untuk mengukur apakah gagasan yang sama, ditulis dalam bahasa berbeda, masuk ke kelompok yang sama.
+- **NusaX** ([Winata dkk., 2023](https://aclanthology.org/2023.eacl-main.57/)) menyediakan kalimat yang sama dalam bahasa Indonesia, Inggris, dan sepuluh bahasa daerah. Korpus ini dipakai untuk mengukur apakah kalimat yang sama, ditulis dalam bahasa berbeda, berada berdekatan, dan seberapa sering terjemahan dari satu kalimat masuk ke satu kelompok ([temuan](docs/evaluation.md)).
 
 ## Langkah berikutnya
 

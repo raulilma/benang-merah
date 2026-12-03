@@ -10,6 +10,10 @@
 
 > **Status: early prototype, started December 2026.** This is an independent open source project. It is not affiliated with or endorsed by any wiki, organisation or funder named here. The repository holds no real responses from young people: tests and demos use a synthetic dataset written for this project, and the evaluation uses an openly licensed research corpus.
 
+**Try it.** The [demo site](https://raulilma.github.io/benang-merah/en/) shows what a curator would see for a synthetic Wikithon: 72 invented answers in Indonesian, Javanese and English, grouped by idea. How well the engine matches the same sentence across twelve languages, and what that costs on an ordinary CPU, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the same result in the wiki, where curators confirm, rename and merge groups as ordinary edits.
+
+![The demo site on the synthetic Wikithon: the question, how many answers fell into groups or stood alone, and the largest group with its languages, keywords and the authors' own words](docs/img/site-en.png)
+
 ## Why
 
 Some community wikis in Indonesia run *Wikithons*: a civic question is posted, and young people answer it in writing, in a local language such as Balinese, Banjar, Buginese, Javanese or Sasak, often next to Indonesian and English. One question can draw hundreds of answers.
@@ -54,27 +58,28 @@ How this compares with Pol.is, Talk to the City, Jigsaw's sensemaking tools and 
 - **Original words first.** Translations and glosses are reading aids, always labelled.
 - **People decide.** The tool suggests; curators decide. Every action can be undone.
 - **Ideas, not people.** The tool groups ideas. It does not score, rank or profile anyone. Age band and school never reach the results.
-- **Small and cheap.** It runs on a CPU droplet with a few GB of memory. No GPU.
+- **Small and cheap.** No GPU. Grouping 1,000 short answers took 4.3 to 12.1 seconds on a two-thread x86 cloud runner, depending on the CPU it got, with a peak memory of about 600 MB ([measurements](engine/README.md#on-x86)).
 
 The full text is in [docs/principles.md](docs/principles.md).
 
 ## Repository
 
-| Path | What | Tracking |
-|---|---|---|
-| [`schema/`](schema/) | JSON Schemas for the input and the result | |
-| `engine/` | Grouping engine and command line tool (Python) | [#1](https://github.com/raulilma/benang-merah/issues/1) |
-| [`eval/`](eval/) | Cross-language evaluation on NusaX, CPU timings ([findings](docs/evaluation.md)) | [#2](https://github.com/raulilma/benang-merah/issues/2) |
-| `mediawiki/` | MediaWiki extension and dev wiki | [#3](https://github.com/raulilma/benang-merah/issues/3) |
-| `site/` | Public demo site | [#4](https://github.com/raulilma/benang-merah/issues/4) |
-| `data/synthetic/` | Synthetic Wikithon for tests and the demo | [#5](https://github.com/raulilma/benang-merah/issues/5) |
-| `docs/` | Data format, principles, roadmap, evaluation | [#6](https://github.com/raulilma/benang-merah/issues/6), [#7](https://github.com/raulilma/benang-merah/issues/7) |
+| Path | What |
+|---|---|
+| [`engine/`](engine/) | Grouping engine and command line tool (Python, ONNX Runtime on CPU) |
+| [`eval/`](eval/) | Cross-language evaluation on NusaX, and CPU timings ([findings](docs/evaluation.md)) |
+| [`mediawiki/`](mediawiki/) | MediaWiki extension and a development wiki |
+| [`site/`](site/) | Public demo site |
+| [`data/synthetic/`](data/synthetic/) | Synthetic Wikithon for tests and the demo |
+| [`schema/`](schema/) | JSON Schemas for the input and the result |
+| [`docs/`](docs/) | [Data format](docs/data-format.md), [principles](docs/principles.md), [roadmap](docs/roadmap.md), [evaluation](docs/evaluation.md), [related work](docs/related-work.md) |
+| [`tools/`](tools/) | Repository checks, the [site check](tools/site-check/) and the script that takes the demo picture above |
 
 ## Data
 
 - **No real answers here.** Young people's writing is not republished in this repository, in tests or in the demo.
 - **Synthetic Wikithon.** Tests and the demo use invented answers, marked as synthetic in every file.
-- **NusaX** ([Winata et al., 2023](https://aclanthology.org/2023.eacl-main.57/)) provides the same sentences in Indonesian, English and ten local languages. It is used to measure whether the same idea, written in different languages, ends up in the same group.
+- **NusaX** ([Winata et al., 2023](https://aclanthology.org/2023.eacl-main.57/)) provides the same sentences in Indonesian, English and ten local languages. It is used to measure whether the same sentence, written in different languages, lands close together, and how often translations of one sentence end up in one group ([findings](docs/evaluation.md)).
 
 ## What comes next
 
