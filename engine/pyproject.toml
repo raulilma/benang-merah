@@ -1,0 +1,62 @@
+[project]
+name = "benang-merah"
+dynamic = ["version"]
+description = "Group young people's written answers to civic questions by idea, across Indonesia's local languages."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+authors = [{ name = "Raul Ilma Rajasa" }]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "Natural Language :: Indonesian",
+  "Natural Language :: English",
+]
+dependencies = [
+  "numpy>=1.26",
+  "onnxruntime>=1.18",
+  "tokenizers>=0.19",
+]
+
+[project.urls]
+Repository = "https://github.com/raulilma/benang-merah"
+Issues = "https://github.com/raulilma/benang-merah/issues"
+
+[dependency-groups]
+dev = [
+  "mypy>=1.13",
+  "pytest>=8",
+  "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/benang_merah/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/benang_merah"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not onnx'"
+markers = [
+  "onnx: downloads ONNX models and compares them with sentence-transformers reference vectors (opt in with -m onnx)",
+]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["onnxruntime", "onnxruntime.*"]
+ignore_missing_imports = true
