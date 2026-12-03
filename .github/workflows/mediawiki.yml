@@ -1,0 +1,67 @@
+name: mediawiki
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mediawiki/**"
+      - "schema/**"
+      - "data/synthetic/**"
+      - "docs/examples/**"
+      - ".github/workflows/mediawiki.yml"
+  pull_request:
+    paths:
+      - "mediawiki/**"
+      - "schema/**"
+      - "data/synthetic/**"
+      - "docs/examples/**"
+      - ".github/workflows/mediawiki.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  extension:
+    name: Extension lint and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          tools: composer:v2
+          coverage: none
+      - name: php -l on every PHP file
+        run: find mediawiki -path mediawiki/dev/.work -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: The extension's schema copies match schema/
+        run: |
+          cmp schema/clusters.schema.json mediawiki/BenangMerah/schema/clusters.schema.json
+          cmp schema/responses.schema.json mediawiki/BenangMerah/schema/responses.schema.json
+      - name: Install the development tools
+        working-directory: mediawiki/BenangMerah
+        run: composer install --no-interaction --no-progress
+      - name: Code style, file modes and unit tests
+        working-directory: mediawiki/BenangMerah
+        run: composer test
+
+  wiki:
+    name: Development wiki and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: intl, mbstring, pdo_sqlite, sqlite3
+          tools: composer:v2
+          coverage: none
+      - uses: astral-sh/setup-uv@v6
+      - name: Build the dev wiki (MediaWiki 1.43, Semantic MediaWiki, Page Forms, synthetic data)
+        run: bash mediawiki/dev/setup.sh
+      - name: Smoke test
+        run: bash mediawiki/dev/smoke.sh
+      - name: Logs
+        if: failure()
+        run: tail -n 40 mediawiki/dev/.work/logs/*.log
