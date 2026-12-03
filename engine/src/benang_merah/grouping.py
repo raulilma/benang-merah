@@ -1,0 +1,254 @@
+"""Group responses by meaning: one vector per response, then agglomerative clustering.
+
+Vectors. Every non-empty text an author wrote is embedded on its own (for
+example a Javanese answer and the author's own Indonesian version; all of
+them are the author's words, so none is preferred). Each vector is centred
+on the mean vector of its language (see :func:`centre_by_language`), and the
+vectors of one response are averaged and normalised.
+
+Groups. Average linkage clustering on cosine distance: two groups merge while
+the mean similarity between their members is at least the threshold.
+Responses left on their own are unique voices.
+
+Threshold. ``auto`` starts from a prior: the model's calibrated threshold in
+the registry (set by the evaluation in issue #2 on centred vectors), or, for
+a model without one, for vectors that were not centred and for the ``hash``
+test backend, the similarity that only 5% of all pairs of responses in this
+Wikithon reach. Every threshold within 0.05 of
+the prior, in steps of 0.01, is tried, and each grouping is scored by its
+mean silhouette (unique voices count 0). The highest score wins, and a tie
+goes to the stricter threshold: a wrong merge hides what people said, while
+a wrong split only leaves a curator one more merge to make.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+import numpy as np
+from scipy.cluster.hierarchy import fcluster, linkage
+from scipy.spatial.distance import squareform
+
+from .dictionary import Dictionary
+from .embed import Embedder
+from .responses import Response
+
+CENTRE_PRIOR = 5.0
+"""Pseudo count that pulls each language's mean towards the mean of all texts."""
+MIN_CENTRE_RESPONSES = 20
+"""Fewer responses than this are not centred. The means of a handful of texts
+are mostly the content of those texts: centring two answers makes them exact
+opposites, and with n answers it lowers their average similarity by about
+1 / (n - 1), which passes the 0.05 search window below 21 answers."""
+RENDERING = "id-x-dict"
+"""Internal language key for dictionary renderings while centring. Nobody
+wrote them, and one is made for every local language answer without an
+Indonesian version, so counted as Indonesian they would outnumber the real
+Indonesian texts and drag that language's mean. The key never reaches the
+output."""
+FALLBACK_QUANTILE = 0.95
+"""Without a calibrated threshold, the prior is this quantile of pairwise similarity."""
+WINDOW = 0.05
+STEP = 0.01
+
+
+def centre_by_language(
+    vectors: np.ndarray, langs: Sequence[str], prior: float = CENTRE_PRIOR
+) -> np.ndarray:
+    """Subtract each language's mean vector, then normalise the rows again.
+
+    Multilingual models place texts of one language near each other whatever
+    they say. Removing each language's mean takes much of that away, so the
+    same idea in two languages comes closer (Libovický, Rosa and Fraser,
+    2020, "On the Language Neutrality of Pre-trained Multilingual
+    Representations"). A language with few texts has an unreliable mean, so
+    every language mean is shrunk towards the mean of all texts, as if
+    ``prior`` average texts were added to it.
+    """
+    data = vectors.astype(np.float64)
+    overall = data.mean(axis=0)
+    labels = np.asarray(langs)
+    centred = np.empty_like(data)
+    for lang in sorted(set(langs)):
+        rows = labels == lang
+        mean = (data[rows].sum(axis=0) + prior * overall) / (rows.sum() + prior)
+        centred[rows] = data[rows] - mean
+    norms = np.linalg.norm(centred, axis=1, keepdims=True)
+    return centred / np.where(norms > 0, norms, 1.0)
+
+
+def response_vectors(
+    responses: Sequence[Response],
+    embedder: Embedder,
+    *,
+    centre: bool = True,
+    dictionary: Dictionary | None = None,
+    dictionary_signal: bool = False,
+    batch_size: int = 32,
+) -> np.ndarray:
+    """One unit vector per response (all must have text).
+
+    Every non-empty text field is embedded on its own. With ``centre`` (the
+    default) the vectors are centred per language of the field, see
+    :func:`centre_by_language`. The vectors of one response are then
+    averaged and normalised.
+
+    With ``dictionary_signal``, a local language answer that has no
+    Indonesian version from its author also contributes its word by word
+    dictionary rendering, as one more text, centred as a language of its
+    own (:data:`RENDERING`).
+    """
+    if not responses:
+        return np.zeros((0, embedder.dim), dtype=np.float32)
+    texts: list[str] = []
+    owners: list[int] = []
+    langs: list[str] = []
+    for row, response in enumerate(responses):
+        items = list(response.texts.items())
+        if not items:
+            raise ValueError(f"{response.id} has no text to embed")
+        for lang, text in items:
+            texts.append(text)
+            owners.append(row)
+            langs.append(lang)
+        original = response.original_lang
+        if dictionary_signal and dictionary is not None and original and "id" not in response.texts:
+            rendering = dictionary.substitute(response.original_text, original)
+            if rendering:
+                texts.append(rendering)
+                owners.append(row)
+                langs.append(RENDERING)
+    vectors = embedder.encode(texts, batch_size=batch_size).astype(np.float64)
+    if centre:
+        vectors = centre_by_language(vectors, langs)
+    sums = np.zeros((len(responses), vectors.shape[1]), dtype=np.float64)
+    np.add.at(sums, np.array(owners), vectors)
+    norms = np.linalg.norm(sums, axis=1, keepdims=True)
+    return (sums / np.where(norms > 0, norms, 1.0)).astype(np.float32)
+
+
+def similarity_matrix(vectors: np.ndarray) -> np.ndarray:
+    sims = np.clip(vectors.astype(np.float64) @ vectors.T.astype(np.float64), -1.0, 1.0)
+    np.fill_diagonal(sims, 1.0)
+    return sims
+
+
+def _linkage(distances: np.ndarray) -> np.ndarray:
+    tree: np.ndarray = linkage(squareform(distances, checks=False), method="average")
+    return tree
+
+
+def cut(tree: np.ndarray, threshold: float) -> np.ndarray:
+    """Cluster labels for a similarity threshold (labels start at 1)."""
+    # A tiny tolerance keeps a pair exactly at the threshold together despite rounding.
+    labels: np.ndarray = fcluster(tree, t=1.0 - threshold + 1e-9, criterion="distance")
+    return labels
+
+
+def distance_matrix(sims: np.ndarray) -> np.ndarray:
+    distances = np.clip(1.0 - sims, 0.0, 2.0)
+    np.fill_diagonal(distances, 0.0)
+    return distances
+
+
+def silhouette(distances: np.ndarray, labels: np.ndarray) -> float:
+    """Mean silhouette over all responses on cosine distance, unique voices counting 0.
+
+    Returns 0 when there is no group at all or everything is in one group.
+    """
+    n = len(labels)
+    ids, inverse, counts = np.unique(labels, return_inverse=True, return_counts=True)
+    if len(ids) < 2 or len(ids) == n:
+        return 0.0
+    members = np.zeros((n, len(ids)))
+    members[np.arange(n), inverse] = 1.0
+    totals = distances @ members  # summed distance from each response to each cluster
+    own = inverse
+    sizes = counts[own]
+    a = np.where(sizes > 1, totals[np.arange(n), own] / np.maximum(sizes - 1, 1), 0.0)
+    means = totals / counts[None, :]
+    means[np.arange(n), own] = np.inf
+    b = means.min(axis=1)
+    scores = np.where(sizes > 1, (b - a) / np.maximum(np.maximum(a, b), 1e-12), 0.0)
+    return float(scores.mean())
+
+
+@dataclass(frozen=True)
+class ThresholdChoice:
+    value: float
+    mode: str
+    """``auto`` or ``fixed``."""
+    prior: float | None = None
+    prior_source: str | None = None
+    """``registry`` for a calibrated threshold, ``quantile`` for the fallback."""
+    silhouette: float | None = None
+    candidates: tuple[float, float] | None = None
+
+    def settings(self) -> dict[str, object]:
+        out: dict[str, object] = {"mode": self.mode, "value": round(self.value, 4)}
+        if self.mode == "auto":
+            out["prior"] = round(self.prior, 4) if self.prior is not None else None
+            out["prior_source"] = self.prior_source
+            out["silhouette"] = round(self.silhouette, 4) if self.silhouette is not None else None
+            if self.candidates:
+                out["searched"] = [round(c, 4) for c in self.candidates]
+        return out
+
+
+def choose_threshold(
+    sims: np.ndarray, tree: np.ndarray, calibrated: float | None
+) -> ThresholdChoice:
+    n = len(sims)
+    if calibrated is not None:
+        prior, source = calibrated, "registry"
+    else:
+        upper = sims[np.triu_indices(n, k=1)] if n > 1 else np.array([1.0])
+        prior, source = float(np.quantile(upper, FALLBACK_QUANTILE)), "quantile"
+    steps = round(WINDOW / STEP)
+    candidates = [
+        round(prior + k * STEP, 6)
+        for k in range(-steps, steps + 1)
+        if -1.0 < prior + k * STEP < 1.0
+    ]
+    distances = distance_matrix(sims)
+    scores = {value: silhouette(distances, cut(tree, value)) for value in candidates}
+    best_score = max(scores.values())
+    best_value = max(value for value, score in scores.items() if score == best_score)
+    return ThresholdChoice(
+        value=best_value,
+        mode="auto",
+        prior=prior,
+        prior_source=source,
+        silhouette=float(best_score),
+        candidates=(candidates[0], candidates[-1]),
+    )
+
+
+@dataclass(frozen=True)
+class Grouping:
+    labels: np.ndarray
+    """One cluster label per response; labels that occur once are unique voices."""
+    sims: np.ndarray
+    threshold: ThresholdChoice
+
+
+def group(vectors: np.ndarray, threshold: float | str, calibrated: float | None) -> Grouping:
+    """Cluster unit ``vectors`` at a fixed similarity ``threshold`` or ``"auto"``."""
+    n = len(vectors)
+    sims = similarity_matrix(vectors)
+    if n < 2:
+        choice = ThresholdChoice(
+            value=float(threshold) if threshold != "auto" else (calibrated or 1.0),
+            mode="auto" if threshold == "auto" else "fixed",
+        )
+        return Grouping(np.arange(1, n + 1), sims, choice)
+    tree = _linkage(distance_matrix(sims))
+    if threshold == "auto":
+        choice = choose_threshold(sims, tree, calibrated)
+    else:
+        value = float(threshold)
+        if not -1.0 <= value <= 1.0:
+            raise ValueError("a fixed threshold is a cosine similarity between -1 and 1")
+        choice = ThresholdChoice(value=value, mode="fixed")
+    return Grouping(cut(tree, choice.value), sims, choice)
