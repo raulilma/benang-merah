@@ -80,7 +80,15 @@ def main() -> None:
                     )
                     if unpin.count() and unpin.first.is_visible():
                         unpin.first.click()
-                        page.wait_for_load_state("networkidle")
+                        # Vector then points at the menu's new place with a
+                        # popup, once it has loaded OOUI, and hides it after
+                        # four seconds. The popup's edge reaches the top of
+                        # #content, so wait for it and close it with Escape,
+                        # as a reader can, before taking the picture.
+                        popup = page.locator(".vector-popup-notification")
+                        popup.wait_for(state="visible")
+                        page.keyboard.press("Escape")
+                        popup.wait_for(state="hidden")
                     element = page.locator(selector)
                     if not groups:
                         shots.append((name, element.screenshot()))
