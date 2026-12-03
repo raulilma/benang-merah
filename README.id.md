@@ -74,6 +74,10 @@ Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md).
 - **Wikithon sintetis.** Pengujian dan demo memakai jawaban rekaan yang ditandai sintetis di setiap berkas.
 - **NusaX** ([Winata dkk., 2023](https://aclanthology.org/2023.eacl-main.57/)) menyediakan kalimat yang sama dalam bahasa Indonesia, Inggris, dan sepuluh bahasa daerah. Korpus ini dipakai untuk mengukur apakah gagasan yang sama, ditulis dalam bahasa berbeda, masuk ke kelompok yang sama.
 
+## Langkah berikutnya
+
+Rencana dua belas bulan ke depan, termasuk siapa yang memutuskan apa, ada di [docs/roadmap.id.md](docs/roadmap.id.md). Langkah pertamanya adalah membawa prototipe ini ke hadapan kontributor muda, fasilitator, dan juri, lalu membiarkan mereka membentuknya ulang.
+
 ## Lisensi
 
 - Kode: [Apache License 2.0](LICENSE).
