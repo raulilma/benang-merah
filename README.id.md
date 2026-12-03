@@ -54,7 +54,7 @@ Perbandingan dengan Pol.is, Talk to the City, sensemaking tools dari Jigsaw, dan
 - **Gagasan, bukan orang.** Alat ini mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, atau memprofilkan siapa pun. Rentang usia dan sekolah tidak pernah masuk ke hasil.
 - **Kecil dan murah.** Berjalan di droplet CPU dengan memori beberapa GB. Tanpa GPU.
 
-Teks lengkapnya ada di [docs/principles.md](docs/principles.md).
+Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md).
 
 ## Isi repositori
 
