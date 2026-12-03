@@ -16,7 +16,13 @@ Thank you for wanting to help. Benang Merah is small and young, so the most usef
 
 ## Checks
 
-Pull requests that touch `engine/` run the engine's lint, type checks and tests on Python 3.11 and 3.13; those that touch `mediawiki/` run the extension's checks on PHP 8.1 and 8.3 and the development wiki's smoke test. Every pull request runs these two checks, so run them locally before you push:
+Each part has its own workflow, which runs when a pull request touches that part:
+
+- `engine/`: lint, type checks and tests on Python 3.11 and 3.13;
+- `eval/`: lint, type checks, the offline tests and the checksums of the NusaX files;
+- `mediawiki/`: the extension's checks on PHP 8.1 and 8.3, and the development wiki's smoke test.
+
+Every pull request also runs these two checks, so run them locally before you push:
 
 ```sh
 python3 tools/check_text.py
