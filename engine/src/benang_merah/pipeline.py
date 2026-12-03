@@ -21,7 +21,7 @@ import numpy as np
 
 from . import __version__
 from .dictionary import Dictionary
-from .embed import Embedder
+from .embed import DEFAULT_BATCH_SIZE, Embedder
 from .flags import Flag, FlagRules, flag_responses, is_filler
 from .grouping import CENTRE_PRIOR, MIN_CENTRE_RESPONSES, group, response_vectors
 from .keywords import class_keywords
@@ -44,7 +44,11 @@ class Options:
     rules: FlagRules = field(default_factory=FlagRules)
     dictionary: Dictionary | None = None
     dictionary_signal: bool = False
-    batch_size: int = 32
+    batch_size: int = DEFAULT_BATCH_SIZE
+    """Texts per model call. The default, 1, encodes each text on its own, so
+    adding or removing an answer never changes another answer's embedding.
+    Larger batches are faster, but each vector then depends slightly on the
+    texts in its batch."""
 
 
 def _counts(langs: Sequence[str]) -> dict[str, int]:
@@ -232,6 +236,7 @@ def build_document(
         "threshold": grouping.threshold.settings(),
         "flags": options.rules.settings(),
         "dictionary_signal": options.dictionary_signal,
+        "batch_size": options.batch_size,
     }
     if embedder.spec.onnx is not None:
         settings["model"] = {

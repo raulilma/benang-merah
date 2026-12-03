@@ -31,7 +31,7 @@ from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import squareform
 
 from .dictionary import Dictionary
-from .embed import Embedder
+from .embed import DEFAULT_BATCH_SIZE, Embedder
 from .responses import Response
 
 CENTRE_PRIOR = 5.0
@@ -85,14 +85,15 @@ def response_vectors(
     centre: bool = True,
     dictionary: Dictionary | None = None,
     dictionary_signal: bool = False,
-    batch_size: int = 32,
+    batch_size: int = DEFAULT_BATCH_SIZE,
 ) -> np.ndarray:
     """One unit vector per response (all must have text).
 
-    Every non-empty text field is embedded on its own. With ``centre`` (the
-    default) the vectors are centred per language of the field, see
-    :func:`centre_by_language`. The vectors of one response are then
-    averaged and normalised.
+    Every non-empty text field is embedded on its own, by default one text
+    per model call, so a text's embedding does not depend on the other
+    answers. With ``centre`` (the default) the vectors are centred per
+    language of the field, see :func:`centre_by_language`. The vectors of
+    one response are then averaged and normalised.
 
     With ``dictionary_signal``, a local language answer that has no
     Indonesian version from its author also contributes its word by word

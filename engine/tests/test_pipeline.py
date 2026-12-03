@@ -178,6 +178,22 @@ def test_small_inputs_are_not_centred_and_skip_the_registry_threshold(synthetic)
     assert plain["generator"]["settings"]["threshold"]["prior_source"] == "quantile"
 
 
+def test_each_text_is_encoded_on_its_own(synthetic, monkeypatch):
+    responses, wikithon, dictionary = synthetic
+    embedder = load_embedder("hash")
+    encode, sizes = embedder._encode, []
+
+    def recording(texts, batch_size):
+        sizes.append(batch_size)
+        return encode(texts, batch_size)
+
+    monkeypatch.setattr(embedder, "_encode", recording)
+    options = Options(dictionary=dictionary, dictionary_signal=True)
+    out = build_document(responses, wikithon, embedder, options)
+    assert sizes == [1]
+    assert out["generator"]["settings"]["batch_size"] == 1
+
+
 def test_the_dictionary_signal_key_stays_internal(synthetic, hash_embedder):
     responses, wikithon, dictionary = synthetic
     options = Options(dictionary=dictionary, dictionary_signal=True)

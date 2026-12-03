@@ -10,6 +10,12 @@ Usage::
 ``encode`` returns a float32 array of shape ``(len(texts), embedder.dim)`` whose
 rows have length 1, so the dot product of two rows is their cosine similarity.
 
+By default each text is encoded on its own (``batch_size=1``), so its vector
+depends only on that text. The 8-bit ONNX files quantise activations
+dynamically, with one scale for everything in a model call, so a text encoded
+in a batch gets a vector that depends slightly on its batch mates. Larger
+batches are faster, but give that independence up.
+
 Two backends share this interface:
 
 ``onnx``
@@ -47,6 +53,9 @@ if TYPE_CHECKING:
     import onnxruntime
     import tokenizers
 
+DEFAULT_BATCH_SIZE = 1
+"""Texts per model call: one, so no text's vector depends on the others."""
+
 
 class Embedder(ABC):
     """Common interface of every backend."""
@@ -63,8 +72,14 @@ class Embedder(ABC):
         """Length of each vector."""
         return self.spec.dim
 
-    def encode(self, texts: Sequence[str], batch_size: int = 32) -> np.ndarray:
-        """Embed ``texts`` and return a float32 array of L2 normalised rows."""
+    def encode(self, texts: Sequence[str], batch_size: int = DEFAULT_BATCH_SIZE) -> np.ndarray:
+        """Embed ``texts`` and return a float32 array of L2 normalised rows.
+
+        By default each text is encoded on its own, so adding or removing a
+        text never changes the vector of another. A larger ``batch_size`` runs
+        several texts per model call, which is faster, but with the 8-bit
+        models each vector then depends slightly on the texts in its batch.
+        """
         if isinstance(texts, str):
             raise TypeError("encode() takes a sequence of strings, not a single string")
         items = list(texts)
@@ -186,9 +201,13 @@ def _pad_id(tokenizer: tokenizers.Tokenizer) -> int:
 class OnnxEmbedder(Embedder):
     """A sentence embedding model run by ONNX Runtime on CPU.
 
-    Texts are tokenized once, sorted by length and run in batches padded only
-    to the longest text in each batch, then pooled (mean over real tokens, or
-    the first token), passed through the optional dense layer, and normalised.
+    Texts are tokenized once and, by default, run one at a time without
+    padding. With a larger ``batch_size`` they are sorted by length and run
+    in batches padded only to the longest text in each batch; the dynamic
+    8-bit quantisation then takes one scale per batch, so a vector depends
+    slightly on its batch mates. The output is pooled (mean over real
+    tokens, or the first token), passed through the optional dense layer,
+    and normalised.
     """
 
     def __init__(

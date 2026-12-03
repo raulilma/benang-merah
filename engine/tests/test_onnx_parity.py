@@ -1,7 +1,9 @@
 """ONNX output against published reference vectors. Opt in with ``pytest -m onnx``.
 
 Each model is downloaded on first use (about 135 MB to 590 MB). Pass
-``--remove-models`` to delete each one again after its test.
+``--remove-models`` to delete each one again after its parity test. The
+default model is also checked for vectors that do not depend on the other
+texts; that test runs first, so the model is downloaded only once.
 """
 
 from __future__ import annotations
@@ -11,10 +13,11 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from conftest import SYNTHETIC
 
 from benang_merah.download import remove_model
 from benang_merah.embed import load_embedder
-from benang_merah.models import MODELS
+from benang_merah.models import DEFAULT_MODEL, MODELS
 
 REFERENCE = json.loads(
     (Path(__file__).parent / "fixtures" / "reference_vectors.json").read_text(encoding="utf-8")
@@ -22,6 +25,32 @@ REFERENCE = json.loads(
 MIN_COSINE = 0.98
 
 pytestmark = pytest.mark.onnx
+
+
+@pytest.mark.parametrize("name", [DEFAULT_MODEL])
+def test_a_vector_does_not_depend_on_the_other_texts(name: str) -> None:
+    """With the defaults a text's vector is the same, byte for byte, alone or among others.
+
+    The 8-bit models quantise activations with one scale per model call, so in
+    a batch a vector would depend on its batch mates; the engine encodes each
+    text on its own instead (#28). The batch mates are the synthetic answers,
+    long and short, in three languages.
+    """
+    lines = (SYNTHETIC / "responses.jsonl").read_text(encoding="utf-8").splitlines()
+    answers = [
+        text
+        for line in lines
+        if line.strip()
+        for text in json.loads(line)["text"].values()
+        if text.strip()
+    ]
+    sentences = REFERENCE["sentences"]
+    middle = len(answers) // 2
+    embedder = load_embedder(name)
+    together = embedder.encode([*answers[:middle], *sentences, *answers[middle:]])
+    for index, sentence in enumerate(sentences):
+        alone = embedder.encode([sentence])
+        assert alone[0].tobytes() == together[middle + index].tobytes(), sentence
 
 
 @pytest.mark.parametrize("name", sorted(REFERENCE["models"]))

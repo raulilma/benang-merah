@@ -35,12 +35,21 @@ def test_source_date_epoch_fixes_the_time(tmp_path, monkeypatch):
 
 
 def test_options_are_recorded(tmp_path):
-    code, out = group(tmp_path, "--no-centre", "--threshold", "0.5", "--min-words", "3")
+    code, out = group(
+        tmp_path, "--no-centre", "--threshold", "0.5", "--min-words", "3", "--batch-size", "8"
+    )
     assert code == 0
     settings = json.loads(out.read_text(encoding="utf-8"))["generator"]["settings"]
     assert settings["centre"] is False
     assert settings["threshold"] == {"mode": "fixed", "value": 0.5}
     assert settings["flags"]["min_words"] == 3
+    assert settings["batch_size"] == 8
+
+
+def test_each_text_is_encoded_on_its_own_by_default(tmp_path):
+    code, out = group(tmp_path)
+    assert code == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["generator"]["settings"]["batch_size"] == 1
 
 
 def test_report_in_both_languages(tmp_path, capsys):

@@ -9,7 +9,14 @@ import numpy as np
 import pytest
 
 from benang_merah.download import OfflineError
-from benang_merah.embed import HashEmbedder, hash_features, load_embedder, read_safetensors
+from benang_merah.embed import (
+    DEFAULT_BATCH_SIZE,
+    HashEmbedder,
+    hash_features,
+    load_embedder,
+    read_safetensors,
+)
+from benang_merah.models import MODELS
 
 # First 16 hex digits of the SHA-256 of one hash vector, rounded. See the test below.
 HASH_GOLDEN = "5041f456340ab7a2"
@@ -54,6 +61,19 @@ def test_batch_size_does_not_change_results(embedder):
     np.testing.assert_array_equal(
         embedder.encode(TEXTS, batch_size=1), embedder.encode(TEXTS, batch_size=64)
     )
+
+
+def test_each_text_is_encoded_on_its_own_by_default():
+    sizes = []
+
+    class Recording(HashEmbedder):
+        def _encode(self, texts, batch_size):
+            sizes.append(batch_size)
+            return super()._encode(texts, batch_size)
+
+    Recording(MODELS["hash"]).encode(TEXTS)
+    assert DEFAULT_BATCH_SIZE == 1
+    assert sizes == [1]
 
 
 def test_no_texts_gives_an_empty_matrix(embedder):

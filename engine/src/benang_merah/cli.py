@@ -14,7 +14,7 @@ from pathlib import Path
 from . import __version__
 from .dictionary import load_dictionary
 from .download import DownloadError, ensure_model, is_cached, remove_model, resolve_cache_dir
-from .embed import load_embedder
+from .embed import DEFAULT_BATCH_SIZE, load_embedder
 from .flags import FlagRules
 from .models import DEFAULT_MODEL, MODELS, get_model
 from .pipeline import Options, build_document
@@ -167,7 +167,13 @@ def parser() -> argparse.ArgumentParser:
         help="also embed the dictionary rendering of local language answers",
     )
     g.add_argument("--threads", type=_positive, help="ONNX Runtime threads (default: automatic)")
-    g.add_argument("--batch-size", type=_positive, default=32)
+    g.add_argument(
+        "--batch-size",
+        type=_positive,
+        default=DEFAULT_BATCH_SIZE,
+        help="texts per model call (default: 1, each text on its own); larger batches are "
+        "faster but make each vector depend slightly on its batch mates",
+    )
     g.add_argument("--cache-dir", type=Path, help="model folder (default: $BENANG_MERAH_CACHE)")
     g.add_argument("--min-words", type=_positive, default=FlagRules.min_words)
     g.add_argument("--duplicate-similarity", type=float, default=FlagRules.duplicate_similarity)
