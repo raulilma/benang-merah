@@ -1,0 +1,38 @@
+{
+	"name": "raulilma/benang-merah-mediawiki",
+	"description": "MediaWiki extension for Benang Merah: grouping results, curation and export of Wikithon responses",
+	"type": "mediawiki-extension",
+	"license": "GPL-2.0-or-later",
+	"require-dev": {
+		"justinrainbow/json-schema": "5.3.4",
+		"mediawiki/mediawiki-codesniffer": "45.0.0",
+		"mediawiki/minus-x": "1.1.3",
+		"php-parallel-lint/php-console-highlighter": "1.0.0",
+		"php-parallel-lint/php-parallel-lint": "1.4.0",
+		"phpunit/phpunit": "9.6.21"
+	},
+	"autoload-dev": {
+		"psr-4": {
+			"MediaWiki\\Extension\\BenangMerah\\": "src/",
+			"MediaWiki\\Extension\\BenangMerah\\Tests\\": "tests/phpunit/"
+		}
+	},
+	"scripts": {
+		"test": [
+			"parallel-lint . --exclude vendor --exclude node_modules",
+			"@phpcs",
+			"minus-x check .",
+			"phpunit"
+		],
+		"fix": [
+			"minus-x fix .",
+			"phpcbf"
+		],
+		"phpcs": "phpcs -sp --cache"
+	},
+	"config": {
+		"allow-plugins": {
+			"dealerdirect/phpcodesniffer-composer-installer": true
+		}
+	}
+}

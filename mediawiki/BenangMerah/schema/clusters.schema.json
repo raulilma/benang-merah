@@ -1,0 +1,268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/raulilma/benang-merah/blob/main/schema/clusters.schema.json",
+  "title": "Benang Merah grouping result for one Wikithon",
+  "description": "Produced by the engine, stored on the wiki as a JSON page, read by Special:BenangMerah and by the demo site. Curators change it through ordinary wiki edits, so every change has history.",
+  "type": "object",
+  "required": ["schema_version", "generated_at", "generator", "wikithon", "summary", "groups", "unique", "flags"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "generator": {
+      "type": "object",
+      "required": ["name", "version", "embedding"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "benang-merah"
+        },
+        "version": {
+          "type": "string"
+        },
+        "embedding": {
+          "type": "string",
+          "description": "Embedding model identifier, or hash for the deterministic test backend."
+        },
+        "settings": {
+          "type": "object",
+          "description": "Parameters that produced this result, so a run can be repeated.",
+          "additionalProperties": true
+        }
+      }
+    },
+    "wikithon": {
+      "type": "object",
+      "required": ["id", "question"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "question": {
+          "$ref": "#/$defs/multitext"
+        },
+        "source": {
+          "enum": ["synthetic", "nusax", "wiki"],
+          "description": "synthetic for invented demo data, nusax for the openly licensed research corpus, wiki for real wiki content."
+        },
+        "url": {
+          "type": "string"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["responses_total", "responses_grouped", "responses_unique", "responses_flagged", "languages"],
+      "additionalProperties": false,
+      "properties": {
+        "responses_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "responses_grouped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "responses_unique": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Responses that joined no group. They stay listed as unique voices."
+        },
+        "responses_flagged": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Responses with at least one flag. Flagged responses are still grouped when they have content."
+        },
+        "languages": {
+          "$ref": "#/$defs/langcounts"
+        }
+      }
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/group"
+      }
+    },
+    "unique": {
+      "type": "array",
+      "description": "One excerpt per response that joined no group.",
+      "items": {
+        "$ref": "#/$defs/excerpt"
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/flag"
+      }
+    }
+  },
+  "$defs": {
+    "lang": {
+      "type": "string",
+      "pattern": "^[a-z]{2,3}$"
+    },
+    "multitext": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z]{2,3}$"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "langcounts": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z]{2,3}$"
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "excerpt": {
+      "type": "object",
+      "required": ["response_id", "lang", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "response_id": {
+          "type": "string"
+        },
+        "lang": {
+          "$ref": "#/$defs/lang"
+        },
+        "text": {
+          "type": "string",
+          "description": "The author's own words, shown first."
+        },
+        "gloss": {
+          "type": "object",
+          "description": "Reading aid shown after the original. source author means the author's own text in another language; source dictionary means word level glosses from a community dictionary. Never presented as the author's words.",
+          "required": ["lang", "text", "source"],
+          "additionalProperties": false,
+          "properties": {
+            "lang": {
+              "$ref": "#/$defs/lang"
+            },
+            "text": {
+              "type": "string"
+            },
+            "source": {
+              "enum": ["author", "dictionary"]
+            }
+          }
+        },
+        "url": {
+          "type": "string"
+        }
+      }
+    },
+    "group": {
+      "type": "object",
+      "required": ["id", "label", "keywords", "size", "languages", "representatives", "members", "curation"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^g[0-9]+$"
+        },
+        "label": {
+          "type": "object",
+          "required": ["text", "source"],
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/multitext"
+            },
+            "source": {
+              "enum": ["auto", "curator"]
+            }
+          }
+        },
+        "keywords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "languages": {
+          "$ref": "#/$defs/langcounts"
+        },
+        "cohesion": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "description": "Mean cosine similarity of members to the group centre. A hint for curators, not a quality score for any person."
+        },
+        "representatives": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/excerpt"
+          }
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "curation": {
+          "type": "object",
+          "required": ["status"],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": ["auto", "confirmed", "merged", "rejected"]
+            },
+            "priority": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "string"
+            },
+            "merged_into": {
+              "type": "string",
+              "pattern": "^g[0-9]+$"
+            }
+          }
+        }
+      }
+    },
+    "flag": {
+      "type": "object",
+      "required": ["response_id", "reasons"],
+      "additionalProperties": false,
+      "properties": {
+        "response_id": {
+          "type": "string"
+        },
+        "reasons": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": ["empty", "too_short", "placeholder", "duplicate", "field_mismatch"]
+          }
+        },
+        "duplicate_of": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

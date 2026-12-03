@@ -1,0 +1,155 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "generator": {
+    "name": "benang-merah",
+    "version": "0.1.0",
+    "embedding": "hash"
+  },
+  "wikithon": {
+    "id": "Wikithon:Uji_Kurasi",
+    "question": {
+      "id": "Pertanyaan sintetis untuk tes unit.",
+      "en": "A synthetic question for unit tests."
+    },
+    "source": "synthetic"
+  },
+  "summary": {
+    "responses_total": 9,
+    "responses_grouped": 7,
+    "responses_unique": 1,
+    "responses_flagged": 2,
+    "languages": {
+      "id": 5,
+      "en": 2,
+      "jv": 1
+    }
+  },
+  "groups": [
+    {
+      "id": "g1",
+      "label": {
+        "text": {
+          "id": "ruang BK yang aman"
+        },
+        "source": "auto"
+      },
+      "keywords": [
+        "ruang BK",
+        "aman"
+      ],
+      "size": 3,
+      "languages": {
+        "id": 2,
+        "jv": 1
+      },
+      "cohesion": 0.7,
+      "representatives": [
+        {
+          "response_id": "WikithonResponse:Uji_01",
+          "lang": "jv",
+          "text": "Teks sintetis siji.",
+          "gloss": {
+            "lang": "id",
+            "text": "Teks sintetis satu.",
+            "source": "author"
+          }
+        }
+      ],
+      "members": [
+        "WikithonResponse:Uji_01",
+        "WikithonResponse:Uji_02",
+        "WikithonResponse:Uji_03"
+      ],
+      "curation": {
+        "status": "auto"
+      }
+    },
+    {
+      "id": "g2",
+      "label": {
+        "text": {
+          "id": "teman sebaya",
+          "en": "peer listeners"
+        },
+        "source": "auto"
+      },
+      "keywords": [
+        "teman",
+        "dengar"
+      ],
+      "size": 2,
+      "languages": {
+        "id": 1,
+        "en": 1
+      },
+      "representatives": [
+        {
+          "response_id": "WikithonResponse:Uji_04",
+          "lang": "id",
+          "text": "Teks sintetis empat."
+        }
+      ],
+      "members": [
+        "WikithonResponse:Uji_04",
+        "WikithonResponse:Uji_05"
+      ],
+      "curation": {
+        "status": "auto"
+      }
+    },
+    {
+      "id": "g3",
+      "label": {
+        "text": {
+          "id": "kotak saran anonim"
+        },
+        "source": "auto"
+      },
+      "keywords": [
+        "anonim",
+        "aman"
+      ],
+      "size": 2,
+      "languages": {
+        "id": 2
+      },
+      "representatives": [
+        {
+          "response_id": "WikithonResponse:Uji_06",
+          "lang": "id",
+          "text": "Teks sintetis enam."
+        }
+      ],
+      "members": [
+        "WikithonResponse:Uji_06",
+        "WikithonResponse:Uji_07"
+      ],
+      "curation": {
+        "status": "auto"
+      }
+    }
+  ],
+  "unique": [
+    {
+      "response_id": "WikithonResponse:Uji_08",
+      "lang": "en",
+      "text": "A synthetic answer that stands alone."
+    }
+  ],
+  "flags": [
+    {
+      "response_id": "WikithonResponse:Uji_09",
+      "reasons": [
+        "empty"
+      ]
+    },
+    {
+      "response_id": "WikithonResponse:Uji_03",
+      "reasons": [
+        "duplicate"
+      ],
+      "duplicate_of": "WikithonResponse:Uji_02"
+    }
+  ]
+}

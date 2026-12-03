@@ -1,0 +1,133 @@
+<?php
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+namespace MediaWiki\Extension\BenangMerah\Clusters;
+
+use stdClass;
+
+/**
+ * Check a grouping result before it is saved: first against the clusters
+ * schema, then against the rules the schema cannot express.
+ *
+ * The accounting rule is the one in docs/data-format.md, checked the same way
+ * as tools/validate_json.py: every response is a member of one group, a unique
+ * voice, or flagged empty, exactly once, and the summary counts agree. On top of
+ * that, merges must point at a group that can take members, so curator edits
+ * can never leave a result that readers cannot show.
+ *
+ * This class has no MediaWiki dependencies, so it can be unit tested on its own.
+ */
+class ClustersValidator {
+
+	/** Stop listing schema problems after this many; one is enough to refuse a save. */
+	public const MAX_SCHEMA_ERRORS = 10;
+
+	private SchemaValidator $schema;
+
+	/**
+	 * @param SchemaValidator $schema Validator for clusters.schema.json
+	 */
+	public function __construct( SchemaValidator $schema ) {
+		$this->schema = $schema;
+	}
+
+	/**
+	 * @param mixed $data Decoded JSON, with objects as stdClass
+	 * @return array<int,array{0:string,1:array<int,string|int>}> Problems as [ message key, params ];
+	 *  empty when the result is valid
+	 */
+	public function validate( $data ): array {
+		$errors = [];
+		foreach ( $this->schema->validate( $data ) as [ $path, $message ] ) {
+			$errors[] = [ 'benangmerah-validation-schema', [ $path, $message ] ];
+			if ( count( $errors ) >= self::MAX_SCHEMA_ERRORS ) {
+				break;
+			}
+		}
+		if ( $errors || !$data instanceof stdClass ) {
+			// The other rules assume the structure is right.
+			return $errors;
+		}
+		return self::ruleErrors( new ClustersDocument( $data ) );
+	}
+
+	/**
+	 * Rules beyond the schema. Assumes the result already matches the schema.
+	 *
+	 * @param ClustersDocument $doc
+	 * @return array<int,array{0:string,1:array<int,string|int>}>
+	 */
+	public static function ruleErrors( ClustersDocument $doc ): array {
+		$errors = [];
+		$groupIds = [];
+		$seen = [];
+		$grouped = 0;
+		foreach ( $doc->getGroups() as $group ) {
+			$id = (string)$group->id;
+			if ( isset( $groupIds[$id] ) ) {
+				$errors[] = [ 'benangmerah-validation-group-id', [ $id ] ];
+			}
+			$groupIds[$id] = true;
+			$members = $group->members;
+			$grouped += count( $members );
+			if ( $group->size !== count( $members ) ) {
+				$errors[] = [ 'benangmerah-validation-size', [ $id, $group->size, count( $members ) ] ];
+			}
+			foreach ( $members as $responseId ) {
+				if ( isset( $seen[$responseId] ) ) {
+					$errors[] = [ 'benangmerah-validation-repeated', [ $responseId ] ];
+				}
+				$seen[$responseId] = true;
+			}
+		}
+		$unique = $doc->getUnique();
+		foreach ( $unique as $excerpt ) {
+			if ( isset( $seen[$excerpt->response_id] ) ) {
+				$errors[] = [ 'benangmerah-validation-repeated', [ $excerpt->response_id ] ];
+			}
+			$seen[$excerpt->response_id] = true;
+		}
+		$empty = [];
+		$flagged = [];
+		foreach ( $doc->getFlags() as $flag ) {
+			$flagged[$flag->response_id] = true;
+			if ( in_array( 'empty', $flag->reasons, true ) ) {
+				$empty[$flag->response_id] = true;
+			}
+		}
+		foreach ( array_keys( $empty ) as $responseId ) {
+			if ( isset( $seen[$responseId] ) ) {
+				$errors[] = [ 'benangmerah-validation-empty-listed', [ (string)$responseId ] ];
+			}
+		}
+
+		$expected = [
+			'responses_grouped' => $grouped,
+			'responses_unique' => count( $unique ),
+			'responses_total' => $grouped + count( $unique ) + count( $empty ),
+			'responses_flagged' => count( $flagged ),
+		];
+		foreach ( $expected as $field => $count ) {
+			if ( $doc->getCount( $field ) !== $count ) {
+				$errors[] = [ 'benangmerah-validation-summary', [ $field, $doc->getCount( $field ), $count ] ];
+			}
+		}
+
+		foreach ( $doc->getGroups() as $group ) {
+			$id = (string)$group->id;
+			$status = ClustersDocument::getStatus( $group );
+			$into = $group->curation->merged_into ?? null;
+			if ( $status === 'merged' && $into === null ) {
+				$errors[] = [ 'benangmerah-validation-merge-missing', [ $id ] ];
+			} elseif ( $status !== 'merged' && $into !== null ) {
+				$errors[] = [ 'benangmerah-validation-merge-unexpected', [ $id, $status ] ];
+			} elseif ( $status === 'merged' ) {
+				$target = $doc->getGroup( $into );
+				if ( !$target || $into === $id || ClustersDocument::getStatus( $target ) === 'merged' ) {
+					$errors[] = [ 'benangmerah-validation-merge-target', [ $id, $into ] ];
+				}
+			}
+		}
+		return $errors;
+	}
+}

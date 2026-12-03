@@ -1,0 +1,145 @@
+<?php
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+namespace MediaWiki\Extension\BenangMerah\Tests\Unit\Clusters;
+
+use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
+use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
+use PHPUnit\Framework\TestCase;
+use stdClass;
+
+/**
+ * @covers \MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator
+ */
+class ClustersValidatorTest extends TestCase {
+
+	private static function fixture(): stdClass {
+		return json_decode(
+			file_get_contents( __DIR__ . '/../../data/clusters-curation.json' ), false, 512, JSON_THROW_ON_ERROR
+		);
+	}
+
+	private static function validate( $data ): array {
+		$validator = new ClustersValidator(
+			new SchemaValidator( dirname( __DIR__, 4 ) . '/schema/clusters.schema.json' )
+		);
+		return $validator->validate( $data );
+	}
+
+	public function testFixtureIsValid() {
+		$this->assertSame( [], self::validate( self::fixture() ) );
+	}
+
+	public static function provideBrokenResults(): array {
+		return [
+			'two groups with one id' => [
+				static function ( stdClass $d ) {
+					$d->groups[2]->id = 'g2';
+				},
+				[ 'benangmerah-validation-group-id', [ 'g2' ] ],
+			],
+			'size that does not match the members' => [
+				static function ( stdClass $d ) {
+					$d->groups[0]->size = 4;
+				},
+				[ 'benangmerah-validation-size', [ 'g1', 4, 3 ] ],
+			],
+			'a response in two groups' => [
+				static function ( stdClass $d ) {
+					$d->groups[1]->members[] = 'WikithonResponse:Uji_01';
+					$d->groups[1]->size = 3;
+					$d->summary->responses_grouped = 8;
+					$d->summary->responses_total = 10;
+				},
+				[ 'benangmerah-validation-repeated', [ 'WikithonResponse:Uji_01' ] ],
+			],
+			'an empty response in a group' => [
+				static function ( stdClass $d ) {
+					$d->groups[1]->members[] = 'WikithonResponse:Uji_09';
+					$d->groups[1]->size = 3;
+					$d->summary->responses_grouped = 8;
+					$d->summary->responses_total = 10;
+				},
+				[ 'benangmerah-validation-empty-listed', [ 'WikithonResponse:Uji_09' ] ],
+			],
+			'a summary count that is off' => [
+				static function ( stdClass $d ) {
+					$d->summary->responses_total = 10;
+				},
+				[ 'benangmerah-validation-summary', [ 'responses_total', 10, 9 ] ],
+			],
+			'merged without a target' => [
+				static function ( stdClass $d ) {
+					$d->groups[2]->curation->status = 'merged';
+				},
+				[ 'benangmerah-validation-merge-missing', [ 'g3' ] ],
+			],
+			'a target without the merged status' => [
+				static function ( stdClass $d ) {
+					$d->groups[2]->curation->merged_into = 'g1';
+				},
+				[ 'benangmerah-validation-merge-unexpected', [ 'g3', 'auto' ] ],
+			],
+			'merged into a group that does not exist' => [
+				static function ( stdClass $d ) {
+					$d->groups[2]->curation = (object)[ 'status' => 'merged', 'merged_into' => 'g8' ];
+				},
+				[ 'benangmerah-validation-merge-target', [ 'g3', 'g8' ] ],
+			],
+			'merged into itself' => [
+				static function ( stdClass $d ) {
+					$d->groups[2]->curation = (object)[ 'status' => 'merged', 'merged_into' => 'g3' ];
+				},
+				[ 'benangmerah-validation-merge-target', [ 'g3', 'g3' ] ],
+			],
+			'merged into a merged group' => [
+				static function ( stdClass $d ) {
+					$d->groups[1]->curation = (object)[ 'status' => 'merged', 'merged_into' => 'g3' ];
+					$d->groups[2]->curation = (object)[ 'status' => 'merged', 'merged_into' => 'g1' ];
+				},
+				[ 'benangmerah-validation-merge-target', [ 'g2', 'g3' ] ],
+			],
+		];
+	}
+
+	/**
+	 * @dataProvider provideBrokenResults
+	 */
+	public function testRules( callable $break, array $expected ) {
+		$data = self::fixture();
+		$break( $data );
+		$this->assertContains( $expected, self::validate( $data ) );
+	}
+
+	public function testSchemaErrorsComeFirstAndStopTheRules() {
+		$data = self::fixture();
+		unset( $data->groups[0]->members );
+		$data->groups[1]->colour = 'red';
+		$errors = self::validate( $data );
+		$this->assertNotEmpty( $errors );
+		foreach ( $errors as [ $key, $params ] ) {
+			$this->assertSame( 'benangmerah-validation-schema', $key );
+			$this->assertCount( 2, $params );
+		}
+		$paths = implode( ' ', array_column( array_column( $errors, 1 ), 0 ) );
+		$this->assertStringContainsString( 'groups[0]', $paths );
+		$this->assertStringContainsString( 'groups[1]', $paths );
+	}
+
+	public function testSchemaErrorsAreCapped() {
+		$data = self::fixture();
+		foreach ( $data->groups as $group ) {
+			$group->size = 'many';
+			$group->keywords = 'none';
+			$group->cohesion = 'high';
+			$group->members = 'all';
+		}
+		$this->assertCount( ClustersValidator::MAX_SCHEMA_ERRORS, self::validate( $data ) );
+	}
+
+	public function testNotAnObject() {
+		$errors = self::validate( [ 1, 2 ] );
+		$this->assertNotEmpty( $errors );
+		$this->assertSame( 'benangmerah-validation-schema', $errors[0][0] );
+	}
+}
