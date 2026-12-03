@@ -1,8 +1,8 @@
 /*
   Check the demo site in site/ in a headless Chromium, the way a reader meets
   it: both pages, in light and dark, at 320 and 1280 px wide, first as loaded
-  and then with every disclosure of the interactive parts open. A run fails
-  when
+  and then with every disclosure of the interactive parts open and a toggle
+  pressed in each. A run fails when
 
   - axe-core finds a violation of WCAG 2.0, 2.1 or 2.2 at level A or AA,
   - text has less contrast than WCAG AA asks for: 4.5:1, or 3:1 for large
@@ -88,12 +88,22 @@ function settle(page) {
   return page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
-/* Open every <details>, and a disclosure button in each interactive part that has none open yet. */
+/*
+  Open a disclosure button in each interactive part that has none open yet,
+  press the first toggle button of each part that is not pressed, then open
+  every <details>. In the curator the toggle saves a revision, so its history
+  shows a button to restore the one before. The buttons come first, because
+  they redraw their part, which would close its <details> again.
+*/
 async function openDisclosures(page) {
   await page.evaluate(() => {
     for (const view of document.querySelectorAll("[data-view]")) {
       if (!view.querySelector('[aria-expanded="true"]')) view.querySelector('button[aria-expanded="false"]')?.click();
     }
+  });
+  await settle(page);
+  await page.evaluate(() => {
+    for (const view of document.querySelectorAll("[data-view]")) view.querySelector('button[aria-pressed="false"]')?.click();
   });
   await settle(page);
   await page.evaluate(() => {
@@ -333,7 +343,7 @@ function contrastReport(measured) {
   return { problems, lowest };
 }
 
-/* One page in one colour scheme at one width: a run as loaded, then one with the disclosures open. */
+/* One page in one colour scheme at one width: a run as loaded, then one with the disclosures open and a toggle pressed. */
 async function checkPage(browser, origin, path, scheme, width) {
   const context = await browser.newContext({ viewport: { width, height: HEIGHT }, colorScheme: scheme, reducedMotion: "reduce" });
   const found = [];
@@ -402,7 +412,7 @@ async function main() {
     browser = await launch();
     console.log(`Checking site/ at ${server.origin}/ in Chromium ${browser.version()} with axe-core ${axe.version}`);
     console.log("(axe for WCAG 2.0, 2.1 and 2.2 at levels A and AA, and the contrast of all text;");
-    console.log("each page as loaded, then with its disclosures open)\n");
+    console.log("each page as loaded, then with its disclosures open and a toggle pressed)\n");
     let runs = 0;
     let failed = 0;
     let problems = 0;
