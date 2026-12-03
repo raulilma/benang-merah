@@ -7,20 +7,23 @@
 # result, opt-out, exportResponses.php), and stop the server again, whether
 # the checks pass or not.
 #
-# Run setup.sh first. Needs uv, or python3 with the jsonschema and
-# rfc3339-validator packages.
+# Run setup.sh first, with the same BENANG_MERAH_MEDIAWIKI. On the MediaWiki
+# 1.47 wiki, which has no Semantic MediaWiki, the export checks are replaced
+# by a check that exportResponses.php says it needs Semantic MediaWiki.
+# Needs uv, or python3 with the jsonschema and rfc3339-validator packages.
 #
-# Usage: bash mediawiki/dev/smoke.sh
+# Usage: [BENANG_MERAH_MEDIAWIKI=1.47] bash mediawiki/dev/smoke.sh
 
 set -euo pipefail
 
 DEV="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$DEV/../.." && pwd)"
-WORK="$DEV/.work"
+# shellcheck source=versions.sh
+. "$DEV/versions.sh"
 MW="$WORK/mediawiki"
 
 if [ ! -f "$MW/LocalSettings.php" ]; then
-	echo "[smoke] No wiki yet: run mediawiki/dev/setup.sh first." >&2
+	echo "[smoke] No MediaWiki $MEDIAWIKI wiki yet: run mediawiki/dev/setup.sh first." >&2
 	exit 1
 fi
 mkdir -p "$WORK/logs"
@@ -46,11 +49,15 @@ for _ in range(100):
 else:
     raise SystemExit("[smoke] The web server did not start.")
 EOF
-echo "[smoke] Server on $base"
+echo "[smoke] MediaWiki $MW_VERSION on $base"
 
 if command -v uv >/dev/null 2>&1; then
 	python=(uv run --no-project --quiet --with jsonschema --with rfc3339-validator python)
 else
 	python=(python3)
 fi
-"${python[@]}" "$DEV/smoke.py" --base "$base" --mw "$MW" --root "$ROOT" --work "$WORK"
+smw=--with-smw
+if [ -z "$SMW_VERSION" ]; then
+	smw=--without-smw
+fi
+"${python[@]}" "$DEV/smoke.py" --base "$base" --mw "$MW" --root "$ROOT" --work "$WORK" "$smw"

@@ -22,6 +22,10 @@ and on the command line, that exportResponses.php writes one valid record per
 synthetic response, skips the response in the opt-out category and only counts
 it, and gives back the same text and dates as data/synthetic/responses.jsonl.
 
+With --without-smw, for the MediaWiki 1.47 wiki, which has no Semantic
+MediaWiki, the export checks are replaced by a check that exportResponses.php
+writes nothing and says it needs Semantic MediaWiki.
+
 Needs the jsonschema package: uv run --no-project --with jsonschema
 --with rfc3339-validator python mediawiki/dev/smoke.py ...
 """
@@ -250,6 +254,17 @@ def check_reader_views(anon: Session) -> None:
 
     status, _, _ = anon.get("index.php", title="Special:BenangMerah/Wikithon:Tidak_Ada")
     check(status == 404, "a Wikithon without a result answers 404")
+
+    # The result page itself is cached like any page, so it shows the groups
+    # but never quotes anyone.
+    status, _, html = anon.get("index.php", title=RESULT_PAGE, uselang="en")
+    check(
+        status == 200
+        and 'class="ext-benangmerah"' in html
+        and GROUP_LABEL in html
+        and QUOTED_WORDS not in html,
+        "the result page shows its groups without quoting anyone",
+    )
 
 
 def check_curation(base: str, mw: Path, credentials: dict[str, str]) -> None:
@@ -627,6 +642,34 @@ def check_export(mw: Path, root: Path, work: Path) -> None:
     )
 
 
+def check_extensions(anon: Session, smw: bool) -> None:
+    """The wiki runs Benang Merah, with or without Semantic MediaWiki as expected."""
+    extensions = anon.api(action="query", meta="siteinfo", siprop="extensions")
+    names = {extension.get("name") for extension in extensions["query"]["extensions"]}
+    check(
+        "BenangMerah" in names and ("SemanticMediaWiki" in names) == smw,
+        "the wiki runs Benang Merah " + ("with" if smw else "without") + " Semantic MediaWiki",
+    )
+
+
+def check_export_needs_smw(mw: Path) -> None:
+    """Without Semantic MediaWiki, the export stops before it reads anything."""
+    result = subprocess.run(
+        ["php", "maintenance/run.php", "BenangMerah:exportResponses"],
+        cwd=mw,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    check(
+        result.returncode != 0
+        and not result.stdout.strip()
+        and '"SemanticMediaWiki" extension must be installed' in result.stderr,
+        "exportResponses.php writes nothing and says it needs Semantic MediaWiki",
+        result.stderr.strip()[:200],
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
@@ -634,7 +677,20 @@ def main() -> None:
     )
     parser.add_argument("--mw", required=True, type=Path, help="MediaWiki folder")
     parser.add_argument("--root", required=True, type=Path, help="Repository root")
-    parser.add_argument("--work", required=True, type=Path, help="The .work folder")
+    parser.add_argument("--work", required=True, type=Path, help="The work folder of the wiki")
+    smw = parser.add_mutually_exclusive_group(required=True)
+    smw.add_argument(
+        "--with-smw",
+        dest="smw",
+        action="store_true",
+        help="the wiki has Semantic MediaWiki: check the export",
+    )
+    smw.add_argument(
+        "--without-smw",
+        dest="smw",
+        action="store_false",
+        help="it has not: check that the export says it needs it",
+    )
     args = parser.parse_args()
     credentials = dict(
         line.split("=", 1)
@@ -642,11 +698,15 @@ def main() -> None:
         if "=" in line
     )
 
+    check_extensions(Session(args.base), args.smw)
     check_reader_views(Session(args.base))
     check_curation(args.base, args.mw, credentials)
     check_merge(args.base, args.root, args.work, credentials)
     check_opt_out_display(args.base, args.mw, credentials)
-    check_export(args.mw, args.root, args.work)
+    if args.smw:
+        check_export(args.mw, args.root, args.work)
+    else:
+        check_export_needs_smw(args.mw)
     print(f"All {checks} checks passed.")
 
 
