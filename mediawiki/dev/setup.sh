@@ -4,14 +4,16 @@
 # Build the Benang Merah development wiki: MediaWiki 1.43 LTS on SQLite with
 # Semantic MediaWiki, Page Forms and ParserFunctions, the BenangMerah extension
 # linked in, the synthetic Wikithon from data/synthetic as WikithonResponse
-# pages, and the example grouping result from docs/examples.
+# pages, and two grouping results: the example from docs/examples, and the
+# synthetic Wikithon as the engine in engine/ groups it on this machine.
 #
 # Everything is written under mediawiki/dev/.work, which git ignores. Run it
 # again at any time: steps that are done are skipped. Delete .work to start
 # over.
 #
 # Needs PHP 8.1 or newer (with intl, mbstring, xml, pdo_sqlite), Composer 2,
-# curl, tar and python3.
+# curl, tar, python3 and uv. The engine's first run downloads its default
+# model (135 MB) into its cache folder, $BENANG_MERAH_CACHE when that is set.
 #
 # Usage: bash mediawiki/dev/setup.sh
 
@@ -160,12 +162,32 @@ fi
 run mainpage edit --user "$ADMIN_USER" --summary "Development wiki main page" "Main Page" \
 	<"$DEV/pages/Main_Page.wikitext"
 
-# 6. The example grouping result, until a real one comes from the engine.
+# 6. The example grouping result from docs/examples.
 if [ ! -f "$STATE/clusters-example" ]; then
 	log "Importing docs/examples/clusters.json"
 	run clusters BenangMerah:importClusters "$ROOT/docs/examples/clusters.json"
 	run jobs-clusters runJobs
 	touch "$STATE/clusters-example"
+fi
+
+# 7. The synthetic Wikithon, grouped by the engine with its default model and
+# settings and imported as its result. Groups near the threshold can come out
+# differently on another CPU (see engine/README.md), so the smoke test checks
+# this result by its structure, not by its numbers.
+if [ ! -f "$STATE/clusters-synthetic" ]; then
+	log "Grouping data/synthetic with the engine"
+	if ! uv run --directory "$ROOT/engine" benang-merah group "$ROOT/data/synthetic/responses.jsonl" \
+		--wikithon "$ROOT/data/synthetic/wikithon.json" \
+		--dictionary "$ROOT/data/synthetic/dictionary.tsv" \
+		-o "$WORK/synthetic.clusters.json" >"$WORK/logs/engine.log" 2>&1; then
+		echo "[setup] the engine failed; the end of $WORK/logs/engine.log:" >&2
+		tail -n 30 "$WORK/logs/engine.log" >&2
+		exit 1
+	fi
+	run clusters-synthetic BenangMerah:importClusters "$WORK/synthetic.clusters.json"
+	log "$(tail -n 1 "$WORK/logs/clusters-synthetic.log")"
+	run jobs-clusters-synthetic runJobs
+	touch "$STATE/clusters-synthetic"
 fi
 
 log "Done. The wiki is in $MW, its accounts in $WORK/credentials.env."

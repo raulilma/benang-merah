@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "mediawiki/**"
+      - "engine/**"
       - "schema/**"
       - "data/synthetic/**"
       - "docs/examples/**"
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - "mediawiki/**"
+      - "engine/**"
       - "schema/**"
       - "data/synthetic/**"
       - "docs/examples/**"
@@ -58,7 +60,15 @@ jobs:
           tools: composer:v2
           coverage: none
       - uses: astral-sh/setup-uv@v6
-      - name: Build the dev wiki (MediaWiki 1.43, Semantic MediaWiki, Page Forms, synthetic data)
+        with:
+          enable-cache: true
+          cache-dependency-glob: engine/uv.lock
+      - name: Cache the engine's model files
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/benang-merah/models
+          key: benang-merah-models-${{ hashFiles('engine/src/benang_merah/models.py') }}
+      - name: Build the dev wiki (MediaWiki 1.43, Semantic MediaWiki, Page Forms, synthetic data grouped by the engine)
         run: bash mediawiki/dev/setup.sh
       - name: Smoke test
         run: bash mediawiki/dev/smoke.sh
