@@ -392,8 +392,8 @@ def cost_table(results: Results) -> str:
                 f"{threads['1']['encode_seconds_median']:.1f}",
                 f"{threads['2']['encode_seconds_median']:.1f}",
                 _mb(threads["2"]["peak_memory_bytes"]),
+                _mb(paragraphs["1"]["peak_memory_bytes"]),
                 _mb(paragraphs["32"]["peak_memory_bytes"]),
-                _mb(paragraphs["8"]["peak_memory_bytes"]),
             ]
         )
     header = [
@@ -402,8 +402,8 @@ def cost_table(results: Results) -> str:
         "1,000 sentences, 1 thread (s)",
         "2 threads (s)",
         "Peak memory, 2 threads (MB)",
-        "100 paragraphs, batch 32, peak (MB)",
-        "Batch 8, peak (MB)",
+        "100 paragraphs, one at a time, peak (MB)",
+        "In batches of 32, peak (MB)",
     ]
     return _table(header, rows)
 
