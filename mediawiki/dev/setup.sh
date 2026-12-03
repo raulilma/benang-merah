@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Build the Benang Merah development wiki: MediaWiki 1.43 LTS on SQLite with
+# Semantic MediaWiki, Page Forms and ParserFunctions, the BenangMerah extension
+# linked in, the synthetic Wikithon from data/synthetic as WikithonResponse
+# pages, and two grouping results: the example from docs/examples, and the
+# synthetic Wikithon as the engine in engine/ groups it on this machine.
+#
+# Everything is written under mediawiki/dev/.work, which git ignores. Run it
+# again at any time: steps that are done are skipped. Delete .work to start
+# over.
+#
+# Needs PHP 8.1 or newer (with intl, mbstring, xml, pdo_sqlite), Composer 2,
+# curl, tar, python3 and uv. The engine's first run downloads its default
+# model (135 MB) into its cache folder, $BENANG_MERAH_CACHE when that is set.
+#
+# Usage: bash mediawiki/dev/setup.sh
+
+set -euo pipefail
+
+DEV="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$DEV/../.." && pwd)"
+WORK="$DEV/.work"
+MW="$WORK/mediawiki"
+STATE="$WORK/state"
+
+MW_VERSION=1.43.13
+# SHA-256 of the release tarball, whose GPG signature by the MediaWiki release
+# team was checked when this version was chosen.
+MW_SHA256=510eb7eff58edb5f785818d2cff994bd8e0ea6a1df8c04e5848d6c1012323e38
+MW_URL="https://releases.wikimedia.org/mediawiki/${MW_VERSION%.*}/mediawiki-$MW_VERSION.tar.gz"
+SMW_VERSION=7.4.1
+PAGEFORMS_VERSION=6.0.11
+
+log() {
+	printf '[setup] %s\n' "$*"
+}
+
+# Run a maintenance script; keep its output in a log and show the end of it
+# only when it fails.
+run() {
+	local name="$1"
+	shift
+	if ! (cd "$MW" && php maintenance/run.php "$@") >"$WORK/logs/$name.log" 2>&1; then
+		echo "[setup] $name failed; the end of $WORK/logs/$name.log:" >&2
+		tail -n 30 "$WORK/logs/$name.log" >&2
+		exit 1
+	fi
+}
+
+sha256() {
+	if command -v sha256sum >/dev/null 2>&1; then
+		sha256sum "$1" | cut -d' ' -f1
+	else
+		shasum -a 256 "$1" | cut -d' ' -f1
+	fi
+}
+
+mkdir -p "$STATE" "$WORK/data" "$WORK/cache" "$WORK/logs"
+
+# 1. MediaWiki, without what the dev wiki does not use.
+if [ ! -f "$STATE/mediawiki-$MW_VERSION" ]; then
+	tarball="$WORK/downloads/mediawiki-$MW_VERSION.tar.gz"
+	mkdir -p "$WORK/downloads"
+	if [ ! -f "$tarball" ] || [ "$(sha256 "$tarball")" != "$MW_SHA256" ]; then
+		log "Downloading MediaWiki $MW_VERSION"
+		curl -fsSL --retry 3 -o "$tarball" "$MW_URL"
+	fi
+	if [ "$(sha256 "$tarball")" != "$MW_SHA256" ]; then
+		echo "[setup] $tarball does not match the expected SHA-256; stopping." >&2
+		exit 1
+	fi
+	log "Unpacking MediaWiki $MW_VERSION"
+	rm -rf "$MW" "$WORK/mediawiki-$MW_VERSION"
+	tar -xzf "$tarball" -C "$WORK"
+	mv "$WORK/mediawiki-$MW_VERSION" "$MW"
+	rm -rf "$WORK/downloads"
+	# Keep the wiki small: no tests, no bundled extensions or skins besides
+	# ParserFunctions and Vector, and interface languages English and
+	# Indonesian only.
+	rm -rf "$MW/tests"
+	find "$MW/extensions" -mindepth 1 -maxdepth 1 ! -name ParserFunctions -exec rm -rf {} +
+	find "$MW/skins" -mindepth 1 -maxdepth 1 -type d ! -name Vector -exec rm -rf {} +
+	find "$MW/languages/i18n" -type f -name '*.json' ! -name en.json ! -name id.json ! -name qqq.json -delete
+	touch "$STATE/mediawiki-$MW_VERSION"
+fi
+
+# 2. Semantic MediaWiki and Page Forms, through Composer as their
+# installation guides say.
+if [ ! -f "$STATE/composer-$SMW_VERSION-$PAGEFORMS_VERSION" ]; then
+	log "Installing Semantic MediaWiki $SMW_VERSION and Page Forms $PAGEFORMS_VERSION with Composer"
+	cat >"$MW/composer.local.json" <<EOF
+{
+	"require": {
+		"mediawiki/semantic-media-wiki": "$SMW_VERSION",
+		"mediawiki/page-forms": "$PAGEFORMS_VERSION"
+	}
+}
+EOF
+	if ! (cd "$MW" && COMPOSER_CACHE_DIR="$WORK/composer-cache" composer update --no-dev \
+		--no-interaction --no-progress --prefer-dist) >"$WORK/logs/composer.log" 2>&1; then
+		echo "[setup] composer failed; the end of $WORK/logs/composer.log:" >&2
+		tail -n 30 "$WORK/logs/composer.log" >&2
+		exit 1
+	fi
+	rm -rf "$WORK/composer-cache"
+	touch "$STATE/composer-$SMW_VERSION-$PAGEFORMS_VERSION"
+fi
+
+# 3. Accounts: an administrator and a curator, with random passwords kept in
+# .work/credentials.env.
+if [ ! -f "$WORK/credentials.env" ]; then
+	(
+		umask 077
+		{
+			echo "ADMIN_USER=Admin"
+			echo "ADMIN_PASS=$(php -r 'echo bin2hex(random_bytes(12));')"
+			echo "CURATOR_USER=Curator"
+			echo "CURATOR_PASS=$(php -r 'echo bin2hex(random_bytes(12));')"
+		} >"$WORK/credentials.env"
+	)
+fi
+# shellcheck source=/dev/null
+. "$WORK/credentials.env"
+
+# 4. Install on SQLite, then add the dev settings.
+ln -sfn "$ROOT/mediawiki/BenangMerah" "$MW/extensions/BenangMerah"
+if [ ! -f "$MW/LocalSettings.php" ]; then
+	log "Installing the wiki on SQLite"
+	rm -f "$WORK/data/"*.sqlite
+	run install install \
+		--dbtype sqlite --dbpath "$WORK/data" --dbname benangmerah_dev \
+		--server http://localhost --scriptpath "" \
+		--lang en --pass "$ADMIN_PASS" --skins Vector \
+		"Benang Merah dev" "$ADMIN_USER"
+fi
+if ! grep -qF "LocalSettings.dev.php" "$MW/LocalSettings.php"; then
+	printf "\nrequire_once '%s';\n" "$DEV/LocalSettings.dev.php" >>"$MW/LocalSettings.php"
+fi
+
+log "Updating the database (Semantic MediaWiki tables included)"
+run update update --quick
+run curator createAndPromote --force --custom-groups benangmerah-curator "$CURATOR_USER" "$CURATOR_PASS"
+
+# 5. Pages: properties, template, form, Wikithons and responses.
+python3 "$DEV/make_seed.py" "$WORK/seed.xml" >/dev/null
+seed_hash="$(sha256 "$WORK/seed.xml")"
+if [ ! -f "$STATE/seed-$seed_hash" ]; then
+	log "Importing $(grep -c '<page>' "$WORK/seed.xml") synthetic pages"
+	run import importDump --username-prefix=seed "$WORK/seed.xml"
+	run jobs-import runJobs
+	log "Rebuilding Semantic MediaWiki data"
+	run rebuild SemanticMediaWiki:rebuildData
+	run jobs-rebuild runJobs
+	touch "$STATE/seed-$seed_hash"
+fi
+
+# The installer made the main page, so an imported revision would only go
+# into its history; save it as an edit instead (nothing happens when it is
+# already up to date).
+run mainpage edit --user "$ADMIN_USER" --summary "Development wiki main page" "Main Page" \
+	<"$DEV/pages/Main_Page.wikitext"
+
+# 6. The example grouping result from docs/examples.
+if [ ! -f "$STATE/clusters-example" ]; then
+	log "Importing docs/examples/clusters.json"
+	run clusters BenangMerah:importClusters "$ROOT/docs/examples/clusters.json"
+	run jobs-clusters runJobs
+	touch "$STATE/clusters-example"
+fi
+
+# 7. The synthetic Wikithon, grouped by the engine with its default model and
+# settings and imported as its result. Groups near the threshold can come out
+# differently on another CPU (see engine/README.md), so the smoke test checks
+# this result by its structure, not by its numbers.
+if [ ! -f "$STATE/clusters-synthetic" ]; then
+	log "Grouping data/synthetic with the engine"
+	if ! uv run --directory "$ROOT/engine" benang-merah group "$ROOT/data/synthetic/responses.jsonl" \
+		--wikithon "$ROOT/data/synthetic/wikithon.json" \
+		--dictionary "$ROOT/data/synthetic/dictionary.tsv" \
+		-o "$WORK/synthetic.clusters.json" >"$WORK/logs/engine.log" 2>&1; then
+		echo "[setup] the engine failed; the end of $WORK/logs/engine.log:" >&2
+		tail -n 30 "$WORK/logs/engine.log" >&2
+		exit 1
+	fi
+	run clusters-synthetic BenangMerah:importClusters "$WORK/synthetic.clusters.json"
+	log "$(tail -n 1 "$WORK/logs/clusters-synthetic.log")"
+	run jobs-clusters-synthetic runJobs
+	touch "$STATE/clusters-synthetic"
+fi
+
+log "Done. The wiki is in $MW, its accounts in $WORK/credentials.env."
+log "Serve it with: php -S 127.0.0.1:8080 -t $MW"

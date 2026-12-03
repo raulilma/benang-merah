@@ -1,0 +1,9 @@
+This is the development wiki of [https://github.com/raulilma/benang-merah Benang Merah]. '''Everything on it is synthetic''': no question or answer here was written by a real young person.
+
+* [[Special:BenangMerah]] lists the grouping results, with the curator controls for curators.
+* [[Wikithon:Sintetis Berani Bercerita di Sekolah]] holds the synthetic Wikithon from <code>data/synthetic</code>.
+* [[Wikithon:Contoh Kesehatan Mental di Sekolah]] holds the three example responses from <code>docs/examples</code>, and its grouping result is at [[BenangMerah:Wikithon:Contoh Kesehatan Mental di Sekolah]].
+* [[Mental health at school]] is an issue page that embeds the priority groups of that result.
+* [[:Category:WikithonResponse]] holds every response ({{#ask:[[Category:WikithonResponse]]|format=count}} pages).
+* [[Form:WikithonResponse]] and [[Template:WikithonResponse]] show how responses are written and stored.
+* [[:Category:Benang Merah opt-out]] holds the responses whose authors opted out.

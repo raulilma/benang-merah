@@ -1,0 +1,294 @@
+<?php
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+namespace MediaWiki\Extension\BenangMerah\View;
+
+use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
+use MediaWiki\Extension\BenangMerah\Clusters\Curation;
+use MediaWiki\Html\Html;
+use MediaWiki\Message\Message;
+use MediaWiki\Title\Title;
+use MessageLocalizer;
+use stdClass;
+
+/**
+ * Curator controls on Special:BenangMerah. Each control is a plain HTML form
+ * that posts back to the special page with an edit token, the group and the
+ * revision the curator was looking at, so it works without JavaScript and a
+ * change made by someone else in the meantime is reported, not overwritten.
+ */
+class CurationForms {
+
+	/** Label languages always offered, so a label can be given in both. */
+	private const LABEL_LANGUAGES = [ 'id', 'en' ];
+
+	private MessageLocalizer $localizer;
+
+	private ClustersRenderer $renderer;
+
+	private Title $action;
+
+	private string $token;
+
+	private int $baseRevId;
+
+	/**
+	 * @param MessageLocalizer $localizer
+	 * @param ClustersRenderer $renderer For language names and labels
+	 * @param Title $action Where the forms post to
+	 * @param string $token CSRF token
+	 * @param int $baseRevId The revision shown to the curator
+	 */
+	public function __construct(
+		MessageLocalizer $localizer, ClustersRenderer $renderer, Title $action, string $token, int $baseRevId
+	) {
+		$this->localizer = $localizer;
+		$this->renderer = $renderer;
+		$this->action = $action;
+		$this->token = $token;
+		$this->baseRevId = $baseRevId;
+	}
+
+	/**
+	 * All controls for one group, in a disclosure widget.
+	 *
+	 * @param ClustersDocument $doc
+	 * @param stdClass $group
+	 * @param bool $open Whether to show the controls open
+	 * @return string HTML
+	 */
+	public function forGroup( ClustersDocument $doc, stdClass $group, bool $open ): string {
+		$id = (string)$group->id;
+		$body = $this->reviewForm( $group ) .
+			$this->labelForm( $group ) .
+			$this->noteForm( $group ) .
+			$this->mergeForm( $doc, $group );
+		$attribs = [ 'class' => 'ext-benangmerah-curate' ];
+		if ( $open ) {
+			$attribs['open'] = '';
+		}
+		return Html::rawElement( 'details', $attribs,
+			Html::element( 'summary', [], $this->msg( 'benangmerah-curate-summary', $id )->text() ) .
+			Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-curate-body' ], $body )
+		);
+	}
+
+	/**
+	 * The control to undo a merge, shown next to a group that was merged.
+	 *
+	 * @param stdClass $merged
+	 * @return string HTML
+	 */
+	public function forMergedGroup( stdClass $merged ): string {
+		$id = (string)$merged->id;
+		return $this->form( 'unmerge', $id,
+			$this->button( $this->msg( 'benangmerah-unmerge-button' )->text(), [
+				'name' => 'bm-op',
+				'value' => 'unmerge',
+				'aria-label' => $this->msg( 'benangmerah-unmerge-label', $id )->text(),
+			], 'cdx-button--weight-quiet' ),
+			'ext-benangmerah-form--inline'
+		);
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return string HTML
+	 */
+	private function reviewForm( stdClass $group ): string {
+		$status = ClustersDocument::getStatus( $group );
+		$buttons = '';
+		if ( $status !== 'confirmed' ) {
+			$buttons .= $this->button( $this->msg( 'benangmerah-confirm-button' )->text(),
+				[ 'name' => 'bm-op', 'value' => 'confirm' ],
+				'cdx-button--action-progressive cdx-button--weight-primary' );
+		}
+		if ( $status !== 'rejected' ) {
+			$buttons .= $this->button( $this->msg( 'benangmerah-reject-button' )->text(),
+				[ 'name' => 'bm-op', 'value' => 'reject' ], 'cdx-button--action-destructive' );
+		}
+		if ( ClustersDocument::isPriority( $group ) ) {
+			$buttons .= $this->button( $this->msg( 'benangmerah-clearpriority-button' )->text(),
+				[ 'name' => 'bm-op', 'value' => 'clearpriority' ] );
+		} elseif ( $status !== 'rejected' ) {
+			$buttons .= $this->button( $this->msg( 'benangmerah-setpriority-button' )->text(),
+				[ 'name' => 'bm-op', 'value' => 'setpriority' ] );
+		}
+		return $this->form( 'review', (string)$group->id,
+			Html::rawElement( 'fieldset', [],
+				Html::element( 'legend', [], $this->msg( 'benangmerah-review-legend' )->text() ) .
+				Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ],
+					$this->msg( 'benangmerah-review-help' )->text() ) .
+				Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-buttons' ], $buttons )
+			)
+		);
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return string HTML
+	 */
+	private function labelForm( stdClass $group ): string {
+		$id = (string)$group->id;
+		$labels = ClustersDocument::getLabels( $group );
+		$languages = array_values( array_unique( array_merge( self::LABEL_LANGUAGES, array_keys( $labels ) ) ) );
+		$fields = '';
+		foreach ( $languages as $lang ) {
+			$inputId = "bm-$id-label-$lang";
+			$fields .= $this->field(
+				$inputId,
+				$this->msg( 'benangmerah-label-field', $this->renderer->languageName( $lang ) )->text(),
+				Html::rawElement( 'div', [ 'class' => 'cdx-text-input' ],
+					Html::input( "bm-label[$lang]", $labels[$lang] ?? '', 'text', [
+						'id' => $inputId,
+						'class' => 'cdx-text-input__input',
+						'lang' => $lang,
+						'maxlength' => Curation::MAX_LABEL_LENGTH,
+					] )
+				)
+			);
+		}
+		return $this->form( 'rename', $id,
+			Html::rawElement( 'fieldset', [],
+				Html::element( 'legend', [], $this->msg( 'benangmerah-label-legend' )->text() ) .
+				Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ],
+					$this->msg( 'benangmerah-label-help' )->text() ) .
+				Html::hidden( 'bm-op', 'rename' ) .
+				$fields .
+				$this->button( $this->msg( 'benangmerah-label-button' )->text(), [ 'type' => 'submit' ] )
+			)
+		);
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return string HTML
+	 */
+	private function noteForm( stdClass $group ): string {
+		$id = (string)$group->id;
+		$inputId = "bm-$id-note";
+		return $this->form( 'note', $id,
+			Html::hidden( 'bm-op', 'note' ) .
+			$this->field(
+				$inputId,
+				$this->msg( 'benangmerah-note-field' )->text(),
+				Html::rawElement( 'div', [ 'class' => 'cdx-text-area' ],
+					Html::textarea( 'bm-note', ClustersDocument::getNote( $group ), [
+						'id' => $inputId,
+						'class' => 'cdx-text-area__textarea',
+						'rows' => 3,
+						'maxlength' => Curation::MAX_NOTE_LENGTH,
+						'aria-describedby' => "$inputId-help",
+					] )
+				),
+				$this->msg( 'benangmerah-note-help' )->text(),
+				"$inputId-help"
+			) .
+			$this->button( $this->msg( 'benangmerah-note-button' )->text(), [ 'type' => 'submit' ] )
+		);
+	}
+
+	/**
+	 * @param ClustersDocument $doc
+	 * @param stdClass $group
+	 * @return string HTML, empty when there is no group to merge into
+	 */
+	private function mergeForm( ClustersDocument $doc, stdClass $group ): string {
+		$id = (string)$group->id;
+		$options = '';
+		foreach ( $doc->getTopLevelGroups() as $target ) {
+			if ( $target->id === $id || ClustersDocument::getStatus( $target ) === 'rejected' ) {
+				continue;
+			}
+			$options .= Html::element( 'option', [ 'value' => (string)$target->id ],
+				$this->msg( 'benangmerah-merge-option', (string)$target->id, $this->renderer->labelText( $target ) )
+					->numParams( $doc->getCombinedSize( $target ) )->text()
+			);
+		}
+		if ( $options === '' ) {
+			return '';
+		}
+		$inputId = "bm-$id-into";
+		return $this->form( 'merge', $id,
+			Html::hidden( 'bm-op', 'merge' ) .
+			$this->field(
+				$inputId,
+				$this->msg( 'benangmerah-merge-field', $id )->text(),
+				Html::rawElement( 'select', [
+					'id' => $inputId,
+					'name' => 'bm-into',
+					'class' => 'cdx-select',
+					'aria-describedby' => "$inputId-help",
+				], $options ),
+				$this->msg( 'benangmerah-merge-help' )->text(),
+				"$inputId-help"
+			) .
+			$this->button( $this->msg( 'benangmerah-merge-button' )->text(), [ 'type' => 'submit' ] )
+		);
+	}
+
+	/**
+	 * @param string $op Used for the form's class
+	 * @param string $groupId
+	 * @param string $body HTML
+	 * @param string $class Extra class
+	 * @return string HTML
+	 */
+	private function form( string $op, string $groupId, string $body, string $class = '' ): string {
+		return Html::rawElement( 'form', [
+			'method' => 'post',
+			'action' => $this->action->getLocalURL(),
+			'class' => trim( "ext-benangmerah-form ext-benangmerah-form--$op $class" ),
+		],
+			Html::hidden( 'wpEditToken', $this->token ) .
+			Html::hidden( 'bm-group', $groupId ) .
+			Html::hidden( 'bm-baserevid', (string)$this->baseRevId ) .
+			$body
+		);
+	}
+
+	/**
+	 * A Codex field: label, control and optional help text.
+	 *
+	 * @param string $inputId
+	 * @param string $label
+	 * @param string $control HTML
+	 * @param string|null $help
+	 * @param string|null $helpId
+	 * @return string HTML
+	 */
+	private function field(
+		string $inputId, string $label, string $control, ?string $help = null, ?string $helpId = null
+	): string {
+		$html = Html::rawElement( 'div', [ 'class' => 'cdx-label' ],
+			Html::rawElement( 'label', [ 'class' => 'cdx-label__label', 'for' => $inputId ],
+				Html::element( 'span', [ 'class' => 'cdx-label__label__text' ], $label ) )
+		) . Html::rawElement( 'div', [ 'class' => 'cdx-field__control' ], $control );
+		if ( $help !== null ) {
+			$html .= Html::element( 'div', [ 'class' => 'cdx-field__help-text', 'id' => $helpId ], $help );
+		}
+		return Html::rawElement( 'div', [ 'class' => 'cdx-field' ], $html );
+	}
+
+	/**
+	 * @param string $text
+	 * @param array $attribs
+	 * @param string $modifiers Codex button classes
+	 * @return string HTML
+	 */
+	private function button( string $text, array $attribs, string $modifiers = '' ): string {
+		return Html::element( 'button', $attribs + [
+			'type' => 'submit',
+			'class' => trim( "cdx-button $modifiers" ),
+		], $text );
+	}
+
+	/**
+	 * @param string $key
+	 * @param mixed ...$params
+	 * @return Message
+	 */
+	private function msg( string $key, ...$params ): Message {
+		return $this->localizer->msg( $key, ...$params );
+	}
+}
