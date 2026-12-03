@@ -1,0 +1,208 @@
+"""Flag responses that need a human look. Flags are suggestions; nothing is dropped.
+
+The rules are deliberately simple, so a curator can predict them:
+
+``empty``
+    No text in any language field (spaces do not count).
+``too_short``
+    The longest text field has fewer than ``min_words`` words.
+``placeholder``
+    A title or text is a known form default or filler ("Judul Jawaban",
+    "Write your answer here", "tes"), has no letters at all, or is one
+    character repeated.
+``duplicate``
+    The original text is nearly identical, word for word, to an earlier
+    response in the same language. ``duplicate_of`` names the earliest one.
+``field_mismatch``
+    An Indonesian, Javanese or English field reads as one of the other two,
+    judged by counting short function words. Other languages are not checked.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from difflib import SequenceMatcher
+
+from .responses import Response
+from .textutil import MARKED_LANGUAGES, marker_counts, normalise, words
+
+REASONS = ("empty", "too_short", "placeholder", "duplicate", "field_mismatch")
+LANGUAGE_NAMES = {"id": "Indonesian", "jv": "Javanese", "en": "English"}
+
+
+def placeholder_key(text: str) -> str:
+    """Case folded words of ``text`` with punctuation dropped, for matching filler."""
+    return " ".join(re.sub(r"[\W_]+", " ", normalise(text)).split())
+
+
+DEFAULT_PLACEHOLDERS: frozenset[str] = frozenset(
+    placeholder_key(text)
+    for text in (
+        # Form defaults for titles and answer fields, Indonesian and English.
+        "Judul",
+        "Judul Jawaban",
+        "Judul Tanggapan",
+        "Jawaban",
+        "Jawaban Wikithon",
+        "Jawaban Saya",
+        "Tanpa Judul",
+        "Tulis jawaban di sini",
+        "Tulis jawabanmu di sini",
+        "Tuliskan jawaban di sini",
+        "Isi jawaban di sini",
+        "Title",
+        "Response title",
+        "Answer title",
+        "Untitled",
+        "No title",
+        "Write your answer here",
+        "Your answer",
+        "Your answer here",
+        # Filler typed to try the form.
+        "tes",
+        "test",
+        "testing",
+        "tes tes",
+        "coba",
+        "coba coba",
+        "cobain",
+        "asdf",
+        "qwerty",
+        "lorem ipsum",
+    )
+)
+_REPEATED = re.compile(r"^(\w)\1{2,}$")
+
+
+@dataclass(frozen=True)
+class FlagRules:
+    """Settings of the flag rules. All of them are recorded in the output."""
+
+    min_words: int = 4
+    duplicate_similarity: float = 0.9
+    """Word level similarity (difflib ratio) at or above which a text is a duplicate."""
+    mismatch_min_words: int = 3
+    """Function words of the other language needed before a field is called mismatched."""
+    mismatch_ratio: float = 3.0
+    """How many times more function words the other language needs than the field's own."""
+    placeholders: frozenset[str] = field(default=DEFAULT_PLACEHOLDERS)
+
+    def settings(self) -> dict[str, object]:
+        return {
+            "min_words": self.min_words,
+            "duplicate_similarity": self.duplicate_similarity,
+            "mismatch_min_words": self.mismatch_min_words,
+            "mismatch_ratio": self.mismatch_ratio,
+            "placeholders": len(self.placeholders),
+        }
+
+    def with_placeholders(self, extra: Iterable[str]) -> FlagRules:
+        keys = {placeholder_key(text) for text in extra} - {""}
+        return FlagRules(
+            self.min_words,
+            self.duplicate_similarity,
+            self.mismatch_min_words,
+            self.mismatch_ratio,
+            self.placeholders | keys,
+        )
+
+
+@dataclass
+class Flag:
+    response_id: str
+    reasons: list[str] = field(default_factory=list)
+    duplicate_of: str | None = None
+    details: list[str] = field(default_factory=list)
+
+    def add(self, reason: str, detail: str) -> None:
+        if reason not in self.reasons:
+            self.reasons.append(reason)
+        self.details.append(detail)
+
+    def to_json(self) -> dict[str, object]:
+        reasons = sorted(self.reasons, key=REASONS.index)
+        out: dict[str, object] = {"response_id": self.response_id, "reasons": reasons}
+        if self.duplicate_of is not None:
+            out["duplicate_of"] = self.duplicate_of
+        if self.details:
+            out["detail"] = " ".join(self.details)
+        return out
+
+
+def is_filler(text: str, rules: FlagRules) -> bool:
+    key = placeholder_key(text)
+    if not words(text):
+        return True
+    return key in rules.placeholders or bool(_REPEATED.match(key.replace(" ", "")))
+
+
+def _mismatch(lang: str, text: str, rules: FlagRules) -> str | None:
+    """The language a field reads as, when that is clearly not its own."""
+    if lang not in MARKED_LANGUAGES:
+        return None
+    counts = marker_counts(text)
+    best = max(sorted(counts), key=lambda other: (counts[other], other == lang))
+    if best == lang or counts[best] < rules.mismatch_min_words:
+        return None
+    if counts[best] < rules.mismatch_ratio * max(counts[lang], 1):
+        return None
+    return best
+
+
+def find_duplicates(responses: Sequence[Response], rules: FlagRules) -> dict[str, str]:
+    """Map each duplicate response id to the earliest response it repeats."""
+    ordered = sorted((r for r in responses if not r.is_empty), key=lambda r: r.order)
+    tokens = {r.id: words(r.original_text) for r in ordered}
+    ratio = rules.duplicate_similarity
+    found: dict[str, str] = {}
+    for position, response in enumerate(ordered):
+        mine = tokens[response.id]
+        for earlier in ordered[:position]:
+            theirs = tokens[earlier.id]
+            if earlier.original_lang != response.original_lang or not mine or not theirs:
+                continue
+            shorter, longer = sorted((len(mine), len(theirs)))
+            if 2 * shorter / (shorter + longer) < ratio:
+                continue  # the lengths alone rule out a match
+            matcher = SequenceMatcher(None, theirs, mine, autojunk=False)
+            if matcher.quick_ratio() >= ratio and matcher.ratio() >= ratio:
+                found[response.id] = earlier.id
+                break
+    return found
+
+
+def flag_responses(responses: Sequence[Response], rules: FlagRules) -> dict[str, Flag]:
+    """Flags by response id, only for responses with at least one reason."""
+    flags: dict[str, Flag] = {}
+    duplicates = find_duplicates(responses, rules)
+    for response in responses:
+        flag = Flag(response.id)
+        texts = response.texts
+        if not texts:
+            flag.add("empty", "No text in any language.")
+        else:
+            longest = max(len(words(text)) for text in texts.values())
+            if longest < rules.min_words:
+                flag.add(
+                    "too_short",
+                    f"The longest text has {longest} word(s), fewer than {rules.min_words}.",
+                )
+        if any(is_filler(title, rules) for title in response.title.values() if title.strip()):
+            flag.add("placeholder", "The title matches a form default or filler.")
+        if any(is_filler(text, rules) for text in texts.values()):
+            flag.add("placeholder", "The text is a form default or filler.")
+        if response.id in duplicates:
+            flag.add("duplicate", "Nearly identical to an earlier response.")
+            flag.duplicate_of = duplicates[response.id]
+        for lang, text in texts.items():
+            other = _mismatch(lang, text, rules)
+            if other is not None:
+                flag.add(
+                    "field_mismatch",
+                    f"The {lang} field reads as {LANGUAGE_NAMES[other]}.",
+                )
+        if flag.reasons:
+            flags[response.id] = flag
+    return flags

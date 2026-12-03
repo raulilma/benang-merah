@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Check the development wiki end to end: start PHP's built-in web server on a
+# free localhost port, run smoke.py against it (reader views, curator actions
+# with login and token, embed refresh, a merge and its undo on the engine's
+# result, opt-out, exportResponses.php), and stop the server again, whether
+# the checks pass or not.
+#
+# Run setup.sh first. Needs uv, or python3 with the jsonschema and
+# rfc3339-validator packages.
+#
+# Usage: bash mediawiki/dev/smoke.sh
+
+set -euo pipefail
+
+DEV="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$DEV/../.." && pwd)"
+WORK="$DEV/.work"
+MW="$WORK/mediawiki"
+
+if [ ! -f "$MW/LocalSettings.php" ]; then
+	echo "[smoke] No wiki yet: run mediawiki/dev/setup.sh first." >&2
+	exit 1
+fi
+mkdir -p "$WORK/logs"
+
+port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+base="http://127.0.0.1:$port"
+php -S "127.0.0.1:$port" -t "$MW" >"$WORK/logs/server.log" 2>&1 &
+server=$!
+stop() {
+	kill "$server" 2>/dev/null || true
+	wait "$server" 2>/dev/null || true
+}
+trap stop EXIT
+
+python3 - "$base" <<'EOF'
+import sys, time, urllib.request
+for _ in range(100):
+    try:
+        urllib.request.urlopen(sys.argv[1] + "/api.php?action=query&format=json", timeout=5)
+        break
+    except Exception:
+        time.sleep(0.2)
+else:
+    raise SystemExit("[smoke] The web server did not start.")
+EOF
+echo "[smoke] Server on $base"
+
+if command -v uv >/dev/null 2>&1; then
+	python=(uv run --no-project --quiet --with jsonschema --with rfc3339-validator python)
+else
+	python=(python3)
+fi
+"${python[@]}" "$DEV/smoke.py" --base "$base" --mw "$MW" --root "$ROOT" --work "$WORK"

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .paper { fill: #f7f3eb; }
+    .line { stroke: #5b5448; }
+    .knot { fill: #a52a1f; }
+    @media (prefers-color-scheme: dark) {
+      .paper { fill: #15130f; }
+      .line { stroke: #b5ac9b; }
+      .knot { fill: #ef6f61; }
+    }
+  </style>
+  <rect class="paper" width="32" height="32" rx="7"/>
+  <path class="line" d="M3 22c6 0 7-12 13-12s7 12 13 12" fill="none" stroke-width="2" stroke-linecap="round"/>
+  <circle class="knot" cx="16" cy="10" r="4.5"/>
+</svg>

@@ -1,0 +1,424 @@
+<?php
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+namespace MediaWiki\Extension\BenangMerah\Special;
+
+use MediaWiki\Cache\LinkBatchFactory;
+use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
+use MediaWiki\Extension\BenangMerah\CurationService;
+use MediaWiki\Extension\BenangMerah\LoadedResult;
+use MediaWiki\Extension\BenangMerah\OptOut;
+use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
+use MediaWiki\Extension\BenangMerah\View\CurationForms;
+use MediaWiki\Extension\BenangMerah\WikithonPages;
+use MediaWiki\Html\Html;
+use MediaWiki\Languages\LanguageNameUtils;
+use MediaWiki\Linker\Linker;
+use MediaWiki\Revision\RevisionLookup;
+use MediaWiki\Revision\RevisionRecord;
+use MediaWiki\SpecialPage\SpecialPage;
+use MediaWiki\Title\Title;
+use StatusValue;
+use stdClass;
+
+/**
+ * Special:BenangMerah lists the Wikithons that have a grouping result.
+ * Special:BenangMerah/<Wikithon id> shows one result in full and, for users with
+ * the benangmerah-curate right, the curator controls.
+ */
+class SpecialBenangMerah extends SpecialPage {
+
+	private const HELP_URL = 'https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md';
+
+	private WikithonPages $pages;
+
+	private CurationService $curation;
+
+	private OptOut $optOut;
+
+	private LanguageNameUtils $languageNameUtils;
+
+	private LinkBatchFactory $linkBatchFactory;
+
+	private RevisionLookup $revisionLookup;
+
+	/**
+	 * @param WikithonPages $pages
+	 * @param CurationService $curation
+	 * @param OptOut $optOut
+	 * @param LanguageNameUtils $languageNameUtils
+	 * @param LinkBatchFactory $linkBatchFactory
+	 * @param RevisionLookup $revisionLookup
+	 */
+	public function __construct(
+		WikithonPages $pages,
+		CurationService $curation,
+		OptOut $optOut,
+		LanguageNameUtils $languageNameUtils,
+		LinkBatchFactory $linkBatchFactory,
+		RevisionLookup $revisionLookup
+	) {
+		parent::__construct( 'BenangMerah' );
+		$this->pages = $pages;
+		$this->curation = $curation;
+		$this->optOut = $optOut;
+		$this->languageNameUtils = $languageNameUtils;
+		$this->linkBatchFactory = $linkBatchFactory;
+		$this->revisionLookup = $revisionLookup;
+	}
+
+	/** @inheritDoc */
+	public function doesWrites() {
+		return true;
+	}
+
+	/** @inheritDoc */
+	protected function getGroupName() {
+		return 'wiki';
+	}
+
+	/**
+	 * @param string|null $subPage A Wikithon id
+	 */
+	public function execute( $subPage ) {
+		$this->setHeaders();
+		$this->outputHeader();
+		$this->addHelpLink( self::HELP_URL, true );
+		$this->getOutput()->addModuleStyles( [ 'ext.benangMerah.styles' ] );
+
+		$subPage = trim( (string)$subPage );
+		if ( $subPage === '' ) {
+			$this->showList();
+			return;
+		}
+		$title = $this->pages->getTitle( $subPage );
+		if ( !$title ) {
+			$this->getOutput()->setStatusCode( 404 );
+			$this->getOutput()->addHTML( Html::errorBox(
+				$this->msg( 'benangmerah-error-badtitle' )->plaintextParams( $subPage )->parse()
+			) );
+			return;
+		}
+		$error = null;
+		$request = $this->getRequest();
+		if ( $request->wasPosted() && $request->getRawVal( 'bm-op' ) !== null ) {
+			$error = $this->handlePost( $title );
+			if ( !$error ) {
+				return;
+			}
+		}
+		$this->showResult( $title, $error );
+	}
+
+	/**
+	 * Apply a curator action. On success, redirect back to the result so a
+	 * reload does not post again.
+	 *
+	 * @param Title $title
+	 * @return StatusValue|null The problem, or null after a redirect
+	 */
+	private function handlePost( Title $title ): ?StatusValue {
+		$request = $this->getRequest();
+		if ( !$this->getContext()->getCsrfTokenSet()->matchTokenField( 'wpEditToken' ) ) {
+			return StatusValue::newFatal( 'sessionfailure' );
+		}
+		$op = (string)$request->getRawVal( 'bm-op' );
+		$groupId = (string)$request->getRawVal( 'bm-group' );
+		$args = [];
+		if ( $op === 'rename' ) {
+			$args['labels'] = $request->getArray( 'bm-label' ) ?? [];
+		} elseif ( $op === 'note' ) {
+			$args['note'] = $request->getText( 'bm-note' );
+		} elseif ( $op === 'merge' ) {
+			$args['into'] = (string)$request->getRawVal( 'bm-into' );
+		}
+		$status = $this->curation->apply(
+			$this->getAuthority(), $title, $op, $groupId, $args, $request->getInt( 'bm-baserevid' )
+		);
+		if ( !$status->isOK() ) {
+			return $status;
+		}
+		$revision = $status->getValue()['revision'];
+		$query = [ 'bm-group' => $groupId ];
+		if ( $revision ) {
+			$query['bm-saved'] = $revision->getId();
+		} else {
+			$query['bm-nochange'] = '1';
+		}
+		$target = $this->getPageTitle( $this->pages->getWikithonId( $title ) )
+			->createFragmentTarget( ClustersRenderer::anchor( $groupId ) );
+		$this->getOutput()->redirect( $target->getFullURL( $query ) );
+		return null;
+	}
+
+	/**
+	 * The list of results.
+	 */
+	private function showList(): void {
+		$out = $this->getOutput();
+		$results = $this->pages->listResults();
+		if ( !$results ) {
+			$out->addHTML( Html::noticeBox(
+				$this->msg( 'benangmerah-list-empty' )->parse(), 'ext-benangmerah-empty'
+			) );
+			$out->addHTML( $this->optOutNote() );
+			return;
+		}
+		$renderer = $this->newRenderer();
+		$rows = '';
+		foreach ( $results as $result ) {
+			$rows .= $this->listRow( $result, $renderer );
+		}
+		$headers = '';
+		foreach ( [ 'wikithon', 'responses', 'groups', 'unique', 'flagged', 'priority', 'changed' ] as $column ) {
+			// Messages: benangmerah-list-wikithon, benangmerah-list-responses, benangmerah-list-groups,
+			// benangmerah-list-unique, benangmerah-list-flagged, benangmerah-list-priority, benangmerah-list-changed
+			$headers .= Html::element( 'th', [ 'scope' => 'col' ], $this->msg( "benangmerah-list-$column" )->text() );
+		}
+		$out->addHTML( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ],
+			Html::rawElement( 'table', [ 'class' => 'wikitable ext-benangmerah-list' ],
+				Html::element( 'caption', [], $this->msg( 'benangmerah-list-caption' )->text() ) .
+				Html::rawElement( 'thead', [], Html::rawElement( 'tr', [], $headers ) ) .
+				Html::rawElement( 'tbody', [], $rows )
+			) .
+			$this->optOutNote()
+		) );
+	}
+
+	/**
+	 * @param LoadedResult $result
+	 * @param ClustersRenderer $renderer
+	 * @return string HTML table row
+	 */
+	private function listRow( LoadedResult $result, ClustersRenderer $renderer ): string {
+		$doc = $result->document;
+		$linkRenderer = $this->getLinkRenderer();
+		$wikithonId = $this->pages->getWikithonId( $result->title );
+		$question = ClustersDocument::pick( $doc->getQuestion(), [ $this->getLanguage()->getCode(), 'id', 'en' ] );
+		$name = Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-list-name' ],
+			$linkRenderer->makeKnownLink(
+				$this->getPageTitle( $wikithonId ), str_replace( '_', ' ', $wikithonId )
+			) .
+			( in_array( $doc->getSource(), [ 'synthetic', 'nusax' ], true )
+				? ' ' . Html::rawElement( 'span', [ 'class' => 'cdx-info-chip ext-benangmerah-chip' ],
+					// Messages: benangmerah-source-chip-synthetic, benangmerah-source-chip-nusax
+					Html::element( 'span', [ 'class' => 'cdx-info-chip--text' ],
+						$this->msg( 'benangmerah-source-chip-' . $doc->getSource() )->text() ) )
+				: '' )
+		);
+		if ( $question ) {
+			$name .= Html::element( 'div', [ 'class' => 'ext-benangmerah-list-question', 'lang' => $question[0] ],
+				$question[1] );
+		}
+		$groups = array_filter(
+			$doc->getTopLevelGroups(),
+			static fn ( stdClass $group ) => ClustersDocument::getStatus( $group ) !== 'rejected'
+		);
+		$lang = $this->getLanguage();
+		$cells = Html::rawElement( 'td', [], $name );
+		foreach ( [
+			$doc->getCount( 'responses_total' ),
+			count( $groups ),
+			$doc->getCount( 'responses_unique' ),
+			$doc->getCount( 'responses_flagged' ),
+			count( $doc->getPriorityGroups() ),
+		] as $count ) {
+			$cells .= Html::element( 'td', [ 'class' => 'ext-benangmerah-num' ], $lang->formatNum( $count ) );
+		}
+		$cells .= Html::rawElement( 'td', [], $this->lastChange( $result ) );
+		return Html::rawElement( 'tr', [], $cells );
+	}
+
+	/**
+	 * @param LoadedResult $result
+	 * @return string HTML: when, by whom, and a link to the history
+	 */
+	private function lastChange( LoadedResult $result ): string {
+		$revision = $result->revision;
+		$user = $revision->getUser( RevisionRecord::FOR_THIS_USER, $this->getAuthority() );
+		$when = $this->getLanguage()->userTimeAndDate( $revision->getTimestamp(), $this->getUser() );
+		return $this->msg( 'benangmerah-list-changed-by' )->rawParams(
+			htmlspecialchars( $when ),
+			$user ? Linker::userLink( $user->getId(), $user->getName() ) : $this->msg( 'rev-deleted-user' )->escaped(),
+			$this->getLinkRenderer()->makeKnownLink(
+				$result->title, $this->msg( 'benangmerah-history' )->text(), [], [ 'action' => 'history' ]
+			)
+		)->escaped();
+	}
+
+	/**
+	 * One result in full.
+	 *
+	 * @param Title $title
+	 * @param StatusValue|null $error A failed curator action to report
+	 */
+	private function showResult( Title $title, ?StatusValue $error ): void {
+		$out = $this->getOutput();
+		$request = $this->getRequest();
+		$wikithonId = $this->pages->getWikithonId( $title );
+		$out->setPageTitleMsg(
+			$this->msg( 'benangmerah-result-title' )->plaintextParams( str_replace( '_', ' ', $wikithonId ) )
+		);
+		$out->addBacklinkSubtitle( $this->getPageTitle() );
+
+		$result = $this->pages->loadLatest( $title );
+		if ( !$result ) {
+			$out->setStatusCode( 404 );
+			$out->addHTML( Html::errorBox(
+				$this->msg( 'benangmerah-error-noresult' )->plaintextParams( $title->getPrefixedText() )->parse()
+			) );
+			return;
+		}
+		if ( $error ) {
+			$out->addHTML( Html::errorBox( $this->statusHtml( $error ) ) );
+		} else {
+			$out->addHTML( $this->savedNotice( $result ) );
+		}
+
+		$doc = $result->document;
+		$this->preloadLinks( $doc );
+		$renderer = $this->newRenderer();
+		$authority = $this->getAuthority();
+		$forms = null;
+		if ( $authority->isAllowed( CurationService::RIGHT ) && $authority->probablyCan( 'edit', $title ) ) {
+			$forms = new CurationForms(
+				$this->getContext(),
+				$renderer,
+				$this->getPageTitle( $wikithonId ),
+				$this->getContext()->getCsrfTokenSet()->getToken()->toString(),
+				$result->revision->getId()
+			);
+		}
+
+		$html = $renderer->renderSourceNotice( $doc ) . $renderer->renderIntro( $doc, $title );
+		$html .= $renderer->heading( 'h2', 'benangmerah-heading-summary' ) . $renderer->renderSummary( $doc );
+
+		$html .= $renderer->heading( 'h2', 'benangmerah-heading-groups' ) .
+			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
+				$this->msg( 'benangmerah-groups-intro' )->text() );
+		$groups = $doc->getTopLevelGroups();
+		$openGroup = (string)$request->getRawVal( 'bm-group' );
+		foreach ( $groups as $group ) {
+			$html .= $renderer->renderGroup( $doc, $group, $forms, $openGroup === $group->id );
+		}
+		if ( !$groups ) {
+			$html .= Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
+				$this->msg( 'benangmerah-groups-none' )->text() );
+		}
+
+		$html .= $renderer->heading( 'h2', 'benangmerah-heading-unique' ) .
+			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
+				$this->msg( 'benangmerah-unique-intro' )->text() ) .
+			$renderer->renderUnique( $doc );
+		$html .= $renderer->heading( 'h2', 'benangmerah-heading-flags' ) .
+			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
+				$this->msg( 'benangmerah-flags-intro' )->text() ) .
+			$renderer->renderFlags( $doc );
+		$html .= $this->optOutNote();
+		$out->addHTML( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ], $html ) );
+	}
+
+	/**
+	 * After a redirect from a curator action: what was saved, with links to
+	 * the change and to undo it.
+	 *
+	 * @param LoadedResult $result
+	 * @return string HTML
+	 */
+	private function savedNotice( LoadedResult $result ): string {
+		$request = $this->getRequest();
+		if ( $request->getCheck( 'bm-nochange' ) ) {
+			return Html::noticeBox( $this->msg( 'benangmerah-nochange' )->escaped(), 'ext-benangmerah-saved' );
+		}
+		$revId = $request->getInt( 'bm-saved' );
+		$revision = $revId ? $this->revisionLookup->getRevisionById( $revId ) : null;
+		// Only describe edits to this page, so the message cannot be pointed at anything else.
+		if ( !$revision || !$revision->getPage()->isSamePageAs( $result->title ) ) {
+			return '';
+		}
+		$comment = $revision->getComment( RevisionRecord::FOR_THIS_USER, $this->getAuthority() );
+		$links = [
+			$this->getLinkRenderer()->makeKnownLink(
+				$result->title, $this->msg( 'benangmerah-saved-diff' )->text(), [], [ 'diff' => $revId ]
+			),
+		];
+		$parentId = $revision->getParentId();
+		if ( $parentId ) {
+			$links[] = $this->getLinkRenderer()->makeKnownLink(
+				$result->title, $this->msg( 'benangmerah-saved-undo' )->text(), [],
+				[ 'action' => 'edit', 'undoafter' => $parentId, 'undo' => $revId ]
+			);
+		}
+		return Html::successBox(
+			$this->msg( 'benangmerah-saved' )->plaintextParams( $comment ? $comment->text : '' )->escaped() . ' ' .
+				$this->getLanguage()->pipeList( $links ),
+			'ext-benangmerah-saved'
+		);
+	}
+
+	/**
+	 * @return string HTML that tells readers how contributors opt out
+	 */
+	private function optOutNote(): string {
+		$category = $this->optOut->getCategory();
+		if ( !$category ) {
+			return '';
+		}
+		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-optout-note' ],
+			$this->msg( 'benangmerah-optout-note' )->rawParams(
+				$this->getLinkRenderer()->makeLink( $category, $category->getText() )
+			)->escaped()
+		);
+	}
+
+	/**
+	 * Look up all linked pages in one query instead of one per link.
+	 *
+	 * @param ClustersDocument $doc
+	 */
+	private function preloadLinks( ClustersDocument $doc ): void {
+		$batch = $this->linkBatchFactory->newLinkBatch()->setCaller( __METHOD__ );
+		$ids = [ $doc->getWikithonId() ];
+		foreach ( $doc->getGroups() as $group ) {
+			$ids = array_merge( $ids, $group->members ?? [] );
+		}
+		foreach ( array_merge( $doc->getUnique(), $doc->getFlags() ) as $item ) {
+			$ids[] = (string)( $item->response_id ?? '' );
+			if ( isset( $item->duplicate_of ) ) {
+				$ids[] = (string)$item->duplicate_of;
+			}
+		}
+		foreach ( array_unique( $ids ) as $id ) {
+			$title = Title::newFromText( (string)$id );
+			if ( $title && $title->canExist() ) {
+				$batch->addObj( $title );
+			}
+		}
+		$batch->execute();
+	}
+
+	/**
+	 * @return ClustersRenderer
+	 */
+	private function newRenderer(): ClustersRenderer {
+		return new ClustersRenderer(
+			$this->getContext(),
+			$this->getLanguage(),
+			$this->getLinkRenderer(),
+			$this->languageNameUtils,
+			$this->optOut
+		);
+	}
+
+	/**
+	 * @param StatusValue $status
+	 * @return string HTML with one line per message
+	 */
+	private function statusHtml( StatusValue $status ): string {
+		$lines = [];
+		foreach ( $status->getMessages() as $message ) {
+			$lines[] = $this->msg( $message )->parse();
+		}
+		return implode( Html::element( 'br' ), $lines );
+	}
+}

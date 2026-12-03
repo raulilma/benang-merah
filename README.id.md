@@ -44,6 +44,8 @@ flowchart LR
 3. Hasilnya disimpan di wiki sebagai halaman JSON, sehingga setiap perubahan punya riwayat.
 4. Kurator meninjau kelompok di `Special:BenangMerah`. Kelompok prioritas bisa disematkan di halaman yang memantau isu tersebut.
 
+Perbandingan dengan Pol.is, Talk to the City, sensemaking tools dari Jigsaw, dan Decidim ada di [docs/related-work.md](docs/related-work.md) (bahasa Inggris).
+
 ## Prinsip
 
 - **Lokal dan privat.** Pemrosesan berjalan di server milik organisasi sendiri. Tidak ada layanan AI pihak ketiga yang melihat jawaban.
@@ -60,7 +62,7 @@ Teks lengkapnya ada di [docs/principles.md](docs/principles.md).
 |---|---|---|
 | [`schema/`](schema/) | JSON Schema untuk masukan dan hasil | |
 | `engine/` | Mesin pengelompokan dan alat baris perintah (Python) | [#1](https://github.com/raulilma/benang-merah/issues/1) |
-| `eval/` | Evaluasi lintas bahasa dengan NusaX, waktu proses di CPU | [#2](https://github.com/raulilma/benang-merah/issues/2) |
+| [`eval/`](eval/) | Evaluasi lintas bahasa dengan NusaX, waktu proses di CPU ([temuan, dalam bahasa Inggris](docs/evaluation.md)) | [#2](https://github.com/raulilma/benang-merah/issues/2) |
 | `mediawiki/` | Ekstensi MediaWiki dan wiki pengembangan | [#3](https://github.com/raulilma/benang-merah/issues/3) |
 | `site/` | Situs demo publik | [#4](https://github.com/raulilma/benang-merah/issues/4) |
 | `data/synthetic/` | Wikithon sintetis untuk pengujian dan demo | [#5](https://github.com/raulilma/benang-merah/issues/5) |

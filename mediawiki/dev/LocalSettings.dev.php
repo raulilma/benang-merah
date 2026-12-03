@@ -1,0 +1,62 @@
+<?php
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Settings for the Benang Merah development wiki. setup.sh includes this file
+// at the end of the LocalSettings.php that the installer writes. The wiki
+// holds synthetic data only and is meant for localhost.
+
+$benangMerahDevWork = __DIR__ . '/.work';
+
+// The development server picks a free port when it starts, so web requests
+// take the server from the request. Command line scripts use a fixed one.
+$wgServer = PHP_SAPI === 'cli'
+	? 'http://localhost'
+	: \MediaWiki\Request\WebRequest::detectServer();
+$wgCanonicalServer = $wgServer;
+
+$wgSitename = 'Benang Merah dev';
+$wgDefaultSkin = 'vector-2022';
+$wgShowExceptionDetails = true;
+$wgEnableUploads = false;
+$wgUseInstantCommons = false;
+$wgCookieSecure = false;
+$wgCacheDirectory = "$benangMerahDevWork/cache";
+
+// Jobs run only when smoke.sh or a person runs runJobs.php, so every check
+// sees a known state.
+$wgJobRunRate = 0;
+
+// Nobody but the test accounts writes to this wiki.
+$wgGroupPermissions['*']['createaccount'] = false;
+$wgGroupPermissions['*']['edit'] = false;
+
+// The namespaces of a Wikithon wiki. Numbers 3000 to 3003 come from the range
+// that https://www.mediawiki.org/wiki/Extension_default_namespaces keeps for
+// local use; a real wiki keeps the numbers it already has.
+define( 'NS_WIKITHON', 3000 );
+define( 'NS_WIKITHON_TALK', 3001 );
+define( 'NS_WIKITHONRESPONSE', 3002 );
+define( 'NS_WIKITHONRESPONSE_TALK', 3003 );
+$wgExtraNamespaces[NS_WIKITHON] = 'Wikithon';
+$wgExtraNamespaces[NS_WIKITHON_TALK] = 'Wikithon_talk';
+$wgExtraNamespaces[NS_WIKITHONRESPONSE] = 'WikithonResponse';
+$wgExtraNamespaces[NS_WIKITHONRESPONSE_TALK] = 'WikithonResponse_talk';
+
+wfLoadExtension( 'ParserFunctions' );
+
+wfLoadExtension( 'SemanticMediaWiki' );
+$smwgConfigFileDir = "$benangMerahDevWork/data";
+$smwgNamespacesWithSemanticLinks[NS_WIKITHON] = true;
+$smwgNamespacesWithSemanticLinks[NS_WIKITHONRESPONSE] = true;
+// "Creation date", the default date in $wgBenangMerahFieldMap, is a special
+// property that Semantic MediaWiki only records when asked to.
+$smwgPageSpecialProperties = [ '_MDAT', '_CDAT' ];
+
+wfLoadExtension( 'PageForms' );
+
+wfLoadExtension( 'BenangMerah' );
+// The synthetic answers include Javanese, which the defaults do not map.
+$wgBenangMerahFieldMap = [
+	'title' => [ 'jv' => 'Response title jv' ],
+	'text' => [ 'jv' => 'Response text jv' ],
+];

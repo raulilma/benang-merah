@@ -1,0 +1,5 @@
+An example of an issue page, as a youth forum might keep one. The box below comes from <code><nowiki>{{#benangmerah:Wikithon:Contoh Kesehatan Mental di Sekolah}}</nowiki></code>: it shows the groups that curators marked as a priority, and it changes on its own when they change their decisions.
+
+{{#benangmerah:Wikithon:Contoh Kesehatan Mental di Sekolah}}
+
+Everything on this page is synthetic.

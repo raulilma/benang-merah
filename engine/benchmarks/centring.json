@@ -1,0 +1,39 @@
+{
+  "script": "engine/scripts/centring_check.py",
+  "data": "data/synthetic/responses.jsonl (invented answers, sanity check only)",
+  "centre_prior": 5.0,
+  "results": {
+    "e5-small": {
+      "responses": 63,
+      "ideas": 14,
+      "raw": {
+        "pair_auc": 0.649,
+        "nearest_neighbour": 0.579,
+        "same_idea_other_language": 0.862,
+        "other_idea_same_language": 0.871
+      },
+      "centred": {
+        "pair_auc": 0.793,
+        "nearest_neighbour": 0.702,
+        "same_idea_other_language": 0.124,
+        "other_idea_same_language": -0.033
+      }
+    },
+    "hash": {
+      "responses": 63,
+      "ideas": 14,
+      "raw": {
+        "pair_auc": 0.538,
+        "nearest_neighbour": 0.298,
+        "same_idea_other_language": 0.144,
+        "other_idea_same_language": 0.206
+      },
+      "centred": {
+        "pair_auc": 0.617,
+        "nearest_neighbour": 0.421,
+        "same_idea_other_language": 0.023,
+        "other_idea_same_language": -0.027
+      }
+    }
+  }
+}

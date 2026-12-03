@@ -1,0 +1,46 @@
+<noinclude>
+The form for a Wikithon response, as a Wikithon wiki would have it. Every page it makes uses [[Template:WikithonResponse]], which stores the fields under the property names that Benang Merah exports.
+
+{{#forminput:form=WikithonResponse|namespace=WikithonResponse|button text=Write a response}}
+</noinclude><includeonly>
+{{{for template|WikithonResponse}}}
+{| class="formtable"
+! Wikithon:
+| {{{field|wikithon|input type=dropdown|values from category=Wikithon|mandatory}}}
+|-
+! Title in Indonesian:
+| {{{field|title_id|size=60}}}
+|-
+! Answer in Indonesian:
+| {{{field|text_id|input type=textarea|rows=5|cols=60}}}
+|-
+! Title in Javanese:
+| {{{field|title_jv|size=60}}}
+|-
+! Answer in Javanese:
+| {{{field|text_jv|input type=textarea|rows=5|cols=60}}}
+|-
+! Title in Balinese:
+| {{{field|title_ban|size=60}}}
+|-
+! Answer in Balinese:
+| {{{field|text_ban|input type=textarea|rows=5|cols=60}}}
+|-
+! Title in English:
+| {{{field|title_en|size=60}}}
+|-
+! Answer in English:
+| {{{field|text_en|input type=textarea|rows=5|cols=60}}}
+|-
+! Age band (optional):
+| {{{field|age_band|size=10}}}
+|-
+! Opt out:
+| {{{field|opt_out|input type=checkbox}}} Leave my words out of Benang Merah. The response stays on the wiki, but it is never exported for grouping and its words are not quoted.
+|}
+{{{end template}}}
+
+{{{standard input|summary}}}
+
+{{{standard input|save}}} {{{standard input|preview}}} {{{standard input|cancel}}}
+</includeonly>
