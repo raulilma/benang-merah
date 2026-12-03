@@ -46,8 +46,8 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-03T17:24:45+00:00",
-        "repository_commit": "6af92ad5e289e367d5934b03a538d68b2fcf9120",
+        "measured_at": "2026-12-03T19:04:07+00:00",
+        "repository_commit": "3a841d35670409715e29e145999eab470c564143",
         "code_changed_since_commit": false,
         "machine": {
           "cpu": "Apple M3 Pro",
@@ -71,8 +71,8 @@
         "ideas": 14,
         "starts": {
           "data_driven": {
-            "threshold": 0.2262,
-            "prior": 0.1762,
+            "threshold": 0.2353,
+            "prior": 0.1853,
             "prior_source": "quantile",
             "centred": true,
             "groups": 19,
@@ -84,17 +84,17 @@
             "pair_precision": 0.7
           },
           "translation_threshold": {
-            "threshold": 0.33,
+            "threshold": 0.29,
             "prior": 0.33,
             "prior_source": "registry",
             "centred": true,
-            "groups": 13,
-            "grouped_responses": 31,
-            "unique": 39,
-            "ari": 0.1355,
-            "nmi": 0.745,
-            "pair_recall": 0.0833,
-            "pair_precision": 0.7895
+            "groups": 15,
+            "grouped_responses": 36,
+            "unique": 34,
+            "ari": 0.1513,
+            "nmi": 0.7442,
+            "pair_recall": 0.0944,
+            "pair_precision": 0.7727
           }
         }
       }
@@ -116,8 +116,8 @@
         "registry_threshold": null
       },
       "environment": {
-        "measured_at": "2026-12-03T17:45:09+00:00",
-        "repository_commit": "8e53342fe2d91142790d45beef1a289e6f3a7a73",
+        "measured_at": "2026-12-03T19:22:49+00:00",
+        "repository_commit": "3a841d35670409715e29e145999eab470c564143",
         "code_changed_since_commit": false,
         "machine": {
           "cpu": "Apple M3 Pro",
@@ -193,8 +193,8 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-03T17:45:10+00:00",
-        "repository_commit": "8e53342fe2d91142790d45beef1a289e6f3a7a73",
+        "measured_at": "2026-12-03T18:30:40+00:00",
+        "repository_commit": "3a841d35670409715e29e145999eab470c564143",
         "code_changed_since_commit": false,
         "machine": {
           "cpu": "Apple M3 Pro",
@@ -218,30 +218,30 @@
         "ideas": 14,
         "starts": {
           "data_driven": {
-            "threshold": 0.159,
-            "prior": 0.179,
+            "threshold": 0.2076,
+            "prior": 0.1776,
             "prior_source": "quantile",
             "centred": true,
-            "groups": 21,
-            "grouped_responses": 61,
-            "unique": 9,
-            "ari": 0.3361,
-            "nmi": 0.7562,
-            "pair_recall": 0.2444,
-            "pair_precision": 0.7333
+            "groups": 19,
+            "grouped_responses": 50,
+            "unique": 20,
+            "ari": 0.2304,
+            "nmi": 0.7488,
+            "pair_recall": 0.1556,
+            "pair_precision": 0.7179
           },
           "translation_threshold": {
             "threshold": 0.27,
             "prior": 0.32,
             "prior_source": "registry",
             "centred": true,
-            "groups": 17,
-            "grouped_responses": 40,
-            "unique": 30,
-            "ari": 0.1699,
-            "nmi": 0.7513,
+            "groups": 16,
+            "grouped_responses": 38,
+            "unique": 32,
+            "ari": 0.1715,
+            "nmi": 0.7559,
             "pair_recall": 0.1056,
-            "pair_precision": 0.8261
+            "pair_precision": 0.8636
           }
         }
       }
@@ -270,8 +270,8 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-03T17:45:12+00:00",
-        "repository_commit": "8e53342fe2d91142790d45beef1a289e6f3a7a73",
+        "measured_at": "2026-12-03T18:57:38+00:00",
+        "repository_commit": "3a841d35670409715e29e145999eab470c564143",
         "code_changed_since_commit": false,
         "machine": {
           "cpu": "Apple M3 Pro",
@@ -295,30 +295,30 @@
         "ideas": 14,
         "starts": {
           "data_driven": {
-            "threshold": 0.1863,
-            "prior": 0.1963,
+            "threshold": 0.1611,
+            "prior": 0.2011,
             "prior_source": "quantile",
             "centred": true,
-            "groups": 18,
-            "grouped_responses": 55,
-            "unique": 15,
-            "ari": 0.1889,
-            "nmi": 0.6869,
-            "pair_recall": 0.1556,
-            "pair_precision": 0.4308
+            "groups": 19,
+            "grouped_responses": 59,
+            "unique": 11,
+            "ari": 0.2661,
+            "nmi": 0.7149,
+            "pair_recall": 0.2111,
+            "pair_precision": 0.5429
           },
           "translation_threshold": {
-            "threshold": 0.28,
-            "prior": 0.32,
+            "threshold": 0.23,
+            "prior": 0.27,
             "prior_source": "registry",
             "centred": true,
-            "groups": 14,
-            "grouped_responses": 38,
-            "unique": 32,
-            "ari": 0.1142,
-            "nmi": 0.709,
-            "pair_recall": 0.0833,
-            "pair_precision": 0.4412
+            "groups": 15,
+            "grouped_responses": 48,
+            "unique": 22,
+            "ari": 0.2225,
+            "nmi": 0.7108,
+            "pair_recall": 0.1722,
+            "pair_precision": 0.5167
           }
         }
       }
@@ -347,8 +347,8 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-03T17:45:26+00:00",
-        "repository_commit": "8e53342fe2d91142790d45beef1a289e6f3a7a73",
+        "measured_at": "2026-12-03T18:33:15+00:00",
+        "repository_commit": "3a841d35670409715e29e145999eab470c564143",
         "code_changed_since_commit": false,
         "machine": {
           "cpu": "Apple M3 Pro",
@@ -372,30 +372,30 @@
         "ideas": 14,
         "starts": {
           "data_driven": {
-            "threshold": 0.3009,
-            "prior": 0.2509,
+            "threshold": 0.2488,
+            "prior": 0.2588,
             "prior_source": "quantile",
             "centred": true,
-            "groups": 21,
-            "grouped_responses": 52,
-            "unique": 18,
-            "ari": 0.1483,
-            "nmi": 0.7034,
-            "pair_recall": 0.1056,
-            "pair_precision": 0.5135
+            "groups": 19,
+            "grouped_responses": 57,
+            "unique": 13,
+            "ari": 0.2201,
+            "nmi": 0.7016,
+            "pair_recall": 0.1667,
+            "pair_precision": 0.5357
           },
           "translation_threshold": {
-            "threshold": 0.44,
-            "prior": 0.47,
+            "threshold": 0.4,
+            "prior": 0.45,
             "prior_source": "registry",
             "centred": true,
-            "groups": 10,
-            "grouped_responses": 24,
-            "unique": 46,
-            "ari": 0.0806,
-            "nmi": 0.7264,
-            "pair_recall": 0.05,
-            "pair_precision": 0.6429
+            "groups": 14,
+            "grouped_responses": 32,
+            "unique": 38,
+            "ari": 0.096,
+            "nmi": 0.7224,
+            "pair_recall": 0.0611,
+            "pair_precision": 0.6111
           }
         }
       }
@@ -424,8 +424,8 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-03T17:45:39+00:00",
-        "repository_commit": "8e53342fe2d91142790d45beef1a289e6f3a7a73",
+        "measured_at": "2026-12-03T18:35:40+00:00",
+        "repository_commit": "3a841d35670409715e29e145999eab470c564143",
         "code_changed_since_commit": false,
         "machine": {
           "cpu": "Apple M3 Pro",
