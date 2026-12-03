@@ -28,6 +28,10 @@ on:
           - "1"
           - "2"
           - "4"
+      threshold:
+        description: Threshold for grouping the synthetic Wikithon, auto or a cosine similarity
+        type: string
+        default: auto
 
 permissions:
   contents: read
@@ -40,6 +44,7 @@ jobs:
     env:
       MODEL: ${{ inputs.model }}
       THREADS: ${{ inputs.threads }}
+      THRESHOLD: ${{ inputs.threshold }}
     defaults:
       run:
         working-directory: engine
@@ -63,7 +68,7 @@ jobs:
           uv run benang-merah group ../data/synthetic/responses.jsonl \
             --wikithon ../data/synthetic/wikithon.json \
             --dictionary ../data/synthetic/dictionary.tsv \
-            --model "$MODEL" -o "$RUNNER_TEMP/synthetic.clusters.json"
+            --model "$MODEL" --threshold "$THRESHOLD" -o "$RUNNER_TEMP/synthetic.clusters.json"
       - name: Run the benchmark
         run: |
           uv run python scripts/benchmark.py --model "$MODEL" --threads "$THREADS" \
