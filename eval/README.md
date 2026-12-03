@@ -1,6 +1,6 @@
 # Benang Merah evaluation
 
-Can a small multilingual model, running on CPU, put the same idea written in Balinese, Banjar, Buginese, Javanese, Madurese and Indonesian into the same group? How should the grouping threshold be set, and what does it cost on a small server?
+Can a small multilingual model, running on CPU, put the same idea written in Balinese, Banjar, Buginese, Javanese, Madurese and Indonesian into the same group? How should the grouping threshold be set, and what does it cost on a CPU?
 
 This folder answers those questions on the [NusaX](data/nusax/README.md) parallel corpus. Vectors come from the engine's own `benang_merah.embed`, the model list from `benang_merah.models`, and centring by language and grouping from `benang_merah.grouping`, so the numbers describe the engine as it ships. The findings are written up in [docs/evaluation.md](../docs/evaluation.md).
 

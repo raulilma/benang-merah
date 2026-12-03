@@ -8,7 +8,7 @@ Benang Merah groups Wikithon answers by meaning, so that the same idea written i
 - **Centring matters more than the choice of model.** Without it, `e5-small` puts the right translation first for only 71% of the focus language sentences, fewer than a baseline that sees nothing but spelling (84%). Centring held up in a stress test where language and content go together.
 - **The NusaX translation threshold is a ceiling, not a start.** For `e5-small` it is 0.32, centred. Answers that share an idea in different words are less alike than translations: on the synthetic Wikithon, starting the engine's search there halves the ARI (0.34 to 0.17) and leaves 30 answers on their own instead of 9. So the registry holds no threshold, and the engine starts from the data.
 - **The community word list helps retrieval a little.** NusaX-Lexicon lifts centred retrieval for every model (`e5-small` 0.90 to 0.92, most in Buginese), but barely changes grouping.
-- **It runs on a small CPU.** `e5-small` encodes 1,000 sentences in 5.8 s with 2 threads and a peak of 758 MB, on an Apple M3 Pro with native arm64 Python. Long answers need smaller batches: 100 paragraphs peak at 1,594 MB in batches of 32 and at 859 MB in batches of 8.
+- **It runs on an ordinary CPU.** `e5-small` encodes 1,000 sentences in 5.8 s with 2 threads and a peak of 758 MB, on an Apple M3 Pro with native arm64 Python; the engine's own runs on x86 server CPUs are in the [engine README](../engine/README.md#on-x86). Long answers need smaller batches: 100 paragraphs peak at 1,594 MB in batches of 32 and at 859 MB in batches of 8.
 - **`e5-small` stays the default.** `labse` and `bge-m3` retrieve a little better (0.92) but need 1.5 to 2.6 GB of memory and about eight to ten times as long; `minilm-l12` and `e5-base` fit a small server but retrieve worse; and no model groups the synthetic Wikithon better.
 - **Read it with its limits.** NusaX holds translated reviews, not civic answers written in different words; Sasak and Makassarese are not in it; the synthetic Wikithon was written for this repository and is only a smoke check; and cost was measured on a shared laptop, not a server.
 
@@ -95,7 +95,7 @@ Both samples hold the same number of positive and negative sentences overall. Ra
 
 NusaX has translations, not answers that share an idea in different words. The only such answers in this repository are the synthetic Wikithon in [`data/synthetic/`](../data/synthetic/README.md): 72 answers to one question, invented for this repository, of which 63 carry one of 14 intended ideas and 9 are deliberate noise (empty, placeholder, duplicate, too short, a field that does not match). The engine's whole pipeline groups them twice, with its default options: as it ships, with the threshold search starting from the data, and as it would if the registry held the model's translation threshold. Each grouping is scored against the intended ideas of the 63 answers that are not noise, with an answer left on its own counted as a group of one: ARI, pair recall (of the pairs with one idea, the share put in one group) and pair precision.
 
-The check runs on the model itself rather than on cached vectors, because the 8-bit models quantise activations per batch, so a text's vector depends slightly on the texts encoded with it. It was measured on the Mac described under cost, and grouping near the threshold can shift on another CPU ([#24](https://github.com/raulilma/benang-merah/issues/24)). The set is small and was written for this repository, so this is a smoke check, not a benchmark.
+The check runs on the model itself rather than on cached vectors, because the 8-bit models quantise activations per batch, so a text's vector depends slightly on the texts encoded with it ([#28](https://github.com/raulilma/benang-merah/issues/28)). It was measured on the Mac described under cost, and grouping near the threshold can shift on another CPU ([#24](https://github.com/raulilma/benang-merah/issues/24)). The set is small and was written for this repository, so this is a smoke check, not a benchmark.
 
 ### e. Cost
 
@@ -336,7 +336,7 @@ A bigger model would be worth another look on a server with more memory, if answ
 - **Keep `e5-small` as the default.** It fits a small server, keeps up where it matters with models that take about eight to ten times as long, and groups the synthetic Wikithon best of all.
 - **Keep the registry without a threshold.** The NusaX translation thresholds are a ceiling for grouping by idea, and on the synthetic Wikithon the data-driven start groups answers in other words better. A better start needs answers that speakers have labelled by idea, in the focus languages. With consent, that is the most useful data this project can collect next.
 - **Look harder at Buginese and Madurese.** Their sentences are matched least often, so more of their answers may show up as unique voices when they in fact share an idea with others. The community word list already helps Buginese retrieval most (+0.036 for `e5-small`), and a larger one is cheap to try.
-- **Encode long answers in smaller batches.** Memory grows with the length of the texts encoded together. For `e5-small`, `--batch-size 8` instead of the default 32 nearly halves the peak for paragraphs (859 MB against 1,594 MB) and is no slower.
+- **Encode long answers in smaller batches.** Memory grows with the length of the texts encoded together. For `e5-small`, `--batch-size 8` instead of the default 32 nearly halves the peak for paragraphs (859 MB against 1,594 MB) and is no slower. Encoding one text at a time would also make every vector independent of the texts encoded with it ([#28](https://github.com/raulilma/benang-merah/issues/28)).
 - **Keep the dictionary signal off by default.** It lifts retrieval a little but barely changes grouping.
 
 ## Limits
@@ -362,7 +362,7 @@ uv run benang-merah-eval all
 uv run benang-merah-eval report --write
 ```
 
-This downloads each registry model in turn, writes every file in `eval/results/`, deletes every model except the engine's default after its run, and refreshes the tables in this document. The synthetic check runs the engine on each model itself, so rerunning `synthetic` alone downloads a model that is no longer in the cache. Times and memory will differ on another machine; everything else is deterministic for a given model file. [`eval/README.md`](../eval/README.md) describes the steps and the files.
+This downloads each registry model in turn, writes every file in `eval/results/`, deletes every model except the engine's default after its run, and refreshes the tables in this document. The synthetic check runs the engine on each model itself, so rerunning `synthetic` alone downloads a model that is no longer in the cache. Times and memory will differ on another machine. Everything else is deterministic for a given model file on a given CPU; on another CPU, results near a threshold can shift ([#24](https://github.com/raulilma/benang-merah/issues/24)). [`eval/README.md`](../eval/README.md) describes the steps and the files.
 
 ## References
 
