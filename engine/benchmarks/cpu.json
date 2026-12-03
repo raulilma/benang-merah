@@ -1,0 +1,275 @@
+{
+  "script": "engine/scripts/benchmark.py",
+  "model": "e5-small",
+  "seed": 2027,
+  "machine": {
+    "cpu": "Apple M3 Pro",
+    "logical_cores": 12,
+    "system": "Darwin 25.5.0 arm64",
+    "os_version": "26.5.2",
+    "python": {
+      "implementation": "CPython",
+      "version": "3.12.13",
+      "build": "Jun 23 2026 15:44:24",
+      "compiler": "Clang 22.1.3 "
+    },
+    "packages": {
+      "benang-merah": "0.1.0",
+      "onnxruntime": "1.32.0",
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "tokenizers": "0.23.3"
+    },
+    "threads": 2,
+    "load_average_at_start": [
+      6.8,
+      6.7,
+      9.4
+    ],
+    "load_average_at_end": [
+      8.1,
+      7.0,
+      9.4
+    ]
+  },
+  "summary": [
+    {
+      "case": "synthetic",
+      "responses": 72,
+      "texts_embedded": 81,
+      "groups": 21,
+      "unique": 9,
+      "flagged": 9,
+      "median_seconds": {
+        "imports_and_input": {
+          "wall": 0.17,
+          "cpu": 0.17
+        },
+        "model_load": {
+          "wall": 0.33,
+          "cpu": 0.34
+        },
+        "grouping": {
+          "wall": 0.44,
+          "cpu": 0.88
+        },
+        "total": {
+          "wall": 0.93,
+          "cpu": 1.38
+        }
+      },
+      "median_peak_rss_mb": 648.3,
+      "identical_output": true
+    },
+    {
+      "case": "1,000 recombined",
+      "responses": 1000,
+      "texts_embedded": 1166,
+      "groups": 124,
+      "unique": 10,
+      "flagged": 210,
+      "median_seconds": {
+        "imports_and_input": {
+          "wall": 0.17,
+          "cpu": 0.17
+        },
+        "model_load": {
+          "wall": 0.34,
+          "cpu": 0.35
+        },
+        "grouping": {
+          "wall": 5.75,
+          "cpu": 10.82
+        },
+        "total": {
+          "wall": 6.26,
+          "cpu": 11.36
+        }
+      },
+      "median_peak_rss_mb": 691.7,
+      "identical_output": true
+    }
+  ],
+  "runs": [
+    {
+      "case": "synthetic",
+      "attempt": 1,
+      "responses": 72,
+      "texts_embedded": 81,
+      "groups": 21,
+      "unique": 9,
+      "flagged": 9,
+      "threshold": 0.159,
+      "seconds": {
+        "imports_and_input": {
+          "wall": 0.368,
+          "cpu": 0.199
+        },
+        "model_load": {
+          "wall": 0.613,
+          "cpu": 0.434
+        },
+        "grouping": {
+          "wall": 0.49,
+          "cpu": 0.944
+        },
+        "total": {
+          "wall": 1.472,
+          "cpu": 1.577
+        }
+      },
+      "peak_rss_mb": 600.3,
+      "output_sha256": "0604d1f88ffccd273b5819f35e73c08756936277708fd0cf67372172fc177e55"
+    },
+    {
+      "case": "synthetic",
+      "attempt": 2,
+      "responses": 72,
+      "texts_embedded": 81,
+      "groups": 21,
+      "unique": 9,
+      "flagged": 9,
+      "threshold": 0.159,
+      "seconds": {
+        "imports_and_input": {
+          "wall": 0.166,
+          "cpu": 0.166
+        },
+        "model_load": {
+          "wall": 0.323,
+          "cpu": 0.331
+        },
+        "grouping": {
+          "wall": 0.44,
+          "cpu": 0.882
+        },
+        "total": {
+          "wall": 0.93,
+          "cpu": 1.38
+        }
+      },
+      "peak_rss_mb": 648.8,
+      "output_sha256": "0604d1f88ffccd273b5819f35e73c08756936277708fd0cf67372172fc177e55"
+    },
+    {
+      "case": "synthetic",
+      "attempt": 3,
+      "responses": 72,
+      "texts_embedded": 81,
+      "groups": 21,
+      "unique": 9,
+      "flagged": 9,
+      "threshold": 0.159,
+      "seconds": {
+        "imports_and_input": {
+          "wall": 0.158,
+          "cpu": 0.158
+        },
+        "model_load": {
+          "wall": 0.331,
+          "cpu": 0.335
+        },
+        "grouping": {
+          "wall": 0.444,
+          "cpu": 0.884
+        },
+        "total": {
+          "wall": 0.932,
+          "cpu": 1.377
+        }
+      },
+      "peak_rss_mb": 648.3,
+      "output_sha256": "0604d1f88ffccd273b5819f35e73c08756936277708fd0cf67372172fc177e55"
+    },
+    {
+      "case": "1,000 recombined",
+      "attempt": 1,
+      "responses": 1000,
+      "texts_embedded": 1166,
+      "groups": 124,
+      "unique": 10,
+      "flagged": 210,
+      "threshold": 0.2676,
+      "seconds": {
+        "imports_and_input": {
+          "wall": 0.169,
+          "cpu": 0.167
+        },
+        "model_load": {
+          "wall": 0.34,
+          "cpu": 0.345
+        },
+        "grouping": {
+          "wall": 5.686,
+          "cpu": 10.811
+        },
+        "total": {
+          "wall": 6.195,
+          "cpu": 11.323
+        }
+      },
+      "peak_rss_mb": 742.3,
+      "output_sha256": "ce576cab3a8fc6de7cec4f8fabbb6825986384575cda288b96ea5db81d15561c"
+    },
+    {
+      "case": "1,000 recombined",
+      "attempt": 2,
+      "responses": 1000,
+      "texts_embedded": 1166,
+      "groups": 124,
+      "unique": 10,
+      "flagged": 210,
+      "threshold": 0.2676,
+      "seconds": {
+        "imports_and_input": {
+          "wall": 0.173,
+          "cpu": 0.171
+        },
+        "model_load": {
+          "wall": 0.339,
+          "cpu": 0.347
+        },
+        "grouping": {
+          "wall": 5.749,
+          "cpu": 10.874
+        },
+        "total": {
+          "wall": 6.261,
+          "cpu": 11.392
+        }
+      },
+      "peak_rss_mb": 691.2,
+      "output_sha256": "ce576cab3a8fc6de7cec4f8fabbb6825986384575cda288b96ea5db81d15561c"
+    },
+    {
+      "case": "1,000 recombined",
+      "attempt": 3,
+      "responses": 1000,
+      "texts_embedded": 1166,
+      "groups": 124,
+      "unique": 10,
+      "flagged": 210,
+      "threshold": 0.2676,
+      "seconds": {
+        "imports_and_input": {
+          "wall": 0.184,
+          "cpu": 0.18
+        },
+        "model_load": {
+          "wall": 0.355,
+          "cpu": 0.36
+        },
+        "grouping": {
+          "wall": 5.751,
+          "cpu": 10.824
+        },
+        "total": {
+          "wall": 6.289,
+          "cpu": 11.363
+        }
+      },
+      "peak_rss_mb": 691.7,
+      "output_sha256": "ce576cab3a8fc6de7cec4f8fabbb6825986384575cda288b96ea5db81d15561c"
+    }
+  ]
+}

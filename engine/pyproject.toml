@@ -15,8 +15,12 @@ classifiers = [
 dependencies = [
   "numpy>=1.26",
   "onnxruntime>=1.18",
+  "scipy>=1.11",
   "tokenizers>=0.19",
 ]
+
+[project.scripts]
+benang-merah = "benang_merah.cli:main"
 
 [project.urls]
 Repository = "https://github.com/raulilma/benang-merah"
@@ -24,8 +28,10 @@ Issues = "https://github.com/raulilma/benang-merah/issues"
 
 [dependency-groups]
 dev = [
+  "jsonschema>=4.23",
   "mypy>=1.13",
   "pytest>=8",
+  "rfc3339-validator>=0.1.4",
   "ruff>=0.8",
 ]
 
@@ -58,5 +64,5 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["onnxruntime", "onnxruntime.*"]
+module = ["onnxruntime", "onnxruntime.*", "scipy", "scipy.*"]
 ignore_missing_imports = true
