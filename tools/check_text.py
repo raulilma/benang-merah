@@ -16,7 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-DASHES = re.compile("[‒–—―]")
+DASHES = re.compile("[" + "".join(chr(c) for c in (0x2012, 0x2013, 0x2014, 0x2015)) + "]")
 SPACED_HYPHEN = re.compile(r"\S - \S")
 SKIP_PREFIXES = ("LICENSES/", "eval/data/")
 SKIP_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".ico", ".woff", ".woff2", ".onnx", ".gz", ".zip")
