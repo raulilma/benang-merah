@@ -27,7 +27,8 @@ Every curator decision is an ordinary edit to a page, with an edit summary, a ch
 
 ## Requirements
 
-- MediaWiki 1.43 (the current LTS) or newer, PHP 8.1 or newer.
+- MediaWiki 1.43 LTS or newer, and PHP 8.1 or newer. MediaWiki 1.43 has security support until December 2027. MediaWiki 1.47, the long-term support release of 30 November 2026, has not been tested with the extension yet (see the [version lifecycle](https://www.mediawiki.org/wiki/Version_lifecycle), checked on 4 December 2026).
+- Tested PHP versions: CI runs the extension's lint and unit tests on PHP 8.1 and 8.3, and builds the development wiki on MediaWiki 1.43.13 and runs the smoke test on PHP 8.1, the oldest PHP that MediaWiki 1.43 supports. On the development Mac (an Apple M3 Pro) the same wiki and smoke test ran on PHP 8.3.19.
 - [Semantic MediaWiki](https://www.semantic-mediawiki.org/) for `exportResponses.php` only. It is tested with Semantic MediaWiki 7.4.1 and uses class names that versions 5 and 6 also have.
 - [Page Forms](https://www.mediawiki.org/wiki/Extension:Page_Forms) is not needed by the extension; the development wiki uses it, as Wikithon wikis do, to write responses.
 
@@ -304,7 +305,7 @@ composer install
 composer test   # php -l, MediaWiki code style, file modes, unit tests
 ```
 
-The CI workflow [`mediawiki.yml`](../.github/workflows/mediawiki.yml) runs `php -l` on every PHP file, the code style and unit tests, and the full development wiki with the smoke test.
+The CI workflow [`mediawiki.yml`](../.github/workflows/mediawiki.yml) runs `php -l` on every PHP file, the code style and unit tests on PHP 8.1 and 8.3, and the full development wiki with the smoke test on PHP 8.1.
 
 ## Known limits
 
