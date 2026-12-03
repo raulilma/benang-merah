@@ -209,7 +209,7 @@ shows the priority groups of that result: label, size, languages and note, with 
 
 ### Screenshots
 
-Taken from the development wiki with `dev/screenshots.sh`. They show the synthetic Wikithon as the engine grouped it on an Apple M3 Pro: 72 responses, 61 of them in 21 groups, 9 unique voices and 9 flagged. Another CPU can group a few responses near the threshold differently, so a development wiki built elsewhere may show other numbers.
+Taken from the development wiki with `dev/screenshots.sh`, before the engine encoded each text on its own ([#28](https://github.com/raulilma/benang-merah/issues/28)). They show the synthetic Wikithon as the engine grouped it then on an Apple M3 Pro: 72 responses, 61 of them in 21 groups, 9 unique voices and 9 flagged. The engine now groups it on the same Mac into 19 groups, with 50 responses grouped and 20 unique voices, so a development wiki built today shows those numbers. Another CPU can group a few responses near the threshold differently, so a development wiki built elsewhere may show other numbers.
 
 | View | English | Indonesian |
 |---|---|---|

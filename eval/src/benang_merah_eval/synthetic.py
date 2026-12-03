@@ -22,10 +22,11 @@ are not noise; a response outside every group counts as a group of one. The
 set is small and was written for this repository, so this is a smoke check,
 not a benchmark.
 
-The check runs on the model itself rather than on cached vectors. The 8-bit
-models quantise activations per batch, so a text's vector depends slightly on
-the texts encoded with it, and only the engine's own batching reproduces what
-the engine does.
+The check runs the engine's pipeline on the model itself, as a wiki would,
+rather than on the cached NusaX vectors, which do not hold these answers. The
+engine encodes each text on its own (issue #28), so a text's vector does not
+depend on the other answers; in batches, as the engine used to run, the 8-bit
+models gave it a vector that depended slightly on its batch mates.
 """
 
 from __future__ import annotations

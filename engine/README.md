@@ -45,7 +45,7 @@ It writes a `clusters.json` that follows [schema/clusters.schema.json](../schema
 | `--duplicate-similarity R` | 0.9 | Word sequence similarity from which an answer is a `duplicate` of an earlier one. |
 | `--placeholder TEXT` | none | One more form default or filler text. Repeat it for more. |
 | `--threads N` | automatic | ONNX Runtime threads. |
-| `--batch-size N` | 32 | Texts per model call. |
+| `--batch-size N` | 1 | Texts per model call. The default encodes each text on its own. Larger batches are faster but make each vector depend slightly on its batch mates. |
 | `--cache-dir DIR` | `$BENANG_MERAH_CACHE` | Folder with model files. |
 | `--generated-at TIME` | now | Fixed time for `generated_at`, for reproducible files. `SOURCE_DATE_EPOCH` works too. |
 | `-o FILE` | standard output | Where to write. |
@@ -82,6 +82,8 @@ The engine reads `id`, `wikithon`, `text`, `title`, `created` and `url` of each 
 
 Each non-empty text field is embedded on its own. A Javanese answer with the author's own Indonesian version gives two vectors, both the author's words, with equal weight. The vectors are centred (next section), averaged and scaled to length 1. Responses that are empty, too short or only filler are not embedded (see [Flags](#flags)).
 
+Each text is also encoded on its own, one per model call, so adding or removing an answer, for example when someone opts out, never changes another answer's vector. The 8-bit model files quantise their activations with one scale for everything in a call, so in a batch a text's vector depends slightly on the other texts in it: in batches of 32, as the engine used to run, a sentence's vector had a cosine of 0.997 to 0.998 with the same sentence encoded alone, enough to move answers that sit near the threshold ([#28](https://github.com/raulilma/benang-merah/issues/28)). A test checks that a vector is byte for byte the same alone or among other texts. `--batch-size` can still run several texts per call, which is faster, at the cost of that independence. Centring and the threshold search do look at all the answers together, by design, so an opt out can still move an answer that sits near the threshold; it just no longer changes what the model makes of anyone else's words.
+
 ### Centring by language
 
 Multilingual models place texts of one language near each other, whatever they say. Without a correction, answers tend to group by language rather than by idea. The engine therefore subtracts each language's mean vector before averaging, which removes much of that language signal. The method follows Jindřich Libovický, Rudolf Rosa and Alexander Fraser (2020), "On the Language Neutrality of Pre-trained Multilingual Representations", in *Findings of the Association for Computational Linguistics: EMNLP 2020*, pages 1663 to 1674, [doi:10.18653/v1/2020.findings-emnlp.150](https://doi.org/10.18653/v1/2020.findings-emnlp.150).
@@ -102,12 +104,12 @@ As a sanity check, [`scripts/centring_check.py`](scripts/centring_check.py) comp
 
 | Model | Vectors | Pair AUC | Nearest neighbour | Same idea, other language | Other idea, same language |
 |---|---|---:|---:|---:|---:|
-| `e5-small` | raw | 0.649 | 0.579 | 0.862 | 0.871 |
-| `e5-small` | centred | 0.793 | 0.702 | 0.124 | -0.033 |
+| `e5-small` | raw | 0.654 | 0.579 | 0.865 | 0.872 |
+| `e5-small` | centred | 0.794 | 0.719 | 0.126 | -0.034 |
 | `hash` | raw | 0.538 | 0.298 | 0.144 | 0.206 |
 | `hash` | centred | 0.617 | 0.421 | 0.023 | -0.027 |
 
-Pair AUC is the chance that a random pair of answers with the same intended idea is more similar than a random pair with different ideas (0.5 is chance). Nearest neighbour is the share of answers whose most similar other answer has the same idea, counting answers whose idea has at least two answers. The last two columns are mean cosine similarities. Without centring, `e5-small` rates another idea in the same language as closer than the same idea in another language (0.871 against 0.862); after centring the order is the right way round.
+Pair AUC is the chance that a random pair of answers with the same intended idea is more similar than a random pair with different ideas (0.5 is chance). Nearest neighbour is the share of answers whose most similar other answer has the same idea, counting answers whose idea has at least two answers. The last two columns are mean cosine similarities. Without centring, `e5-small` rates another idea in the same language as closer than the same idea in another language (0.872 against 0.865); after centring the order is the right way round.
 
 These are 63 invented answers with 14 intended ideas, not real Wikithon answers. They show that centring does what it should on this set; they are not evidence that it works on real answers. The [evaluation](../docs/evaluation.md) measures it on NusaX, whose translations are not real answers either.
 
@@ -171,38 +173,42 @@ What simple rules cannot catch:
 
 | Input | Responses | Texts embedded | Wall time | CPU time | Peak memory |
 |---|---:|---:|---:|---:|---:|
-| Synthetic Wikithon | 72 | 81 | 0.9 s | 1.4 s | 648 MB |
-| 1,000 recombined | 1,000 | 1,166 | 6.3 s | 11.4 s | 692 MB |
+| Synthetic Wikithon | 72 | 81 | 1.0 s | 1.4 s | 626 MB |
+| 1,000 recombined | 1,000 | 1,166 | 7.6 s | 13.8 s | 685 MB |
 
-Measured with `e5-small` on an Apple M3 Pro (12 logical cores) under macOS 26.5.2 on arm64, with CPython 3.12.13 (built with Clang 22.1.3), ONNX Runtime 1.32.0, NumPy 2.5.5 and SciPy 1.18.1. ONNX Runtime used 2 threads and the linear algebra libraries were asked to use 2, so CPU time can exceed wall time. Loading the model took a median of 0.3 s. The Mac was shared with other work (load average 6.8 at the start and 8.1 at the end), so an idle machine may be a little faster. The three runs of each input wrote byte-identical files.
+Measured with `e5-small` on an Apple M3 Pro (12 logical cores) under macOS 26.5.2 on arm64, with CPython 3.12.13 (built with Clang 22.1.3), ONNX Runtime 1.32.0, NumPy 2.5.5 and SciPy 1.18.1. ONNX Runtime used 2 threads and the linear algebra libraries were asked to use 2, so CPU time can exceed wall time. Each text was encoded on its own, as the engine ships. Loading the model took a median of 0.35 s and 0.37 s. The Mac was shared with other work (load average 9.0 at the start and 8.6 at the end), so an idle machine may be a little faster. The three runs of each input wrote byte-identical files. In batches of 32, as the engine ran before [#28](https://github.com/raulilma/benang-merah/issues/28), the same inputs took 0.9 s and 6.3 s, with peaks of 648 MB and 692 MB, at a load average of 6.8 to 8.1.
 
-On the synthetic Wikithon this run formed 21 groups, kept 9 unique voices and flagged 9 responses, with an automatic threshold of 0.159.
+On the synthetic Wikithon this run formed 19 groups, kept 20 unique voices and flagged 9 responses, with an automatic threshold of 0.2076. In batches of 32 it formed 21 groups and kept 9 unique voices, with a threshold of 0.159; [Results differ a little between CPUs](#results-differ-a-little-between-cpus) explains why this Wikithon moves so easily.
 
 ### On x86
 
-The same script ran on GitHub's standard Linux runner, through the hand-started [benchmark workflow](../.github/workflows/benchmark.yml): 2 threads, 4 logical cores, Linux 7.0 on x86_64, CPython 3.12.16 and the same package versions as on the Mac. The runners do not all have the same CPU, and two turned up, each with its own file:
+The same script ran on GitHub's standard Linux runner, through the hand-started [benchmark workflow](../.github/workflows/benchmark.yml): 2 threads, 4 logical cores, Linux 7.0 on x86_64, CPython 3.12.16 and the same package versions as on the Mac. The runners do not all have the same CPU. Six runs turned up three: two runs got an AMD EPYC 9V45, three an EPYC 9V74 and one an EPYC 7763. One of the three 9V74 runners behaved like the 7763 rather than like the other two (see the next section), so it has a file of its own:
 
 | CPU | Input | Wall time | CPU time | Peak memory |
 |---|---|---:|---:|---:|
-| AMD EPYC 7763 ([run](benchmarks/cpu-linux-x86_64-epyc-7763.json)) | Synthetic Wikithon | 1.75 s | 2.71 s | 595 MB |
-| | 1,000 recombined | 9.82 s | 17.99 s | 670 MB |
-| AMD EPYC 9V74 ([run](benchmarks/cpu-linux-x86_64-epyc-9v74.json)) | Synthetic Wikithon | 1.25 s | 1.88 s | 596 MB |
-| | 1,000 recombined | 5.57 s | 9.94 s | 674 MB |
+| AMD EPYC 7763 ([run](benchmarks/cpu-linux-x86_64-epyc-7763.json)) | Synthetic Wikithon | 1.67 s | 2.59 s | 556 MB |
+| | 1,000 recombined | 10.90 s | 20.24 s | 596 MB |
+| AMD EPYC 9V45 ([run](benchmarks/cpu-linux-x86_64-epyc-9v45.json)) | Synthetic Wikithon | 0.95 s | 1.45 s | 557 MB |
+| | 1,000 recombined | 4.32 s | 7.74 s | 601 MB |
+| AMD EPYC 9V74 ([run](benchmarks/cpu-linux-x86_64-epyc-9v74.json)) | Synthetic Wikithon | 1.32 s | 2.00 s | 556 MB |
+| | 1,000 recombined | 7.30 s | 13.38 s | 600 MB |
+| AMD EPYC 9V74, the runner like the 7763 ([run](benchmarks/cpu-linux-x86_64-epyc-9v74-like-7763.json)) | Synthetic Wikithon | 1.85 s | 2.88 s | 557 MB |
+| | 1,000 recombined | 12.14 s | 22.68 s | 596 MB |
 
-Loading the model took a median of 0.84 s and 0.70 s. A shared cloud runner is not a small dedicated server, so read these as the order of magnitude on x86, not a promise for any particular machine. On every machine measured so far, peak memory stayed under 700 MB.
+Each text was encoded on its own, as on the Mac. Loading the model took a median of 0.58 s to 0.87 s. A shared cloud runner is not a small dedicated server, so read these as the order of magnitude on x86, not a promise for any particular machine: the same CPU name came with 7.3 s and with 12.1 s for the 1,000 responses. On every machine measured so far, peak memory stayed under 700 MB.
 
 ### Results differ a little between CPUs
 
-Each CPU repeats its own result byte for byte, and two separate runners with the EPYC 9V74 wrote identical files. Across CPUs the groups differ, even though the vectors match the published reference vectors as closely on the EPYC 9V74 (lowest cosine 0.9961) as on the Mac (0.9959):
+Each runner repeats its own result byte for byte, and the six x86 runs fell into two sets of identical results. The two EPYC 9V45 runners and two of the EPYC 9V74 runners wrote the same files, and the EPYC 7763 and the third 9V74 runner wrote other, again identical, files. So the CPU's name alone does not decide the result. A likely cause, which these files cannot confirm, is the set of vector instructions each virtual machine offers ONNX Runtime. The vectors match the published reference vectors equally closely everywhere (lowest cosine 0.9966 on the Mac and on every runner). Across machines the groups still differ:
 
-| CPU | Threshold | Groups | Unique voices | Pairs in the same group, as on the Mac |
-|---|---|---:|---:|---:|
-| Apple M3 Pro | automatic, chose 0.159 | 21 | 9 | 70 of 70 |
-| AMD EPYC 9V74 | automatic, chose 0.1828 | 20 | 15 | 50 of 70 |
-| AMD EPYC 9V74 | fixed at 0.159 | 20 | 12 | 57 of 70 |
-| AMD EPYC 7763 | automatic, chose 0.1903 | 20 | 17 | not kept |
+| Machine | Threshold | Groups | Unique voices | Pairs in one group | Of those, in one group on the Mac |
+|---|---|---:|---:|---:|---:|
+| Apple M3 Pro | automatic, chose 0.2076 | 19 | 20 | 47 | 47 |
+| AMD EPYC 9V45, and two of the 9V74 runners | automatic, chose 0.1478 | 21 | 9 | 70 | 47 |
+| AMD EPYC 7763, and the third 9V74 runner | automatic, chose 0.1781 | 20 | 14 | 59 | 47 |
+| AMD EPYC 9V74, both kinds of runner | fixed at 0.2076 | 19 | 20 | 47 | 45 |
 
-Two things add up. The 8-bit kernels round differently on each CPU, and after centring the similarities near the threshold are small numbers, so a merge that sits right at the threshold can go either way. And on this Wikithon the silhouette has two nearly equal peaks, near 0.16 and 0.20, so a small shift in the prior sends the search to the other peak. A wiki gets the same result every time from its own server, but a rerun on a different CPU can move answers that sit near the threshold. The results are in [`benchmarks/cross-cpu/`](benchmarks/cross-cpu/), [`scripts/compare_groupings.py`](scripts/compare_groupings.py) compares two of them, and [#24](https://github.com/raulilma/benang-merah/issues/24) tracks the fix.
+At their own automatic thresholds the runners keep every pair the Mac puts in one group, and add more answers to groups. Two things add up, as before [#28](https://github.com/raulilma/benang-merah/issues/28). The 8-bit kernels round differently on each machine, so even at the Mac's threshold two answers trade places: one joins a group and another leaves it. And on this Wikithon the silhouette is nearly flat: on the Mac it stays between 0.122 and 0.133 for every threshold the search tries from 0.148 to 0.228, so a tiny shift in the similarities moves the choice from one end of that range to the other. Encoding each answer on its own removed the dependence on other answers, not this. A wiki gets the same result every time from its own server, but a rerun on another machine can move answers that sit near the threshold. The results are in [`benchmarks/cross-cpu/`](benchmarks/cross-cpu/), [`scripts/compare_groupings.py`](scripts/compare_groupings.py) compares two of them, and [#24](https://github.com/raulilma/benang-merah/issues/24) tracks the fix.
 
 ## Embedding models
 
@@ -247,7 +253,7 @@ print(embedder.name, embedder.dim, vectors.shape)  # e5-small 384 (2, 384)
 print(float(vectors[0] @ vectors[1]))  # cosine similarity: rows have length 1
 ```
 
-`encode(texts, batch_size=32)` returns a float32 array with one row per text. Every row has length 1, so a dot product is a cosine similarity. `threads` sets the number of ONNX Runtime threads; leave it out to let ONNX Runtime decide.
+`encode(texts, batch_size=1)` returns a float32 array with one row per text. Every row has length 1, so a dot product is a cosine similarity. By default each text is encoded on its own, so no vector depends on the other texts; a larger `batch_size` is faster but gives that up (see [One vector per response](#one-vector-per-response)). `threads` sets the number of ONNX Runtime threads; leave it out to let ONNX Runtime decide.
 
 ## Model files
 
@@ -282,7 +288,7 @@ The tests check the output against the clusters schema and the accounting rule i
 BENANG_MERAH_UPDATE_GOLDEN=1 uv run pytest tests/test_pipeline.py
 ```
 
-The ONNX parity test is opt in. It downloads each model, embeds four test sentences and compares the vectors with reference vectors made by sentence-transformers from the upstream weights. `--remove-models` deletes each model again after its test.
+The ONNX parity test is opt in. It downloads each model, embeds four test sentences and compares the vectors with reference vectors made by sentence-transformers from the upstream weights. `--remove-models` deletes each model again after its test. With the default model, a second test checks that each of those sentences gets the same vector, byte for byte, alone and among the synthetic answers.
 
 ```sh
 uv run pytest -m onnx --remove-models

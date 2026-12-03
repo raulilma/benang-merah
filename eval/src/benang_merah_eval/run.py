@@ -128,8 +128,9 @@ HEADERS = {
     "cost": header(
         "e. CPU cost",
         "test",
-        "Time to encode 1,000 test sentences with 1 and 2 threads, peak memory and file size, "
-        "and 100 paragraphs of eight sentences with 2 threads in batches of 32 and 8.",
+        "Time to encode 1,000 test sentences one at a time, as the engine ships, with 1 and 2 "
+        "threads, peak memory and file size, and 100 paragraphs of eight sentences with 2 "
+        "threads, one at a time and in batches of 32.",
     ),
 }
 

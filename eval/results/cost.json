@@ -1,6 +1,6 @@
 {
   "experiment": "e. CPU cost",
-  "description": "Time to encode 1,000 test sentences with 1 and 2 threads, peak memory and file size, and 100 paragraphs of eight sentences with 2 threads in batches of 32 and 8.",
+  "description": "Time to encode 1,000 test sentences one at a time, as the engine ships, with 1 and 2 threads, peak memory and file size, and 100 paragraphs of eight sentences with 2 threads, one at a time and in batches of 32.",
   "split": "test",
   "seed": 20261203,
   "data": {
@@ -39,8 +39,8 @@
         "registry_threshold": null
       },
       "environment": {
-        "measured_at": "2026-12-03T16:28:57+00:00",
-        "repository_commit": "befa6b2c1ae1de898e567d3cd9af5d5f5e0f9c96",
+        "measured_at": "2026-12-03T19:22:49+00:00",
+        "repository_commit": "3a841d35670409715e29e145999eab470c564143",
         "code_changed_since_commit": false,
         "machine": {
           "cpu": "Apple M3 Pro",
@@ -66,44 +66,64 @@
             "workload": "sentences",
             "threads": 1,
             "texts": 1000,
-            "batch_size": 32,
+            "batch_size": 1,
             "mean_characters": 150.658,
             "mean_tokens": null,
             "load_seconds": 0.0,
-            "encode_seconds": [0.1714, 0.1372, 0.148],
-            "encode_seconds_median": 0.148,
-            "texts_per_second": 6755.6441,
-            "baseline_memory_bytes": 61702144,
-            "memory_after_load_bytes": 61784064,
-            "peak_memory_bytes": 87015424,
-            "peak_rss_bytes": 87015424,
+            "encode_seconds": [0.1556, 0.1302, 0.1311],
+            "encode_seconds_median": 0.1311,
+            "texts_per_second": 7628.1893,
+            "baseline_memory_bytes": 84852736,
+            "memory_after_load_bytes": 84869120,
+            "peak_memory_bytes": 110034944,
+            "peak_rss_bytes": 110034944,
             "load_average_1min": {
-              "before": 9.4536,
-              "after": 9.4536
+              "before": 9.5259,
+              "after": 9.5259
             }
           },
           "2": {
             "workload": "sentences",
             "threads": 2,
             "texts": 1000,
-            "batch_size": 32,
+            "batch_size": 1,
             "mean_characters": 150.658,
             "mean_tokens": null,
             "load_seconds": 0.0,
-            "encode_seconds": [0.1848, 0.1476, 0.1307],
-            "encode_seconds_median": 0.1476,
-            "texts_per_second": 6775.1442,
-            "baseline_memory_bytes": 61685760,
-            "memory_after_load_bytes": 61767680,
-            "peak_memory_bytes": 86327296,
-            "peak_rss_bytes": 86327296,
+            "encode_seconds": [0.1941, 0.1333, 0.1248],
+            "encode_seconds_median": 0.1333,
+            "texts_per_second": 7501.165,
+            "baseline_memory_bytes": 85000192,
+            "memory_after_load_bytes": 85016576,
+            "peak_memory_bytes": 110149632,
+            "peak_rss_bytes": 110149632,
             "load_average_1min": {
-              "before": 9.4536,
-              "after": 9.4536
+              "before": 9.5259,
+              "after": 9.1631
             }
           }
         },
         "paragraphs": {
+          "1": {
+            "workload": "paragraphs",
+            "threads": 2,
+            "texts": 100,
+            "batch_size": 1,
+            "mean_characters": 1261.82,
+            "mean_tokens": null,
+            "load_seconds": 0.0,
+            "encode_seconds": [0.1184],
+            "encode_seconds_median": 0.1184,
+            "texts_per_second": 844.4,
+            "baseline_memory_bytes": 85049344,
+            "memory_after_load_bytes": 85065728,
+            "peak_memory_bytes": 96567296,
+            "peak_rss_bytes": 96567296,
+            "load_average_1min": {
+              "before": 9.1631,
+              "after": 9.1631
+            }
+          },
           "32": {
             "workload": "paragraphs",
             "threads": 2,
@@ -112,36 +132,16 @@
             "mean_characters": 1261.82,
             "mean_tokens": null,
             "load_seconds": 0.0,
-            "encode_seconds": [0.1027],
-            "encode_seconds_median": 0.1027,
-            "texts_per_second": 973.8813,
-            "baseline_memory_bytes": 61194240,
-            "memory_after_load_bytes": 61292544,
-            "peak_memory_bytes": 73531392,
-            "peak_rss_bytes": 73531392,
+            "encode_seconds": [0.1207],
+            "encode_seconds_median": 0.1207,
+            "texts_per_second": 828.7711,
+            "baseline_memory_bytes": 84918272,
+            "memory_after_load_bytes": 84934656,
+            "peak_memory_bytes": 96403456,
+            "peak_rss_bytes": 96403456,
             "load_average_1min": {
-              "before": 9.4536,
-              "after": 9.4536
-            }
-          },
-          "8": {
-            "workload": "paragraphs",
-            "threads": 2,
-            "texts": 100,
-            "batch_size": 8,
-            "mean_characters": 1261.82,
-            "mean_tokens": null,
-            "load_seconds": 0.0,
-            "encode_seconds": [0.1057],
-            "encode_seconds_median": 0.1057,
-            "texts_per_second": 946.32,
-            "baseline_memory_bytes": 61308928,
-            "memory_after_load_bytes": 61407232,
-            "peak_memory_bytes": 73629696,
-            "peak_rss_bytes": 73629696,
-            "load_average_1min": {
-              "before": 9.4536,
-              "after": 9.4536
+              "before": 9.1631,
+              "after": 9.1631
             }
           }
         }
@@ -171,8 +171,8 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-03T16:29:00+00:00",
-        "repository_commit": "befa6b2c1ae1de898e567d3cd9af5d5f5e0f9c96",
+        "measured_at": "2026-12-03T18:30:40+00:00",
+        "repository_commit": "3a841d35670409715e29e145999eab470c564143",
         "code_changed_since_commit": false,
         "machine": {
           "cpu": "Apple M3 Pro",
@@ -198,44 +198,64 @@
             "workload": "sentences",
             "threads": 1,
             "texts": 1000,
-            "batch_size": 32,
+            "batch_size": 1,
             "mean_characters": 150.658,
             "mean_tokens": 47.712,
-            "load_seconds": 0.479,
-            "encode_seconds": [11.0211, 11.1726, 10.9545],
-            "encode_seconds_median": 11.0211,
-            "texts_per_second": 90.735,
-            "baseline_memory_bytes": 61620224,
-            "memory_after_load_bytes": 598360064,
-            "peak_memory_bytes": 757990696,
-            "peak_rss_bytes": 719159296,
+            "load_seconds": 0.3727,
+            "encode_seconds": [11.1443, 11.1953, 11.4669],
+            "encode_seconds_median": 11.1953,
+            "texts_per_second": 89.3229,
+            "baseline_memory_bytes": 85131264,
+            "memory_after_load_bytes": 621395968,
+            "peak_memory_bytes": 635830272,
+            "peak_rss_bytes": 635830272,
             "load_average_1min": {
-              "before": 9.1768,
-              "after": 8.4702
+              "before": 7.5679,
+              "after": 7.4287
             }
           },
           "2": {
             "workload": "sentences",
             "threads": 2,
             "texts": 1000,
-            "batch_size": 32,
+            "batch_size": 1,
             "mean_characters": 150.658,
             "mean_tokens": 47.712,
-            "load_seconds": 0.3284,
-            "encode_seconds": [5.8933, 5.6862, 5.8315],
-            "encode_seconds_median": 5.8315,
-            "texts_per_second": 171.4825,
-            "baseline_memory_bytes": 61554688,
-            "memory_after_load_bytes": 598654976,
-            "peak_memory_bytes": 758056232,
-            "peak_rss_bytes": 730300416,
+            "load_seconds": 0.4483,
+            "encode_seconds": [7.6075, 7.2665, 7.0604],
+            "encode_seconds_median": 7.2665,
+            "texts_per_second": 137.6177,
+            "baseline_memory_bytes": 85344256,
+            "memory_after_load_bytes": 623591424,
+            "peak_memory_bytes": 637566976,
+            "peak_rss_bytes": 637566976,
             "load_average_1min": {
-              "before": 8.4702,
-              "after": 8.1641
+              "before": 7.4287,
+              "after": 7.0493
             }
           }
         },
         "paragraphs": {
+          "1": {
+            "workload": "paragraphs",
+            "threads": 2,
+            "texts": 100,
+            "batch_size": 1,
+            "mean_characters": 1261.82,
+            "mean_tokens": 362.18,
+            "load_seconds": 0.3616,
+            "encode_seconds": [6.2612],
+            "encode_seconds_median": 6.2612,
+            "texts_per_second": 15.9714,
+            "baseline_memory_bytes": 84852736,
+            "memory_after_load_bytes": 620806144,
+            "peak_memory_bytes": 680787968,
+            "peak_rss_bytes": 680787968,
+            "load_average_1min": {
+              "before": 7.0493,
+              "after": 7.416
+            }
+          },
           "32": {
             "workload": "paragraphs",
             "threads": 2,
@@ -243,37 +263,17 @@
             "batch_size": 32,
             "mean_characters": 1261.82,
             "mean_tokens": 362.18,
-            "load_seconds": 0.2843,
-            "encode_seconds": [7.0338],
-            "encode_seconds_median": 7.0338,
-            "texts_per_second": 14.2171,
-            "baseline_memory_bytes": 61276160,
-            "memory_after_load_bytes": 597868544,
-            "peak_memory_bytes": 1594378184,
-            "peak_rss_bytes": 1511276544,
+            "load_seconds": 0.3447,
+            "encode_seconds": [7.5286],
+            "encode_seconds_median": 7.5286,
+            "texts_per_second": 13.2827,
+            "baseline_memory_bytes": 84721664,
+            "memory_after_load_bytes": 620724224,
+            "peak_memory_bytes": 1613350856,
+            "peak_rss_bytes": 1327071232,
             "load_average_1min": {
-              "before": 8.1641,
-              "after": 8.0522
-            }
-          },
-          "8": {
-            "workload": "paragraphs",
-            "threads": 2,
-            "texts": 100,
-            "batch_size": 8,
-            "mean_characters": 1261.82,
-            "mean_tokens": 362.18,
-            "load_seconds": 0.3465,
-            "encode_seconds": [6.1169],
-            "encode_seconds_median": 6.1169,
-            "texts_per_second": 16.348,
-            "baseline_memory_bytes": 61227008,
-            "memory_after_load_bytes": 598097920,
-            "peak_memory_bytes": 858603520,
-            "peak_rss_bytes": 858603520,
-            "load_average_1min": {
-              "before": 8.0522,
-              "after": 7.9702
+              "before": 7.416,
+              "after": 8.1587
             }
           }
         }
@@ -303,8 +303,8 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-03T16:30:34+00:00",
-        "repository_commit": "befa6b2c1ae1de898e567d3cd9af5d5f5e0f9c96",
+        "measured_at": "2026-12-03T18:33:15+00:00",
+        "repository_commit": "3a841d35670409715e29e145999eab470c564143",
         "code_changed_since_commit": false,
         "machine": {
           "cpu": "Apple M3 Pro",
@@ -330,44 +330,64 @@
             "workload": "sentences",
             "threads": 1,
             "texts": 1000,
-            "batch_size": 32,
+            "batch_size": 1,
             "mean_characters": 150.658,
             "mean_tokens": 44.654,
-            "load_seconds": 0.684,
-            "encode_seconds": [10.0, 10.302, 9.9793],
-            "encode_seconds_median": 10.0,
-            "texts_per_second": 100.0,
-            "baseline_memory_bytes": 61620224,
-            "memory_after_load_bytes": 516505600,
-            "peak_memory_bytes": 927729056,
-            "peak_rss_bytes": 627261440,
+            "load_seconds": 0.461,
+            "encode_seconds": [10.9702, 10.379, 10.279],
+            "encode_seconds_median": 10.379,
+            "texts_per_second": 96.348,
+            "baseline_memory_bytes": 85000192,
+            "memory_after_load_bytes": 553992192,
+            "peak_memory_bytes": 553992192,
+            "peak_rss_bytes": 553992192,
             "load_average_1min": {
-              "before": 12.6133,
-              "after": 10.4097
+              "before": 11.1382,
+              "after": 9.3657
             }
           },
           "2": {
             "workload": "sentences",
             "threads": 2,
             "texts": 1000,
-            "batch_size": 32,
+            "batch_size": 1,
             "mean_characters": 150.658,
             "mean_tokens": 44.654,
-            "load_seconds": 0.3436,
-            "encode_seconds": [5.4401, 5.6423, 5.2624],
-            "encode_seconds_median": 5.4401,
-            "texts_per_second": 183.8202,
-            "baseline_memory_bytes": 61505536,
-            "memory_after_load_bytes": 597819392,
-            "peak_memory_bytes": 928499128,
-            "peak_rss_bytes": 808943616,
+            "load_seconds": 0.3698,
+            "encode_seconds": [6.8934, 6.6665, 7.6015],
+            "encode_seconds_median": 6.8934,
+            "texts_per_second": 145.0661,
+            "baseline_memory_bytes": 84918272,
+            "memory_after_load_bytes": 622018560,
+            "peak_memory_bytes": 634257408,
+            "peak_rss_bytes": 634257408,
             "load_average_1min": {
-              "before": 10.0562,
-              "after": 9.8823
+              "before": 9.3657,
+              "after": 10.2944
             }
           }
         },
         "paragraphs": {
+          "1": {
+            "workload": "paragraphs",
+            "threads": 2,
+            "texts": 100,
+            "batch_size": 1,
+            "mean_characters": 1261.82,
+            "mean_tokens": 128.0,
+            "load_seconds": 0.4989,
+            "encode_seconds": [1.7188],
+            "encode_seconds_median": 1.7188,
+            "texts_per_second": 58.1804,
+            "baseline_memory_bytes": 85000192,
+            "memory_after_load_bytes": 630800384,
+            "peak_memory_bytes": 642220032,
+            "peak_rss_bytes": 642220032,
+            "load_average_1min": {
+              "before": 9.9502,
+              "after": 9.9502
+            }
+          },
           "32": {
             "workload": "paragraphs",
             "threads": 2,
@@ -375,37 +395,17 @@
             "batch_size": 32,
             "mean_characters": 1261.82,
             "mean_tokens": 128.0,
-            "load_seconds": 0.3078,
-            "encode_seconds": [1.5689],
-            "encode_seconds_median": 1.5689,
-            "texts_per_second": 63.7378,
-            "baseline_memory_bytes": 61194240,
-            "memory_after_load_bytes": 598114304,
-            "peak_memory_bytes": 904200192,
-            "peak_rss_bytes": 904200192,
+            "load_seconds": 0.3759,
+            "encode_seconds": [1.9492],
+            "encode_seconds_median": 1.9492,
+            "texts_per_second": 51.3036,
+            "baseline_memory_bytes": 84623360,
+            "memory_after_load_bytes": 621559808,
+            "peak_memory_bytes": 920649728,
+            "peak_rss_bytes": 920649728,
             "load_average_1min": {
-              "before": 9.8823,
-              "after": 9.7314
-            }
-          },
-          "8": {
-            "workload": "paragraphs",
-            "threads": 2,
-            "texts": 100,
-            "batch_size": 8,
-            "mean_characters": 1261.82,
-            "mean_tokens": 128.0,
-            "load_seconds": 0.3489,
-            "encode_seconds": [1.5678],
-            "encode_seconds_median": 1.5678,
-            "texts_per_second": 63.7829,
-            "baseline_memory_bytes": 61325312,
-            "memory_after_load_bytes": 597901312,
-            "peak_memory_bytes": 663535616,
-            "peak_rss_bytes": 663535616,
-            "load_average_1min": {
-              "before": 9.7314,
-              "after": 9.7314
+              "before": 9.9502,
+              "after": 9.4736
             }
           }
         }
@@ -435,8 +435,8 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-03T17:49:08+00:00",
-        "repository_commit": "3e98519ed794593a24cd9e7120c5c4f97740e24a",
+        "measured_at": "2026-12-03T18:35:40+00:00",
+        "repository_commit": "3a841d35670409715e29e145999eab470c564143",
         "code_changed_since_commit": false,
         "machine": {
           "cpu": "Apple M3 Pro",
@@ -462,44 +462,64 @@
             "workload": "sentences",
             "threads": 1,
             "texts": 1000,
-            "batch_size": 32,
+            "batch_size": 1,
             "mean_characters": 150.658,
             "mean_tokens": 39.599,
-            "load_seconds": 33.2137,
-            "encode_seconds": [100.3902, 99.1282, 90.119],
-            "encode_seconds_median": 99.1282,
-            "texts_per_second": 10.0879,
-            "baseline_memory_bytes": 85442560,
-            "memory_after_load_bytes": 2644593256,
-            "peak_memory_bytes": 2644593256,
-            "peak_rss_bytes": 2132033536,
+            "load_seconds": 1.2439,
+            "encode_seconds": [126.377, 136.1569, 133.1526],
+            "encode_seconds_median": 133.1526,
+            "texts_per_second": 7.5102,
+            "baseline_memory_bytes": 85049344,
+            "memory_after_load_bytes": 1976008704,
+            "peak_memory_bytes": 1976008704,
+            "peak_rss_bytes": 1976008704,
             "load_average_1min": {
-              "before": 4.9365,
-              "after": 12.084
+              "before": 10.1328,
+              "after": 8.7632
             }
           },
           "2": {
             "workload": "sentences",
             "threads": 2,
             "texts": 1000,
-            "batch_size": 32,
+            "batch_size": 1,
             "mean_characters": 150.658,
             "mean_tokens": 39.599,
-            "load_seconds": 1.1164,
-            "encode_seconds": [44.7905, 43.8095, 48.6959],
-            "encode_seconds_median": 44.7905,
-            "texts_per_second": 22.3262,
-            "baseline_memory_bytes": 85098496,
-            "memory_after_load_bytes": 2644003360,
-            "peak_memory_bytes": 2644003360,
-            "peak_rss_bytes": 2438971392,
+            "load_seconds": 2.0625,
+            "encode_seconds": [75.3418, 73.5035, 72.5277],
+            "encode_seconds_median": 73.5035,
+            "texts_per_second": 13.6048,
+            "baseline_memory_bytes": 85082112,
+            "memory_after_load_bytes": 2638842424,
+            "peak_memory_bytes": 2638842424,
+            "peak_rss_bytes": 1699414016,
             "load_average_1min": {
-              "before": 12.084,
-              "after": 8.3374
+              "before": 8.7632,
+              "after": 8.917
             }
           }
         },
         "paragraphs": {
+          "1": {
+            "workload": "paragraphs",
+            "threads": 2,
+            "texts": 100,
+            "batch_size": 1,
+            "mean_characters": 1261.82,
+            "mean_tokens": 249.86,
+            "load_seconds": 1.828,
+            "encode_seconds": [31.6192],
+            "encode_seconds_median": 31.6192,
+            "texts_per_second": 3.1626,
+            "baseline_memory_bytes": 85131264,
+            "memory_after_load_bytes": 2638891576,
+            "peak_memory_bytes": 2638891576,
+            "peak_rss_bytes": 1721303040,
+            "load_average_1min": {
+              "before": 8.917,
+              "after": 7.7446
+            }
+          },
           "32": {
             "workload": "paragraphs",
             "threads": 2,
@@ -507,37 +527,17 @@
             "batch_size": 32,
             "mean_characters": 1261.82,
             "mean_tokens": 249.86,
-            "load_seconds": 1.8885,
-            "encode_seconds": [31.6222],
-            "encode_seconds_median": 31.6222,
-            "texts_per_second": 3.1623,
-            "baseline_memory_bytes": 85344256,
-            "memory_after_load_bytes": 2651736680,
-            "peak_memory_bytes": 2651736680,
-            "peak_rss_bytes": 1841250304,
+            "load_seconds": 1.6652,
+            "encode_seconds": [35.0965],
+            "encode_seconds_median": 35.0965,
+            "texts_per_second": 2.8493,
+            "baseline_memory_bytes": 84574208,
+            "memory_after_load_bytes": 2639415864,
+            "peak_memory_bytes": 2639415864,
+            "peak_rss_bytes": 1738588160,
             "load_average_1min": {
-              "before": 8.7104,
-              "after": 7.4893
-            }
-          },
-          "8": {
-            "workload": "paragraphs",
-            "threads": 2,
-            "texts": 100,
-            "batch_size": 8,
-            "mean_characters": 1261.82,
-            "mean_tokens": 249.86,
-            "load_seconds": 1.2341,
-            "encode_seconds": [32.1014],
-            "encode_seconds_median": 32.1014,
-            "texts_per_second": 3.1151,
-            "baseline_memory_bytes": 84934656,
-            "memory_after_load_bytes": 2638268984,
-            "peak_memory_bytes": 2638268984,
-            "peak_rss_bytes": 2357182464,
-            "load_average_1min": {
-              "before": 7.4893,
-              "after": 7.8413
+              "before": 7.7446,
+              "after": 7.6074
             }
           }
         }
@@ -567,8 +567,8 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-03T17:06:16+00:00",
-        "repository_commit": "502b86a8dd455c89bde21b80ce15e9cfc0785cca",
+        "measured_at": "2026-12-03T18:57:38+00:00",
+        "repository_commit": "3a841d35670409715e29e145999eab470c564143",
         "code_changed_since_commit": false,
         "machine": {
           "cpu": "Apple M3 Pro",
@@ -594,44 +594,64 @@
             "workload": "sentences",
             "threads": 1,
             "texts": 1000,
-            "batch_size": 32,
+            "batch_size": 1,
             "mean_characters": 150.658,
             "mean_tokens": 47.712,
-            "load_seconds": 0.6484,
-            "encode_seconds": [33.8212, 32.8373, 32.7674],
-            "encode_seconds_median": 32.8373,
-            "texts_per_second": 30.4531,
-            "baseline_memory_bytes": 61620224,
-            "memory_after_load_bytes": 802342088,
-            "peak_memory_bytes": 941229520,
-            "peak_rss_bytes": 797425664,
+            "load_seconds": 0.5914,
+            "encode_seconds": [33.814, 34.9525, 35.7124],
+            "encode_seconds_median": 34.9525,
+            "texts_per_second": 28.6103,
+            "baseline_memory_bytes": 85262336,
+            "memory_after_load_bytes": 858914816,
+            "peak_memory_bytes": 858914816,
+            "peak_rss_bytes": 858914816,
             "load_average_1min": {
-              "before": 8.4419,
-              "after": 5.9902
+              "before": 8.6479,
+              "after": 6.8779
             }
           },
           "2": {
             "workload": "sentences",
             "threads": 2,
             "texts": 1000,
-            "batch_size": 32,
+            "batch_size": 1,
             "mean_characters": 150.658,
             "mean_tokens": 47.712,
-            "load_seconds": 0.47,
-            "encode_seconds": [18.1253, 18.9013, 17.6699],
-            "encode_seconds_median": 18.1253,
-            "texts_per_second": 55.1715,
-            "baseline_memory_bytes": 61620224,
-            "memory_after_load_bytes": 835289088,
-            "peak_memory_bytes": 983973888,
-            "peak_rss_bytes": 983973888,
+            "load_seconds": 0.6438,
+            "encode_seconds": [18.3237, 18.0186, 18.4436],
+            "encode_seconds_median": 18.3237,
+            "texts_per_second": 54.5742,
+            "baseline_memory_bytes": 85032960,
+            "memory_after_load_bytes": 860340224,
+            "peak_memory_bytes": 860340224,
+            "peak_rss_bytes": 860340224,
             "load_average_1min": {
-              "before": 5.9902,
-              "after": 7.6104
+              "before": 6.8779,
+              "after": 6.5898
             }
           }
         },
         "paragraphs": {
+          "1": {
+            "workload": "paragraphs",
+            "threads": 2,
+            "texts": 100,
+            "batch_size": 1,
+            "mean_characters": 1261.82,
+            "mean_tokens": 362.18,
+            "load_seconds": 0.4097,
+            "encode_seconds": [15.1896],
+            "encode_seconds_median": 15.1896,
+            "texts_per_second": 6.5835,
+            "baseline_memory_bytes": 84967424,
+            "memory_after_load_bytes": 857735168,
+            "peak_memory_bytes": 857735168,
+            "peak_rss_bytes": 857735168,
+            "load_average_1min": {
+              "before": 6.5898,
+              "after": 6.3159
+            }
+          },
           "32": {
             "workload": "paragraphs",
             "threads": 2,
@@ -639,37 +659,17 @@
             "batch_size": 32,
             "mean_characters": 1261.82,
             "mean_tokens": 362.18,
-            "load_seconds": 0.501,
-            "encode_seconds": [20.4567],
-            "encode_seconds_median": 20.4567,
-            "texts_per_second": 4.8884,
-            "baseline_memory_bytes": 61440000,
-            "memory_after_load_bytes": 834060288,
-            "peak_memory_bytes": 1955252456,
-            "peak_rss_bytes": 1463435264,
+            "load_seconds": 0.4242,
+            "encode_seconds": [23.2092],
+            "encode_seconds_median": 23.2092,
+            "texts_per_second": 4.3086,
+            "baseline_memory_bytes": 84803584,
+            "memory_after_load_bytes": 856670208,
+            "peak_memory_bytes": 1973520640,
+            "peak_rss_bytes": 1384087552,
             "load_average_1min": {
-              "before": 7.6104,
-              "after": 8.0864
-            }
-          },
-          "8": {
-            "workload": "paragraphs",
-            "threads": 2,
-            "texts": 100,
-            "batch_size": 8,
-            "mean_characters": 1261.82,
-            "mean_tokens": 362.18,
-            "load_seconds": 0.406,
-            "encode_seconds": [16.1775],
-            "encode_seconds_median": 16.1775,
-            "texts_per_second": 6.1814,
-            "baseline_memory_bytes": 61358080,
-            "memory_after_load_bytes": 834371584,
-            "peak_memory_bytes": 1045135360,
-            "peak_rss_bytes": 1045135360,
-            "load_average_1min": {
-              "before": 8.0864,
-              "after": 7.8735
+              "before": 6.3159,
+              "after": 7.4917
             }
           }
         }
@@ -699,8 +699,8 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-03T17:24:45+00:00",
-        "repository_commit": "6af92ad5e289e367d5934b03a538d68b2fcf9120",
+        "measured_at": "2026-12-03T19:04:07+00:00",
+        "repository_commit": "3a841d35670409715e29e145999eab470c564143",
         "code_changed_since_commit": false,
         "machine": {
           "cpu": "Apple M3 Pro",
@@ -726,44 +726,64 @@
             "workload": "sentences",
             "threads": 1,
             "texts": 1000,
-            "batch_size": 32,
+            "batch_size": 1,
             "mean_characters": 150.658,
             "mean_tokens": 44.712,
-            "load_seconds": 0.6615,
-            "encode_seconds": [106.1647, 108.8965, 108.4917],
-            "encode_seconds_median": 108.4917,
-            "texts_per_second": 9.2173,
-            "baseline_memory_bytes": 85180416,
-            "memory_after_load_bytes": 1523302400,
-            "peak_memory_bytes": 1523302400,
-            "peak_rss_bytes": 1523302400,
+            "load_seconds": 1.5175,
+            "encode_seconds": [102.8358, 100.4105, 98.7061],
+            "encode_seconds_median": 100.4105,
+            "texts_per_second": 9.9591,
+            "baseline_memory_bytes": 85114880,
+            "memory_after_load_bytes": 1490634672,
+            "peak_memory_bytes": 1490634672,
+            "peak_rss_bytes": 925908992,
             "load_average_1min": {
-              "before": 10.1963,
-              "after": 6.3438
+              "before": 10.2773,
+              "after": 6.3896
             }
           },
           "2": {
             "workload": "sentences",
             "threads": 2,
             "texts": 1000,
-            "batch_size": 32,
+            "batch_size": 1,
             "mean_characters": 150.658,
             "mean_tokens": 44.712,
-            "load_seconds": 0.7503,
-            "encode_seconds": [58.2847, 55.3606, 55.4302],
-            "encode_seconds_median": 55.4302,
-            "texts_per_second": 18.0407,
-            "baseline_memory_bytes": 84934656,
-            "memory_after_load_bytes": 1522139136,
-            "peak_memory_bytes": 1522139136,
-            "peak_rss_bytes": 1522139136,
+            "load_seconds": 0.9124,
+            "encode_seconds": [56.6763, 68.3222, 54.4412],
+            "encode_seconds_median": 56.6763,
+            "texts_per_second": 17.6441,
+            "baseline_memory_bytes": 85082112,
+            "memory_after_load_bytes": 1488668592,
+            "peak_memory_bytes": 1488668592,
+            "peak_rss_bytes": 1372422144,
             "load_average_1min": {
-              "before": 6.0757,
-              "after": 7.0356
+              "before": 6.0381,
+              "after": 9.3638
             }
           }
         },
         "paragraphs": {
+          "1": {
+            "workload": "paragraphs",
+            "threads": 2,
+            "texts": 100,
+            "batch_size": 1,
+            "mean_characters": 1261.82,
+            "mean_tokens": 359.24,
+            "load_seconds": 0.8331,
+            "encode_seconds": [47.9325],
+            "encode_seconds_median": 47.9325,
+            "texts_per_second": 2.0863,
+            "baseline_memory_bytes": 84787200,
+            "memory_after_load_bytes": 1491732400,
+            "peak_memory_bytes": 1491732400,
+            "peak_rss_bytes": 1311211520,
+            "load_average_1min": {
+              "before": 9.3638,
+              "after": 8.1084
+            }
+          },
           "32": {
             "workload": "paragraphs",
             "threads": 2,
@@ -771,37 +791,17 @@
             "batch_size": 32,
             "mean_characters": 1261.82,
             "mean_tokens": 359.24,
-            "load_seconds": 0.7787,
-            "encode_seconds": [62.7156],
-            "encode_seconds_median": 62.7156,
-            "texts_per_second": 1.5945,
-            "baseline_memory_bytes": 84901888,
-            "memory_after_load_bytes": 1485244336,
-            "peak_memory_bytes": 2474724184,
-            "peak_rss_bytes": 1844379648,
+            "load_seconds": 0.7567,
+            "encode_seconds": [58.0359],
+            "encode_seconds_median": 58.0359,
+            "texts_per_second": 1.7231,
+            "baseline_memory_bytes": 84754432,
+            "memory_after_load_bytes": 1523187712,
+            "peak_memory_bytes": 2476231512,
+            "peak_rss_bytes": 2278752256,
             "load_average_1min": {
-              "before": 7.0356,
-              "after": 6.6294
-            }
-          },
-          "8": {
-            "workload": "paragraphs",
-            "threads": 2,
-            "texts": 100,
-            "batch_size": 8,
-            "mean_characters": 1261.82,
-            "mean_tokens": 359.24,
-            "load_seconds": 0.89,
-            "encode_seconds": [50.6945],
-            "encode_seconds_median": 50.6945,
-            "texts_per_second": 1.9726,
-            "baseline_memory_bytes": 84918272,
-            "memory_after_load_bytes": 1524137984,
-            "peak_memory_bytes": 1524137984,
-            "peak_rss_bytes": 1524137984,
-            "load_average_1min": {
-              "before": 6.6294,
-              "after": 7.8872
+              "before": 8.1084,
+              "after": 9.8032
             }
           }
         }

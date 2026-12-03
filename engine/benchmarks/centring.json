@@ -7,16 +7,16 @@
       "responses": 63,
       "ideas": 14,
       "raw": {
-        "pair_auc": 0.649,
+        "pair_auc": 0.654,
         "nearest_neighbour": 0.579,
-        "same_idea_other_language": 0.862,
-        "other_idea_same_language": 0.871
+        "same_idea_other_language": 0.865,
+        "other_idea_same_language": 0.872
       },
       "centred": {
-        "pair_auc": 0.793,
-        "nearest_neighbour": 0.702,
-        "same_idea_other_language": 0.124,
-        "other_idea_same_language": -0.033
+        "pair_auc": 0.794,
+        "nearest_neighbour": 0.719,
+        "same_idea_other_language": 0.126,
+        "other_idea_same_language": -0.034
       }
     },
     "hash": {

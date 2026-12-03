@@ -288,7 +288,7 @@
         </li>
         <li>
           <h3>Not yet the same on every processor</h3>
-          <p>The 8-bit model rounds a little differently on each kind of CPU. One server always gives the same result, but on another CPU, answers that sit near the threshold can join a different group. The groups on this page were made on an Apple M3 Pro. On an AMD EPYC 9V74 server, 50 of the 70 pairs of answers grouped together here stayed together. <a href="https://github.com/raulilma/benang-merah/issues/24">Issue #24</a> tracks the fix.</p>
+          <p>The 8-bit model rounds a little differently on different processors. One server always gives the same result, but on another machine, answers that sit near the threshold can join a different group. The groups on this page were made on an Apple M3 Pro: 19 groups and 20 unique voices. On GitHub's AMD EPYC servers the engine picked a lower threshold and left only 9 or 14 unique voices; every pair of answers grouped together here was grouped together there too. <a href="https://github.com/raulilma/benang-merah/issues/24">Issue #24</a> tracks the fix.</p>
         </li>
         <li>
           <h3>Centring has a cost</h3>

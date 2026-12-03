@@ -34,6 +34,7 @@
         "placeholders": 29
       },
       "dictionary_signal": false,
+      "batch_size": 1,
       "dictionary": {
         "entries": 165,
         "sha256": "d88ed4b5f04e47367e96a760872b67e179d1844604afe68872c2f83f585e714d"

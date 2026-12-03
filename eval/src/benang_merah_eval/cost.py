@@ -2,13 +2,15 @@
 
 The main measurement is the time to encode 1,000 NusaX test sentences with
 ONNX Runtime limited to 1 thread and to 2 threads (a small droplet), with the
-peak memory and the size of the model files. Each measurement runs in a fresh
-Python process, so the peak memory belongs to one model and one setting.
+peak memory and the size of the model files. Texts are encoded one at a time,
+as the engine ships. Each measurement runs in a fresh Python process, so the
+peak memory belongs to one model and one setting.
 
 Wikithon answers can be much longer than a NusaX sentence, and memory grows
-with input length, so a second, smaller measurement encodes 100 paragraphs of
-eight consecutive test sentences with 2 threads, in batches of 32 (the engine's
-default) and of 8.
+with the number of tokens encoded at once, so a second, smaller measurement
+encodes 100 paragraphs of eight consecutive test sentences with 2 threads,
+one at a time (the engine's default) and in batches of 32 (its default before
+issue #28), to show what the batch size does to the peak.
 
 Run a single measurement by hand with:
     python -m benang_merah_eval.cost e5-small --threads 1
@@ -27,6 +29,7 @@ import time
 from typing import Any
 
 import numpy as np
+from benang_merah.embed import DEFAULT_BATCH_SIZE
 
 from benang_merah_eval.nusax import Split, load_split
 
@@ -36,8 +39,8 @@ PARAGRAPH_SENTENCES = 8
 THREADS = (1, 2)
 REPEATS = 3
 WARM_UP = 32
-BATCH_SIZE = 32
-PARAGRAPH_BATCH_SIZES = (32, 8)
+BATCH_SIZE = DEFAULT_BATCH_SIZE
+PARAGRAPH_BATCH_SIZES = (DEFAULT_BATCH_SIZE, 32)
 
 
 def sample_sentences(split: Split, seed: int, count: int = SENTENCES) -> list[str]:

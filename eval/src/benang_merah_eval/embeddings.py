@@ -1,8 +1,11 @@
 """Encode NusaX splits with an engine embedder, keeping the vectors in eval/.work.
 
-Vectors are cached by a fingerprint of the model files and the exact texts, so
-an experiment can be repeated, or a later step such as the explorer can run,
-without the model on disk.
+Vectors are cached by a fingerprint of the model files, the batch size and the
+exact texts, so an experiment can be repeated, or a later step such as the
+explorer can run, without the model on disk. Texts are encoded with the
+engine's own default batch size, one text at a time. The 8-bit models give a
+text a slightly different vector when it shares a batch with others, so a
+vector encoded in a batch is never served as one encoded on its own.
 """
 
 from __future__ import annotations
@@ -13,7 +16,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
-from benang_merah.embed import Embedder
+from benang_merah.embed import DEFAULT_BATCH_SIZE, Embedder
 
 from benang_merah_eval.nusax import Split
 from benang_merah_eval.paths import WORK_DIR
@@ -22,8 +25,9 @@ Vectors = dict[str, np.ndarray]
 Transform = Callable[[str, str], str]
 
 
-def _key(model_fingerprint: str, texts: Mapping[str, Sequence[str]]) -> str:
+def _key(model_fingerprint: str, texts: Mapping[str, Sequence[str]], batch_size: int) -> str:
     digest = hashlib.sha256(model_fingerprint.encode("utf-8"))
+    digest.update(f"\x1dbatch_size={batch_size}".encode())
     for lang in sorted(texts):
         digest.update(b"\x1e" + lang.encode("utf-8"))
         for text in texts[lang]:
@@ -52,11 +56,13 @@ def cached_vectors(
     *,
     variant: str = "plain",
     transform: Transform | None = None,
+    batch_size: int = DEFAULT_BATCH_SIZE,
     work_dir: Path = WORK_DIR,
 ) -> Vectors | None:
-    """Vectors stored by an earlier encode_split call, or None."""
+    """Vectors stored by an earlier encode_split call with the same batch size, or None."""
     texts = texts_for(split, langs, transform)
-    path = cache_file(model, split.name, variant, _key(model_fingerprint, texts), work_dir)
+    key = _key(model_fingerprint, texts, batch_size)
+    path = cache_file(model, split.name, variant, key, work_dir)
     if not path.exists():
         return None
     stored = np.load(path)
@@ -71,6 +77,7 @@ def encode_split(
     *,
     variant: str = "plain",
     transform: Transform | None = None,
+    batch_size: int = DEFAULT_BATCH_SIZE,
     work_dir: Path = WORK_DIR,
     log: Callable[[str], None] = print,
 ) -> Vectors:
@@ -82,18 +89,20 @@ def encode_split(
         langs,
         variant=variant,
         transform=transform,
+        batch_size=batch_size,
         work_dir=work_dir,
     )
     if found is not None:
         return found
     texts = texts_for(split, langs, transform)
-    path = cache_file(embedder.name, split.name, variant, _key(model_fingerprint, texts), work_dir)
+    key = _key(model_fingerprint, texts, batch_size)
+    path = cache_file(embedder.name, split.name, variant, key, work_dir)
     flat = [text for lang in langs for text in texts[lang]]
     started = time.perf_counter()
-    matrix = embedder.encode(flat)
+    matrix = embedder.encode(flat, batch_size=batch_size)
     log(
-        f"{embedder.name}: encoded {len(flat)} {split.name} texts ({variant}) "
-        f"in {time.perf_counter() - started:.1f} s"
+        f"{embedder.name}: encoded {len(flat)} {split.name} texts ({variant}, "
+        f"batch size {batch_size}) in {time.perf_counter() - started:.1f} s"
     )
     n = len(split)
     vectors = {

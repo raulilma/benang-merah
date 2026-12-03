@@ -106,10 +106,10 @@ def run_child(responses_path: str, model: str, threads: int | None) -> dict[str,
     embedded = 0
     encode = embedder.encode
 
-    def counting(texts: Any, batch_size: int = 32) -> Any:
+    def counting(texts: Any, *args: Any, **kwargs: Any) -> Any:
         nonlocal embedded
         embedded += len(texts)
-        return encode(texts, batch_size=batch_size)
+        return encode(texts, *args, **kwargs)
 
     embedder.encode = counting  # type: ignore[method-assign]
     options = Options(dictionary=dictionary)
