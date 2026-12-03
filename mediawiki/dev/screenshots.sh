@@ -3,7 +3,7 @@
 #
 # Take the screenshots in docs/img from the development wiki, with a headless
 # Chromium in a throwaway profile. Run setup.sh and smoke.sh first, so the
-# example result has a curator decision to show.
+# list shows a priority decision on the example result.
 #
 # Usage: bash mediawiki/dev/screenshots.sh /path/to/chrome-headless-shell
 
