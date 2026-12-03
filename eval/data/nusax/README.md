@@ -15,9 +15,10 @@ This folder holds an unchanged copy of part of **NusaX**, a parallel corpus of t
 | `test.csv` | `datasets/mt/test.csv` | NusaX-MT test split: 400 sentences, each in 12 languages |
 | `valid.csv` | `datasets/mt/valid.csv` | NusaX-MT validation split: 100 sentences, each in 12 languages |
 | `lexicon/<language>.csv` | `datasets/lexicon/<language>.csv` | NusaX-Lexicon: Indonesian words with their translations into one local language |
+| `sentiment/indonesian/test.csv` | `datasets/sentiment/indonesian/test.csv` | NusaX-Senti, Indonesian test split: the same 400 sentences, each with a sentiment label (positive, neutral or negative) |
 | `LICENSE` | `datasets/LICENSE` | The licence of the NusaX data |
 
-The training split and the sentiment labels are not copied because the evaluation does not use them. The English lexicon is not copied for the same reason.
+The training split, the sentiment files of the other languages and the English lexicon are not copied because the evaluation does not use them.
 
 ## Licence
 
@@ -35,6 +36,9 @@ CC BY-SA 4.0 allows copying and redistribution with attribution, and asks that a
 | `valid.csv` | Choosing the grouping threshold for each model, so that the threshold is never tuned on the sentences it is scored on. |
 | `test.csv` | Every reported score: retrieval, grouping, the dictionary ablation, CPU cost and the sentence explorer for the demo site. |
 | `lexicon/` | The dictionary ablation: Indonesian glosses for local language words, on and off. |
+| `sentiment/indonesian/test.csv` | The stress test for centring: the label of each test sentence is used to give each language mostly positive or mostly negative sentences, so that language and content go together. |
+
+The sentiment file's rows are in the same order as `test.csv`, and its `text` column equals the `indonesian` column there, row by row; the evaluation checks this before using a label. Its own `id` column numbers the sentences differently and is not used.
 
 Sentences are identified by the first, unnamed CSV column (`0` to `399` in the test split). The same id in every language column is the same sentence, translated.
 
