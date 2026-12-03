@@ -1,0 +1,481 @@
+{
+  "experiment": "Synthetic Wikithon smoke check",
+  "description": "The engine's pipeline on the 72 invented answers of the synthetic Wikithon, starting its threshold search as it ships and from the translation threshold, scored against the intended idea of the 63 answers that are not noise. Not a benchmark.",
+  "split": "data/synthetic",
+  "seed": 20261203,
+  "data": {
+    "nusax_commit": "75b0be5d982348332509f296e10d9bf9cb66d60f",
+    "sha256": {
+      "test.csv": "0082161de28a0a17a85fc6e02fc07a2e2514d8dd7f344ead95a88aa86dc706cc",
+      "valid.csv": "fd148ce931676460bb89ce94205f5cea3fb0fbd1fc4b561a016dc25ceb8e049a",
+      "lexicon/acehnese.csv": "48ba2911df2a131bc2fb13d5cf6399b875e7bdb06fc5367867c73f02db7da55e",
+      "lexicon/balinese.csv": "843fea727186b4d58cfabec72bd40c9ad270e15272a1817f610fcd58d4cab629",
+      "lexicon/banjarese.csv": "7f2af3264e3601e2a5ea6089b5b03afab1c6c2c7332bf0dd205850dcf49535c0",
+      "lexicon/buginese.csv": "fc1e0de2e2ebae91705b6698ee51ccb9f9c3154d3a5455d746c8a2e065621ba8",
+      "lexicon/javanese.csv": "6a849835e3ed31ad69163ca54f32d13c3c6e2bb3c2150e7897ac972584fcc153",
+      "lexicon/madurese.csv": "409ddc815de53dc0c4966bd69a9e69e771c9f07e666515f4aeceeef03deebd20",
+      "lexicon/minangkabau.csv": "35329fe72757766f40458542c0e76d60a848a04dc2ecdfaa7c24120b85381aed",
+      "lexicon/ngaju.csv": "46fc3d86b3aca9c33869d36906249fa72b9d6c33b518e5227781a65bf45ca61a",
+      "lexicon/sundanese.csv": "43e86c4a28b1cf51712fb80018edd631ca44c17718751df8ff9a1e726c173f2f",
+      "lexicon/toba_batak.csv": "1939848cf0d69398e0f6b31aa6f26891bfca75583e26ecb76bc0ef9ffeccc20b",
+      "sentiment/indonesian/test.csv": "43b612ed6fde972c752ab9fa8b2ce290d9ffa06b176b732fcef2a947cb94a161"
+    }
+  },
+  "models": {
+    "bge-m3": {
+      "model": {
+        "name": "bge-m3",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "BGE M3: 24 layers, 1024 dimensions, CLS pooling.",
+        "licence": "MIT",
+        "upstream": "BAAI/bge-m3",
+        "upstream_revision": "5617a9f61b028005a4858fdac845db406aefb181",
+        "dim": 1024,
+        "pooling": "cls",
+        "prefix": "",
+        "max_tokens": 512,
+        "download_bytes": 586777351,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "Xenova/bge-m3",
+          "revision": "4de13258303883538bd53b696b452bf8099f0858",
+          "path": "onnx/model_quantized.onnx",
+          "bytes": 569694530,
+          "sha256": "0826f8c1ab9edf1801db86c61919d4d108e8bfc0b809ec823ad366882ff0b77d"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-03T17:24:45+00:00",
+        "repository_commit": "6af92ad5e289e367d5934b03a538d68b2fcf9120",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "Apple M3 Pro",
+          "logical_cpus": 12,
+          "memory_bytes": 19327352832,
+          "system": "Darwin 25.5.0",
+          "python_architecture": "arm64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.13",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.2262,
+            "prior": 0.1762,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 19,
+            "grouped_responses": 49,
+            "unique": 21,
+            "ari": 0.2287,
+            "nmi": 0.7396,
+            "pair_recall": 0.1556,
+            "pair_precision": 0.7
+          },
+          "translation_threshold": {
+            "threshold": 0.33,
+            "prior": 0.33,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 13,
+            "grouped_responses": 31,
+            "unique": 39,
+            "ari": 0.1355,
+            "nmi": 0.745,
+            "pair_recall": 0.0833,
+            "pair_precision": 0.7895
+          }
+        }
+      }
+    },
+    "hash": {
+      "model": {
+        "name": "hash",
+        "backend": "hash",
+        "baseline": true,
+        "description": "Deterministic character n-gram hashing, offline and without a model. For tests and CI: it sees shared spelling, not shared meaning.",
+        "licence": "Apache-2.0",
+        "upstream": "",
+        "upstream_revision": "",
+        "dim": 512,
+        "pooling": "mean",
+        "prefix": "",
+        "max_tokens": 512,
+        "download_bytes": 0,
+        "registry_threshold": null
+      },
+      "environment": {
+        "measured_at": "2026-12-03T17:45:09+00:00",
+        "repository_commit": "8e53342fe2d91142790d45beef1a289e6f3a7a73",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "Apple M3 Pro",
+          "logical_cpus": 12,
+          "memory_bytes": 19327352832,
+          "system": "Darwin 25.5.0",
+          "python_architecture": "arm64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.13",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.1114,
+            "prior": 0.1014,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 23,
+            "grouped_responses": 53,
+            "unique": 17,
+            "ari": 0.1086,
+            "nmi": 0.687,
+            "pair_recall": 0.0778,
+            "pair_precision": 0.4516
+          },
+          "translation_threshold": {
+            "threshold": 0.17,
+            "prior": 0.18,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 13,
+            "grouped_responses": 27,
+            "unique": 43,
+            "ari": 0.0726,
+            "nmi": 0.7255,
+            "pair_recall": 0.0444,
+            "pair_precision": 0.6667
+          }
+        }
+      }
+    },
+    "e5-small": {
+      "model": {
+        "name": "e5-small",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Multilingual E5 small: 12 layers, 384 dimensions, mean pooling.",
+        "licence": "MIT",
+        "upstream": "intfloat/multilingual-e5-small",
+        "upstream_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        "dim": 384,
+        "pooling": "mean",
+        "prefix": "query: ",
+        "max_tokens": 512,
+        "download_bytes": 135390915,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "Xenova/multilingual-e5-small",
+          "revision": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
+          "path": "onnx/model_quantized.onnx",
+          "bytes": 118308185,
+          "sha256": "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-03T17:45:10+00:00",
+        "repository_commit": "8e53342fe2d91142790d45beef1a289e6f3a7a73",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "Apple M3 Pro",
+          "logical_cpus": 12,
+          "memory_bytes": 19327352832,
+          "system": "Darwin 25.5.0",
+          "python_architecture": "arm64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.13",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.159,
+            "prior": 0.179,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 21,
+            "grouped_responses": 61,
+            "unique": 9,
+            "ari": 0.3361,
+            "nmi": 0.7562,
+            "pair_recall": 0.2444,
+            "pair_precision": 0.7333
+          },
+          "translation_threshold": {
+            "threshold": 0.27,
+            "prior": 0.32,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 17,
+            "grouped_responses": 40,
+            "unique": 30,
+            "ari": 0.1699,
+            "nmi": 0.7513,
+            "pair_recall": 0.1056,
+            "pair_precision": 0.8261
+          }
+        }
+      }
+    },
+    "e5-base": {
+      "model": {
+        "name": "e5-base",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Multilingual E5 base: 12 layers, 768 dimensions, mean pooling.",
+        "licence": "MIT",
+        "upstream": "intfloat/multilingual-e5-base",
+        "upstream_revision": "d128750597153bb5987e10b1c3493a34e5a4502a",
+        "dim": 768,
+        "pooling": "mean",
+        "prefix": "query: ",
+        "max_tokens": 512,
+        "download_bytes": 295730322,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "Xenova/multilingual-e5-base",
+          "revision": "1ec9243030a27d1a115d5c340572074c125b58b2",
+          "path": "onnx/model_quantized.onnx",
+          "bytes": 278647662,
+          "sha256": "df7a9a29309e3ad491e1783adf8baee710262cc06079c7cbab63c630277fac94"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-03T17:45:12+00:00",
+        "repository_commit": "8e53342fe2d91142790d45beef1a289e6f3a7a73",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "Apple M3 Pro",
+          "logical_cpus": 12,
+          "memory_bytes": 19327352832,
+          "system": "Darwin 25.5.0",
+          "python_architecture": "arm64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.13",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.1863,
+            "prior": 0.1963,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 18,
+            "grouped_responses": 55,
+            "unique": 15,
+            "ari": 0.1889,
+            "nmi": 0.6869,
+            "pair_recall": 0.1556,
+            "pair_precision": 0.4308
+          },
+          "translation_threshold": {
+            "threshold": 0.28,
+            "prior": 0.32,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 14,
+            "grouped_responses": 38,
+            "unique": 32,
+            "ari": 0.1142,
+            "nmi": 0.709,
+            "pair_recall": 0.0833,
+            "pair_precision": 0.4412
+          }
+        }
+      }
+    },
+    "minilm-l12": {
+      "model": {
+        "name": "minilm-l12",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Paraphrase multilingual MiniLM L12 v2: 12 layers, 384 dimensions, mean pooling.",
+        "licence": "Apache-2.0",
+        "upstream": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "upstream_revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+        "dim": 384,
+        "pooling": "mean",
+        "prefix": "",
+        "max_tokens": 128,
+        "download_bytes": 135137555,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+          "revision": "2c4055b12046f11709e9df2c122e59ffbdc2f900",
+          "path": "onnx/model_uint8.onnx",
+          "bytes": 118054642,
+          "sha256": "1f42405ae914f29d805ecc81b1917d93e4dc06eaa5b326f937500373efe3703f"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-03T17:45:26+00:00",
+        "repository_commit": "8e53342fe2d91142790d45beef1a289e6f3a7a73",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "Apple M3 Pro",
+          "logical_cpus": 12,
+          "memory_bytes": 19327352832,
+          "system": "Darwin 25.5.0",
+          "python_architecture": "arm64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.13",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.3009,
+            "prior": 0.2509,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 21,
+            "grouped_responses": 52,
+            "unique": 18,
+            "ari": 0.1483,
+            "nmi": 0.7034,
+            "pair_recall": 0.1056,
+            "pair_precision": 0.5135
+          },
+          "translation_threshold": {
+            "threshold": 0.44,
+            "prior": 0.47,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 10,
+            "grouped_responses": 24,
+            "unique": 46,
+            "ari": 0.0806,
+            "nmi": 0.7264,
+            "pair_recall": 0.05,
+            "pair_precision": 0.6429
+          }
+        }
+      }
+    },
+    "labse": {
+      "model": {
+        "name": "labse",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "LaBSE: 12 layers, 768 dimensions, CLS token through a dense layer with tanh.",
+        "licence": "Apache-2.0",
+        "upstream": "sentence-transformers/LaBSE",
+        "upstream_revision": "836121a0533e5664b21c7aacc5d22951f2b8b25b",
+        "dim": 768,
+        "pooling": "cls",
+        "prefix": "",
+        "max_tokens": 256,
+        "download_bytes": 956991902,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "Xenova/LaBSE",
+          "revision": "147002d501fc76ecd313c631999ea796520fea74",
+          "path": "onnx/model_fp16.onnx",
+          "bytes": 940997455,
+          "sha256": "8e6edab7ab97a2794d674d757b039bfb461b8a648063c47f1375d888b03eb534"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-03T17:45:39+00:00",
+        "repository_commit": "8e53342fe2d91142790d45beef1a289e6f3a7a73",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "Apple M3 Pro",
+          "logical_cpus": 12,
+          "memory_bytes": 19327352832,
+          "system": "Darwin 25.5.0",
+          "python_architecture": "arm64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.13",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.1794,
+            "prior": 0.1994,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 20,
+            "grouped_responses": 59,
+            "unique": 11,
+            "ari": 0.291,
+            "nmi": 0.7458,
+            "pair_recall": 0.2111,
+            "pair_precision": 0.6786
+          },
+          "translation_threshold": {
+            "threshold": 0.36,
+            "prior": 0.39,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 12,
+            "grouped_responses": 27,
+            "unique": 43,
+            "ari": 0.1223,
+            "nmi": 0.7519,
+            "pair_recall": 0.0722,
+            "pair_precision": 0.9286
+          }
+        }
+      }
+    }
+  }
+}
