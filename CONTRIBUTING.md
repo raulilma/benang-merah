@@ -16,7 +16,7 @@ Thank you for wanting to help. Benang Merah is small and young, so the most usef
 
 ## Checks
 
-Every pull request runs these checks. Run them locally before you push:
+Pull requests that touch `engine/` run the engine's lint, type checks and tests on Python 3.11 and 3.13; those that touch `mediawiki/` run the extension's checks on PHP 8.1 and 8.3 and the development wiki's smoke test. Every pull request runs these two checks, so run them locally before you push:
 
 ```sh
 python3 tools/check_text.py
@@ -25,10 +25,10 @@ uv run --no-project --with jsonschema --with rfc3339-validator python tools/vali
 
 Each part of the project has its own tests and instructions:
 
-- engine: `engine/README.md`
-- evaluation: `docs/evaluation.md`
-- MediaWiki extension and dev wiki: `mediawiki/README.md`
-- demo site: `site/`
+- engine: [`engine/README.md`](engine/README.md)
+- evaluation: [`eval/README.md`](eval/README.md), with the findings in [`docs/evaluation.md`](docs/evaluation.md)
+- MediaWiki extension and development wiki: [`mediawiki/README.md`](mediawiki/README.md)
+- demo site: [`site/README.md`](site/README.md)
 
 ## Issues and pull requests
 
