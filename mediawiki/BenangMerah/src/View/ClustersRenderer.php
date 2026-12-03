@@ -387,14 +387,17 @@ class ClustersRenderer {
 			return $html . Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
 				$this->msg( 'benangmerah-groups-none' )->text() );
 		}
-		return $html . Html::rawElement( 'table', [ 'class' => 'wikitable ext-benangmerah-grouptable' ],
-			Html::rawElement( 'thead', [], Html::rawElement( 'tr', [],
-				Html::element( 'th', [ 'scope' => 'col' ], $this->msg( 'benangmerah-table-group' )->text() ) .
-				Html::element( 'th', [ 'scope' => 'col' ], $this->msg( 'benangmerah-table-label' )->text() ) .
-				Html::element( 'th', [ 'scope' => 'col' ], $this->msg( 'benangmerah-table-responses' )->text() ) .
-				Html::element( 'th', [ 'scope' => 'col' ], $this->msg( 'benangmerah-table-status' )->text() )
-			) ) .
-			Html::rawElement( 'tbody', [], $rows )
+		return $html . self::scrollBox(
+			Html::rawElement( 'table', [ 'class' => 'wikitable ext-benangmerah-grouptable' ],
+				Html::rawElement( 'thead', [], Html::rawElement( 'tr', [],
+					Html::element( 'th', [ 'scope' => 'col' ], $this->msg( 'benangmerah-table-group' )->text() ) .
+					Html::element( 'th', [ 'scope' => 'col' ], $this->msg( 'benangmerah-table-label' )->text() ) .
+					Html::element( 'th', [ 'scope' => 'col' ], $this->msg( 'benangmerah-table-responses' )->text() ) .
+					Html::element( 'th', [ 'scope' => 'col' ], $this->msg( 'benangmerah-table-status' )->text() )
+				) ) .
+				Html::rawElement( 'tbody', [], $rows )
+			),
+			[ 'aria-label' => $this->msg( 'benangmerah-heading-groups' )->text() ]
 		);
 	}
 
@@ -690,6 +693,23 @@ class ClustersRenderer {
 	 */
 	public static function anchor( string $id ): string {
 		return 'ext-benangmerah-' . $id;
+	}
+
+	/**
+	 * A box around a table with too many columns for a narrow screen. On such
+	 * a screen the box scrolls sideways instead of the page. The box takes
+	 * keyboard focus and has a name, so it can be scrolled without a mouse.
+	 *
+	 * @param string $table HTML of the table
+	 * @param array<string,string> $name [ 'aria-labelledby' => id ] or [ 'aria-label' => text ]
+	 * @return string HTML
+	 */
+	public static function scrollBox( string $table, array $name ): string {
+		return Html::rawElement( 'div', [
+			'class' => 'ext-benangmerah-scroll',
+			'role' => 'region',
+			'tabindex' => '0',
+		] + $name, $table );
 	}
 
 	/**

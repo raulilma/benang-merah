@@ -367,4 +367,56 @@
 	.ext-benangmerah-excerpt-source {
 		margin-left: 0;
 	}
+
+	// A table with too many columns for a narrow screen scrolls sideways in
+	// its box instead of the page. The box takes keyboard focus, and the
+	// skin's focus ring shows it.
+	.ext-benangmerah-scroll {
+		// The table's margin goes to the box, so the space around it stays.
+		margin: 1em 0;
+		overflow-x: auto;
+
+		> table {
+			margin: 0;
+		}
+	}
+
+	// A response title, such as WikithonResponse:Sintetis 018, may break
+	// anywhere, so the table of flagged responses fits the screen. Its column
+	// keeps a minimum width: without one, the table would make it a few
+	// letters wide.
+	.ext-benangmerah-flags {
+		td:first-child,
+		a {
+			overflow-wrap: anywhere;
+		}
+
+		td:first-child {
+			min-width: 4.5em;
+		}
+	}
+
+	// The language mix: a shorter bar, with the share under it when the line
+	// is full, and a long language name may break.
+	.ext-benangmerah-languages {
+		min-width: 0;
+
+		tbody th {
+			overflow-wrap: anywhere;
+		}
+	}
+
+	.ext-benangmerah-share {
+		min-width: 6em;
+		white-space: normal;
+	}
+
+	// Codex gives the merge menu and the text fields a minimum width of
+	// 256px, which is wider than the form on the narrowest screens.
+	.ext-benangmerah-form {
+		.cdx-select,
+		.cdx-text-input {
+			min-width: 0;
+		}
+	}
 }

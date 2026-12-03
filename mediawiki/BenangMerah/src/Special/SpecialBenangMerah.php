@@ -175,11 +175,15 @@ class SpecialBenangMerah extends SpecialPage {
 			// benangmerah-list-unique, benangmerah-list-flagged, benangmerah-list-priority, benangmerah-list-changed
 			$headers .= Html::element( 'th', [ 'scope' => 'col' ], $this->msg( "benangmerah-list-$column" )->text() );
 		}
+		$caption = 'ext-benangmerah-list-caption';
 		$out->addHTML( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ],
-			Html::rawElement( 'table', [ 'class' => 'wikitable ext-benangmerah-list' ],
-				Html::element( 'caption', [], $this->msg( 'benangmerah-list-caption' )->text() ) .
-				Html::rawElement( 'thead', [], Html::rawElement( 'tr', [], $headers ) ) .
-				Html::rawElement( 'tbody', [], $rows )
+			ClustersRenderer::scrollBox(
+				Html::rawElement( 'table', [ 'class' => 'wikitable ext-benangmerah-list' ],
+					Html::element( 'caption', [ 'id' => $caption ], $this->msg( 'benangmerah-list-caption' )->text() ) .
+					Html::rawElement( 'thead', [], Html::rawElement( 'tr', [], $headers ) ) .
+					Html::rawElement( 'tbody', [], $rows )
+				),
+				[ 'aria-labelledby' => $caption ]
 			) .
 			$this->optOutNote()
 		) );
