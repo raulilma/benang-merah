@@ -1,0 +1,17 @@
+{
+  "name": "benang-merah-site-check",
+  "private": true,
+  "description": "Checks the demo site in site/ in a headless browser: axe-core, outside requests, console errors and sideways scrolling.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "check": "node check.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "axe-core": "4.14.1",
+    "playwright-core": "1.65.2"
+  }
+}
