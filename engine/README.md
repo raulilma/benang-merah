@@ -1,8 +1,8 @@
 # Benang Merah engine
 
-The Python package behind Benang Merah. It runs on an ordinary CPU, with no GPU and no third-party AI service.
+The Python package behind Benang Merah. It groups the responses to one Wikithon question by idea, across local languages, keeps every voice visible, and flags entries that need a human look. It runs on an ordinary CPU, with no GPU and no third-party AI service.
 
-This part turns text into vectors: a registry of small multilingual embedding models, pinned to exact files, and one interface to run them. The evaluation ([#2](https://github.com/raulilma/benang-merah/issues/2)) and the grouping engine ([#1](https://github.com/raulilma/benang-merah/issues/1)) both use it, so the evaluation measures exactly what the engine ships.
+It has two parts: a registry of small multilingual embedding models with one interface to run them ([#10](https://github.com/raulilma/benang-merah/issues/10)), and the grouping engine with its command line ([#1](https://github.com/raulilma/benang-merah/issues/1)). The evaluation ([#2](https://github.com/raulilma/benang-merah/issues/2)) uses the same code, so it measures exactly what the engine ships.
 
 ## Install
 
@@ -12,6 +12,171 @@ You need [uv](https://docs.astral.sh/uv/) and Python 3.11 or newer.
 cd engine
 uv sync
 ```
+
+## Group responses
+
+```sh
+uv run benang-merah group ../data/synthetic/responses.jsonl \
+    --wikithon ../data/synthetic/wikithon.json \
+    --dictionary ../data/synthetic/dictionary.tsv \
+    -o synthetic.clusters.json
+uv run benang-merah report synthetic.clusters.json > laporan.md
+uv run benang-merah report synthetic.clusters.json --lang en > report.md
+```
+
+The first run downloads the default model (135 MB, see [Model files](#model-files)). `uv run benang-merah models` lists the models and which ones are downloaded; `--fetch NAME` downloads one ahead of time and `--remove NAME` deletes it.
+
+`group` reads:
+
+- `responses.jsonl`: one response per line, as described in [docs/data-format.md](../docs/data-format.md) and [schema/responses.schema.json](../schema/responses.schema.json). All responses must answer the same question. Errors name the file and line.
+- `--wikithon`: a JSON file with the question, written like the `wikithon` object of the clusters format: `id`, `question` per language, and optionally `source` and `url`. It is copied into the output.
+- `--dictionary` (optional): a word list, tab separated, with the header `headword`, `lang`, `gloss_id`. Lines that start with `#` are comments. A headword can be several words; the longest match wins.
+
+It writes a `clusters.json` that follows [schema/clusters.schema.json](../schema/clusters.schema.json). `report` turns it into Markdown for reading, in Indonesian (default) or English.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--model NAME` | `e5-small` | Embedding model from the [registry](#embedding-models). |
+| `--threshold auto` or a number | `auto` | How similar two answers must be, as a cosine similarity, to share a group. See [Groups and the threshold](#groups-and-the-threshold). |
+| `--centre`, `--no-centre` | on | Centre the vectors of each language. See [Centring by language](#centring-by-language). |
+| `--dictionary FILE` | none | Word list for reading aids and keywords. |
+| `--dictionary-signal` | off | Also embed the dictionary rendering of local language answers that have no Indonesian version. Needs `--dictionary`. |
+| `--min-words N` | 4 | Fewer words than this in the longest text is `too_short`. |
+| `--duplicate-similarity R` | 0.9 | Word sequence similarity from which an answer is a `duplicate` of an earlier one. |
+| `--placeholder TEXT` | none | One more form default or filler text. Repeat it for more. |
+| `--threads N` | automatic | ONNX Runtime threads. |
+| `--batch-size N` | 32 | Texts per model call. |
+| `--cache-dir DIR` | `$BENANG_MERAH_CACHE` | Folder with model files. |
+| `--generated-at TIME` | now | Fixed time for `generated_at`, for reproducible files. `SOURCE_DATE_EPOCH` works too. |
+| `-o FILE` | standard output | Where to write. |
+
+Every setting that shapes the result is recorded in `generator.settings` of the output, including the threshold that was chosen and why.
+
+The exit code is 0 when all went well, 2 for a problem with the input (a missing file, an invalid line, responses to another question) and 3 when a model download failed.
+
+From Python:
+
+```python
+from benang_merah.dictionary import load_dictionary
+from benang_merah.embed import load_embedder
+from benang_merah.pipeline import Options, build_document
+from benang_merah.responses import load_responses, load_wikithon
+
+doc = build_document(
+    load_responses("responses.jsonl"),
+    load_wikithon("wikithon.json"),
+    load_embedder("e5-small"),
+    Options(dictionary=load_dictionary("dictionary.tsv")),
+)
+```
+
+`doc` is the clusters document as plain JSON data.
+
+## How grouping works
+
+### What is read
+
+The engine reads `id`, `wikithon`, `text`, `title`, `created` and `url` of each response. It never reads `meta`, so an age band, a school or anything else kept there cannot reach the output; a test puts a marker in `meta` and checks that it does not appear. The original language follows the data format: the first non-empty local language field, then Indonesian, then English.
+
+### One vector per response
+
+Each non-empty text field is embedded on its own. A Javanese answer with the author's own Indonesian version gives two vectors, both the author's words, with equal weight. The vectors are centred (next section), averaged and scaled to length 1. Responses that are empty, too short or only filler are not embedded (see [Flags](#flags)).
+
+### Centring by language
+
+Multilingual models place texts of one language near each other, whatever they say. Without a correction, answers tend to group by language rather than by idea. The engine therefore subtracts each language's mean vector before averaging, which removes much of that language signal. The method follows Jindřich Libovický, Rudolf Rosa and Alexander Fraser (2020), "On the Language Neutrality of Pre-trained Multilingual Representations", in *Findings of the Association for Computational Linguistics: EMNLP 2020*, pages 1663 to 1674, [doi:10.18653/v1/2020.findings-emnlp.150](https://doi.org/10.18653/v1/2020.findings-emnlp.150).
+
+The means come from the responses themselves. A language with few answers has an unreliable mean, so each language mean is pulled towards the mean of all texts, as if five average texts were added to it (`CENTRE_PRIOR` in [`grouping.py`](src/benang_merah/grouping.py)).
+
+Centring has a cost. When most answers in one language are about one topic, or a language has very few answers, that language's mean is partly the topic itself, and subtracting it can remove topic signal: those answers move away from answers on the same topic in other languages. The pull towards the overall mean limits this for small languages but does not remove it. If a group of answers in one language looks split from the same idea in other languages, compare with `--no-centre`.
+
+Three more rules:
+
+- Fewer than 20 responses to group are not centred. The means of a handful of texts are mostly the content of those texts: centring two answers makes them exact opposites. The output records this as `generator.settings.centre.applied`.
+- With `--dictionary-signal`, the dictionary renderings are centred as a language of their own, under an internal key (`id-x-dict`) that never reaches the output. Nobody wrote them, and there is one for every local language answer without an Indonesian version, so counted as Indonesian they outnumbered the real Indonesian texts and dragged that mean. The evaluation in #2 found that this made the dictionary signal hurt grouping.
+- The calibrated thresholds in the registry are measured on centred vectors, so with `--no-centre`, or below 20 responses, the automatic threshold starts from the fallback described below.
+
+`--no-centre` turns centring off, and the output records the choice in `generator.settings.centre`. `centre_by_language` in `benang_merah.grouping` is public, so the evaluation can use the same function.
+
+As a sanity check, [`scripts/centring_check.py`](scripts/centring_check.py) compares response vectors without and with centring on the synthetic Wikithon, using the idea each invented answer was written to express (`meta.intended_idea`, which only this script reads). Its output is in [`benchmarks/centring.json`](benchmarks/centring.json).
+
+| Model | Vectors | Pair AUC | Nearest neighbour | Same idea, other language | Other idea, same language |
+|---|---|---:|---:|---:|---:|
+| `e5-small` | raw | 0.649 | 0.579 | 0.862 | 0.871 |
+| `e5-small` | centred | 0.793 | 0.702 | 0.124 | -0.033 |
+| `hash` | raw | 0.538 | 0.298 | 0.144 | 0.206 |
+| `hash` | centred | 0.617 | 0.421 | 0.023 | -0.027 |
+
+Pair AUC is the chance that a random pair of answers with the same intended idea is more similar than a random pair with different ideas (0.5 is chance). Nearest neighbour is the share of answers whose most similar other answer has the same idea, counting answers whose idea has at least two answers. The last two columns are mean cosine similarities. Without centring, `e5-small` rates another idea in the same language as closer than the same idea in another language (0.871 against 0.862); after centring the order is the right way round.
+
+These are 63 invented answers with 14 intended ideas, not real Wikithon answers. They show that centring does what it should on this set; they are not evidence that it works on real answers. The evaluation in #2 measures that.
+
+### Groups and the threshold
+
+Responses are grouped by average linkage clustering on cosine distance: two groups merge while the mean similarity between their members is at least the threshold. A response that joins no group is a unique voice and is listed under `unique`. Nothing is dropped.
+
+With `--threshold auto` the engine starts from a prior:
+
+- the model's `threshold` in the registry, calibrated by the evaluation in #2 on centred vectors;
+- otherwise (no calibrated value yet, vectors not centred, or the `hash` backend) the similarity that only 5% of the pairs of responses in this Wikithon reach. This adapts to the model's similarity scale, but not to how many ideas the answers really contain, which is why a calibrated value is preferred.
+
+It then tries every threshold within 0.05 of the prior, in steps of 0.01, and keeps the one whose grouping has the highest mean silhouette (on cosine distance, with unique voices counting 0). A tie goes to the stricter threshold: a wrong merge hides what people said, while a wrong split only leaves a curator one more merge to make. The output records the mode, the value, the prior and where it came from, the silhouette and the range searched.
+
+### Order and ids
+
+Groups are numbered by size, largest first (`g1`), and groups of equal size by their earliest member. Members are listed earliest first: by `created` where it is given, then by position in the file. The tests check that the output does not depend on the order of the input lines when every response has a time, and that the `hash` backend gives the same file every time.
+
+### Representatives
+
+Each group shows up to three representatives, in their original words. The first is the medoid, the member with the highest total similarity to the others. Each further pick prefers an original language that is not shown yet, then the member that is close to the group centre but unlike the picks so far (maximal marginal relevance, with equal weight on both). Duplicates and field mismatches are shown only when nothing else is left.
+
+### Keywords and labels
+
+Keywords come from class-based TF-IDF: each group is one document, and all unique voices together form one more, so words that every answer uses score low. The text used for an answer is the author's Indonesian where there is one, otherwise the dictionary rendering of a local language answer (each known word replaced by its gloss, other words kept), otherwise the original text.
+
+Terms are single words and pairs of adjacent words, after removing short lists of function words for Indonesian, Javanese and English (in [`textutil.py`](src/benang_merah/textutil.py)). Terms used by at least two members rank first, so one long answer cannot fill a group's keywords alone. On equal scores a pair of words ranks before its single words ("ruang BK" rather than "ruang" and "BK"), and a word with the ending "-nya", "-ne" or "-e" counts as its stem when the stem is also used.
+
+The label is the top three keywords, in the language that most members' keyword text is in, marked `"source": "auto"` so a curator can replace it.
+
+Other local languages have no list of function words yet, so for an answer without an Indonesian version or dictionary words, its keywords can include words like "and" or "the" in that language.
+
+### Reading aids
+
+Every excerpt shows the author's original words first. A reading aid is added only from the author's own Indonesian version (`"source": "author"`), otherwise from the dictionary as word glosses, "headword: gloss" for each known word in order (`"source": "dictionary"`), otherwise not at all. It is never a machine translation. The report prints the aid after the original, with a label that says where it comes from.
+
+### Flags
+
+Flags are suggestions for a human look. Nothing is deleted.
+
+| Reason | Rule | What happens to the response |
+|---|---|---|
+| `empty` | No text in any field. | Listed only under `flags`. |
+| `too_short` | The longest text has fewer words than `--min-words` (4). | Listed under `unique`, not grouped: a few words give the model too little to place an answer. |
+| `placeholder` | The title or a text is a form default or filler: a known default such as "Judul Jawaban" or "Write your answer here", a word typed to try the form such as "tes" or "asdf", no letters at all, or one character repeated. | When every text is filler, listed under `unique` and not grouped. A real answer under a default title is grouped as usual. |
+| `duplicate` | Same original language and a word sequence similarity of at least 0.9 with an earlier answer, named in `duplicate_of`. | Grouped, but shown as a representative only when nothing else is left. |
+| `field_mismatch` | An `id`, `jv` or `en` field clearly reads as one of the other two: at least 3 function words of that language, and at least 3 times as many as of its own. | As for `duplicate`. |
+
+On the synthetic Wikithon these rules flag exactly the nine entries that [data/synthetic/README.md](../data/synthetic/README.md) lists, with the expected reasons, and nothing else; a test checks this.
+
+What simple rules cannot catch:
+
+- The language check knows only Indonesian, Javanese and English, through short lists of function words. A Sundanese answer in the Javanese field, or a Balinese field written in Indonesian, is not caught, and a text with only a few function words cannot be judged.
+- Duplicates are found by their words, so an answer repeated in another language, or reworded, is not flagged; it usually joins the same group instead.
+- The filler list knows the defaults in [`flags.py`](src/benang_merah/flags.py) and the texts given with `--placeholder`. A wiki with its own form defaults should add them.
+- `too_short` counts words. A short but clear answer, such as "Hapus ranking kelas", is listed as a unique voice rather than grouped. Lower `--min-words` for a question that invites short answers.
+
+## Speed and memory
+
+[`scripts/benchmark.py`](scripts/benchmark.py) times one whole grouping run in a fresh Python process, from start to the written file: imports, reading the input, loading the model, embedding, grouping, keywords and writing the JSON. Each input ran three times and the table shows the median. Peak memory is the largest resident set size of the process. The 1,000 responses are sentences of the synthetic answers recombined with a fixed seed: they read as nonsense and only serve to time a larger input. Every run is in [`benchmarks/cpu.json`](benchmarks/cpu.json).
+
+| Input | Responses | Texts embedded | Wall time | CPU time | Peak memory |
+|---|---:|---:|---:|---:|---:|
+| Synthetic Wikithon | 72 | 81 | 0.9 s | 1.4 s | 648 MB |
+| 1,000 recombined | 1,000 | 1,166 | 6.3 s | 11.4 s | 692 MB |
+
+Measured with `e5-small` on an Apple M3 Pro (12 logical cores) under macOS 26.5.2 on arm64, with CPython 3.12.13 (built with Clang 22.1.3), ONNX Runtime 1.32.0, NumPy 2.5.5 and SciPy 1.18.1. ONNX Runtime used 2 threads and the linear algebra libraries were asked to use 2, so CPU time can exceed wall time. Loading the model took a median of 0.3 s. The Mac was shared with other work (load average 6.8 at the start and 8.1 at the end), so an idle machine may be a little faster. The three runs of each input wrote byte-identical files.
+
+On the synthetic Wikithon this run formed 21 groups, kept 9 unique voices and flagged 9 responses, with an automatic threshold of 0.159. We have not measured a small x86 server yet.
 
 ## Embedding models
 
@@ -32,7 +197,7 @@ The ONNX files come from the `Xenova/...` conversions of these models. Every fil
 
 Each model uses the smallest export whose output still matches the upstream model run through [sentence-transformers](https://www.sbert.net/): the cosine similarity between the two vectors must be at least 0.98 on every test sentence. For E5 and BGE M3 that is the default 8-bit file. For MiniLM, the default 8-bit file falls short and the unsigned 8-bit file passes. For LaBSE, all three 8-bit files fall far short, so the registry uses the 16-bit file, which is why LaBSE is the largest download here.
 
-In our test on an x86 CPU, ONNX Runtime failed to load LaBSE's 16-bit file with its layer fusions turned on, so the engine runs LaBSE with basic graph optimisations only.
+In our test with the x86_64 build of ONNX Runtime 1.23.2, run under Rosetta 2 on Apple silicon, LaBSE's 16-bit file failed to load with the layer fusions turned on, so the engine runs LaBSE with basic graph optimisations only.
 
 `bge-m3` accepts inputs of up to 8192 tokens. The engine truncates at 512 tokens to keep memory bounded on a small server; Wikithon answers are far shorter than that.
 
@@ -40,7 +205,7 @@ In our test on an x86 CPU, ONNX Runtime failed to load LaBSE's 16-bit file with 
 
 `hash` is not a language model. It hashes words and character n-grams into a fixed-length vector, so it needs no download and gives the same result on every machine. The tests and CI use it. It only sees shared spelling: it cannot tell that answers in two languages mean the same thing, so never use it for real grouping.
 
-## Use
+### Embedding text directly
 
 ```python
 from benang_merah.embed import load_embedder
@@ -83,6 +248,12 @@ remove_model(get_model("e5-small"))  # returns the bytes freed
 ```sh
 uv run pytest              # offline, with the hash backend
 uv run ruff check && uv run ruff format --check && uv run mypy
+```
+
+The tests check the output against the clusters schema and the accounting rule in [`tools/validate_json.py`](../tools/validate_json.py), the flags on the synthetic Wikithon, that `meta` never reaches the output, and that the output does not depend on input order. [`tests/fixtures/synthetic.hash.clusters.json`](tests/fixtures/synthetic.hash.clusters.json) is the `hash` backend's output for the synthetic Wikithon, kept so that any change to it shows up in review. After a deliberate change, write it again and read the diff:
+
+```sh
+BENANG_MERAH_UPDATE_GOLDEN=1 uv run pytest tests/test_pipeline.py
 ```
 
 The ONNX parity test is opt in. It downloads each model, embeds four test sentences and compares the vectors with reference vectors made by sentence-transformers from the upstream weights. `--remove-models` deletes each model again after its test.
