@@ -296,7 +296,7 @@ php -S 127.0.0.1:8080 -t mediawiki/dev/.work/mediawiki   # browse it
 
 `screenshots.sh <path to chrome-headless-shell>` takes the pictures in `docs/img` with Playwright and a headless Chromium in a throwaway profile, after `smoke.sh` has left a priority decision on the example result for the list to show. Each picture is reduced to 256 colours.
 
-The extension's own checks run from its folder, with PHP 8.3 or newer, which the current MediaWiki code style tools need:
+The extension's own checks run from its folder, on PHP 8.1 or newer like the extension:
 
 ```sh
 cd mediawiki/BenangMerah
