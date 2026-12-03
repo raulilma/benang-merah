@@ -1,0 +1,48 @@
+name: eval
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "eval/**"
+      - "engine/**"
+      - "data/synthetic/**"
+      - "docs/evaluation.md"
+      - ".github/workflows/eval.yml"
+  pull_request:
+    paths:
+      - "eval/**"
+      - "engine/**"
+      - "data/synthetic/**"
+      - "docs/evaluation.md"
+      - ".github/workflows/eval.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Evaluation code (offline)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: eval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: eval/uv.lock
+      - name: Install from the lock file
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check
+      - name: Format
+        run: uv run ruff format --check
+      - name: Types
+        run: uv run mypy
+      - name: Tests (offline, hash backend)
+        run: uv run pytest
+      - name: Data checksums
+        run: cd data/nusax && sha256sum --check --quiet SHA256SUMS

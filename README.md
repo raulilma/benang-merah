@@ -46,6 +46,8 @@ flowchart LR
 3. The result is stored on the wiki as a JSON page, so every change to it has history.
 4. Curators review the groups on `Special:BenangMerah`. Priority groups can be embedded on the page that tracks the issue.
 
+How this compares with Pol.is, Talk to the City, Jigsaw's sensemaking tools and Decidim is in [docs/related-work.md](docs/related-work.md).
+
 ## Principles
 
 - **Local and private.** Processing runs on the organisation's own server. No third-party AI service sees the answers.
@@ -62,7 +64,7 @@ The full text is in [docs/principles.md](docs/principles.md).
 |---|---|---|
 | [`schema/`](schema/) | JSON Schemas for the input and the result | |
 | `engine/` | Grouping engine and command line tool (Python) | [#1](https://github.com/raulilma/benang-merah/issues/1) |
-| `eval/` | Cross-language evaluation on NusaX, CPU timings | [#2](https://github.com/raulilma/benang-merah/issues/2) |
+| [`eval/`](eval/) | Cross-language evaluation on NusaX, CPU timings ([findings](docs/evaluation.md)) | [#2](https://github.com/raulilma/benang-merah/issues/2) |
 | `mediawiki/` | MediaWiki extension and dev wiki | [#3](https://github.com/raulilma/benang-merah/issues/3) |
 | `site/` | Public demo site | [#4](https://github.com/raulilma/benang-merah/issues/4) |
 | `data/synthetic/` | Synthetic Wikithon for tests and the demo | [#5](https://github.com/raulilma/benang-merah/issues/5) |

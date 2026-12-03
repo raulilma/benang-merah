@@ -168,7 +168,7 @@ def build_document(
         dictionary_signal=options.dictionary_signal,
         batch_size=options.batch_size,
     )
-    # Registry thresholds are calibrated on centred vectors.
+    # A registry threshold applies to centred vectors only.
     calibrated = embedder.spec.threshold if centred else None
     grouping = group(vectors, options.threshold, calibrated)
 
