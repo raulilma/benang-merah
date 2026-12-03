@@ -78,6 +78,10 @@ def test_vectors_are_cached_and_found_again(test_split: Split, tmp_path: Path) -
     np.testing.assert_array_equal(first["id"], again["id"])
     other = cached_vectors("hash", fingerprint + "x", test_split, ("id",), work_dir=tmp_path)
     assert other is None
+    batched = cached_vectors(
+        "hash", fingerprint, test_split, ("id",), batch_size=32, work_dir=tmp_path
+    )
+    assert batched is None, "a vector encoded in a batch must never stand in for one on its own"
 
 
 def test_cached_embedder_serves_known_texts_only(hashing: Embedder) -> None:
