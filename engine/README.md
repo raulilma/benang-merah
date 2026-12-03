@@ -173,12 +173,12 @@ What simple rules cannot catch:
 
 | Input | Responses | Texts embedded | Wall time | CPU time | Peak memory |
 |---|---:|---:|---:|---:|---:|
-| Synthetic Wikithon | 72 | 81 | 0.9 s | 1.4 s | 648 MB |
-| 1,000 recombined | 1,000 | 1,166 | 6.3 s | 11.4 s | 692 MB |
+| Synthetic Wikithon | 72 | 81 | 1.0 s | 1.4 s | 626 MB |
+| 1,000 recombined | 1,000 | 1,166 | 7.6 s | 13.8 s | 685 MB |
 
-Measured with `e5-small` on an Apple M3 Pro (12 logical cores) under macOS 26.5.2 on arm64, with CPython 3.12.13 (built with Clang 22.1.3), ONNX Runtime 1.32.0, NumPy 2.5.5 and SciPy 1.18.1. ONNX Runtime used 2 threads and the linear algebra libraries were asked to use 2, so CPU time can exceed wall time. Loading the model took a median of 0.3 s. The Mac was shared with other work (load average 6.8 at the start and 8.1 at the end), so an idle machine may be a little faster. The three runs of each input wrote byte-identical files.
+Measured with `e5-small` on an Apple M3 Pro (12 logical cores) under macOS 26.5.2 on arm64, with CPython 3.12.13 (built with Clang 22.1.3), ONNX Runtime 1.32.0, NumPy 2.5.5 and SciPy 1.18.1. ONNX Runtime used 2 threads and the linear algebra libraries were asked to use 2, so CPU time can exceed wall time. Each text was encoded on its own, as the engine ships. Loading the model took a median of 0.35 s and 0.37 s. The Mac was shared with other work (load average 9.0 at the start and 8.6 at the end), so an idle machine may be a little faster. The three runs of each input wrote byte-identical files. In batches of 32, as the engine ran before [#28](https://github.com/raulilma/benang-merah/issues/28), the same inputs took 0.9 s and 6.3 s, with peaks of 648 MB and 692 MB, at a load average of 6.8 to 8.1.
 
-On the synthetic Wikithon this run formed 21 groups, kept 9 unique voices and flagged 9 responses, with an automatic threshold of 0.159.
+On the synthetic Wikithon this run formed 19 groups, kept 20 unique voices and flagged 9 responses, with an automatic threshold of 0.2076. In batches of 32 it formed 21 groups and kept 9 unique voices, with a threshold of 0.159; [Results differ a little between CPUs](#results-differ-a-little-between-cpus) explains why this Wikithon moves so easily.
 
 ### On x86
 
