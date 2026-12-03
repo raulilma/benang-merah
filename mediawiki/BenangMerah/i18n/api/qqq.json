@@ -1,0 +1,28 @@
+{
+	"@metadata": {
+		"authors": [
+			"Raul Ilma Rajasa"
+		]
+	},
+	"apihelp-benangmerah-summary": "{{doc-apihelp-summary|benangmerah}}",
+	"apihelp-benangmerah-extended-description": "{{doc-apihelp-extended-description|benangmerah}}",
+	"apihelp-benangmerah-param-wikithon": "{{doc-apihelp-param|benangmerah|wikithon}}",
+	"apihelp-benangmerah-param-op": "{{doc-apihelp-param|benangmerah|op}}",
+	"apihelp-benangmerah-paramvalue-op-rename": "{{doc-apihelp-paramvalue|benangmerah|op|rename}}",
+	"apihelp-benangmerah-paramvalue-op-confirm": "{{doc-apihelp-paramvalue|benangmerah|op|confirm}}",
+	"apihelp-benangmerah-paramvalue-op-reject": "{{doc-apihelp-paramvalue|benangmerah|op|reject}}",
+	"apihelp-benangmerah-paramvalue-op-setpriority": "{{doc-apihelp-paramvalue|benangmerah|op|setpriority}}",
+	"apihelp-benangmerah-paramvalue-op-clearpriority": "{{doc-apihelp-paramvalue|benangmerah|op|clearpriority}}",
+	"apihelp-benangmerah-paramvalue-op-note": "{{doc-apihelp-paramvalue|benangmerah|op|note}}",
+	"apihelp-benangmerah-paramvalue-op-merge": "{{doc-apihelp-paramvalue|benangmerah|op|merge}}",
+	"apihelp-benangmerah-paramvalue-op-unmerge": "{{doc-apihelp-paramvalue|benangmerah|op|unmerge}}",
+	"apihelp-benangmerah-param-group": "{{doc-apihelp-param|benangmerah|group}}",
+	"apihelp-benangmerah-param-label": "{{doc-apihelp-param|benangmerah|label}}",
+	"apihelp-benangmerah-param-lang": "{{doc-apihelp-param|benangmerah|lang}}",
+	"apihelp-benangmerah-param-note": "{{doc-apihelp-param|benangmerah|note}}",
+	"apihelp-benangmerah-param-into": "{{doc-apihelp-param|benangmerah|into}}",
+	"apihelp-benangmerah-param-baserevid": "{{doc-apihelp-param|benangmerah|baserevid}}",
+	"apihelp-benangmerah-example-confirm": "{{doc-apihelp-example|benangmerah}}",
+	"apihelp-benangmerah-example-rename": "{{doc-apihelp-example|benangmerah}}",
+	"apihelp-benangmerah-example-merge": "{{doc-apihelp-example|benangmerah}}"
+}
