@@ -1,0 +1,129 @@
+{
+	"name": "BenangMerah",
+	"version": "0.1.0",
+	"author": [
+		"Raul Ilma Rajasa"
+	],
+	"url": "https://github.com/raulilma/benang-merah/tree/main/mediawiki",
+	"descriptionmsg": "benangmerah-desc",
+	"license-name": "GPL-2.0-or-later",
+	"type": "specialpage",
+	"requires": {
+		"MediaWiki": ">= 1.43.0"
+	},
+	"namespaces": [
+		{
+			"id": 2440,
+			"constant": "NS_BENANGMERAH",
+			"name": "BenangMerah",
+			"defaultcontentmodel": "BenangMerahClusters",
+			"protection": "benangmerah-curate",
+			"subpages": false
+		},
+		{
+			"id": 2441,
+			"constant": "NS_BENANGMERAH_TALK",
+			"name": "BenangMerah_talk",
+			"subpages": true
+		}
+	],
+	"AvailableRights": [
+		"benangmerah-curate"
+	],
+	"GroupPermissions": {
+		"sysop": {
+			"benangmerah-curate": true
+		},
+		"benangmerah-curator": {
+			"benangmerah-curate": true
+		}
+	},
+	"GrantPermissions": {
+		"editpage": {
+			"benangmerah-curate": true
+		}
+	},
+	"ContentHandlers": {
+		"BenangMerahClusters": {
+			"class": "MediaWiki\\Extension\\BenangMerah\\Content\\ClustersContentHandler",
+			"services": [
+				"BenangMerah.ClustersValidator",
+				"BenangMerah.WikithonPages"
+			]
+		}
+	},
+	"SpecialPages": {
+		"BenangMerah": {
+			"class": "MediaWiki\\Extension\\BenangMerah\\Special\\SpecialBenangMerah",
+			"services": [
+				"BenangMerah.WikithonPages",
+				"BenangMerah.CurationService",
+				"BenangMerah.OptOut",
+				"LanguageNameUtils",
+				"LinkBatchFactory",
+				"RevisionLookup"
+			]
+		}
+	},
+	"HookHandlers": {
+		"main": {
+			"class": "MediaWiki\\Extension\\BenangMerah\\Hooks",
+			"services": [
+				"BenangMerah.WikithonPages",
+				"LanguageNameUtils"
+			]
+		}
+	},
+	"Hooks": {
+		"ParserFirstCallInit": "main",
+		"ContentModelCanBeUsedOn": "main",
+		"ListDefinedTags": "main",
+		"ChangeTagsListActive": "main"
+	},
+	"MessagesDirs": {
+		"BenangMerah": [
+			"i18n"
+		]
+	},
+	"ExtensionMessagesFiles": {
+		"BenangMerahAlias": "BenangMerah.alias.php",
+		"BenangMerahMagic": "BenangMerah.i18n.magic.php",
+		"BenangMerahNamespaces": "BenangMerah.namespaces.php"
+	},
+	"AutoloadNamespaces": {
+		"MediaWiki\\Extension\\BenangMerah\\": "src/"
+	},
+	"ServiceWiringFiles": [
+		"src/ServiceWiring.php"
+	],
+	"ResourceFileModulePaths": {
+		"localBasePath": "resources",
+		"remoteExtPath": "BenangMerah/resources"
+	},
+	"ResourceModules": {
+		"ext.benangMerah.styles": {
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
+			"codexComponents": [
+				"CdxButton",
+				"CdxField",
+				"CdxInfoChip",
+				"CdxLabel",
+				"CdxMessage",
+				"CdxSelect",
+				"CdxTextArea",
+				"CdxTextInput"
+			],
+			"codexStyleOnly": true,
+			"styles": [
+				"ext.benangMerah.less"
+			]
+		}
+	},
+	"config": {
+		"BenangMerahOptOutCategory": {
+			"value": "Benang Merah opt-out",
+			"description": "Name of the category, without the namespace prefix, that a response page joins to opt out. Special:BenangMerah hides their words."
+		}
+	},
+	"manifest_version": 2
+}
