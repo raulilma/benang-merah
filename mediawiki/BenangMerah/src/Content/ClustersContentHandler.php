@@ -93,7 +93,7 @@ class ClustersContentHandler extends JsonContentHandler {
 			$services->getLinkRenderer(),
 			$services->getLanguageNameUtils()
 		);
-		$parserOutput->setRawText( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ],
+		$parserOutput->setContentHolderText( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ],
 			$renderer->renderPageView(
 				new ClustersDocument( $data->getValue() ),
 				Title::newFromPageReference( $cpoParams->getPage() )

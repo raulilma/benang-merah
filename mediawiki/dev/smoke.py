@@ -21,6 +21,13 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
 and on the command line, that exportResponses.php writes one valid record per
 synthetic response, skips the response in the opt-out category and only counts
 it, and gives back the same text and dates as data/synthetic/responses.jsonl.
+Last, that neither these checks nor setup.sh made the extension raise a PHP
+warning or a deprecation notice, since what one release deprecates, a later
+one removes.
+
+With --without-smw, for the MediaWiki 1.47 wiki, which has no Semantic
+MediaWiki, the export checks are replaced by a check that exportResponses.php
+writes nothing and says it needs Semantic MediaWiki.
 
 Needs the jsonschema package: uv run --no-project --with jsonschema
 --with rfc3339-validator python mediawiki/dev/smoke.py ...
@@ -31,6 +38,7 @@ from __future__ import annotations
 import argparse
 import http.cookiejar
 import json
+import re
 import subprocess
 import sys
 import time
@@ -53,6 +61,8 @@ OPTED_OUT_PAGE = "WikithonResponse:Sintetis_opt_out"
 QUOTED_RESPONSE = "WikithonResponse:Contoh_ruang_curhat"
 QUOTED_WORDS = "Aku pengin ruang BK sing kepenak"
 GROUP_LABEL = "ruang BK yang nyaman"
+# Each entry in the PHP notice log starts with the time it was logged.
+LOG_ENTRY = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ")
 
 checks = 0
 
@@ -250,6 +260,17 @@ def check_reader_views(anon: Session) -> None:
 
     status, _, _ = anon.get("index.php", title="Special:BenangMerah/Wikithon:Tidak_Ada")
     check(status == 404, "a Wikithon without a result answers 404")
+
+    # The result page itself is cached like any page, so it shows the groups
+    # but never quotes anyone.
+    status, _, html = anon.get("index.php", title=RESULT_PAGE, uselang="en")
+    check(
+        status == 200
+        and 'class="ext-benangmerah"' in html
+        and GROUP_LABEL in html
+        and QUOTED_WORDS not in html,
+        "the result page shows its groups without quoting anyone",
+    )
 
 
 def check_curation(base: str, mw: Path, credentials: dict[str, str]) -> None:
@@ -627,6 +648,85 @@ def check_export(mw: Path, root: Path, work: Path) -> None:
     )
 
 
+def check_extensions(anon: Session, smw: bool) -> None:
+    """The wiki runs Benang Merah, with or without Semantic MediaWiki as expected."""
+    extensions = anon.api(action="query", meta="siteinfo", siprop="extensions")
+    names = {extension.get("name") for extension in extensions["query"]["extensions"]}
+    check(
+        "BenangMerah" in names and ("SemanticMediaWiki" in names) == smw,
+        "the wiki runs Benang Merah " + ("with" if smw else "without") + " Semantic MediaWiki",
+    )
+
+
+def check_export_needs_smw(mw: Path) -> None:
+    """Without Semantic MediaWiki, the export stops before it reads anything."""
+    result = subprocess.run(
+        ["php", "maintenance/run.php", "BenangMerah:exportResponses"],
+        cwd=mw,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    check(
+        result.returncode != 0
+        and not result.stdout.strip()
+        and '"SemanticMediaWiki" extension must be installed' in result.stderr,
+        "exportResponses.php writes nothing and says it needs Semantic MediaWiki",
+        result.stderr.strip()[:200],
+    )
+
+
+def notices_from_extension(log: Path) -> list[str]:
+    """First lines of the PHP warnings and deprecation notices the extension caused.
+
+    MediaWiki logs each notice as a line with the request URL and the message,
+    then a backtrace. The URL can name BenangMerah whatever caused the notice,
+    so only the message counts: for a deprecation, MediaWiki names the caller
+    there, or the extension that handles a deprecated hook. A warning belongs
+    to the file of the first frame that has one, where it was raised.
+    """
+    entries: list[list[str]] = []
+    for line in log.read_text(errors="replace").splitlines() if log.exists() else []:
+        if LOG_ENTRY.match(line):
+            entries.append([line])
+        elif entries:
+            entries[-1].append(line)
+    ours = []
+    for head, *trace in entries:
+        message = head.partition("   PHP ")[2]
+        if message.startswith("Deprecated:"):
+            caused = "BenangMerah" in message
+        else:
+            frames = [f for f in trace if f.startswith("#") and "[internal function]" not in f]
+            caused = bool(frames) and "/BenangMerah/" in frames[0]
+        if caused:
+            ours.append(head)
+    return ours
+
+
+def check_notices(mw: Path, work: Path) -> None:
+    """Since setup.sh started, the extension raised no PHP warning or deprecation notice."""
+    log = work / "logs" / "error.log"
+    # A notice of the smoke test's own shows that notices do reach the log, so
+    # an empty log means there were none.
+    subprocess.run(
+        ["php", "maintenance/run.php", "eval"],
+        cwd=mw,
+        input='trigger_error( "Smoke test notice", E_USER_NOTICE );\n',
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    logged = log.read_text(errors="replace") if log.exists() else ""
+    check("PHP Notice: Smoke test notice" in logged, "MediaWiki logs PHP notices to logs/error.log")
+    ours = notices_from_extension(log)
+    check(
+        not ours,
+        "MediaWiki logged no PHP warning or deprecation notice from the extension",
+        "\n".join(ours[:3])[:600],
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
@@ -634,7 +734,20 @@ def main() -> None:
     )
     parser.add_argument("--mw", required=True, type=Path, help="MediaWiki folder")
     parser.add_argument("--root", required=True, type=Path, help="Repository root")
-    parser.add_argument("--work", required=True, type=Path, help="The .work folder")
+    parser.add_argument("--work", required=True, type=Path, help="The work folder of the wiki")
+    smw = parser.add_mutually_exclusive_group(required=True)
+    smw.add_argument(
+        "--with-smw",
+        dest="smw",
+        action="store_true",
+        help="the wiki has Semantic MediaWiki: check the export",
+    )
+    smw.add_argument(
+        "--without-smw",
+        dest="smw",
+        action="store_false",
+        help="it has not: check that the export says it needs it",
+    )
     args = parser.parse_args()
     credentials = dict(
         line.split("=", 1)
@@ -642,11 +755,16 @@ def main() -> None:
         if "=" in line
     )
 
+    check_extensions(Session(args.base), args.smw)
     check_reader_views(Session(args.base))
     check_curation(args.base, args.mw, credentials)
     check_merge(args.base, args.root, args.work, credentials)
     check_opt_out_display(args.base, args.mw, credentials)
-    check_export(args.mw, args.root, args.work)
+    if args.smw:
+        check_export(args.mw, args.root, args.work)
+    else:
+        check_export_needs_smw(args.mw)
+    check_notices(args.mw, args.work)
     print(f"All {checks} checks passed.")
 
 

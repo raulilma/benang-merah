@@ -9,13 +9,17 @@ synthetic response that opts out. setup.sh imports it with importDump.php.
 Each response page gets one revision dated at the response's `created` time,
 so Semantic MediaWiki's "Creation date" gives that time back on export.
 
-Usage: python3 mediawiki/dev/make_seed.py OUTPUT.xml
+The pages call Semantic MediaWiki only inside {{#ifexist:Special:Ask|...}},
+so they also read well on a wiki without it, such as the MediaWiki 1.47
+development wiki; --without-smw leaves out the property pages for that wiki.
+
+Usage: python3 mediawiki/dev/make_seed.py [--without-smw] OUTPUT.xml
 """
 
 from __future__ import annotations
 
+import argparse
 import json
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -96,7 +100,8 @@ def wikithon_page(question: dict[str, str]) -> str:
     lines += [
         "",
         "== Answers ==",
-        "{{#ask:[[Response wikithon::{{FULLPAGENAME}}]]|format=count}} answers so far. "
+        "{{#ifexist:Special:Ask|"
+        "{{#ask:[[Response wikithon::{{FULLPAGENAME}}]]|format=count}} answers so far.&#32;}}"
         "[[Form:WikithonResponse|Write an answer]].",
         "",
         "== Priority ideas ==",
@@ -158,16 +163,23 @@ def page_xml(title: str, text: str, timestamp: str, comment: str) -> str:
 
 
 def main() -> None:
-    if len(sys.argv) != 2:
-        raise SystemExit(__doc__)
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("output", type=Path, help="where to write the XML dump")
+    parser.add_argument(
+        "--without-smw",
+        action="store_true",
+        help="leave out the Semantic MediaWiki properties, for a wiki without it",
+    )
+    args = parser.parse_args()
     pages: list[tuple[str, str, str, str]] = []
     for title, name in FILE_PAGES:
         text = (PAGES / name).read_text(encoding="utf-8").rstrip("\n")
         pages.append(
             (title, text, BASE_TIME, f"Development wiki page from mediawiki/dev/pages/{name}")
         )
-    for title, text in property_pages():
-        pages.append((title, text, BASE_TIME, "Development wiki property"))
+    if not args.without_smw:
+        for title, text in property_pages():
+            pages.append((title, text, BASE_TIME, "Development wiki property"))
 
     synthetic = json.loads((ROOT / "data/synthetic/wikithon.json").read_text(encoding="utf-8"))
     example = json.loads((ROOT / "docs/examples/clusters.json").read_text(encoding="utf-8"))[
@@ -214,7 +226,7 @@ def main() -> None:
                 )
             )
 
-    out = Path(sys.argv[1])
+    out: Path = args.output
     with out.open("w", encoding="utf-8") as handle:
         handle.write(
             '<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/"'

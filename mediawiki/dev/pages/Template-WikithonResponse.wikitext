@@ -1,5 +1,5 @@
 <noinclude>
-Shows one Wikithon response and stores its fields as Semantic MediaWiki properties. The property names are the ones that Benang Merah's <code>exportResponses.php</code> reads by default, plus Javanese, which this wiki adds in <code>$wgBenangMerahFieldMap</code>.
+Shows one Wikithon response and stores its fields as Semantic MediaWiki properties, when the wiki has Semantic MediaWiki (the check for <code>Special:Ask</code> keeps the page readable without it). The property names are the ones that Benang Merah's <code>exportResponses.php</code> reads by default, plus Javanese, which this wiki adds in <code>$wgBenangMerahFieldMap</code>.
 
 Responses are written with [[Form:WikithonResponse]]. A response whose author ticks the opt out box joins [[:Category:Benang Merah opt-out]]: it is never exported, and [[Special:BenangMerah]] does not show its words.
 
@@ -19,7 +19,7 @@ Responses are written with [[Form:WikithonResponse]]. A response whose author ti
 | synthetic || shows that the response was written for testing
 |}
 </noinclude><includeonly>{{#ifeq:{{lc:{{{synthetic|}}}}}|yes|<div class="wikithon-response-synthetic" style="margin-bottom: 1em; padding: 0.5em 1em; border-left: 4px solid #a2a9b1; background: #f8f9fa;">'''Synthetic response.''' It was written for testing; no real person wrote it.</div>}}
-{{#set:Response wikithon={{{wikithon|}}}
+{{#ifexist:Special:Ask|{{#set:Response wikithon={{{wikithon|}}}
 |Response title id={{{title_id|}}}
 |Response title jv={{{title_jv|}}}
 |Response title ban={{{title_ban|}}}
@@ -29,7 +29,7 @@ Responses are written with [[Form:WikithonResponse]]. A response whose author ti
 |Response text ban={{{text_ban|}}}
 |Response text en={{{text_en|}}}
 |Response age band={{{age_band|}}}
-}}
+}}}}
 '''Wikithon:''' [[{{{wikithon|}}}]]
 {{#if:{{{title_jv|}}}{{{text_jv|}}}|
 === Javanese ===
