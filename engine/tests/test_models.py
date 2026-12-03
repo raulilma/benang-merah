@@ -72,3 +72,15 @@ def test_download_size_adds_up():
 def test_unknown_model_lists_the_choices():
     with pytest.raises(ValueError, match="e5-small"):
         get_model("no-such-model")
+
+
+def test_every_onnx_model_has_reference_vectors():
+    import json
+    from pathlib import Path
+
+    fixture = Path(__file__).parent / "fixtures" / "reference_vectors.json"
+    reference = json.loads(fixture.read_text(encoding="utf-8"))
+    assert sorted(reference["models"]) == sorted(spec.name for spec in ONNX_MODELS)
+    for name, entry in reference["models"].items():
+        assert len(entry["vectors"]) == len(reference["sentences"])
+        assert all(len(row) == MODELS[name].dim for row in entry["vectors"])
