@@ -43,6 +43,7 @@ Then open http://localhost:8000/ for Indonesian or http://localhost:8000/en/ for
 [`tools/site-check/`](../tools/site-check/) loads both pages in a headless Chromium, in light and dark, at 320 px and 1280 px, first as loaded and then with every disclosure open. It fails when:
 
 - axe-core finds a WCAG 2.0, 2.1 or 2.2 violation at level A or AA;
+- text has less contrast than WCAG AA asks for: 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold);
 - a page logs a console error or throws an error;
 - a page requests anything from outside the site;
 - a page is wider than the window, so it scrolls sideways.
@@ -58,7 +59,7 @@ npm run check
 
 The third command downloads Chromium's headless shell once. To use a Chromium you already have, skip it and set `CHROMIUM_PATH` to its executable. The check lives outside `site/`, so nothing of it is published.
 
-axe-core cannot measure the contrast of text that sits over some decorative layers, so it leaves that text for review and the check does not fail on it. When you change colours, look at the contrast yourself.
+axe-core leaves the contrast of text over the decorative layers, like the thread lines and dots, for review. So the check measures the contrast of all text itself: every line of text, SVG text and generated content such as counters and list markers included, against everything painted behind it, semi-transparent backgrounds and the fills of SVG shapes too. A failure names the element, both colours and the ratio. Each run also prints its lowest ratio, and the check ends with the lowest in each colour scheme, so a colour change that brings text close to the line shows before it fails. Borders, box shadows and background images are not part of the measurement; if you put text over one of those, look at its contrast yourself.
 
 ## Rules the site keeps
 
@@ -66,7 +67,7 @@ axe-core cannot measure the contrast of text that sits over some decorative laye
 - **Every request stays on the site.** The Content Security Policy in both pages allows only the site's own scripts, styles, images and data: no web fonts, analytics, trackers or CDNs.
 - **The same claims in both languages.** A change to the text goes into both pages, and into both halves of `strings.js`.
 - **Synthetic answers are labelled.** Every answer from the synthetic Wikithon carries a Synthetic tag, and the author's words come before any reading aid.
-- **Accessible.** The pages aim at WCAG 2.2 AA. The [check](#check-it) runs axe on both pages in light and dark, at 320 px and 1280 px, on every pull request that changes the site. Before one that changes the layout, also use both pages with the keyboard alone.
+- **Accessible.** The pages aim at WCAG 2.2 AA. The [check](#check-it) runs axe and measures the contrast of all text on both pages in light and dark, at 320 px and 1280 px, on every pull request that changes the site. Before one that changes the layout, also use both pages with the keyboard alone.
 
 ## Publishing
 
