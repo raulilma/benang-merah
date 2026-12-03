@@ -176,7 +176,20 @@ What simple rules cannot catch:
 
 Measured with `e5-small` on an Apple M3 Pro (12 logical cores) under macOS 26.5.2 on arm64, with CPython 3.12.13 (built with Clang 22.1.3), ONNX Runtime 1.32.0, NumPy 2.5.5 and SciPy 1.18.1. ONNX Runtime used 2 threads and the linear algebra libraries were asked to use 2, so CPU time can exceed wall time. Loading the model took a median of 0.3 s. The Mac was shared with other work (load average 6.8 at the start and 8.1 at the end), so an idle machine may be a little faster. The three runs of each input wrote byte-identical files.
 
-On the synthetic Wikithon this run formed 21 groups, kept 9 unique voices and flagged 9 responses, with an automatic threshold of 0.159. We have not measured a small x86 server yet.
+On the synthetic Wikithon this run formed 21 groups, kept 9 unique voices and flagged 9 responses, with an automatic threshold of 0.159.
+
+### On x86
+
+The same script ran on GitHub's standard Linux runner, through the hand-started [benchmark workflow](../.github/workflows/benchmark.yml): 2 threads, 4 logical cores, Linux 7.0 on x86_64, CPython 3.12.16 and the same package versions as on the Mac. The runners do not all have the same CPU, and two turned up, each with its own file:
+
+| CPU | Input | Wall time | CPU time | Peak memory |
+|---|---|---:|---:|---:|
+| AMD EPYC 7763 ([run](benchmarks/cpu-linux-x86_64-epyc-7763.json)) | Synthetic Wikithon | 1.75 s | 2.71 s | 595 MB |
+| | 1,000 recombined | 9.82 s | 17.99 s | 670 MB |
+| AMD EPYC 9V74 ([run](benchmarks/cpu-linux-x86_64-epyc-9v74.json)) | Synthetic Wikithon | 1.25 s | 1.88 s | 596 MB |
+| | 1,000 recombined | 5.57 s | 9.94 s | 674 MB |
+
+Loading the model took a median of 0.84 s and 0.70 s. A shared cloud runner is not a small dedicated server, so read these as the order of magnitude on x86, not a promise for any particular machine. On every machine measured so far, peak memory stayed under 700 MB.
 
 ## Embedding models
 
