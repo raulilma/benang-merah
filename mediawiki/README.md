@@ -23,7 +23,7 @@ Every curator decision is an ordinary edit to a page, with an edit summary, a ch
 - [Development wiki and tests](#development-wiki-and-tests)
 - [Known limits](#known-limits)
 
-![Special:BenangMerah listing the example result, in English](../docs/img/mediawiki-list-en.png)
+![Special:BenangMerah listing the example result and the engine's result for the synthetic Wikithon, in English](../docs/img/mediawiki-list-en.png)
 
 ## Requirements
 
@@ -132,7 +132,14 @@ The report says how many responses were exported, how many were skipped because 
 
 ### 2. Group them
 
-Run the engine on `responses.jsonl` (see the main [README](../README.md)). It writes `clusters.json`.
+Run the [engine](../engine/README.md) on `responses.jsonl`. It writes `clusters.json`:
+
+```sh
+cd engine
+uv run benang-merah group responses.jsonl --wikithon wikithon.json -o clusters.json
+```
+
+`wikithon.json` holds the question, written like the `wikithon` object of the [clusters format](../docs/data-format.md); the engine's README describes it and the other options, such as a community word list for reading aids.
 
 ### 3. Import the result
 
@@ -161,7 +168,7 @@ Importing the same file twice changes nothing.
 - the unique voices, in full;
 - the flagged responses and why they were flagged.
 
-![A result on Special:BenangMerah, in Indonesian](../docs/img/mediawiki-result-id.png)
+![The engine's result for the synthetic Wikithon on Special:BenangMerah, up to its third group, in Indonesian](../docs/img/mediawiki-result-id.png)
 
 Curators also see, under each group:
 
@@ -173,7 +180,7 @@ Curators also see, under each group:
 | Note | Context for other curators and readers |
 | Merge | Moves a group's responses into another group. The merged group keeps its own members and can be split off again with Undo merge |
 
-![The curator controls of one group, in English](../docs/img/mediawiki-curate-en.png)
+![The curator controls of one group, merge included, in English](../docs/img/mediawiki-curate-en.png)
 
 Each form carries the curator's edit token and the revision it was made from. If someone else changed the result in between, nothing is saved and the curator is asked to look again.
 
@@ -189,13 +196,13 @@ shows the priority groups of that result: label, size, languages and note, with 
 
 ### Screenshots
 
-Taken from the development wiki with `dev/screenshots.sh`, so they show the small example result from `docs/examples`:
+Taken from the development wiki with `dev/screenshots.sh`. They show the synthetic Wikithon as the engine grouped it on an Apple M3 Pro: 72 responses, 61 of them in 21 groups, 9 unique voices and 9 flagged. Another CPU can group a few responses near the threshold differently, so a development wiki built elsewhere may show other numbers.
 
 | View | English | Indonesian |
 |---|---|---|
-| The list on `Special:BenangMerah` | [mediawiki-list-en.png](../docs/img/mediawiki-list-en.png) | [mediawiki-list-id.png](../docs/img/mediawiki-list-id.png) |
-| A result, as readers see it | [mediawiki-result-en.png](../docs/img/mediawiki-result-en.png) | [mediawiki-result-id.png](../docs/img/mediawiki-result-id.png) |
-| A group with the curator controls open | [mediawiki-curate-en.png](../docs/img/mediawiki-curate-en.png) | [mediawiki-curate-id.png](../docs/img/mediawiki-curate-id.png) |
+| The list on `Special:BenangMerah`, with the example and the synthetic result | [mediawiki-list-en.png](../docs/img/mediawiki-list-en.png) | [mediawiki-list-id.png](../docs/img/mediawiki-list-id.png) |
+| The synthetic result as readers see it, from the top to the end of its third group | [mediawiki-result-en.png](../docs/img/mediawiki-result-en.png) | [mediawiki-result-id.png](../docs/img/mediawiki-result-id.png) |
+| Its largest group with the curator controls open, merge included | [mediawiki-curate-en.png](../docs/img/mediawiki-curate-en.png) | [mediawiki-curate-id.png](../docs/img/mediawiki-curate-id.png) |
 
 ## Curation history
 
@@ -283,11 +290,11 @@ bash mediawiki/dev/smoke.sh      # check it end to end
 php -S 127.0.0.1:8080 -t mediawiki/dev/.work/mediawiki   # browse it
 ```
 
-`setup.sh` downloads MediaWiki 1.43.13 and checks its SHA-256, installs Semantic MediaWiki 7.4.1 and Page Forms 6.0.11 with Composer, installs the wiki on SQLite, links this extension in, creates an `Admin` and a `Curator` account (random passwords in `mediawiki/dev/.work/credentials.env`), imports the properties, template, form, both Wikithons and their 76 response pages (72 from `data/synthetic`, 3 from `docs/examples`, and 1 synthetic page that opts out), rebuilds the Semantic MediaWiki data and imports `docs/examples/clusters.json`. Everything stays in `mediawiki/dev/.work`, which git ignores; run it again to pick up changes, or delete `.work` to start over.
+`setup.sh` downloads MediaWiki 1.43.13 and checks its SHA-256, installs Semantic MediaWiki 7.4.1 and Page Forms 6.0.11 with Composer, installs the wiki on SQLite, links this extension in, creates an `Admin` and a `Curator` account (random passwords in `mediawiki/dev/.work/credentials.env`), imports the properties, template, form, both Wikithons and their 76 response pages (72 from `data/synthetic`, 3 from `docs/examples`, and 1 synthetic page that opts out), rebuilds the Semantic MediaWiki data and imports two results: `docs/examples/clusters.json`, and the synthetic Wikithon as the [engine](../engine/README.md) groups it with its default model and settings (`uv run --directory engine benang-merah group ...`, kept as `mediawiki/dev/.work/synthetic.clusters.json`). The engine's first run downloads that model (135 MB) into its cache folder, `$BENANG_MERAH_CACHE` when set. Groups that sit near the threshold can come out differently on another CPU (see the engine's README), so the number of groups in the development wiki depends on the machine. Everything else stays in `mediawiki/dev/.work`, which git ignores; run it again to pick up changes, or delete `.work` to start over.
 
-`smoke.sh` starts PHP's web server on a free port and checks, over HTTP: the list and result views in English and Indonesian, and the styles they load; curator actions with login and CSRF token, through the form and through the API, each making a new revision with the right summary, user and tag; that a stale base revision is refused and an undo works; that a reader without the right is refused; that the issue page follows a priority decision once the job queue has run; that opting a response out hides its words at once. Then it runs `exportResponses.php` and checks that the 72 synthetic responses come back, valid against the schema, with the same Wikithon, titles, texts and times as `data/synthetic/responses.jsonl`, and that the opted-out page is skipped and only counted.
+`smoke.sh` starts PHP's web server on a free port and checks, over HTTP: the list and result views in English and Indonesian, and the styles they load; curator actions with login and CSRF token, through the form and through the API, each making a new revision with the right summary, user and tag; that a stale base revision is refused and an undo works; that a reader without the right is refused; that the issue page follows a priority decision once the job queue has run; that opting a response out hides its words at once. On the engine's result for the synthetic Wikithon it checks that every synthetic response is placed exactly once, then merges the smallest group into the largest through the merge control and undoes it with Undo merge: each step is a tagged revision by the curator with its edit summary, the merge changes nothing but the merged group's status, readers see the merged group inside the one it joined, and after the undo the result is exactly as before. These checks pick their groups from the result and never expect a number of groups, because that number depends on the CPU. Then it runs `exportResponses.php` and checks that the 72 synthetic responses come back, valid against the schema, with the same Wikithon, titles, texts and times as `data/synthetic/responses.jsonl`, and that the opted-out page is skipped and only counted.
 
-`screenshots.sh <path to chrome-headless-shell>` takes the pictures in `docs/img` with Playwright and a headless Chromium in a throwaway profile, after `smoke.sh` has left a curator decision to show. Each picture is reduced to 256 colours.
+`screenshots.sh <path to chrome-headless-shell>` takes the pictures in `docs/img` with Playwright and a headless Chromium in a throwaway profile, after `smoke.sh` has left a priority decision on the example result for the list to show. Each picture is reduced to 256 colours.
 
 The extension's own checks run from its folder, with PHP 8.3 or newer, which the current MediaWiki code style tools need:
 
@@ -301,7 +308,7 @@ The CI workflow [`mediawiki.yml`](../.github/workflows/mediawiki.yml) runs `php 
 
 ## Known limits
 
-- Until the engine lands, the only result in the development wiki is the small example from `docs/examples`, so the screenshots show one group.
+- The engine's result in the development wiki depends on the CPU it is made on: responses near the threshold can join other groups, as [issue #24](https://github.com/raulilma/benang-merah/issues/24) measures. The screenshots and the numbers above come from an Apple M3 Pro.
 - `exportResponses.php` reads at most `$smwgQMaxLimit` responses (10000 by default) in one run and says so when there are more.
 - Merging is a curator decision about how to show groups; it does not move responses between groups in the engine's sense, and a new import starts from the engine's groups again.
 - The interface is in English and Indonesian.
