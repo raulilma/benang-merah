@@ -82,7 +82,7 @@ Masa fellowship berjalan dari Juni 2027 sampai Mei 2028. Setiap kuartal punya ha
 | Model lemah di sebagian bahasa | Glosa kamus, set uji buatan penutur, dan keputusan akhir di tangan manusia. Hasil yang lemah diterbitkan, tidak disembunyikan. |
 | Jawaban memperlihatkan kesusahan atau data pribadi | Prinsip: tanpa profil, bisa memilih keluar, pemrosesan lokal, dan prosedur perlindungan yang disepakati sebelum topik sensitif. |
 | Biaya menjalankan | Hanya CPU, model kecil, [biaya diukur](../engine/README.md#speed-and-memory). |
-| Wiki tuan rumah memakai MediaWiki versi lama | Ekstensi ini menyasar rilis dukungan jangka panjang saat ini, MediaWiki 1.43. Kalau perlu naik versi, itu direncanakan bersama tim wiki sebelum uji coba dan dicoba di salinan staging lebih dulu; kenaikan versi itu juga mengembalikan wiki ke masa dukungan keamanan. |
+| Wiki tuan rumah memakai MediaWiki versi lama | Ekstensi ini membutuhkan MediaWiki 1.43 LTS atau yang lebih baru; MediaWiki 1.47 menjadi rilis dukungan jangka panjang berikutnya pada November 2026. Kalau perlu naik versi, itu direncanakan bersama tim wiki sebelum uji coba dan dicoba di salinan staging lebih dulu; kenaikan versi itu juga mengembalikan wiki ke masa dukungan keamanan. |
 | Semua bergantung pada satu orang | Kuartal terakhir adalah serah terima, dengan pengelola dari komunitas dan panduan tertulis. |
 
 ## Lisensi

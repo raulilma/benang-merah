@@ -82,7 +82,7 @@ The fellowship year would run from June 2027 to May 2028. Each quarter has deliv
 | Models are weak in some languages | Dictionary glosses, speaker-made test sets, and people deciding in the end. Weak results are published, not hidden. |
 | Answers reveal distress or personal details | The principles: no profiling, opt-out, local processing, and a safeguarding procedure agreed before sensitive topics. |
 | Running costs | CPU only, small models, [measured costs](../engine/README.md#speed-and-memory). |
-| The host wiki runs an older MediaWiki | The extension targets the current long-term support release, MediaWiki 1.43. If an upgrade is needed, it is planned with the wiki's team before the pilot and tried on a staging copy first; it also brings the wiki back under security support. |
+| The host wiki runs an older MediaWiki | The extension needs MediaWiki 1.43 LTS or newer; MediaWiki 1.47 became the next long-term support release in November 2026. If an upgrade is needed, it is planned with the wiki's team before the pilot and tried on a staging copy first; it also brings the wiki back under security support. |
 | Everything depends on one person | The last quarter is a handover, with maintainers from the community and written guides. |
 
 ## Licence
