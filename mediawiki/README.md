@@ -27,12 +27,24 @@ Every curator decision is an ordinary edit to a page, with an edit summary, a ch
 
 ## Requirements
 
-- MediaWiki 1.43 LTS or newer, and PHP 8.1 or newer. MediaWiki 1.43 has security support until December 2027. MediaWiki 1.47, the long-term support release of 30 November 2026, has not been tested with the extension yet (see the [version lifecycle](https://www.mediawiki.org/wiki/Version_lifecycle), checked on 4 December 2026).
-- Tested PHP versions: CI runs the extension's lint and unit tests on PHP 8.1 and 8.3, and builds the development wiki on MediaWiki 1.43.13 and runs the smoke test on PHP 8.1, the oldest PHP that MediaWiki 1.43 supports. On the development Mac (an Apple M3 Pro) the same wiki and smoke test ran on PHP 8.3.19.
-- [Semantic MediaWiki](https://www.semantic-mediawiki.org/) for `exportResponses.php` only. It is tested with Semantic MediaWiki 7.4.1 and uses class names that versions 5 and 6 also have.
+- MediaWiki 1.43 LTS or newer, and PHP 8.1 or newer (8.3 or newer on MediaWiki 1.47, which needs it). Both long-term support releases are tested: 1.43, which has security support until December 2027, and 1.47, released on 30 November 2026 (see the [version lifecycle](https://www.mediawiki.org/wiki/Version_lifecycle), checked on 4 December 2026).
+- [Semantic MediaWiki](https://www.semantic-mediawiki.org/) for `exportResponses.php` only. It is tested with Semantic MediaWiki 7.4.1 on MediaWiki 1.43 and uses class names that versions 5 and 6 also have.
 - [Page Forms](https://www.mediawiki.org/wiki/Extension:Page_Forms) is not needed by the extension; the development wiki uses it, as Wikithon wikis do, to write responses.
 
 No other extension, library or external service is needed. JSON Schema checks use `justinrainbow/json-schema`, which MediaWiki core already ships.
+
+### Tested versions
+
+CI builds the [development wiki](#development-wiki-and-tests) on each long-term support release, on the oldest PHP that release supports, and runs the smoke test on it. It also runs the extension's lint and unit tests on that PHP, against the JSON Schema library that release ships. The development Mac (an Apple M3 Pro) ran both wikis and smoke tests on PHP 8.3.19.
+
+| MediaWiki | PHP in CI | Semantic MediaWiki | Page Forms | `justinrainbow/json-schema` | What works |
+|---|---|---|---|---|---|
+| 1.43.13 | 8.1 | 7.4.1 | 6.0.11 | 5.3.4 | Everything |
+| 1.47.0 | 8.3 | Not installed | 6.0.11 | 6.14.0 | Everything but `exportResponses.php` |
+
+On MediaWiki 1.47, `setup.sh` and the smoke test do the same as on 1.43, apart from the export: importing results with `importClusters.php`, the result pages, `Special:BenangMerah` and its curator actions, merges and their undo, the API, opt-out, and `{{#benangmerah:}}`, which 1.47 renders with Parsoid, its default parser since that release. On both releases the smoke test found no PHP warning or deprecation notice from the extension.
+
+`exportResponses.php` does not run on 1.47, because it reads the responses through Semantic MediaWiki, which does not support MediaWiki 1.47 yet: version 7.4 is tested with MediaWiki 1.43.4 to 1.46 (its [compatibility table](https://github.com/SemanticMediaWiki/SemanticMediaWiki/blob/master/docs/COMPATIBILITY.md)), and support for Parsoid, which 1.47 uses by default, is still open as [SemanticMediaWiki issue 7205](https://github.com/SemanticMediaWiki/SemanticMediaWiki/issues/7205) (checked on 4 December 2026). The development wiki does not force Semantic MediaWiki onto 1.47 but goes without it there, and the smoke test checks instead that `exportResponses.php` stops with a message that it needs Semantic MediaWiki and writes nothing. A Wikithon wiki that uses Semantic MediaWiki stays on 1.43 until Semantic MediaWiki supports 1.47, and the extension runs there in full.
 
 ## Install
 
@@ -278,7 +290,7 @@ and its namespaces, properties and settings are in [`dev/LocalSettings.dev.php`]
 
 Every save of a result page, whatever its source, is checked by the content handler, and a page that fails is not saved:
 
-- **The schema.** The page must fit [`schema/clusters.schema.json`](../schema/clusters.schema.json). The check uses the JSON Schema library that MediaWiki core ships (`justinrainbow/json-schema` 5.3), which knows draft 4. The schema is written in draft 2020-12, so it is translated on load: `const` becomes a one-value `enum`, and `propertyNames` with `additionalProperties` becomes `patternProperties`. Both translations accept exactly the same documents; any keyword without an exact translation stops the check instead of being skipped. The extension keeps its own copy of the schema files, and CI fails if they drift from `schema/`.
+- **The schema.** The page must fit [`schema/clusters.schema.json`](../schema/clusters.schema.json). The check uses the JSON Schema library that MediaWiki core ships, `justinrainbow/json-schema` (5.3.4 in MediaWiki 1.43, 6.14.0 in 1.47), in its default mode, which follows draft 4. The schema is written in draft 2020-12, which neither version knows, so it is translated on load: `const` becomes a one-value `enum`, and `propertyNames` with `additionalProperties` becomes `patternProperties`. Both translations accept exactly the same documents; any keyword without an exact translation stops the check instead of being skipped. The extension keeps its own copy of the schema files, and CI fails if they drift from `schema/`.
 - **The accounting rule** of the [data format](../docs/data-format.md#accounting): every response is in one group, among the unique voices, or flagged empty, exactly once, and the summary counts match.
 - **Merges**: a merged group names the group it is merged into, that group exists and is not itself merged. Merging never chains: groups already merged into the one being merged move along with it.
 - **The page title**: the result's `wikithon.id` must match the page it is saved on.
@@ -291,9 +303,19 @@ bash mediawiki/dev/smoke.sh      # check it end to end
 php -S 127.0.0.1:8080 -t mediawiki/dev/.work/mediawiki   # browse it
 ```
 
-`setup.sh` downloads MediaWiki 1.43.13 and checks its SHA-256, installs Semantic MediaWiki 7.4.1 and Page Forms 6.0.11 with Composer, installs the wiki on SQLite, links this extension in, creates an `Admin` and a `Curator` account (random passwords in `mediawiki/dev/.work/credentials.env`), imports the properties, template, form, both Wikithons and their 76 response pages (72 from `data/synthetic`, 3 from `docs/examples`, and 1 synthetic page that opts out), rebuilds the Semantic MediaWiki data and imports two results: `docs/examples/clusters.json`, and the synthetic Wikithon as the [engine](../engine/README.md) groups it with its default model and settings (`uv run --directory engine benang-merah group ...`, kept as `mediawiki/dev/.work/synthetic.clusters.json`). The engine's first run downloads that model (135 MB) into its cache folder, `$BENANG_MERAH_CACHE` when set. Groups that sit near the threshold can come out differently on another CPU (see the engine's README), so the number of groups in the development wiki depends on the machine. Everything else stays in `mediawiki/dev/.work`, which git ignores; run it again to pick up changes, or delete `.work` to start over.
+These build MediaWiki 1.43. To build and check MediaWiki 1.47 instead, in `mediawiki/dev/.work-1.47` next to the 1.43 wiki, set `BENANG_MERAH_MEDIAWIKI=1.47` for each script, on PHP 8.3 or newer:
 
-`smoke.sh` starts PHP's web server on a free port and checks, over HTTP: the list and result views in English and Indonesian, and the styles they load; curator actions with login and CSRF token, through the form and through the API, each making a new revision with the right summary, user and tag; that a stale base revision is refused and an undo works; that a reader without the right is refused; that the issue page follows a priority decision once the job queue has run; that opting a response out hides its words at once. On the engine's result for the synthetic Wikithon it checks that every synthetic response is placed exactly once, then merges the smallest group into the largest through the merge control and undoes it with Undo merge: each step is a tagged revision by the curator with its edit summary, the merge changes nothing but the merged group's status, readers see the merged group inside the one it joined, and after the undo the result is exactly as before. These checks pick their groups from the result and never expect a number of groups, because that number depends on the CPU. Then it runs `exportResponses.php` and checks that the 72 synthetic responses come back, valid against the schema, with the same Wikithon, titles, texts and times as `data/synthetic/responses.jsonl`, and that the opted-out page is skipped and only counted.
+```sh
+BENANG_MERAH_MEDIAWIKI=1.47 bash mediawiki/dev/setup.sh
+BENANG_MERAH_MEDIAWIKI=1.47 bash mediawiki/dev/smoke.sh
+php -S 127.0.0.1:8080 -t mediawiki/dev/.work-1.47/mediawiki
+```
+
+[`dev/versions.sh`](dev/versions.sh) holds the versions and checksums for each release. The 1.47 wiki has no Semantic MediaWiki (see [Tested versions](#tested-versions)), so its seed leaves out the property pages, and the template and pages that use Semantic MediaWiki call it only where `Special:Ask` exists.
+
+`setup.sh` downloads MediaWiki 1.43.13 (or 1.47.0) and checks its SHA-256, installs Semantic MediaWiki 7.4.1 (on 1.43 only) and Page Forms 6.0.11 with Composer, installs the wiki on SQLite, links this extension in, creates an `Admin` and a `Curator` account (random passwords in `credentials.env` in the work folder), imports the properties (on 1.43 only), template, form, both Wikithons and their 76 response pages (72 from `data/synthetic`, 3 from `docs/examples`, and 1 synthetic page that opts out), rebuilds the Semantic MediaWiki data (on 1.43) and imports two results: `docs/examples/clusters.json`, and the synthetic Wikithon as the [engine](../engine/README.md) groups it with its default model and settings (`uv run --directory engine benang-merah group ...`, kept as `synthetic.clusters.json` in the work folder). The engine's first run downloads that model (135 MB) into its cache folder, `$BENANG_MERAH_CACHE` when set. Groups that sit near the threshold can come out differently on another CPU (see the engine's README), so the number of groups in the development wiki depends on the machine. Everything else stays in the work folder, `mediawiki/dev/.work` or `mediawiki/dev/.work-1.47`, which git ignores; run it again to pick up changes, or delete the folder to start over.
+
+`smoke.sh` starts PHP's web server on a free port and checks, over HTTP: that the wiki runs the extension, with Semantic MediaWiki on 1.43 and without it on 1.47; the list and result views in English and Indonesian, and the styles they load; that the result page itself shows its groups and quotes nobody; curator actions with login and CSRF token, through the form and through the API, each making a new revision with the right summary, user and tag; that a stale base revision is refused and an undo works; that a reader without the right is refused; that the issue page follows a priority decision once the job queue has run; that opting a response out hides its words at once. On the engine's result for the synthetic Wikithon it checks that every synthetic response is placed exactly once, then merges the smallest group into the largest through the merge control and undoes it with Undo merge: each step is a tagged revision by the curator with its edit summary, the merge changes nothing but the merged group's status, readers see the merged group inside the one it joined, and after the undo the result is exactly as before. These checks pick their groups from the result and never expect a number of groups, because that number depends on the CPU. Then it runs `exportResponses.php` and checks that the 72 synthetic responses come back, valid against the schema, with the same Wikithon, titles, texts and times as `data/synthetic/responses.jsonl`, and that the opted-out page is skipped and only counted. On 1.47 it checks instead that `exportResponses.php` says it needs Semantic MediaWiki and writes nothing. Last, it checks that the extension raised no PHP warning or deprecation notice since `setup.sh` started; `LocalSettings.dev.php` has MediaWiki log both to `logs/error.log` in the work folder.
 
 `screenshots.sh <path to chrome-headless-shell>` takes the pictures in `docs/img` with Playwright and a headless Chromium in a throwaway profile, after `smoke.sh` has left a priority decision on the example result for the list to show. Each picture is reduced to 256 colours.
 
@@ -305,11 +327,12 @@ composer install
 composer test   # php -l, MediaWiki code style, file modes, unit tests
 ```
 
-The CI workflow [`mediawiki.yml`](../.github/workflows/mediawiki.yml) runs `php -l` on every PHP file, the code style and unit tests on PHP 8.1 and 8.3, and the full development wiki with the smoke test on PHP 8.1.
+The CI workflow [`mediawiki.yml`](../.github/workflows/mediawiki.yml) runs `php -l` on every PHP file, and the code style and unit tests on PHP 8.1 with `justinrainbow/json-schema` 5.3.4, as MediaWiki 1.43 ships it, and on PHP 8.3 with 6.14.0, as 1.47 ships it. It builds the full development wiki and runs the smoke test on MediaWiki 1.43 with PHP 8.1, and on MediaWiki 1.47 with PHP 8.3.
 
 ## Known limits
 
 - The engine's result in the development wiki depends on the CPU it is made on: responses near the threshold can join other groups, as [issue #24](https://github.com/raulilma/benang-merah/issues/24) measures. The screenshots and the numbers above come from an Apple M3 Pro.
 - `exportResponses.php` reads at most `$smwgQMaxLimit` responses (10000 by default) in one run and says so when there are more.
+- On MediaWiki 1.47, `exportResponses.php` waits for Semantic MediaWiki to support that release (see [Tested versions](#tested-versions)); everything else runs.
 - Merging is a curator decision about how to show groups; it does not move responses between groups in the engine's sense, and a new import starts from the engine's groups again.
 - The interface is in English and Indonesian.
