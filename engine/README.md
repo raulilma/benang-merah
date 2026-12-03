@@ -45,7 +45,7 @@ It writes a `clusters.json` that follows [schema/clusters.schema.json](../schema
 | `--duplicate-similarity R` | 0.9 | Word sequence similarity from which an answer is a `duplicate` of an earlier one. |
 | `--placeholder TEXT` | none | One more form default or filler text. Repeat it for more. |
 | `--threads N` | automatic | ONNX Runtime threads. |
-| `--batch-size N` | 32 | Texts per model call. |
+| `--batch-size N` | 1 | Texts per model call. The default encodes each text on its own. Larger batches are faster but make each vector depend slightly on its batch mates. |
 | `--cache-dir DIR` | `$BENANG_MERAH_CACHE` | Folder with model files. |
 | `--generated-at TIME` | now | Fixed time for `generated_at`, for reproducible files. `SOURCE_DATE_EPOCH` works too. |
 | `-o FILE` | standard output | Where to write. |
@@ -81,6 +81,8 @@ The engine reads `id`, `wikithon`, `text`, `title`, `created` and `url` of each 
 ### One vector per response
 
 Each non-empty text field is embedded on its own. A Javanese answer with the author's own Indonesian version gives two vectors, both the author's words, with equal weight. The vectors are centred (next section), averaged and scaled to length 1. Responses that are empty, too short or only filler are not embedded (see [Flags](#flags)).
+
+Each text is also encoded on its own, one per model call, so adding or removing an answer, for example when someone opts out, never changes another answer's vector. The 8-bit model files quantise their activations with one scale for everything in a call, so in a batch a text's vector depends slightly on the other texts in it: in batches of 32, as the engine used to run, a sentence's vector had a cosine of 0.997 to 0.998 with the same sentence encoded alone, enough to move answers that sit near the threshold ([#28](https://github.com/raulilma/benang-merah/issues/28)). A test checks that a vector is byte for byte the same alone or among other texts. `--batch-size` can still run several texts per call, which is faster, at the cost of that independence. Centring and the threshold search do look at all the answers together, by design, so an opt out can still move an answer that sits near the threshold; it just no longer changes what the model makes of anyone else's words.
 
 ### Centring by language
 
@@ -247,7 +249,7 @@ print(embedder.name, embedder.dim, vectors.shape)  # e5-small 384 (2, 384)
 print(float(vectors[0] @ vectors[1]))  # cosine similarity: rows have length 1
 ```
 
-`encode(texts, batch_size=32)` returns a float32 array with one row per text. Every row has length 1, so a dot product is a cosine similarity. `threads` sets the number of ONNX Runtime threads; leave it out to let ONNX Runtime decide.
+`encode(texts, batch_size=1)` returns a float32 array with one row per text. Every row has length 1, so a dot product is a cosine similarity. By default each text is encoded on its own, so no vector depends on the other texts; a larger `batch_size` is faster but gives that up (see [One vector per response](#one-vector-per-response)). `threads` sets the number of ONNX Runtime threads; leave it out to let ONNX Runtime decide.
 
 ## Model files
 
@@ -282,7 +284,7 @@ The tests check the output against the clusters schema and the accounting rule i
 BENANG_MERAH_UPDATE_GOLDEN=1 uv run pytest tests/test_pipeline.py
 ```
 
-The ONNX parity test is opt in. It downloads each model, embeds four test sentences and compares the vectors with reference vectors made by sentence-transformers from the upstream weights. `--remove-models` deletes each model again after its test.
+The ONNX parity test is opt in. It downloads each model, embeds four test sentences and compares the vectors with reference vectors made by sentence-transformers from the upstream weights. `--remove-models` deletes each model again after its test. With the default model, a second test checks that each of those sentences gets the same vector, byte for byte, alone and among the synthetic answers.
 
 ```sh
 uv run pytest -m onnx --remove-models
