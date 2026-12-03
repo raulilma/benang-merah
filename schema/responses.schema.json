@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/raulilma/benang-merah/blob/main/schema/responses.schema.json",
+  "title": "Benang Merah input: one Wikithon response per JSON Lines record",
+  "description": "Each line of a responses.jsonl file is one response. Text fields are keyed by language code, mirroring wikis where a response can carry the author's own versions in a local language, Indonesian and English. The meta object is optional and is never copied into any output.",
+  "type": "object",
+  "required": ["id", "wikithon", "text"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable identifier, for example the wiki page title WikithonResponse:My_response."
+    },
+    "wikithon": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the question this response answers, for example Wikithon:Sampah_Upacara."
+    },
+    "title": {
+      "$ref": "#/$defs/multitext",
+      "description": "Title written by the author, per language. May be empty or generic."
+    },
+    "text": {
+      "$ref": "#/$defs/multitext",
+      "description": "Response body written by the author, per language. At least one key should be present; empty strings are allowed and are flagged, never dropped."
+    },
+    "created": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "url": {
+      "type": "string",
+      "description": "Link back to the response on its wiki."
+    },
+    "meta": {
+      "type": "object",
+      "description": "Optional context such as age band or school. Used only for aggregate counts when a curator asks for them, never written into grouping results.",
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "multitext": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z]{2,3}$"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  }
+}
