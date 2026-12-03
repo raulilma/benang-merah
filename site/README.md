@@ -26,7 +26,7 @@ The interactive parts take every number they show from these files:
 | `data/evaluation.json` | A copy of [`eval/results/summary.json`](../eval/results/summary.json) |
 | `data/explorer.json` | A copy of [`eval/results/explorer.json`](../eval/results/explorer.json) |
 
-When the engine or the evaluation changes, update these files in the same pull request, so the site never shows a number that the repository cannot reproduce.
+When the engine or the evaluation changes, update these files in the same pull request, so the site never shows a number that the repository cannot reproduce. When the synthetic result changes, also take the [pictures in the READMEs](#pictures-in-the-readmes) again.
 
 ## Preview it
 
@@ -60,6 +60,15 @@ npm run check
 The third command downloads Chromium's headless shell once. To use a Chromium you already have, skip it and set `CHROMIUM_PATH` to its executable. The check lives outside `site/`, so nothing of it is published.
 
 axe-core leaves the contrast of text over the decorative layers, like the thread lines and dots, for review. So the check measures the contrast of all text itself: every line of text, SVG text and generated content such as counters and list markers included, against everything painted behind it, semi-transparent backgrounds and the fills of SVG shapes too. A failure names the element, both colours and the ratio. Each run also prints its lowest ratio, and the check ends with the lowest in each colour scheme, so a colour change that brings text close to the line shows before it fails. Borders, box shadows and background images are not part of the measurement; if you put text over one of those, look at its contrast yourself.
+
+## Pictures in the READMEs
+
+[`tools/site_screenshots.py`](../tools/site_screenshots.py) takes the pictures of this site that the top-level READMEs show, `docs/img/site-id.png` and `docs/img/site-en.png`. It serves this folder on a local port, opens each page in a headless Chromium 1280 px wide, in the light scheme and with reduced motion, and keeps the synthetic Wikithon from its question to the end of its first group, reduced to 256 colours. It stops if a page logs an error. From the repository root, with the path to a Chromium headless shell, such as the one the [check](#check-it) installs:
+
+```sh
+uv run --no-project --with playwright==1.64.1 --with pillow==12.3.0 \
+    python tools/site_screenshots.py --browser PATH/TO/chrome-headless-shell
+```
 
 ## Rules the site keeps
 
