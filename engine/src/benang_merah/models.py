@@ -73,10 +73,15 @@ class ModelSpec:
     """Inputs are truncated to this many tokens, special tokens included."""
     graph_optimization: GraphOptimization = "all"
     """ONNX Runtime graph optimisation level. ``basic`` skips the layer fusions,
-    which fail to load some 16-bit exports on x86 CPUs."""
+    which failed to load LaBSE's 16-bit export in the x86_64 build of ONNX
+    Runtime under Rosetta 2."""
     threshold: float | None = None
-    """Calibrated cosine similarity for grouping with this model, from the
-    evaluation (issue #2). None until it has been measured."""
+    """Cosine similarity that the auto threshold search starts from, for
+    vectors centred by language. None, as for every model today, means a
+    data-driven start (see ``grouping``). A threshold calibrated on NusaX
+    translations is a ceiling for grouping by idea, not a start (see
+    docs/evaluation.md); a prior will come from answers that speakers have
+    labelled by idea, which is on the roadmap."""
 
     @property
     def files(self) -> tuple[RemoteFile, ...]:

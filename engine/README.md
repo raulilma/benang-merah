@@ -94,7 +94,7 @@ Three more rules:
 
 - Fewer than 20 responses to group are not centred. The means of a handful of texts are mostly the content of those texts: centring two answers makes them exact opposites. The output records this as `generator.settings.centre.applied`.
 - With `--dictionary-signal`, the dictionary renderings are centred as a language of their own, under an internal key (`id-x-dict`) that never reaches the output. Nobody wrote them, and there is one for every local language answer without an Indonesian version, so counted as Indonesian they outnumbered the real Indonesian texts and dragged that mean. The evaluation in #2 found that this made the dictionary signal hurt grouping.
-- The calibrated thresholds in the registry are measured on centred vectors, so with `--no-centre`, or below 20 responses, the automatic threshold starts from the fallback described below.
+- A threshold in the registry applies to centred vectors only, so with `--no-centre`, or below 20 responses, the automatic threshold starts from the data as described below. No model has one yet.
 
 `--no-centre` turns centring off, and the output records the choice in `generator.settings.centre`. `centre_by_language` in `benang_merah.grouping` is public, so the evaluation can use the same function.
 
@@ -109,7 +109,7 @@ As a sanity check, [`scripts/centring_check.py`](scripts/centring_check.py) comp
 
 Pair AUC is the chance that a random pair of answers with the same intended idea is more similar than a random pair with different ideas (0.5 is chance). Nearest neighbour is the share of answers whose most similar other answer has the same idea, counting answers whose idea has at least two answers. The last two columns are mean cosine similarities. Without centring, `e5-small` rates another idea in the same language as closer than the same idea in another language (0.871 against 0.862); after centring the order is the right way round.
 
-These are 63 invented answers with 14 intended ideas, not real Wikithon answers. They show that centring does what it should on this set; they are not evidence that it works on real answers. The evaluation in #2 measures that.
+These are 63 invented answers with 14 intended ideas, not real Wikithon answers. They show that centring does what it should on this set; they are not evidence that it works on real answers. The [evaluation](../docs/evaluation.md) measures it on NusaX, whose translations are not real answers either.
 
 ### Groups and the threshold
 
@@ -117,8 +117,8 @@ Responses are grouped by average linkage clustering on cosine distance: two grou
 
 With `--threshold auto` the engine starts from a prior:
 
-- the model's `threshold` in the registry, calibrated by the evaluation in #2 on centred vectors;
-- otherwise (no calibrated value yet, vectors not centred, or the `hash` backend) the similarity that only 5% of the pairs of responses in this Wikithon reach. This adapts to the model's similarity scale, but not to how many ideas the answers really contain, which is why a calibrated value is preferred.
+- the model's `threshold` in the registry, when one is set and the vectors are centred. None is set yet. The NusaX evaluation gives each model a translation threshold, the similarity that best puts the translations of one sentence together, but answers that share an idea in different words are less alike than translations, so that value is a ceiling for grouping by idea rather than a start ([why](../docs/evaluation.md#why-the-engine-does-not-start-from-it));
+- otherwise the similarity that only 5% of the pairs of responses in this Wikithon reach. This adapts to the model's similarity scale, but not to how many ideas the answers really contain. A prior from answers that speakers have labelled by idea is on the roadmap.
 
 It then tries every threshold within 0.05 of the prior, in steps of 0.01, and keeps the one whose grouping has the highest mean silhouette (on cosine distance, with unique voices counting 0). A tie goes to the stricter threshold: a wrong merge hides what people said, while a wrong split only leaves a curator one more merge to make. The output records the mode, the value, the prior and where it came from, the silhouette and the range searched.
 
