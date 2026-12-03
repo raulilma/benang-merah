@@ -32,8 +32,9 @@ Pooling = Literal["mean", "cls"]
 GraphOptimization = Literal["all", "basic"]
 
 DEFAULT_MODEL = "e5-small"
-"""Model used when none is named. Provisional until the evaluation in issue #2
-picks a default from measured numbers."""
+"""Model used when none is named. The evaluation in issue #2 kept it: no other
+model in the registry fits a 2 vCPU server and beats it both on NusaX retrieval
+and on the synthetic Wikithon (see docs/evaluation.md)."""
 
 
 @dataclass(frozen=True)

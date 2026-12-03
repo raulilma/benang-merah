@@ -217,7 +217,7 @@ Two things add up. The 8-bit kernels round differently on each CPU, and after ce
 
 The ONNX files come from the `Xenova/...` conversions of these models. Every file is pinned to a commit and checked against its SHA-256 before use; the details are in [`src/benang_merah/models.py`](src/benang_merah/models.py). The licence is the one the upstream model card declares.
 
-`e5-small` is the default for now. The evaluation in #2 will choose the default from measured numbers, and will also record a calibrated grouping threshold for each model in the registry.
+`e5-small` is the default. The evaluation in #2 kept it: no other model fits a server with 2 vCPUs and beats it both on finding translations in NusaX and on grouping the synthetic Wikithon ([the numbers](../docs/evaluation.md#default-model)). The registry holds no grouping threshold for any model, so the automatic search starts from the data; the evaluation explains [why the NusaX value is not used as a start](../docs/evaluation.md#why-the-engine-does-not-start-from-it).
 
 ### Which file for which model
 
