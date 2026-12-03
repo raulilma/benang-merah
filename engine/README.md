@@ -104,12 +104,12 @@ As a sanity check, [`scripts/centring_check.py`](scripts/centring_check.py) comp
 
 | Model | Vectors | Pair AUC | Nearest neighbour | Same idea, other language | Other idea, same language |
 |---|---|---:|---:|---:|---:|
-| `e5-small` | raw | 0.649 | 0.579 | 0.862 | 0.871 |
-| `e5-small` | centred | 0.793 | 0.702 | 0.124 | -0.033 |
+| `e5-small` | raw | 0.654 | 0.579 | 0.865 | 0.872 |
+| `e5-small` | centred | 0.794 | 0.719 | 0.126 | -0.034 |
 | `hash` | raw | 0.538 | 0.298 | 0.144 | 0.206 |
 | `hash` | centred | 0.617 | 0.421 | 0.023 | -0.027 |
 
-Pair AUC is the chance that a random pair of answers with the same intended idea is more similar than a random pair with different ideas (0.5 is chance). Nearest neighbour is the share of answers whose most similar other answer has the same idea, counting answers whose idea has at least two answers. The last two columns are mean cosine similarities. Without centring, `e5-small` rates another idea in the same language as closer than the same idea in another language (0.871 against 0.862); after centring the order is the right way round.
+Pair AUC is the chance that a random pair of answers with the same intended idea is more similar than a random pair with different ideas (0.5 is chance). Nearest neighbour is the share of answers whose most similar other answer has the same idea, counting answers whose idea has at least two answers. The last two columns are mean cosine similarities. Without centring, `e5-small` rates another idea in the same language as closer than the same idea in another language (0.872 against 0.865); after centring the order is the right way round.
 
 These are 63 invented answers with 14 intended ideas, not real Wikithon answers. They show that centring does what it should on this set; they are not evidence that it works on real answers. The [evaluation](../docs/evaluation.md) measures it on NusaX, whose translations are not real answers either.
 
