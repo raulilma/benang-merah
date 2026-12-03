@@ -23,6 +23,10 @@ $wgEnableUploads = false;
 $wgUseInstantCommons = false;
 $wgCookieSecure = false;
 $wgCacheDirectory = "$benangMerahDevWork/cache";
+// PHP warnings and deprecation notices go to a log file, where smoke.sh looks
+// for any that the extension caused: what this release deprecates, a later
+// one removes.
+$wgDebugLogGroups['error'] = "$benangMerahDevWork/logs/error.log";
 
 // Jobs run only when smoke.sh or a person runs runJobs.php, so every check
 // sees a known state.

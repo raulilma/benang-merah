@@ -4,8 +4,9 @@
 # Check the development wiki end to end: start PHP's built-in web server on a
 # free localhost port, run smoke.py against it (reader views, curator actions
 # with login and token, embed refresh, a merge and its undo on the engine's
-# result, opt-out, exportResponses.php), and stop the server again, whether
-# the checks pass or not.
+# result, opt-out, exportResponses.php, no PHP warnings or deprecation notices
+# from the extension), and stop the server again, whether the checks pass or
+# not.
 #
 # Run setup.sh first, with the same BENANG_MERAH_MEDIAWIKI. On the MediaWiki
 # 1.47 wiki, which has no Semantic MediaWiki, the export checks are replaced

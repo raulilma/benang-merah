@@ -21,6 +21,9 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
 and on the command line, that exportResponses.php writes one valid record per
 synthetic response, skips the response in the opt-out category and only counts
 it, and gives back the same text and dates as data/synthetic/responses.jsonl.
+Last, that neither these checks nor setup.sh made the extension raise a PHP
+warning or a deprecation notice, since what one release deprecates, a later
+one removes.
 
 With --without-smw, for the MediaWiki 1.47 wiki, which has no Semantic
 MediaWiki, the export checks are replaced by a check that exportResponses.php
@@ -35,6 +38,7 @@ from __future__ import annotations
 import argparse
 import http.cookiejar
 import json
+import re
 import subprocess
 import sys
 import time
@@ -57,6 +61,8 @@ OPTED_OUT_PAGE = "WikithonResponse:Sintetis_opt_out"
 QUOTED_RESPONSE = "WikithonResponse:Contoh_ruang_curhat"
 QUOTED_WORDS = "Aku pengin ruang BK sing kepenak"
 GROUP_LABEL = "ruang BK yang nyaman"
+# Each entry in the PHP notice log starts with the time it was logged.
+LOG_ENTRY = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ")
 
 checks = 0
 
@@ -670,6 +676,57 @@ def check_export_needs_smw(mw: Path) -> None:
     )
 
 
+def notices_from_extension(log: Path) -> list[str]:
+    """First lines of the PHP warnings and deprecation notices the extension caused.
+
+    MediaWiki logs each notice as a line with the request URL and the message,
+    then a backtrace. The URL can name BenangMerah whatever caused the notice,
+    so only the message counts: for a deprecation, MediaWiki names the caller
+    there, or the extension that handles a deprecated hook. A warning belongs
+    to the file of the first frame that has one, where it was raised.
+    """
+    entries: list[list[str]] = []
+    for line in log.read_text(errors="replace").splitlines() if log.exists() else []:
+        if LOG_ENTRY.match(line):
+            entries.append([line])
+        elif entries:
+            entries[-1].append(line)
+    ours = []
+    for head, *trace in entries:
+        message = head.partition("   PHP ")[2]
+        if message.startswith("Deprecated:"):
+            caused = "BenangMerah" in message
+        else:
+            frames = [f for f in trace if f.startswith("#") and "[internal function]" not in f]
+            caused = bool(frames) and "/BenangMerah/" in frames[0]
+        if caused:
+            ours.append(head)
+    return ours
+
+
+def check_notices(mw: Path, work: Path) -> None:
+    """Since setup.sh started, the extension raised no PHP warning or deprecation notice."""
+    log = work / "logs" / "error.log"
+    # A notice of the smoke test's own shows that notices do reach the log, so
+    # an empty log means there were none.
+    subprocess.run(
+        ["php", "maintenance/run.php", "eval"],
+        cwd=mw,
+        input='trigger_error( "Smoke test notice", E_USER_NOTICE );\n',
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    logged = log.read_text(errors="replace") if log.exists() else ""
+    check("PHP Notice: Smoke test notice" in logged, "MediaWiki logs PHP notices to logs/error.log")
+    ours = notices_from_extension(log)
+    check(
+        not ours,
+        "MediaWiki logged no PHP warning or deprecation notice from the extension",
+        "\n".join(ours[:3])[:600],
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
@@ -707,6 +764,7 @@ def main() -> None:
         check_export(args.mw, args.root, args.work)
     else:
         check_export_needs_smw(args.mw)
+    check_notices(args.mw, args.work)
     print(f"All {checks} checks passed.")
 
 

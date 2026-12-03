@@ -57,6 +57,10 @@ sha256() {
 }
 
 mkdir -p "$STATE" "$WORK/data" "$WORK/cache" "$WORK/logs"
+# smoke.sh fails on PHP warnings and deprecation notices from the extension
+# that MediaWiki logged since this build started; LocalSettings.dev.php sends
+# them here.
+rm -f "$WORK/logs/error.log"
 
 # 1. MediaWiki, without what the dev wiki does not use.
 if [ ! -f "$STATE/mediawiki-$MW_VERSION" ]; then
