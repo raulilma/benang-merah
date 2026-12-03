@@ -54,7 +54,7 @@ Perbandingan dengan Pol.is, Talk to the City, sensemaking tools dari Jigsaw, dan
 - **Gagasan, bukan orang.** Alat ini mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, atau memprofilkan siapa pun. Rentang usia dan sekolah tidak pernah masuk ke hasil.
 - **Kecil dan murah.** Berjalan di droplet CPU dengan memori beberapa GB. Tanpa GPU.
 
-Teks lengkapnya ada di [docs/principles.md](docs/principles.md).
+Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md).
 
 ## Isi repositori
 
@@ -73,6 +73,10 @@ Teks lengkapnya ada di [docs/principles.md](docs/principles.md).
 - **Tidak ada jawaban asli di sini.** Tulisan anak muda tidak diterbitkan ulang di repositori ini, di pengujian, maupun di demo.
 - **Wikithon sintetis.** Pengujian dan demo memakai jawaban rekaan yang ditandai sintetis di setiap berkas.
 - **NusaX** ([Winata dkk., 2023](https://aclanthology.org/2023.eacl-main.57/)) menyediakan kalimat yang sama dalam bahasa Indonesia, Inggris, dan sepuluh bahasa daerah. Korpus ini dipakai untuk mengukur apakah gagasan yang sama, ditulis dalam bahasa berbeda, masuk ke kelompok yang sama.
+
+## Langkah berikutnya
+
+Rencana dua belas bulan ke depan, termasuk siapa yang memutuskan apa, ada di [docs/roadmap.id.md](docs/roadmap.id.md). Langkah pertamanya adalah membawa prototipe ini ke hadapan kontributor muda, fasilitator, dan juri, lalu membiarkan mereka membentuknya ulang.
 
 ## Lisensi
 

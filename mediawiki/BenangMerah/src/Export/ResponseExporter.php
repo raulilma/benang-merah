@@ -1,0 +1,372 @@
+<?php
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+namespace MediaWiki\Extension\BenangMerah\Export;
+
+use Exception;
+use MediaWiki\Extension\BenangMerah\OptOut;
+use MediaWiki\Json\FormatJson;
+use SMW\DataValueFactory;
+use SMW\DIProperty;
+use SMW\DIWikiPage;
+use SMW\Query\Language\SomeProperty;
+use SMW\Query\Language\ThingDescription;
+use SMW\Query\Language\ValueDescription;
+use SMW\SemanticData;
+use SMW\Store;
+use SMWDataItem;
+use SMWDIBlob;
+use SMWDIBoolean;
+use SMWDINumber;
+use SMWDITime;
+use SMWDIUri;
+use SMWQuery;
+use stdClass;
+
+/**
+ * Reads response pages through Semantic MediaWiki and turns each one into a
+ * record of the responses format (schema/responses.schema.json).
+ *
+ * The pages are found with the query [[<wikithon property>::<Wikithon id>]],
+ * or [[<wikithon property>::+]] for every Wikithon. A page in the opt-out
+ * category is skipped before any of its data is read.
+ *
+ * Only class names that Semantic MediaWiki 5, 6 and 7 all provide are used.
+ */
+class ResponseExporter {
+
+	private FieldMap $fieldMap;
+
+	private OptOut $optOut;
+
+	private Store $store;
+
+	private int $maxResults;
+
+	/** @var array<string,DIProperty> */
+	private array $properties = [];
+
+	/**
+	 * @param FieldMap $fieldMap
+	 * @param OptOut $optOut
+	 * @param Store $store
+	 * @param int $maxResults The most pages one query may return ($smwgQMaxLimit)
+	 */
+	public function __construct( FieldMap $fieldMap, OptOut $optOut, Store $store, int $maxResults ) {
+		$this->fieldMap = $fieldMap;
+		$this->optOut = $optOut;
+		$this->store = $store;
+		$this->maxResults = $maxResults;
+	}
+
+	/**
+	 * @param string|null $wikithon Only responses to this Wikithon, or null for all
+	 * @return ExportResult
+	 * @throws ExportException
+	 */
+	public function export( ?string $wikithon ): ExportResult {
+		$wikithonProperty = $this->property( $this->fieldMap->getWikithonProperty() );
+		$wikithonId = null;
+		if ( $wikithon === null ) {
+			$condition = new ThingDescription();
+		} else {
+			$item = $this->parseValue( $wikithonProperty, $wikithon );
+			$condition = new ValueDescription( $item, $wikithonProperty );
+			$wikithonId = self::toText( $item, true );
+		}
+
+		$query = new SMWQuery( new SomeProperty( $wikithonProperty, $condition ) );
+		$query->setLimit( $this->maxResults, false );
+		$query->setOffset( 0 );
+		// Sort by page, so the same wiki gives the same file.
+		$query->setSortKeys( [ '' => 'ASC' ] );
+		$query->setOption( SMWQuery::NO_CACHE, true );
+		$query->setOption( SMWQuery::NO_DEPENDENCY_TRACE, true );
+		$result = $this->store->getQueryResult( $query );
+		$errors = array_merge( $query->getErrors(), $result->getErrors() );
+		if ( $errors ) {
+			throw new ExportException( 'Semantic MediaWiki could not run the query: ' . implode( '; ',
+				array_map( static fn ( $e ) => is_string( $e ) ? $e : FormatJson::encode( $e ), $errors ) ) );
+		}
+		if ( $result->hasFurtherResults() ) {
+			throw new ExportException( "More than {$this->maxResults} pages match, which is the most one " .
+				'Semantic MediaWiki query may return. Raise $smwgQMaxLimit, or export one Wikithon at a time ' .
+				'with --wikithon.' );
+		}
+
+		$records = [];
+		$optedOut = [];
+		$warnings = [];
+		$counts = array_fill_keys( $this->getFieldNames(), 0 );
+		foreach ( $result->getResults() as $page ) {
+			$title = $page instanceof DIWikiPage ? $page->getTitle() : null;
+			if ( !$title ) {
+				continue;
+			}
+			$pageId = $title->getPrefixedDBkey();
+			if ( $this->optOut->isOptedOut( $pageId ) ) {
+				$optedOut[$pageId] = true;
+				continue;
+			}
+			$id = $page->getSubobjectName() === '' ? $pageId : $pageId . '#' . $page->getSubobjectName();
+			if ( isset( $records[$id] ) ) {
+				continue;
+			}
+			$data = $this->store->getSemanticData( $page );
+			$record = $this->buildRecord( $id, $data, $wikithonId, $warnings );
+			$record->url = $title->getCanonicalURL();
+			$records[$id] = $record;
+			foreach ( $this->presentFields( $record ) as $field ) {
+				$counts[$field]++;
+			}
+		}
+		uksort( $records, 'strcmp' );
+		$optedOut = array_keys( $optedOut );
+		sort( $optedOut, SORT_STRING );
+		return new ExportResult( array_values( $records ), $optedOut, $counts, $warnings );
+	}
+
+	/**
+	 * Turn a Wikithon id into the form an export writes: for a page property,
+	 * the prefixed title with underscores, as in "Wikithon:Sampah_Upacara".
+	 *
+	 * @param string $wikithon
+	 * @return string
+	 * @throws ExportException When the value does not fit the property
+	 */
+	public function normaliseWikithon( string $wikithon ): string {
+		$property = $this->property( $this->fieldMap->getWikithonProperty() );
+		return self::toText( $this->parseValue( $property, $wikithon ), true );
+	}
+
+	/**
+	 * @return string[] Every field the field map asks for, as named in the counts
+	 */
+	public function getFieldNames(): array {
+		$names = [ 'wikithon' ];
+		if ( $this->fieldMap->getCreatedProperty() !== null ) {
+			$names[] = 'created';
+		}
+		foreach ( array_keys( $this->fieldMap->getTitleProperties() ) as $language ) {
+			$names[] = "title.$language";
+		}
+		foreach ( array_keys( $this->fieldMap->getTextProperties() ) as $language ) {
+			$names[] = "text.$language";
+		}
+		foreach ( array_keys( $this->fieldMap->getMetaProperties() ) as $key ) {
+			$names[] = "meta.$key";
+		}
+		return $names;
+	}
+
+	/**
+	 * @param string $id
+	 * @param SemanticData $data
+	 * @param string|null $wikithonId The Wikithon asked for, if any
+	 * @param string[] &$warnings
+	 * @return stdClass
+	 */
+	private function buildRecord( string $id, SemanticData $data, ?string $wikithonId, array &$warnings ): stdClass {
+		$record = new stdClass;
+		$record->id = $id;
+		if ( $wikithonId === null ) {
+			$values = array_unique( $this->texts( $data, $this->fieldMap->getWikithonProperty(), true ) );
+			sort( $values, SORT_STRING );
+			$wikithonId = $values[0] ?? '';
+			if ( count( $values ) > 1 ) {
+				$warnings[] = "$id answers " . count( $values ) . " Wikithons; it is exported once, for $wikithonId.";
+			}
+		}
+		$record->wikithon = $wikithonId;
+
+		$titles = $this->languageTexts( $data, $this->fieldMap->getTitleProperties() );
+		if ( $titles ) {
+			$record->title = (object)$titles;
+		}
+		// Required by the schema even when a response has no text: the engine
+		// flags it as empty instead of losing it.
+		$record->text = (object)$this->languageTexts( $data, $this->fieldMap->getTextProperties() );
+
+		$createdProperty = $this->fieldMap->getCreatedProperty();
+		if ( $createdProperty !== null ) {
+			foreach ( $this->values( $data, $createdProperty ) as $item ) {
+				$created = $item instanceof SMWDITime ? self::toDateTime( $item ) : null;
+				if ( $created !== null ) {
+					$record->created = $created;
+					break;
+				}
+			}
+		}
+
+		$meta = [];
+		foreach ( $this->fieldMap->getMetaProperties() as $key => $property ) {
+			$values = array_map( [ self::class, 'toJsonValue' ], $this->values( $data, $property ) );
+			if ( count( $values ) === 1 ) {
+				$meta[$key] = $values[0];
+			} elseif ( $values ) {
+				$meta[$key] = $values;
+			}
+		}
+		if ( $meta ) {
+			$record->meta = (object)$meta;
+		}
+		return $record;
+	}
+
+	/**
+	 * @param stdClass $record
+	 * @return string[]
+	 */
+	private function presentFields( stdClass $record ): array {
+		$fields = [];
+		if ( $record->wikithon !== '' ) {
+			$fields[] = 'wikithon';
+		}
+		if ( isset( $record->created ) ) {
+			$fields[] = 'created';
+		}
+		foreach ( [ 'title', 'text', 'meta' ] as $group ) {
+			foreach ( array_keys( (array)( $record->$group ?? [] ) ) as $key ) {
+				$fields[] = "$group.$key";
+			}
+		}
+		return $fields;
+	}
+
+	/**
+	 * @param SemanticData $data
+	 * @param array<string,string> $properties Language code => property
+	 * @return array<string,string> Language code => text, for the languages that have text
+	 */
+	private function languageTexts( SemanticData $data, array $properties ): array {
+		$texts = [];
+		foreach ( $properties as $language => $property ) {
+			// Several values (a form with repeated fields) are all kept.
+			$text = implode( "\n\n", $this->texts( $data, $property, false ) );
+			if ( $text !== '' ) {
+				$texts[$language] = $text;
+			}
+		}
+		return $texts;
+	}
+
+	/**
+	 * @param SemanticData $data
+	 * @param string $property
+	 * @param bool $pageAsId
+	 * @return string[] Non-empty values, trimmed
+	 */
+	private function texts( SemanticData $data, string $property, bool $pageAsId ): array {
+		$texts = [];
+		foreach ( $this->values( $data, $property ) as $item ) {
+			$text = trim( self::toText( $item, $pageAsId ) );
+			if ( $text !== '' ) {
+				$texts[] = $text;
+			}
+		}
+		return $texts;
+	}
+
+	/**
+	 * @param SemanticData $data
+	 * @param string $property
+	 * @return SMWDataItem[]
+	 */
+	private function values( SemanticData $data, string $property ): array {
+		return array_values( $data->getPropertyValues( $this->property( $property ) ) );
+	}
+
+	/**
+	 * @param string $label
+	 * @return DIProperty
+	 * @throws ExportException
+	 */
+	private function property( string $label ): DIProperty {
+		if ( !isset( $this->properties[$label] ) ) {
+			try {
+				$this->properties[$label] = DIProperty::newFromUserLabel( $label );
+			} catch ( Exception $e ) {
+				throw new ExportException( "\"$label\" is not a usable property name: {$e->getMessage()}" );
+			}
+		}
+		return $this->properties[$label];
+	}
+
+	/**
+	 * @param DIProperty $property
+	 * @param string $value
+	 * @return SMWDataItem
+	 * @throws ExportException
+	 */
+	private function parseValue( DIProperty $property, string $value ): SMWDataItem {
+		$dataValue = DataValueFactory::getInstance()->newDataValueByProperty( $property, $value );
+		if ( !$dataValue->isValid() ) {
+			throw new ExportException( "\"$value\" is not a valid value of the property " .
+				"\"{$property->getLabel()}\"." );
+		}
+		return $dataValue->getDataItem();
+	}
+
+	/**
+	 * @param SMWDataItem $item
+	 * @param bool $pageAsId Write a page as "Namespace:Title_with_underscores"
+	 * @return string
+	 */
+	private static function toText( SMWDataItem $item, bool $pageAsId ): string {
+		if ( $item instanceof SMWDIBlob ) {
+			return $item->getString();
+		}
+		if ( $item instanceof DIWikiPage ) {
+			$title = $item->getTitle();
+			if ( !$title ) {
+				return '';
+			}
+			return $pageAsId ? $title->getPrefixedDBkey() : $title->getPrefixedText();
+		}
+		if ( $item instanceof SMWDITime ) {
+			return self::toDateTime( $item ) ?? '';
+		}
+		if ( $item instanceof SMWDIUri ) {
+			return $item->getURI();
+		}
+		if ( $item instanceof SMWDINumber ) {
+			return (string)$item->getNumber();
+		}
+		if ( $item instanceof SMWDIBoolean ) {
+			return $item->getBoolean() ? 'true' : 'false';
+		}
+		return $item->getSerialization();
+	}
+
+	/**
+	 * @param SMWDataItem $item
+	 * @return string|int|float|bool
+	 */
+	private static function toJsonValue( SMWDataItem $item ) {
+		if ( $item instanceof SMWDINumber ) {
+			return $item->getNumber();
+		}
+		if ( $item instanceof SMWDIBoolean ) {
+			return $item->getBoolean();
+		}
+		return self::toText( $item, false );
+	}
+
+	/**
+	 * Semantic MediaWiki keeps dates in UTC (a written offset such as +07:00
+	 * is applied when the value is saved), so the result ends in Z. A date
+	 * without a time reads as midnight UTC; a year or a month alone is not a
+	 * date-time and is left out.
+	 *
+	 * @param SMWDITime $time
+	 * @return string|null RFC 3339 date-time
+	 */
+	private static function toDateTime( SMWDITime $time ): ?string {
+		if ( $time->getPrecision() < SMWDITime::PREC_YMD ) {
+			return null;
+		}
+		$time = $time->getForCalendarModel( SMWDITime::CM_GREGORIAN );
+		$timestamp = $time->getMwTimestamp( TS_ISO_8601 );
+		return is_string( $timestamp ) ? $timestamp : null;
+	}
+}

@@ -1,0 +1,84 @@
+name: mediawiki
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mediawiki/**"
+      - "engine/**"
+      - "schema/**"
+      - "data/synthetic/**"
+      - "docs/examples/**"
+      - ".github/workflows/mediawiki.yml"
+  pull_request:
+    paths:
+      - "mediawiki/**"
+      - "engine/**"
+      - "schema/**"
+      - "data/synthetic/**"
+      - "docs/examples/**"
+      - ".github/workflows/mediawiki.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  extension:
+    # The oldest PHP that MediaWiki 1.43 supports, and a current one.
+    name: Extension lint and unit tests (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.1", "8.3"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer:v2
+          coverage: none
+      - name: php -l on every PHP file
+        run: find mediawiki -path mediawiki/dev/.work -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: The extension's schema copies match schema/
+        run: |
+          cmp schema/clusters.schema.json mediawiki/BenangMerah/schema/clusters.schema.json
+          cmp schema/responses.schema.json mediawiki/BenangMerah/schema/responses.schema.json
+      - name: Install the development tools
+        working-directory: mediawiki/BenangMerah
+        run: composer install --no-interaction --no-progress
+      - name: Code style, file modes and unit tests
+        working-directory: mediawiki/BenangMerah
+        run: composer test
+
+  wiki:
+    # On the oldest PHP that MediaWiki 1.43 supports; the development Mac
+    # runs a newer one.
+    name: Development wiki and smoke test (PHP 8.1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.1"
+          extensions: intl, mbstring, pdo_sqlite, sqlite3
+          tools: composer:v2
+          coverage: none
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: engine/uv.lock
+      - name: Cache the engine's model files
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/benang-merah/models
+          key: benang-merah-models-${{ hashFiles('engine/src/benang_merah/models.py') }}
+      - name: Build the dev wiki (MediaWiki 1.43, Semantic MediaWiki, Page Forms, synthetic data grouped by the engine)
+        run: bash mediawiki/dev/setup.sh
+      - name: Smoke test
+        run: bash mediawiki/dev/smoke.sh
+      - name: Logs
+        if: failure()
+        run: tail -n 40 mediawiki/dev/.work/logs/*.log

@@ -1,0 +1,243 @@
+<?php
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+namespace MediaWiki\Extension\BenangMerah\Clusters;
+
+use stdClass;
+
+/**
+ * Curator actions on a grouping result. Each action takes the current result
+ * and returns a changed copy; saving it as a wiki edit is up to the caller.
+ *
+ * Merges are soft, as the schema intends: the merged group keeps its members,
+ * gets the status "merged" and points at the group it joined. That keeps every
+ * response listed exactly once, keeps the diff small, and makes a merge easy to
+ * undo, either with "unmerge" or by reverting the edit.
+ *
+ * This class has no MediaWiki dependencies, so it can be unit tested on its own.
+ */
+class Curation {
+
+	public const OPERATIONS = [
+		'rename', 'confirm', 'reject', 'setpriority', 'clearpriority', 'note', 'merge', 'unmerge',
+	];
+
+	public const MAX_LABEL_LENGTH = 200;
+
+	public const MAX_NOTE_LENGTH = 2000;
+
+	/**
+	 * @param stdClass $data The current result. It is not changed.
+	 * @param string $op One of self::OPERATIONS
+	 * @param string $groupId The group to act on
+	 * @param array $args 'labels' (language code to text) for rename, 'note' for note,
+	 *  'into' (target group id) for merge
+	 * @phan-param array{labels?:array<string,string>,note?:string,into?:string} $args
+	 * @return CurationChange
+	 * @throws CurationException When the action cannot be applied
+	 */
+	public static function apply( stdClass $data, string $op, string $groupId, array $args = [] ): CurationChange {
+		if ( !in_array( $op, self::OPERATIONS, true ) ) {
+			throw new CurationException( 'benangmerah-error-op', [ $op ] );
+		}
+		$copy = json_decode( json_encode( $data, JSON_THROW_ON_ERROR ), false, 512, JSON_THROW_ON_ERROR );
+		$doc = new ClustersDocument( $copy );
+		$group = $doc->getGroup( $groupId );
+		if ( !$group ) {
+			throw new CurationException( 'benangmerah-error-nogroup', [ $groupId ] );
+		}
+		if ( !isset( $group->curation ) || !$group->curation instanceof stdClass ) {
+			$group->curation = (object)[ 'status' => 'auto' ];
+		}
+		$status = ClustersDocument::getStatus( $group );
+
+		switch ( $op ) {
+			case 'rename':
+				return self::rename( $copy, $group, $args['labels'] ?? [] );
+
+			case 'confirm':
+			case 'reject':
+				$newStatus = $op === 'confirm' ? 'confirmed' : 'rejected';
+				self::assertNotMerged( $group );
+				if ( $status === $newStatus ) {
+					return self::unchanged( $data );
+				}
+				$group->curation->status = $newStatus;
+				return new CurationChange( $copy, true, "benangmerah-editsummary-$op", [ $groupId ] );
+
+			case 'setpriority':
+				self::assertNotMerged( $group );
+				if ( $status === 'rejected' ) {
+					throw new CurationException( 'benangmerah-error-priority-rejected', [ $groupId ] );
+				}
+				if ( ( $group->curation->priority ?? false ) === true ) {
+					return self::unchanged( $data );
+				}
+				$group->curation->priority = true;
+				return new CurationChange( $copy, true, 'benangmerah-editsummary-setpriority', [ $groupId ] );
+
+			case 'clearpriority':
+				if ( ( $group->curation->priority ?? false ) !== true ) {
+					return self::unchanged( $data );
+				}
+				unset( $group->curation->priority );
+				return new CurationChange( $copy, true, 'benangmerah-editsummary-clearpriority', [ $groupId ] );
+
+			case 'note':
+				return self::note( $copy, $group, (string)( $args['note'] ?? '' ) );
+
+			case 'merge':
+				return self::merge( $copy, $doc, $group, (string)( $args['into'] ?? '' ) );
+
+			case 'unmerge':
+				if ( $status !== 'merged' ) {
+					throw new CurationException( 'benangmerah-error-not-merged', [ $groupId ] );
+				}
+				$from = (string)( $group->curation->merged_into ?? '' );
+				$group->curation->status = 'auto';
+				unset( $group->curation->merged_into );
+				return new CurationChange( $copy, true, 'benangmerah-editsummary-unmerge', [ $groupId, $from ] );
+		}
+		// @codeCoverageIgnoreStart
+		throw new CurationException( 'benangmerah-error-op', [ $op ] );
+		// @codeCoverageIgnoreEnd
+	}
+
+	/**
+	 * Clean label input: trim, collapse runs of white space, drop empty ones.
+	 *
+	 * @param array $labels Language code to text
+	 * @return array<string,string>
+	 * @throws CurationException
+	 */
+	public static function cleanLabels( array $labels ): array {
+		$clean = [];
+		foreach ( $labels as $lang => $text ) {
+			$lang = (string)$lang;
+			if ( !preg_match( '/^[a-z]{2,3}$/', $lang ) ) {
+				throw new CurationException( 'benangmerah-error-label-lang', [ $lang ] );
+			}
+			$text = trim( (string)preg_replace( '/\s+/u', ' ', (string)$text ) );
+			if ( $text === '' ) {
+				continue;
+			}
+			if ( mb_strlen( $text ) > self::MAX_LABEL_LENGTH ) {
+				throw new CurationException( 'benangmerah-error-label-long', [ self::MAX_LABEL_LENGTH ] );
+			}
+			$clean[$lang] = $text;
+		}
+		return $clean;
+	}
+
+	/**
+	 * @param stdClass $copy
+	 * @param stdClass $group
+	 * @param array $labels
+	 * @return CurationChange
+	 */
+	private static function rename( stdClass $copy, stdClass $group, array $labels ): CurationChange {
+		$labels = self::cleanLabels( $labels );
+		if ( !$labels ) {
+			throw new CurationException( 'benangmerah-error-label-empty' );
+		}
+		if ( ClustersDocument::getLabels( $group ) === $labels && ClustersDocument::isCuratorLabel( $group ) ) {
+			return self::unchanged( $copy );
+		}
+		if ( !isset( $group->label ) || !$group->label instanceof stdClass ) {
+			$group->label = new stdClass();
+		}
+		$group->label->text = (object)$labels;
+		$group->label->source = 'curator';
+		return new CurationChange(
+			$copy, true, 'benangmerah-editsummary-rename', [ (string)$group->id, implode( ' / ', $labels ) ]
+		);
+	}
+
+	/**
+	 * @param stdClass $copy
+	 * @param stdClass $group
+	 * @param string $note
+	 * @return CurationChange
+	 */
+	private static function note( stdClass $copy, stdClass $group, string $note ): CurationChange {
+		$note = trim( str_replace( [ "\r\n", "\r" ], "\n", $note ) );
+		if ( mb_strlen( $note ) > self::MAX_NOTE_LENGTH ) {
+			throw new CurationException( 'benangmerah-error-note-long', [ self::MAX_NOTE_LENGTH ] );
+		}
+		$old = ClustersDocument::getNote( $group );
+		if ( $note === $old ) {
+			return self::unchanged( $copy );
+		}
+		if ( $note === '' ) {
+			unset( $group->curation->note );
+			$key = 'benangmerah-editsummary-note-remove';
+		} else {
+			$group->curation->note = $note;
+			$key = $old === '' ? 'benangmerah-editsummary-note-add' : 'benangmerah-editsummary-note-change';
+		}
+		return new CurationChange( $copy, true, $key, [ (string)$group->id ] );
+	}
+
+	/**
+	 * @param stdClass $copy
+	 * @param ClustersDocument $doc
+	 * @param stdClass $group
+	 * @param string $into
+	 * @return CurationChange
+	 */
+	private static function merge(
+		stdClass $copy, ClustersDocument $doc, stdClass $group, string $into
+	): CurationChange {
+		$groupId = (string)$group->id;
+		$target = $doc->getGroup( $into );
+		if ( !$target ) {
+			throw new CurationException( 'benangmerah-error-nogroup', [ $into ] );
+		}
+		if ( $into === $groupId ) {
+			throw new CurationException( 'benangmerah-error-merge-self', [ $groupId ] );
+		}
+		self::assertNotMerged( $group );
+		$targetStatus = ClustersDocument::getStatus( $target );
+		if ( $targetStatus === 'merged' ) {
+			throw new CurationException(
+				'benangmerah-error-merge-target-merged', [ $into, (string)( $target->curation->merged_into ?? '' ) ]
+			);
+		}
+		if ( $targetStatus === 'rejected' ) {
+			throw new CurationException( 'benangmerah-error-merge-target-rejected', [ $into ] );
+		}
+		// Groups merged into this one earlier move along, so there are never chains of merges.
+		$moved = [];
+		foreach ( $doc->getMergedInto( $groupId ) as $child ) {
+			$child->curation->merged_into = $into;
+			$moved[] = (string)$child->id;
+		}
+		$group->curation->status = 'merged';
+		$group->curation->merged_into = $into;
+		if ( $moved ) {
+			return new CurationChange( $copy, true, 'benangmerah-editsummary-merge-with',
+				[ $groupId, $into, count( $moved ), implode( ', ', $moved ) ] );
+		}
+		return new CurationChange( $copy, true, 'benangmerah-editsummary-merge', [ $groupId, $into ] );
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @throws CurationException
+	 */
+	private static function assertNotMerged( stdClass $group ): void {
+		if ( ClustersDocument::getStatus( $group ) === 'merged' ) {
+			throw new CurationException(
+				'benangmerah-error-merged', [ (string)$group->id, (string)( $group->curation->merged_into ?? '' ) ]
+			);
+		}
+	}
+
+	/**
+	 * @param stdClass $data
+	 * @return CurationChange
+	 */
+	private static function unchanged( stdClass $data ): CurationChange {
+		return new CurationChange( $data, false, 'benangmerah-nochange', [] );
+	}
+}

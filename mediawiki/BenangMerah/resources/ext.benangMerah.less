@@ -1,0 +1,362 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Styles for Special:BenangMerah, result pages and {{#benangmerah:}} embeds.
+// Codex design tokens only, so the skin's colours and dark mode apply; no
+// external assets.
+
+@import 'mediawiki.skin.variables.less';
+
+.ext-benangmerah {
+	max-width: 60em;
+}
+
+.ext-benangmerah-term {
+	font-weight: @font-weight-bold;
+}
+
+.ext-benangmerah-none,
+.ext-benangmerah-section-intro,
+.ext-benangmerah-help,
+.ext-benangmerah-optout-note,
+.ext-benangmerah-excerpt-source,
+.ext-benangmerah-pageview-intro,
+.ext-benangmerah-embed-source,
+.ext-benangmerah-list-question,
+.ext-benangmerah-optedout,
+.ext-benangmerah-optedout-id {
+	color: @color-subtle;
+}
+
+.ext-benangmerah-num {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+// Lists that read as a line of facts.
+.ext-benangmerah-facts {
+	list-style: none;
+	margin: @spacing-50 0;
+	padding: 0;
+
+	li {
+		display: inline;
+		margin: 0;
+
+		&:not( :last-child )::after {
+			content: '\00B7';
+			margin: 0 @spacing-50;
+			color: @color-subtle;
+		}
+	}
+}
+
+// Counts: the number above its label.
+.ext-benangmerah-stats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: @spacing-75;
+	margin: @spacing-100 0;
+}
+
+.ext-benangmerah-stat {
+	display: flex;
+	flex-direction: column;
+	min-width: 7em;
+	padding: @spacing-50 @spacing-75;
+	border: @border-width-base @border-style-base @border-color-subtle;
+	border-radius: @border-radius-base;
+
+	dt {
+		color: @color-subtle;
+		font-weight: normal;
+	}
+
+	dd {
+		order: -1;
+		margin: 0;
+		font-size: @font-size-x-large;
+		font-weight: @font-weight-bold;
+		font-variant-numeric: tabular-nums;
+	}
+}
+
+// Language mix.
+.ext-benangmerah-languages {
+	min-width: 20em;
+}
+
+.ext-benangmerah-share {
+	min-width: 10em;
+	white-space: nowrap;
+}
+
+.ext-benangmerah-bar {
+	display: inline-block;
+	height: 0.6em;
+	margin-right: @spacing-50;
+	border-radius: @border-radius-base;
+	background-color: @background-color-progressive;
+	vertical-align: middle;
+}
+
+// Chips: statuses and languages.
+.ext-benangmerah-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: @spacing-25;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+
+	li {
+		margin: 0;
+	}
+}
+
+.ext-benangmerah-chip--confirmed {
+	border-color: @border-color-success;
+	background-color: @background-color-success-subtle;
+}
+
+.ext-benangmerah-chip--rejected {
+	border-color: @border-color-error;
+	background-color: @background-color-error-subtle;
+}
+
+.ext-benangmerah-chip--merged {
+	background-color: @background-color-neutral-subtle;
+}
+
+.ext-benangmerah-chip--priority {
+	border-color: @border-color-warning;
+	background-color: @background-color-warning-subtle;
+	font-weight: @font-weight-bold;
+}
+
+.ext-benangmerah-languages-chips {
+	margin: @spacing-50 0;
+}
+
+// One group.
+.ext-benangmerah-group {
+	margin: @spacing-100 0;
+	padding: @spacing-75 @spacing-100;
+	border: @border-width-base @border-style-base @border-color-subtle;
+	border-left-width: 4px;
+	border-radius: @border-radius-base;
+}
+
+.ext-benangmerah-group--confirmed {
+	border-left-color: @border-color-success;
+}
+
+.ext-benangmerah-group--rejected {
+	border-left-color: @border-color-error;
+	background-color: @background-color-neutral-subtle;
+}
+
+.ext-benangmerah-group-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: @spacing-50;
+
+	h3 {
+		margin: 0;
+		padding: 0;
+	}
+}
+
+.ext-benangmerah-keywords,
+.ext-benangmerah-note {
+	margin: @spacing-50 0;
+}
+
+.ext-benangmerah-note {
+	padding: @spacing-50 @spacing-75;
+	border-radius: @border-radius-base;
+	background-color: @background-color-notice-subtle;
+}
+
+.ext-benangmerah-note-text {
+	white-space: pre-line;
+}
+
+// Excerpts: the contributor's words first, a reading aid after.
+.ext-benangmerah-excerpts {
+	list-style: none;
+	margin: @spacing-50 0;
+	padding: 0;
+}
+
+.ext-benangmerah-excerpt {
+	margin: 0 0 @spacing-100;
+}
+
+.ext-benangmerah-original {
+	margin: 0;
+	padding: @spacing-25 @spacing-100;
+	border-left: 4px @border-style-base @border-color-progressive;
+	font-size: @font-size-large;
+
+	p {
+		margin: 0;
+	}
+}
+
+.ext-benangmerah-gloss {
+	margin: @spacing-50 0 0 @spacing-100;
+	padding-left: @spacing-100;
+	border-left: @border-width-base dashed @border-color-subtle;
+}
+
+.ext-benangmerah-gloss-label {
+	margin: 0;
+	color: @color-subtle;
+	font-size: @font-size-small;
+}
+
+.ext-benangmerah-gloss-text {
+	margin: @spacing-25 0 0;
+}
+
+.ext-benangmerah-excerpt-source {
+	margin: @spacing-25 0 0 @spacing-100;
+	font-size: @font-size-small;
+}
+
+.ext-benangmerah-members,
+.ext-benangmerah-question-other {
+	margin: @spacing-50 0;
+
+	summary {
+		cursor: pointer;
+	}
+}
+
+.ext-benangmerah-merged {
+	margin-top: 0;
+}
+
+.ext-benangmerah-reasons {
+	margin: 0 0 0 @spacing-100;
+}
+
+// Curator controls.
+.ext-benangmerah-curate {
+	margin-top: @spacing-100;
+	padding: @spacing-50 @spacing-75;
+	border-radius: @border-radius-base;
+	background-color: @background-color-interactive-subtle;
+
+	> summary {
+		cursor: pointer;
+		font-weight: @font-weight-bold;
+	}
+
+	fieldset {
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	legend {
+		padding: 0;
+		font-weight: @font-weight-bold;
+	}
+}
+
+.ext-benangmerah-curate-body {
+	display: grid;
+	gap: @spacing-100;
+	margin-top: @spacing-75;
+}
+
+.ext-benangmerah-form {
+	.cdx-field {
+		margin-bottom: @spacing-75;
+	}
+
+	.cdx-text-input,
+	.cdx-text-area,
+	.cdx-select {
+		max-width: 30em;
+	}
+}
+
+.ext-benangmerah-form--inline {
+	display: inline-block;
+	margin-left: @spacing-50;
+}
+
+.ext-benangmerah-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: @spacing-50;
+}
+
+.ext-benangmerah-help {
+	margin: @spacing-25 0 @spacing-75;
+}
+
+// List of results.
+.ext-benangmerah-list {
+	width: 100%;
+
+	td {
+		vertical-align: top;
+	}
+}
+
+.ext-benangmerah-list-name {
+	font-weight: @font-weight-bold;
+
+	.cdx-info-chip {
+		vertical-align: middle;
+		font-weight: normal;
+	}
+}
+
+.ext-benangmerah-list-question {
+	margin-top: @spacing-25;
+	font-size: @font-size-small;
+}
+
+// {{#benangmerah:}} on an issue page.
+.ext-benangmerah-embed {
+	padding: @spacing-75 @spacing-100;
+	border: @border-width-base @border-style-base @border-color-subtle;
+	border-radius: @border-radius-base;
+}
+
+.ext-benangmerah-embed-intro {
+	margin-top: 0;
+	font-weight: @font-weight-bold;
+}
+
+.ext-benangmerah-embed-list {
+	margin-left: @spacing-150;
+}
+
+.ext-benangmerah-embed-label {
+	font-weight: @font-weight-bold;
+}
+
+.ext-benangmerah-embed-facts {
+	color: @color-subtle;
+}
+
+.ext-benangmerah-embed-more {
+	margin-bottom: 0;
+}
+
+@media screen and ( max-width: @max-width-breakpoint-mobile ) {
+	.ext-benangmerah-group {
+		padding: @spacing-50 @spacing-75;
+	}
+
+	.ext-benangmerah-gloss,
+	.ext-benangmerah-excerpt-source {
+		margin-left: 0;
+	}
+}

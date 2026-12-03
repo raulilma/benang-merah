@@ -1,0 +1,28 @@
+{
+	"@metadata": {
+		"authors": [
+			"Raul Ilma Rajasa"
+		]
+	},
+	"apihelp-benangmerah-summary": "Membuat keputusan kurator pada hasil pengelompokan Benang Merah.",
+	"apihelp-benangmerah-extended-description": "Setiap panggilan adalah satu suntingan biasa pada halaman hasil BenangMerah:<var>id Wikithon</var>, bertanda <code>benangmerah-curation</code>, dengan ringkasan suntingan yang menjelaskan apa yang berubah. Suntingan ini tercatat di riwayat halaman dan bisa dibatalkan seperti suntingan lain. Membutuhkan hak <code>benangmerah-curate</code>.",
+	"apihelp-benangmerah-param-wikithon": "Id Wikithon, misalnya <kbd>Wikithon:Sampah_Upacara</kbd>.",
+	"apihelp-benangmerah-param-op": "Keputusannya.",
+	"apihelp-benangmerah-paramvalue-op-rename": "Mengatur label kelompok dalam satu bahasa, yang diberikan lewat <var>lang</var> dan <var>label</var>. Label dalam bahasa lain tetap.",
+	"apihelp-benangmerah-paramvalue-op-confirm": "Mengonfirmasi bahwa kelompok ini memang satu gagasan.",
+	"apihelp-benangmerah-paramvalue-op-reject": "Menolak kelompok.",
+	"apihelp-benangmerah-paramvalue-op-setpriority": "Menjadikan kelompok prioritas. Kelompok prioritas tampil di setiap halaman yang menyematkan hasil dengan <code><nowiki>{{#benangmerah:}}</nowiki></code>.",
+	"apihelp-benangmerah-paramvalue-op-clearpriority": "Menghapus tanda prioritas.",
+	"apihelp-benangmerah-paramvalue-op-note": "Mengisi catatan kurator dengan <var>note</var>. Catatan kosong menghapusnya.",
+	"apihelp-benangmerah-paramvalue-op-merge": "Menggabungkan kelompok ke kelompok yang diberikan lewat <var>into</var>. Tidak ada yang dihapus, dan <kbd>unmerge</kbd> membatalkannya.",
+	"apihelp-benangmerah-paramvalue-op-unmerge": "Membatalkan penggabungan.",
+	"apihelp-benangmerah-param-group": "Id kelompok, misalnya <kbd>g3</kbd>.",
+	"apihelp-benangmerah-param-label": "Untuk <kbd>rename</kbd>: label baru. Label kosong menghapus label dalam bahasa itu.",
+	"apihelp-benangmerah-param-lang": "Untuk <kbd>rename</kbd>: kode bahasa label, misalnya <kbd>id</kbd> atau <kbd>jv</kbd>.",
+	"apihelp-benangmerah-param-note": "Untuk <kbd>note</kbd>: catatannya.",
+	"apihelp-benangmerah-param-into": "Untuk <kbd>merge</kbd>: id kelompok tujuan.",
+	"apihelp-benangmerah-param-baserevid": "Revisi yang menjadi dasar keputusan. Jika halaman sudah berubah sejak itu, tidak ada yang disimpan dan konflik suntingan dilaporkan. Kosongkan untuk memakai revisi terbaru.",
+	"apihelp-benangmerah-example-confirm": "Mengonfirmasi kelompok g1.",
+	"apihelp-benangmerah-example-rename": "Mengatur label bahasa Indonesia untuk kelompok g1.",
+	"apihelp-benangmerah-example-merge": "Menggabungkan kelompok g3 ke kelompok g1."
+}

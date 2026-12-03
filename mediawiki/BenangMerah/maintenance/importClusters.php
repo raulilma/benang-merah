@@ -1,0 +1,155 @@
+<?php
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+namespace MediaWiki\Extension\BenangMerah\Maintenance;
+
+use InvalidArgumentException;
+use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
+use MediaWiki\Extension\BenangMerah\CurationService;
+use MediaWiki\Json\FormatJson;
+use MediaWiki\Maintenance\Maintenance;
+use MediaWiki\User\User;
+
+// @codeCoverageIgnoreStart
+$IP = getenv( 'MW_INSTALL_PATH' );
+if ( $IP === false ) {
+	$IP = __DIR__ . '/../../..';
+}
+require_once "$IP/maintenance/Maintenance.php";
+// @codeCoverageIgnoreEnd
+
+/**
+ * Save a grouping result (clusters.json) on the wiki, as the page
+ * BenangMerah:<Wikithon id>. The file is checked before anything is saved, and
+ * a result that curators have already worked on is only replaced with --force.
+ *
+ * Usage: php maintenance/run.php BenangMerah:importClusters path/to/clusters.json
+ */
+class ImportClusters extends Maintenance {
+
+	public function __construct() {
+		parent::__construct();
+		$this->addDescription(
+			'Save a Benang Merah grouping result (clusters.json) as the page BenangMerah:<Wikithon id>. ' .
+			'The file is checked against the clusters schema and the accounting rule first.'
+		);
+		$this->addArg( 'file', 'Path to the clusters.json file' );
+		$this->addOption( 'user', 'User to save the edit as (default: Maintenance script)', false, true );
+		$this->addOption( 'summary', 'Edit summary (default: one that describes the result)', false, true );
+		$this->addOption( 'force', 'Replace a result that curators have already changed. ' .
+			'Their decisions stay in the page history.' );
+		$this->addOption( 'dry-run', 'Check the file and say what would happen, without saving' );
+		$this->requireExtension( 'BenangMerah' );
+	}
+
+	/** @inheritDoc */
+	public function execute() {
+		$services = $this->getServiceContainer();
+		$path = $this->getArg( 0 );
+		$text = is_readable( $path ) ? file_get_contents( $path ) : false;
+		if ( $text === false ) {
+			$this->fatalError( "Cannot read $path" );
+		}
+		try {
+			$doc = ClustersDocument::newFromJson( $text );
+		} catch ( InvalidArgumentException $e ) {
+			$this->fatalError( "$path: " . $e->getMessage() );
+		}
+		$errors = $services->get( 'BenangMerah.ClustersValidator' )->validate( $doc->getData() );
+		if ( $errors ) {
+			foreach ( $errors as [ $key, $params ] ) {
+				$this->error( "$path: " . wfMessage( $key, ...$params )->text() );
+			}
+			$this->fatalError( 'This is not a valid grouping result, so nothing was saved.' );
+		}
+
+		$pages = $services->get( 'BenangMerah.WikithonPages' );
+		$title = $pages->getTitle( $doc->getWikithonId() );
+		if ( !$title ) {
+			$this->fatalError( "No valid page title can be made from the Wikithon id \"{$doc->getWikithonId()}\"." );
+		}
+		$current = $pages->loadLatest( $title );
+		$encode = static fn ( $data ) => FormatJson::encode( $data, "\t", FormatJson::UTF8_OK );
+		if ( $current && $encode( $current->document->getData() ) === $encode( $doc->getData() ) ) {
+			$this->output( "{$title->getPrefixedText()} already holds this result; nothing to do.\n" );
+			return;
+		}
+		if ( $current && self::hasCuration( $current->document ) && !$this->hasOption( 'force' ) ) {
+			$this->fatalError(
+				"{$title->getPrefixedText()} has curator decisions (labels, statuses, priorities, notes or merges). " .
+				"Importing would replace them. Run again with --force to do that; " .
+				"the decisions stay in the page history."
+			);
+		}
+		$counts = sprintf( '%d responses, %d groups, %d unique voices, %d flagged',
+			$doc->getCount( 'responses_total' ), count( $doc->getGroups() ),
+			$doc->getCount( 'responses_unique' ), $doc->getCount( 'responses_flagged' ) );
+		if ( $this->hasOption( 'dry-run' ) ) {
+			$this->output( 'Dry run: would ' . ( $current ? 'update' : 'create' ) .
+				" {$title->getPrefixedText()} ($counts).\n" );
+			return;
+		}
+
+		$curation = $services->get( 'BenangMerah.CurationService' );
+		$generator = $doc->getGenerator();
+		$summary = $this->getOption( 'summary' ) ?? $curation->format( 'benangmerah-editsummary-import', [
+			$doc->getCount( 'responses_total' ),
+			count( $doc->getGroups() ),
+			$doc->getCount( 'responses_unique' ),
+			$doc->getCount( 'responses_flagged' ),
+			$doc->getGeneratedAt(),
+			(string)( $generator->version ?? '' ),
+			(string)( $generator->embedding ?? '' ),
+		] );
+		$status = $curation->save(
+			$this->getPerformer(), $title, $doc->getData(), $summary, CurationService::TAG_IMPORT,
+			$current ? $current->revision : null
+		);
+		if ( !$status->isOK() ) {
+			foreach ( $status->getMessages() as $message ) {
+				$this->error( wfMessage( $message )->text() );
+			}
+			$this->fatalError( "Could not save {$title->getPrefixedText()}." );
+		}
+		$revision = $status->getValue()['revision'];
+		$this->output( ( $current ? 'Updated' : 'Created' ) . " {$title->getPrefixedText()} ($counts)" .
+			( $revision ? ", revision {$revision->getId()}" : '' ) . ".\n" );
+	}
+
+	/**
+	 * @return User
+	 */
+	private function getPerformer(): User {
+		$name = $this->getOption( 'user' );
+		if ( $name === null ) {
+			return User::newSystemUser( User::MAINTENANCE_SCRIPT_USER, [ 'steal' => true ] );
+		}
+		$user = $this->getServiceContainer()->getUserFactory()->newFromName( $name );
+		if ( !$user || !$user->isRegistered() ) {
+			$this->fatalError( "There is no user called \"$name\"." );
+		}
+		return $user;
+	}
+
+	/**
+	 * @param ClustersDocument $doc
+	 * @return bool Whether any curator decision is recorded in the result
+	 */
+	private static function hasCuration( ClustersDocument $doc ): bool {
+		foreach ( $doc->getGroups() as $group ) {
+			if ( ClustersDocument::isCuratorLabel( $group )
+				|| ClustersDocument::getStatus( $group ) !== 'auto'
+				|| ( $group->curation->priority ?? false ) === true
+				|| ClustersDocument::getNote( $group ) !== ''
+			) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+// @codeCoverageIgnoreStart
+$maintClass = ImportClusters::class;
+require_once RUN_MAINTENANCE_IF_MAIN;
+// @codeCoverageIgnoreEnd

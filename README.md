@@ -76,6 +76,10 @@ The full text is in [docs/principles.md](docs/principles.md).
 - **Synthetic Wikithon.** Tests and the demo use invented answers, marked as synthetic in every file.
 - **NusaX** ([Winata et al., 2023](https://aclanthology.org/2023.eacl-main.57/)) provides the same sentences in Indonesian, English and ten local languages. It is used to measure whether the same idea, written in different languages, ends up in the same group.
 
+## What comes next
+
+The plan for the next twelve months, including who decides what, is in [docs/roadmap.md](docs/roadmap.md). Its first step is to put the prototype in front of young contributors, facilitators and juries and let them reshape it.
+
 ## Licence
 
 - Code: [Apache License 2.0](LICENSE).
