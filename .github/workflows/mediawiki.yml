@@ -33,7 +33,7 @@ jobs:
       matrix:
         php: ["8.1", "8.3"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
@@ -59,19 +59,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.1"
           extensions: intl, mbstring, pdo_sqlite, sqlite3
           tools: composer:v2
           coverage: none
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: engine/uv.lock
       - name: Cache the engine's model files
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/benang-merah/models
           key: benang-merah-models-${{ hashFiles('engine/src/benang_merah/models.py') }}
