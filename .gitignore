@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
+
+# Models and corpora are downloaded on demand, never committed
+models/
+*.onnx
+*.onnx_data
+.cache/
+eval/.work/
+
+# PHP and the local dev wiki
+vendor/
+mediawiki/dev/.work/
+*.sqlite
+*.sqlite3
+
+# Node
+node_modules/
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp

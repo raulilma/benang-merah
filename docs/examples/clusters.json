@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-03T15:00:00Z",
+  "generator": {
+    "name": "benang-merah",
+    "version": "0.1.0",
+    "embedding": "hash",
+    "settings": {
+      "threshold": "auto"
+    }
+  },
+  "wikithon": {
+    "id": "Wikithon:Contoh_Kesehatan_Mental_di_Sekolah",
+    "question": {
+      "id": "Apa yang bisa dilakukan sekolah supaya siswa berani bercerita saat sedang tidak baik-baik saja?",
+      "en": "What can schools do so students feel able to speak up when they are not okay?"
+    },
+    "source": "synthetic"
+  },
+  "summary": {
+    "responses_total": 3,
+    "responses_grouped": 2,
+    "responses_unique": 0,
+    "responses_flagged": 1,
+    "languages": {
+      "jv": 1,
+      "id": 1
+    }
+  },
+  "groups": [
+    {
+      "id": "g1",
+      "label": {
+        "text": {
+          "id": "ruang BK yang nyaman, teman sebaya sebagai pendengar"
+        },
+        "source": "auto"
+      },
+      "keywords": ["ruang BK", "nyaman", "pendengar", "cerita"],
+      "size": 2,
+      "languages": {
+        "jv": 1,
+        "id": 1
+      },
+      "cohesion": 0.71,
+      "representatives": [
+        {
+          "response_id": "WikithonResponse:Contoh_ruang_curhat",
+          "lang": "jv",
+          "text": "Aku pengin ruang BK sing kepenak lan ora medeni, dudu mung kanggo bocah sing nduwe masalah.",
+          "gloss": {
+            "lang": "id",
+            "text": "Saya ingin ruang BK yang nyaman dan tidak menakutkan, bukan cuma untuk anak yang bermasalah.",
+            "source": "author"
+          },
+          "url": "https://wiki.example.org/wiki/WikithonResponse:Contoh_ruang_curhat"
+        }
+      ],
+      "members": [
+        "WikithonResponse:Contoh_ruang_curhat",
+        "WikithonResponse:Contoh_konselor_teman"
+      ],
+      "curation": {
+        "status": "auto"
+      }
+    }
+  ],
+  "unique": [],
+  "flags": [
+    {
+      "response_id": "WikithonResponse:Contoh_judul_templat",
+      "reasons": ["empty", "placeholder"],
+      "detail": "No text in any language, and the title matches the form's default title."
+    }
+  ]
+}
