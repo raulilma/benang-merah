@@ -378,20 +378,20 @@ def check_scroll_boxes(anon: Session) -> None:
     # name away from the box, point its name at nothing, or drop the box.
     listing, result = pages["ext-benangmerah-list"], pages["ext-benangmerah-grouptable"]
     broken = {
-        "without role": box_without(listing, "role"),
-        "without a tab stop": box_without(listing, "tabindex"),
-        "without aria-labelledby": box_without(listing, "aria-labelledby"),
-        "named by a missing id": re.sub(
+        "the box has no role": box_without(listing, "role"),
+        "the box is not a tab stop": box_without(listing, "tabindex"),
+        "the box has no aria-labelledby": box_without(listing, "aria-labelledby"),
+        "the box takes its name from a missing id": re.sub(
             r"\bid=[\"']?ext-benangmerah-list-caption\b[\"']?",
             'id="ext-benangmerah-elsewhere"',
             listing,
             count=1,
         ),
-        "without a box": SCROLL_BOX.sub("<div>", listing, count=1),
-        "on a result page, without aria-label": box_without(result, "aria-label"),
+        "the table has no box": SCROLL_BOX.sub("<div>", listing, count=1),
+        "the box on a result page has no aria-label": box_without(result, "aria-label"),
     }
     for how, html in broken.items():
-        check(bool(scroll_box_problems(html)), f"the scroll box check fails for a box {how}")
+        check(bool(scroll_box_problems(html)), f"the scroll box check fails when {how}")
 
 
 def check_curation(base: str, mw: Path, credentials: dict[str, str]) -> None:
