@@ -2,6 +2,8 @@
 
 **Find the common threads in what young people write, across Indonesia's local languages, inside the wiki they already use.**
 
+[![checks](https://github.com/raulilma/benang-merah/actions/workflows/checks.yml/badge.svg)](https://github.com/raulilma/benang-merah/actions/workflows/checks.yml)
+
 [Bahasa Indonesia](README.id.md)
 
 *Benang merah* is Indonesian for "red thread": the line that ties many things together.

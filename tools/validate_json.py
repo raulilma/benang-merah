@@ -1,0 +1,104 @@
+"""Validate the schemas, and every example and data file against them.
+
+Files named responses*.jsonl are checked line by line against
+schema/responses.schema.json. Files named clusters*.json, or *.clusters.json,
+are checked against schema/clusters.schema.json. Each clusters file is also
+checked for the accounting rule in docs/data-format.md: every response is a
+group member, a unique voice, or flagged empty, exactly once.
+
+Usage: uv run --with jsonschema --with rfc3339-validator python tools/validate_json.py
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from jsonschema import Draft202012Validator, FormatChecker
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_validator(name: str) -> Draft202012Validator:
+    schema = json.loads((ROOT / "schema" / name).read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    return Draft202012Validator(schema, format_checker=FormatChecker())
+
+
+def tracked(pattern_ok) -> list[Path]:
+    out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True).stdout
+    return [ROOT / p for p in out.decode("utf-8").split("\0") if p and pattern_ok(Path(p).name)]
+
+
+def is_responses(name: str) -> bool:
+    return name.startswith("responses") and name.endswith(".jsonl")
+
+
+def is_clusters(name: str) -> bool:
+    if name.endswith(".schema.json"):
+        return False
+    return (name.startswith("clusters") and name.endswith(".json")) or name.endswith(".clusters.json")
+
+
+def accounting_errors(doc: dict) -> list[str]:
+    errors = []
+    seen: dict[str, str] = {}
+    for group in doc["groups"]:
+        if group["size"] != len(group["members"]):
+            errors.append(f"group {group['id']}: size {group['size']} but {len(group['members'])} members")
+        for rid in group["members"]:
+            if rid in seen:
+                errors.append(f"response {rid} appears in {seen[rid]} and in group {group['id']}")
+            seen[rid] = f"group {group['id']}"
+    for excerpt in doc["unique"]:
+        rid = excerpt["response_id"]
+        if rid in seen:
+            errors.append(f"response {rid} appears in {seen[rid]} and in unique")
+        seen[rid] = "unique"
+    empty = {f["response_id"] for f in doc["flags"] if "empty" in f["reasons"]}
+    for rid in empty & set(seen):
+        errors.append(f"response {rid} is flagged empty but also appears in {seen[rid]}")
+    summary = doc["summary"]
+    grouped = sum(len(g["members"]) for g in doc["groups"])
+    if summary["responses_grouped"] != grouped:
+        errors.append(f"summary.responses_grouped is {summary['responses_grouped']}, members total {grouped}")
+    if summary["responses_unique"] != len(doc["unique"]):
+        errors.append(f"summary.responses_unique is {summary['responses_unique']}, unique has {len(doc['unique'])}")
+    if summary["responses_total"] != grouped + len(doc["unique"]) + len(empty):
+        errors.append("summary.responses_total does not equal grouped + unique + flagged empty")
+    flagged = len({f["response_id"] for f in doc["flags"]})
+    if summary["responses_flagged"] != flagged:
+        errors.append(f"summary.responses_flagged is {summary['responses_flagged']}, flags name {flagged} responses")
+    return errors
+
+
+def main() -> int:
+    responses = load_validator("responses.schema.json")
+    clusters = load_validator("clusters.schema.json")
+    failures = 0
+    checked = 0
+    for path in tracked(is_responses):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
+            checked += 1
+            for error in responses.iter_errors(json.loads(line)):
+                failures += 1
+                print(f"{path.relative_to(ROOT)}:{number}: {error.json_path}: {error.message}")
+    for path in tracked(is_clusters):
+        checked += 1
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        errors = [f"{e.json_path}: {e.message}" for e in clusters.iter_errors(doc)]
+        if not errors:
+            errors = accounting_errors(doc)
+        for error in errors:
+            failures += 1
+            print(f"{path.relative_to(ROOT)}: {error}")
+    print(f"Checked {checked} record(s) and file(s), {failures} problem(s).")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
