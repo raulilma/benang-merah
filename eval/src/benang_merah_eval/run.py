@@ -3,6 +3,7 @@
     uv run benang-merah-eval all                      every step, every model in the registry
     uv run benang-merah-eval retrieval --models e5-small
     uv run benang-merah-eval summary                  rebuild summary.json and explorer.json
+    uv run benang-merah-eval report                   Markdown tables for docs/evaluation.md
 
 Results are written to eval/results/. Vectors are cached in eval/.work/, so a
 step can be repeated without encoding again, and a model is only loaded when
@@ -35,6 +36,7 @@ from benang_merah_eval import (
     environment,
     explorer,
     grouping,
+    report,
     retrieval,
 )
 from benang_merah_eval import stress as stress_step
@@ -258,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="benang-merah-eval", description=(__doc__ or "").splitlines()[0]
     )
-    parser.add_argument("step", choices=("all", *MODEL_STEPS, "summary"))
+    parser.add_argument("step", choices=("all", *MODEL_STEPS, "summary", "report"))
     parser.add_argument("--models", help="comma separated registry names (default: every model)")
     parser.add_argument("--cache-dir", help="model cache folder (default: the engine's)")
     parser.add_argument(
@@ -267,7 +269,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--no-summary", action="store_true", help="with all: skip summary.json and explorer.json"
     )
+    parser.add_argument(
+        "--write", action="store_true", help="with report: refresh the tables in the write-up"
+    )
     args = parser.parse_args(argv)
+    if args.step == "report":
+        report.main(write=args.write)
+        return 0
 
     models = args.models.split(",") if args.models else engine.evaluated_models()
     steps = MODEL_STEPS if args.step == "all" else (args.step,)

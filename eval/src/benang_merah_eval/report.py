@@ -1,0 +1,463 @@
+"""Markdown tables for docs/evaluation.md, built from the committed results.
+
+    uv run benang-merah-eval report           print every table
+    uv run benang-merah-eval report --write   refresh the tables in docs/evaluation.md
+
+In the document each table follows a marker line such as
+``<!-- table: retrieval -->``. A test checks that every table there is the
+one these results give, so the write-up cannot drift from the results it
+describes.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from benang_merah_eval.jsonio import read_json
+from benang_merah_eval.nusax import FOCUS, LANGUAGE_NAMES, LANGUAGES, PIVOT
+from benang_merah_eval.paths import EVAL_ROOT, RESULTS_DIR
+
+STEPS = ("retrieval", "threshold", "grouping", "ablation", "stress", "cost")
+MB = 1_000_000
+DOCUMENT = EVAL_ROOT.parent / "docs" / "evaluation.md"
+MARKER = re.compile(r"<!-- table: (\w+) -->")
+
+Results = dict[str, dict[str, Any]]
+
+
+def load() -> Results:
+    found = {step: read_json(RESULTS_DIR / f"{step}.json")["models"] for step in STEPS}
+    path = RESULTS_DIR / "synthetic.json"
+    found["synthetic"] = read_json(path)["models"] if path.exists() else {}
+    path = RESULTS_DIR / "summary.json"
+    found["summary"] = (
+        {row["name"]: row for row in read_json(path)["models"]} if path.exists() else {}
+    )
+    return found
+
+
+def models(results: Results) -> list[str]:
+    return [name for name in results["retrieval"] if all(name in results[s] for s in STEPS)]
+
+
+def _table(header: Sequence[str], rows: Sequence[Sequence[str]], left: int = 1) -> str:
+    """A Markdown table: the first ``left`` columns are text, the others numbers."""
+    align = ["---"] * left + ["---:"] * (len(header) - left)
+    lines = [header, align, *rows]
+    return "\n".join("| " + " | ".join(line) + " |" for line in lines)
+
+
+def _label(results: Results, name: str) -> str:
+    baseline = results["retrieval"][name]["model"]["baseline"]
+    return f"`{name}` (baseline)" if baseline else f"`{name}`"
+
+
+def _share(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.2f}"
+
+
+def _pair(centred: float | None, raw: float | None) -> str:
+    return f"{_share(centred)} ({_share(raw)})"
+
+
+def _mb(value: float | None) -> str:
+    return "n/a" if value is None else f"{value / MB:,.0f}"
+
+
+def model_table(results: Results) -> str:
+    rows = []
+    for name in models(results):
+        card = results["retrieval"][name]["model"]
+        onnx = card.get("onnx")
+        weights = f"`{onnx['path'].rsplit('/', 1)[-1]}`" if onnx else "none"
+        rows.append(
+            [
+                _label(results, name),
+                weights,
+                card["licence"],
+                _mb(card["download_bytes"]) if card["download_bytes"] else "0",
+                str(card["dim"]),
+                str(card["max_tokens"]),
+            ]
+        )
+    header = ["Model", "Weights", "Licence", "Download (MB)", "Dimensions", "Max tokens"]
+    return _table(header, rows, left=3)
+
+
+def retrieval_table(results: Results) -> str:
+    rows = []
+    for name in models(results):
+        found = results["retrieval"][name]["result"]
+        raw, centred = found["raw"]["macro"], found["centred"]["macro"]
+        rows.append(
+            [
+                _label(results, name),
+                _share(raw["focus"]["mean"]["top1"]),
+                _share(centred["focus"]["mean"]["top1"]),
+                _share(raw["focus"]["mean"]["top5"]),
+                _share(centred["focus"]["mean"]["top5"]),
+                _share(raw["local"]["mean"]["top1"]),
+                _share(centred["local"]["mean"]["top1"]),
+            ]
+        )
+    header = [
+        "Model",
+        "Focus top 1, raw",
+        "Focus top 1, centred",
+        "Focus top 5, raw",
+        "Focus top 5, centred",
+        "All local top 1, raw",
+        "All local top 1, centred",
+    ]
+    return _table(header, rows)
+
+
+def retrieval_language_table(results: Results) -> str:
+    names = models(results)
+    rows = []
+    for lang in LANGUAGES:
+        if lang == PIVOT:
+            continue
+        cells = []
+        for name in names:
+            found = results["retrieval"][name]["result"]
+            cells.append(
+                _pair(
+                    found["centred"]["languages"][lang]["mean"]["top1"],
+                    found["raw"]["languages"][lang]["mean"]["top1"],
+                )
+            )
+        name_en = LANGUAGE_NAMES[lang]["en"]
+        rows.append([f"**{name_en}**" if lang in FOCUS else name_en, *cells])
+    return _table(["Language", *[f"`{name}`" for name in names]], rows)
+
+
+def threshold_table(results: Results) -> str:
+    rows = []
+    for name in models(results):
+        found = results["threshold"][name]["result"]
+        focus = found["settings"]["focus"]
+        rows.append(
+            [
+                _label(results, name),
+                f"{found['translation_threshold']['raw']:.2f}",
+                _share(focus["raw"]["grouping"]["best"]["ari"]),
+                _share(focus["raw"]["auc"]["parallel_vs_other_same_language"]),
+                f"{found['translation_threshold']['centred']:.2f}",
+                _share(focus["centred"]["grouping"]["best"]["ari"]),
+                _share(focus["centred"]["auc"]["parallel_vs_other_same_language"]),
+            ]
+        )
+    header = [
+        "Model",
+        "Translation threshold, raw",
+        "ARI there",
+        "AUC, same language, raw",
+        "Translation threshold, centred",
+        "ARI there",
+        "AUC, same language, centred",
+    ]
+    return _table(header, rows)
+
+
+def grouping_table(results: Results) -> str:
+    rows = []
+    for name in models(results):
+        focus = results["grouping"][name]["result"]["settings"]["focus"]
+        auto = focus["centred"]["auto"]["mean"]
+        rows.append(
+            [
+                _label(results, name),
+                _share(focus["raw"]["fixed"]["mean"]["ari"]),
+                _share(focus["raw"]["auto"]["mean"]["ari"]),
+                _share(focus["centred"]["fixed"]["mean"]["ari"]),
+                f"**{_share(auto['ari'])}**",
+                _share(auto["nmi"]),
+                _share(auto["cross_language_pair_recall"]),
+                _share(auto["pair_precision"]),
+            ]
+        )
+    header = [
+        "Model",
+        "ARI raw, fixed",
+        "ARI raw, auto",
+        "ARI centred, fixed",
+        "ARI centred, auto (as shipped)",
+        "NMI",
+        "Pair recall",
+        "Pair precision",
+    ]
+    return _table(header, rows)
+
+
+def synthetic_table(results: Results) -> str:
+    rows = []
+    for name in models(results):
+        if name not in results["synthetic"]:
+            continue
+        starts = results["synthetic"][name]["result"]["starts"]
+        for start, label in (
+            ("data_driven", "as shipped"),
+            ("translation_threshold", "translation threshold"),
+        ):
+            found = starts[start]
+            rows.append(
+                [
+                    _label(results, name),
+                    label,
+                    f"{found['prior']:.2f}",
+                    f"{found['threshold']:.2f}",
+                    str(found["groups"]),
+                    str(found["unique"]),
+                    _share(found["ari"]),
+                    _share(found["pair_recall"]),
+                    _share(found["pair_precision"]),
+                ]
+            )
+    header = [
+        "Model",
+        "Start",
+        "Prior",
+        "Threshold used",
+        "Groups",
+        "Unique voices",
+        "ARI",
+        "Pair recall",
+        "Pair precision",
+    ]
+    return _table(header, rows, left=2)
+
+
+def _check(value: bool | None) -> str:
+    return "not measured" if value is None else ("yes" if value else "no")
+
+
+def default_table(results: Results) -> str:
+    rows = []
+    for name in models(results):
+        row = results["summary"].get(name)
+        if row is None or row["baseline"]:
+            continue
+        found = row["checks"]
+        smoke = row["synthetic"]
+        rows.append(
+            [
+                f"`{name}`",
+                _mb(row["peak_memory_mb"] * MB),
+                f"{row['encode_1000_seconds']['2']:.1f}",
+                _share(row["retrieval"]["centred"]["focus"]["top1"]),
+                "n/a" if smoke is None else _share(smoke["data_driven"]["ari"]),
+                "default" if found is None else _check(found["fits_2_vcpus"]),
+                "default" if found is None else _check(found["retrieves_better_than_default"]),
+                "default" if found is None else _check(found["groups_synthetic_at_least_as_well"]),
+            ]
+        )
+    header = [
+        "Model",
+        "Peak memory (MB)",
+        "1,000 sentences, 2 threads (s)",
+        "Focus top 1, centred",
+        "Synthetic ARI, as shipped",
+        "Fits 2 vCPUs",
+        "Retrieves better",
+        "Synthetic at least as well",
+    ]
+    return _table(header, rows)
+
+
+def grouping_language_table(results: Results) -> str:
+    names = models(results)
+    rows = []
+    for lang in LANGUAGES:
+        if lang == PIVOT:
+            continue
+        cells = [
+            _pair(
+                results["grouping"][name]["result"]["pairs_with_id"][lang]["centred"]["ari"],
+                results["grouping"][name]["result"]["pairs_with_id"][lang]["raw"]["ari"],
+            )
+            for name in names
+        ]
+        name_en = LANGUAGE_NAMES[lang]["en"]
+        rows.append([f"**{name_en}**" if lang in FOCUS else name_en, *cells])
+    return _table(["Language with Indonesian", *[f"`{name}`" for name in names]], rows)
+
+
+def dictionary_table(results: Results) -> str:
+    rows = []
+    for name in models(results):
+        found = results["ablation"][name]["result"]
+        for variant in ("raw", "centred"):
+            macro = found[variant]["retrieval"]["macro"]["focus"]
+            grouped = found[variant]["grouping"]
+            rows.append(
+                [
+                    _label(results, name),
+                    variant,
+                    _share(macro["off"]["top1"]),
+                    _share(macro["on"]["top1"]),
+                    _share(grouped["off"]["ari"]),
+                    _share(grouped["on"]["ari"]),
+                    f"{_share(grouped['on_recalibrated']['ari'])} at "
+                    f"{grouped['recalibrated_threshold']:.2f}",
+                ]
+            )
+    header = [
+        "Model",
+        "Vectors",
+        "Retrieval top 1, off",
+        "Retrieval top 1, on",
+        "Grouping ARI, off",
+        "Grouping ARI, on",
+        "Grouping ARI, on, recalibrated",
+    ]
+    return _table(header, rows, left=2)
+
+
+def coverage_table(results: Results) -> str:
+    name = models(results)[0]
+    coverage = results["ablation"][name]["result"]["coverage"]
+    rows = []
+    for lang in LANGUAGES:
+        if lang not in coverage:
+            continue
+        stats = coverage[lang]
+        name_en = LANGUAGE_NAMES[lang]["en"]
+        rows.append(
+            [
+                f"**{name_en}**" if lang in FOCUS else name_en,
+                f"{stats['lexicon_headwords']:,}",
+                _share(stats["coverage"]["covered"]),
+                _share(stats["coverage"]["covered_and_different"]),
+                _share(stats["texts_with_rendering"]),
+            ]
+        )
+    header = [
+        "Language",
+        "Headwords",
+        "Words known",
+        "Words known and not Indonesian",
+        "Texts rendered",
+    ]
+    return _table(header, rows)
+
+
+def stress_table(results: Results) -> str:
+    rows = []
+    for name in models(results):
+        samples = results["stress"][name]["result"]["samples"]
+        for kind in ("control", "confounded"):
+            sample = samples[kind]
+            change = sample["centring_change"]
+            rows.append(
+                [
+                    _label(results, name),
+                    kind,
+                    _share(sample["raw"]["fixed"]["ari"]),
+                    _share(sample["centred"]["fixed"]["ari"]),
+                    f"{change['fixed']['ari']:+.2f}",
+                    f"{sample['raw']['auc']:.3f}",
+                    f"{sample['centred']['auc']:.3f}",
+                    f"{change['auc']:+.3f}",
+                ]
+            )
+    header = [
+        "Model",
+        "Sample",
+        "ARI raw",
+        "ARI centred",
+        "Change",
+        "AUC raw",
+        "AUC centred",
+        "Change",
+    ]
+    return _table(header, rows, left=2)
+
+
+def cost_table(results: Results) -> str:
+    rows = []
+    for name in models(results):
+        spent = results["cost"][name]["result"]
+        threads = spent["threads"]
+        paragraphs = spent["paragraphs"]
+        rows.append(
+            [
+                _label(results, name),
+                _mb(spent["onnx_bytes"]),
+                f"{threads['1']['encode_seconds_median']:.1f}",
+                f"{threads['2']['encode_seconds_median']:.1f}",
+                _mb(threads["2"]["peak_memory_bytes"]),
+                _mb(paragraphs["32"]["peak_memory_bytes"]),
+                _mb(paragraphs["8"]["peak_memory_bytes"]),
+            ]
+        )
+    header = [
+        "Model",
+        "ONNX file (MB)",
+        "1,000 sentences, 1 thread (s)",
+        "2 threads (s)",
+        "Peak memory, 2 threads (MB)",
+        "100 paragraphs, batch 32, peak (MB)",
+        "Batch 8, peak (MB)",
+    ]
+    return _table(header, rows)
+
+
+TABLES: dict[str, Callable[[Results], str]] = {
+    "models": model_table,
+    "retrieval": retrieval_table,
+    "retrieval_by_language": retrieval_language_table,
+    "threshold": threshold_table,
+    "grouping": grouping_table,
+    "grouping_by_language": grouping_language_table,
+    "dictionary": dictionary_table,
+    "coverage": coverage_table,
+    "stress": stress_table,
+    "synthetic": synthetic_table,
+    "cost": cost_table,
+    "default": default_table,
+}
+
+
+def tables(results: Results | None = None) -> dict[str, str]:
+    found = results if results is not None else load()
+    return {name: build(found) for name, build in TABLES.items()}
+
+
+def fill(document: str, found: Mapping[str, str]) -> str:
+    """``document`` with the table after each marker replaced by the one in ``found``."""
+    lines = document.split("\n")
+    out: list[str] = []
+    index = 0
+    while index < len(lines):
+        out.append(lines[index])
+        match = MARKER.fullmatch(lines[index].strip())
+        index += 1
+        if match is None:
+            continue
+        name = match.group(1)
+        if name not in found:
+            raise KeyError(f"no table called {name!r}")
+        while index < len(lines) and lines[index].startswith("|"):
+            index += 1
+        out.extend(found[name].split("\n"))
+    return "\n".join(out)
+
+
+def markers(document: str) -> list[str]:
+    return [m.group(1) for line in document.split("\n") if (m := MARKER.fullmatch(line.strip()))]
+
+
+def main(write: bool = False, document: Path = DOCUMENT) -> None:
+    found = tables()
+    if not write:
+        for name, text in found.items():
+            print(f"<!-- table: {name} -->\n{text}\n")
+        return
+    text = document.read_text(encoding="utf-8")
+    document.write_text(fill(text, found), encoding="utf-8")
+    missing = sorted(set(found) - set(markers(text)))
+    print(f"{document.name}: tables refreshed" + (f"; no marker for {missing}" if missing else ""))
