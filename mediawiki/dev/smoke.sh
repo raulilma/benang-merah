@@ -3,8 +3,9 @@
 #
 # Check the development wiki end to end: start PHP's built-in web server on a
 # free localhost port, run smoke.py against it (reader views, curator actions
-# with login and token, embed refresh, opt-out, exportResponses.php), and stop
-# the server again, whether the checks pass or not.
+# with login and token, embed refresh, a merge and its undo on the engine's
+# result, opt-out, exportResponses.php), and stop the server again, whether
+# the checks pass or not.
 #
 # Run setup.sh first. Needs uv, or python3 with the jsonschema and
 # rfc3339-validator packages.

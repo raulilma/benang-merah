@@ -11,6 +11,11 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   undo works, and readers without the right are refused;
 - that an issue page with {{#benangmerah:}} follows a curator decision once
   the job queue has run;
+- on the engine's result for the synthetic Wikithon: that it accounts for
+  every response, that a merge through the form on Special:BenangMerah
+  changes nothing but the merged group's status, and that Undo merge brings
+  the result back exactly. Groups near the threshold differ between CPUs, so
+  these checks pick their groups from the result and never expect a count;
 - that opting a response out hides its words on Special:BenangMerah at once;
 
 and on the command line, that exportResponses.php writes one valid record per
@@ -41,6 +46,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 EXAMPLE = "Wikithon:Contoh_Kesehatan_Mental_di_Sekolah"
 SYNTHETIC = "Wikithon:Sintetis_Berani_Bercerita_di_Sekolah"
 RESULT_PAGE = f"BenangMerah:{EXAMPLE}"
+SYNTHETIC_RESULT_PAGE = f"BenangMerah:{SYNTHETIC}"
 ISSUE_PAGE = "Mental_health_at_school"
 OPTED_OUT_PAGE = "WikithonResponse:Sintetis_opt_out"
 # The Javanese words of an example response, shown as a quote on the result.
@@ -114,20 +120,32 @@ class Session:
 
 
 class Forms(HTMLParser):
-    """Collect the forms of a page with their fields and buttons."""
+    """Collect the forms of a page with their fields, menus and buttons."""
 
     def __init__(self) -> None:
         super().__init__()
         self.forms: list[dict] = []
+        self.menu: str | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = {name: value or "" for name, value in attrs}
         if tag == "form":
-            self.forms.append({"attrs": values, "fields": {}, "buttons": []})
-        elif self.forms and tag == "input" and "name" in values:
+            self.forms.append({"attrs": values, "fields": {}, "buttons": [], "menus": {}})
+        elif not self.forms:
+            return
+        elif tag == "input" and "name" in values:
             self.forms[-1]["fields"][values["name"]] = values.get("value", "")
-        elif self.forms and tag == "button" and values.get("name"):
+        elif tag == "button" and values.get("name"):
             self.forms[-1]["buttons"].append((values["name"], values.get("value", "")))
+        elif tag == "select" and values.get("name"):
+            self.menu = values["name"]
+            self.forms[-1]["menus"][self.menu] = []
+        elif tag == "option" and self.menu:
+            self.forms[-1]["menus"][self.menu].append(values.get("value", ""))
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "select":
+            self.menu = None
 
 
 def forms_of(html: str) -> list[dict]:
@@ -153,6 +171,35 @@ def group(revision: dict, group_id: str) -> dict:
     return next(g for g in revision["data"]["groups"] if g["id"] == group_id)
 
 
+def status_of(entry: dict) -> str:
+    return entry.get("curation", {}).get("status", "auto")
+
+
+def form_for(html: str, op: str, group_id: str) -> dict | None:
+    """The curator form for one operation on one group, if the page has it."""
+    return next(
+        (
+            f
+            for f in forms_of(html)
+            if f"ext-benangmerah-form--{op}" in f["attrs"].get("class", "").split()
+            and f["fields"].get("bm-group") == group_id
+        ),
+        None,
+    )
+
+
+def submit(session: Session, base: str, form: dict, **values: str) -> tuple[int, str, str]:
+    """Post a form as a browser would, with some of its values chosen."""
+    action = urllib.parse.urljoin(base + "/", form["attrs"]["action"])
+    return session.post(action[len(base) + 1 :], {**form["fields"], **values})
+
+
+def section(html: str, group_id: str) -> str:
+    """The HTML of one group's section on a result view, or "" without one."""
+    start = html.find(f'id="ext-benangmerah-{group_id}"')
+    return "" if start < 0 else html[start : html.find("</section>", start)]
+
+
 def run_maintenance(mw: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         ["php", "maintenance/run.php", *args], cwd=mw, capture_output=True, text=True, check=True
@@ -164,6 +211,10 @@ def check_reader_views(anon: Session) -> None:
     check(status == 200 and "ext-benangmerah-list" in html, "the list of results loads")
     check(f"Special:BenangMerah/{EXAMPLE}" in html, "the list links to the example result")
     check("Synthetic" in html, "the list marks the example result as synthetic")
+    check(
+        f"Special:BenangMerah/{SYNTHETIC}" in html,
+        "the list links to the engine's result for the synthetic Wikithon",
+    )
 
     status, _, html = anon.get("index.php", title=f"Special:BenangMerah/{EXAMPLE}", uselang="en")
     check(status == 200 and 'id="ext-benangmerah-g1"' in html, "the result view shows group g1")
@@ -333,6 +384,134 @@ def check_curation(base: str, mw: Path, credentials: dict[str, str]) -> None:
     )
 
 
+def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) -> None:
+    """Merge two groups of the engine's result and undo it, through the forms."""
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    anon = Session(base)
+    path = f"Special:BenangMerah/{SYNTHETIC}"
+
+    # Start from a known state, so a second run counts the same checks: no
+    # group of this result is merged.
+    for entry in latest_revision(curator, SYNTHETIC_RESULT_PAGE)["data"]["groups"]:
+        if status_of(entry) == "merged":
+            answer = curator.api(
+                action="benangmerah",
+                wikithon=SYNTHETIC,
+                op="unmerge",
+                group=entry["id"],
+                token=curator.token(),
+            )
+            if answer.get("benangmerah", {}).get("result") != "Success":
+                raise SystemExit(f"FAILED: could not undo an earlier merge: {answer}")
+
+    before = latest_revision(curator, SYNTHETIC_RESULT_PAGE)
+    data = before["data"]
+    engine = json.loads((work / "synthetic.clusters.json").read_text(encoding="utf-8"))
+    check(
+        {g["id"]: g["members"] for g in data["groups"]}
+        == {g["id"]: g["members"] for g in engine["groups"]}
+        and data["summary"] == engine["summary"],
+        "the wiki holds the groups and counts the engine wrote for the synthetic Wikithon",
+    )
+    placed = (
+        [member for g in data["groups"] for member in g["members"]]
+        + [u["response_id"] for u in data["unique"]]
+        + [f["response_id"] for f in data["flags"] if "empty" in f["reasons"]]
+    )
+    source = [r["id"] for r in read_jsonl(root / "data/synthetic/responses.jsonl")]
+    check(
+        sorted(placed) == sorted(source) and data["summary"]["responses_total"] == len(source),
+        f"the engine's result places each of the {len(source)} synthetic responses exactly once",
+    )
+    groups = [g for g in data["groups"] if status_of(g) != "merged"]
+    check(len(groups) >= 2, f"the engine made {len(groups)} groups, so two can be merged")
+    status, _, html = anon.get("index.php", title=path, uselang="en")
+    check(
+        status == 200 and all(section(html, g["id"]) for g in groups),
+        "the result view shows every group of the engine's result",
+    )
+
+    # Merge the smallest group into the largest through the form, as a
+    # curator would. The engine lists groups from largest to smallest.
+    target, merged_id = groups[0]["id"], groups[-1]["id"]
+    _, _, html = curator.get("index.php", title=path, uselang="en", **{"bm-group": merged_id})
+    merge = form_for(html, "merge", merged_id)
+    check(
+        merge is not None
+        and sorted(merge["menus"].get("bm-into", []))
+        == sorted(g["id"] for g in groups if g["id"] != merged_id and status_of(g) != "rejected"),
+        f"the merge control of {merged_id} offers every other group",
+    )
+    assert merge is not None
+    status, final_url, html = submit(curator, base, merge, **{"bm-into": target})
+    merged = latest_revision(curator, SYNTHETIC_RESULT_PAGE)
+    check(
+        status == 200 and "bm-saved=" in final_url and merged["revid"] > before["revid"],
+        f"merging {merged_id} into {target} saves a new revision",
+    )
+    check(
+        merged["comment"] == f"Benang Merah: merged group {merged_id} into group {target}"
+        and merged["user"] == credentials["CURATOR_USER"]
+        and "benangmerah-curation" in merged["tags"],
+        "the merge is by the curator, with its edit summary and tag",
+    )
+    curation = group(merged, merged_id)["curation"]
+    check(
+        curation.get("status") == "merged" and curation.get("merged_into") == target,
+        "the merged group points at the group it joined",
+    )
+
+    def without(document: dict, group_id: str) -> dict:
+        """The document without one group's curation."""
+        copy = json.loads(json.dumps(document))
+        for entry in copy["groups"]:
+            if entry["id"] == group_id:
+                entry.pop("curation", None)
+        return copy
+
+    check(
+        without(merged["data"], merged_id) == without(data, merged_id),
+        "nothing else changed: every group keeps its members, and the counts stay",
+    )
+    _, _, html = anon.get("index.php", title=path, uselang="en")
+    joined = section(html, target)
+    size = group(merged, target)["size"] + group(merged, merged_id)["size"]
+    check(
+        not section(html, merged_id)
+        and 'class="ext-benangmerah-merged"' in joined
+        and f"Group {merged_id}, " in joined
+        and f"<li>{size} responses</li>" in joined,
+        "readers see the merged group inside the one it joined, which counts both",
+    )
+
+    # Undo merge, next to the merged group.
+    _, _, html = curator.get("index.php", title=path, uselang="en")
+    undo = form_for(html, "unmerge", merged_id)
+    check(
+        undo is not None and ("bm-op", "unmerge") in undo["buttons"],
+        "the curator sees Undo merge next to the merged group",
+    )
+    assert undo is not None
+    status, final_url, html = submit(curator, base, undo, **{"bm-op": "unmerge"})
+    undone = latest_revision(curator, SYNTHETIC_RESULT_PAGE)
+    check(
+        status == 200
+        and "bm-saved=" in final_url
+        and undone["revid"] > merged["revid"]
+        and undone["comment"]
+        == f"Benang Merah: undid the merge of group {merged_id} into group {target}"
+        and "benangmerah-curation" in undone["tags"],
+        "Undo merge saves a new revision with its edit summary and tag",
+    )
+    check(undone["data"] == data, "after Undo merge the result is exactly as before the merge")
+    _, _, html = anon.get("index.php", title=path, uselang="en")
+    check(
+        section(html, merged_id) and 'class="ext-benangmerah-merged"' not in html,
+        "readers see the group on its own again",
+    )
+
+
 def check_opt_out_display(base: str, mw: Path, credentials: dict[str, str]) -> None:
     admin = Session(base)
     admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
@@ -465,6 +644,7 @@ def main() -> None:
 
     check_reader_views(Session(args.base))
     check_curation(args.base, args.mw, credentials)
+    check_merge(args.base, args.root, args.work, credentials)
     check_opt_out_display(args.base, args.mw, credentials)
     check_export(args.mw, args.root, args.work)
     print(f"All {checks} checks passed.")
