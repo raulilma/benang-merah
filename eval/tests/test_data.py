@@ -5,13 +5,15 @@ from pathlib import Path
 
 import pytest
 
-from benang_merah_eval.lexicon import LEXICON_FILES, coverage, glosses_in, load_lexicon, words
+from benang_merah_eval.lexicon import LEXICON_FILES, coverage, lexicon_rows, load_lexicon, words
 from benang_merah_eval.nusax import (
     FOCUS,
     LANGUAGE_NAMES,
     LANGUAGES,
     LOCAL,
+    SENTIMENTS,
     ChecksumError,
+    load_sentiment,
     load_split,
     recorded_checksums,
     sha256_of,
@@ -82,8 +84,20 @@ def test_coverage_counts_known_words() -> None:
     assert result["covered_and_different"] == pytest.approx(2 / 3)
 
 
-def test_glosses_prefer_the_longest_headword_across_plain_spaces() -> None:
-    lexicon = {"nasi": ("nasi",), "nasi goreng": ("nasi goreng",), "enak": ("lezat", "enak")}
-    assert glosses_in("Nasi goreng enak!", lexicon) == ["nasi goreng", "lezat"]
-    assert glosses_in("nasi, goreng", lexicon) == ["nasi"]
-    assert glosses_in("tidak ada", lexicon) == []
+def test_lexicon_rows_keep_the_file_order() -> None:
+    rows = lexicon_rows("ban")
+    assert rows[:2] == [("abu", "abu"), ("aon", "abu")]
+    assert len(rows) > len(load_lexicon("ban")) > 500
+
+
+def test_sentiment_labels_belong_to_the_test_sentences() -> None:
+    test = load_split("test")
+    labels = load_sentiment(test)
+    assert len(labels) == len(test)
+    assert {label: labels.count(label) for label in SENTIMENTS} == {
+        "positive": 151,
+        "neutral": 96,
+        "negative": 153,
+    }
+    with pytest.raises(ValueError):
+        load_sentiment(load_split("valid"))

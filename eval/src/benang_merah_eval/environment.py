@@ -70,9 +70,22 @@ def _git_commit() -> str | None:
 
 
 def _code_changed() -> bool | None:
-    """True when tracked files of the engine or the evaluation differ from the commit."""
+    """True when tracked files of the engine or the evaluation differ from the commit.
+
+    Results are left out: each step rewrites its own file, and that must not
+    make the steps after it look as if they ran on changed code.
+    """
     out = subprocess.run(
-        ["git", "status", "--porcelain", "--untracked-files=no", "--", "engine", "eval"],
+        [
+            "git",
+            "status",
+            "--porcelain",
+            "--untracked-files=no",
+            "--",
+            "engine",
+            "eval",
+            ":(exclude)eval/results",
+        ],
         cwd=EVAL_ROOT.parent,
         capture_output=True,
         text=True,

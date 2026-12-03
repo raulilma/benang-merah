@@ -1,5 +1,8 @@
 """Load the NusaX machine translation splits copied under eval/data/nusax.
 
+The sentiment label of each test sentence is also read, from the NusaX
+sentiment data, for the stress test in stress.py.
+
 Every file is checked against SHA256SUMS before it is read, so a result can only
 come from the exact upstream files named in eval/data/nusax/README.md.
 """
@@ -134,6 +137,35 @@ def load_split(name: str, data_dir: Path = DATA_DIR) -> Split:
         if index > 0
     }
     return Split(name=name, ids=ids, texts=texts)
+
+
+SENTIMENT_FILE = "sentiment/indonesian/test.csv"
+SENTIMENTS: tuple[str, ...] = ("positive", "neutral", "negative")
+
+
+def load_sentiment(split: Split, data_dir: Path = DATA_DIR) -> tuple[str, ...]:
+    """The sentiment label of every sentence of the test split, in the split's order.
+
+    NusaX-Senti lists the same Indonesian sentences in the same order as the
+    MT test split, under its own ids. Every row is checked against the MT
+    Indonesian text, so a label can never be attached to the wrong sentence.
+    """
+    if split.name != "test":
+        raise ValueError("sentiment labels are only copied for the test split")
+    path = data_dir / SENTIMENT_FILE
+    verify(path, data_dir)
+    with path.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    if len(rows) != len(split):
+        raise ValueError(f"{SENTIMENT_FILE}: {len(rows)} rows for {len(split)} sentences")
+    for position, row in enumerate(rows):
+        if row["text"].strip() != split.texts[PIVOT][position]:
+            raise ValueError(
+                f"{SENTIMENT_FILE}: row {position + 1} is not sentence {split.ids[position]}"
+            )
+        if row["label"] not in SENTIMENTS:
+            raise ValueError(f"{SENTIMENT_FILE}: unknown label {row['label']!r}")
+    return tuple(row["label"] for row in rows)
 
 
 def attribution() -> dict[str, str]:

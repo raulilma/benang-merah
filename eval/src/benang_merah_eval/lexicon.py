@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-import itertools
 import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -23,25 +22,30 @@ def words(text: str) -> list[str]:
     return [match.group(0).lower() for match in WORD.finditer(text)]
 
 
+def lexicon_rows(lang: str, data_dir: Path = DATA_DIR) -> list[tuple[str, str]]:
+    """Every (local headword, Indonesian gloss) row of a language's lexicon, in file order."""
+    column = LEXICON_FILES[lang]
+    path = data_dir / "lexicon" / f"{column}.csv"
+    verify(path, data_dir)
+    with path.open(encoding="utf-8", newline="") as handle:
+        return [(row[column], row["indonesian"]) for row in csv.DictReader(handle)]
+
+
 def load_lexicon(lang: str, data_dir: Path = DATA_DIR) -> dict[str, tuple[str, ...]]:
     """Map each local headword (one or more words, lower case) to its Indonesian glosses.
 
     Glosses keep the order of the file and are not repeated. Rows with an empty
     side are skipped.
     """
-    column = LEXICON_FILES[lang]
-    path = data_dir / "lexicon" / f"{column}.csv"
-    verify(path, data_dir)
     glosses: dict[str, list[str]] = {}
-    with path.open(encoding="utf-8", newline="") as handle:
-        for row in csv.DictReader(handle):
-            headword = " ".join(words(row[column]))
-            gloss = " ".join(row["indonesian"].split()).lower()
-            if not headword or not gloss:
-                continue
-            known = glosses.setdefault(headword, [])
-            if gloss not in known:
-                known.append(gloss)
+    for local, indonesian in lexicon_rows(lang, data_dir):
+        headword = " ".join(words(local))
+        gloss = " ".join(indonesian.split()).lower()
+        if not headword or not gloss:
+            continue
+        known = glosses.setdefault(headword, [])
+        if gloss not in known:
+            known.append(gloss)
     return {headword: tuple(found) for headword, found in glosses.items()}
 
 
@@ -57,28 +61,3 @@ def coverage(texts: Sequence[str], lexicon: Mapping[str, tuple[str, ...]]) -> di
         "covered": len(covered) / len(tokens),
         "covered_and_different": len(different) / len(tokens),
     }
-
-
-def glosses_in(text: str, lexicon: Mapping[str, tuple[str, ...]], longest: int = 3) -> list[str]:
-    """Indonesian glosses of the headwords found in ``text``, in reading order.
-
-    Headwords of up to ``longest`` words are matched greedily, longest first,
-    and only across plain spaces. Each match contributes its first gloss.
-    """
-    matches = list(WORD.finditer(text))
-    found: list[str] = []
-    index = 0
-    while index < len(matches):
-        for span in range(min(longest, len(matches) - index), 0, -1):
-            group = matches[index : index + span]
-            gaps = (text[a.end() : b.start()] for a, b in itertools.pairwise(group))
-            if span > 1 and any(gap != " " for gap in gaps):
-                continue
-            key = " ".join(match.group(0).lower() for match in group)
-            if key in lexicon:
-                found.append(lexicon[key][0])
-                index += span
-                break
-        else:
-            index += 1
-    return found

@@ -9,7 +9,8 @@ About 30 test sentences, each in every NusaX language. For each text:
   Indonesian sentence came first.
 
 So the site can show where the model finds the true translation and where it
-is pulled towards another sentence.
+is pulled towards another sentence. The vectors passed in are centred by
+language over all test texts, which is how the engine compares texts.
 """
 
 from __future__ import annotations
@@ -35,7 +36,7 @@ def build(
     split: Split,
     vectors: Mapping[str, np.ndarray],
     model: Mapping[str, Any],
-    threshold: float | None,
+    translation_threshold: float | None,
     seed: int,
 ) -> dict[str, Any]:
     langs = split.languages
@@ -82,15 +83,19 @@ def build(
     }
     return {
         "about": (
-            "NusaX test sentences. For each text, neighbours are the three nearest texts in "
-            "other languages among all 400 test sentences, and to_id gives the rank of the true "
-            "Indonesian translation among the 400 Indonesian sentences. A neighbour with the "
-            "same id is the true translation. Similarity is the cosine similarity of the "
-            "model's vectors."
+            "NusaX test sentences. Similarity is the cosine similarity of the model's vectors "
+            "after centring by language, as the engine groups them. For each text, neighbours "
+            "are the three nearest texts in other languages among all 400 test sentences, and "
+            "to_id gives the rank of the true Indonesian translation among the 400 Indonesian "
+            "sentences. A neighbour with the same id is the true translation. "
+            "translation_threshold is the similarity at which the engine's grouping best puts "
+            "the translations of one NusaX sentence together and keeps other sentences apart. "
+            "It is not a threshold the engine uses: answers that share an idea in different "
+            "words are less alike than translations."
         ),
         "attribution": attribution(),
         "model": dict(model),
-        "threshold": threshold,
+        "translation_threshold": translation_threshold,
         "languages": [
             {"code": lang, "name": LANGUAGE_NAMES[lang], "focus": lang in FOCUS} for lang in langs
         ],

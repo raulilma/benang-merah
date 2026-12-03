@@ -3,6 +3,8 @@
 For every sentence in language L, rank the 400 Indonesian test sentences by
 cosine similarity and check whether its own translation comes first (top 1) or
 among the first five (top 5). Then the other way round, from Indonesian to L.
+Done with raw vectors and with vectors centred by language over all test
+texts, as the engine centres them.
 """
 
 from __future__ import annotations
@@ -11,9 +13,11 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 import numpy as np
+from benang_merah.embed import Embedder
 
 from benang_merah_eval.metrics import retrieval_ranks, top_k
-from benang_merah_eval.nusax import FOCUS, LOCAL, PIVOT
+from benang_merah_eval.nusax import FOCUS, LOCAL, PIVOT, Split
+from benang_merah_eval.texts import VARIANTS, by_language
 
 GROUPS: dict[str, tuple[str, ...]] = {"focus": FOCUS, "local": LOCAL}
 
@@ -47,3 +51,10 @@ def evaluate(vectors: Mapping[str, np.ndarray], languages: Sequence[str]) -> dic
             },
         }
     return {"sentences": int(pivot.shape[0]), "languages": per_language, "macro": macro}
+
+
+def run(embedder: Embedder, split: Split) -> dict[str, Any]:
+    return {
+        variant: evaluate(by_language(embedder, split, split.languages, variant), split.languages)
+        for variant in VARIANTS
+    }

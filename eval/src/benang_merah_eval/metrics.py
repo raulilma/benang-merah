@@ -68,31 +68,6 @@ def roc_auc(positives: np.ndarray, negatives: np.ndarray) -> float:
     return float((ranks[:n_pos].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg))
 
 
-def threshold_sweep(
-    positives: np.ndarray, negatives: np.ndarray, grid: np.ndarray
-) -> dict[str, list[float]]:
-    """Recall, false positive rate, precision and F1 when pairs at or above a threshold link."""
-    pos = np.sort(positives)
-    neg = np.sort(negatives)
-    tp = len(pos) - np.searchsorted(pos, grid, side="left")
-    fp = len(neg) - np.searchsorted(neg, grid, side="left")
-    recall = tp / len(pos)
-    fpr = fp / len(neg)
-    linked = tp + fp
-    precision = np.divide(tp, linked, out=np.ones_like(recall), where=linked > 0)
-    denominator = precision + recall
-    f1 = np.divide(
-        2 * precision * recall, denominator, out=np.zeros_like(recall), where=denominator > 0
-    )
-    return {
-        "threshold": [round(float(t), 4) for t in grid],
-        "recall": [float(v) for v in recall],
-        "false_positive_rate": [float(v) for v in fpr],
-        "precision": [float(v) for v in precision],
-        "f1": [float(v) for v in f1],
-    }
-
-
 def best_index(values: Sequence[float]) -> int:
     """Index of the largest value; on a tie the later index wins (the stricter threshold)."""
     array = np.asarray(values, dtype=np.float64)

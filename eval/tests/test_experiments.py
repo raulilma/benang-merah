@@ -1,19 +1,34 @@
-"""The experiments, run offline on the engine's hash backend."""
+"""The experiments, run offline on the engine's hash backend and the engine's own grouping."""
 
 from __future__ import annotations
 
 import json
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
+from benang_merah.embed import Embedder
+from benang_merah.grouping import centre_by_language
 
-from benang_merah_eval import ablation, cost, engine, explorer, retrieval, summary, threshold
+from benang_merah_eval import (
+    ablation,
+    cost,
+    engine,
+    explorer,
+    grouping,
+    retrieval,
+    stress,
+    summary,
+    synthetic,
+    threshold,
+)
 from benang_merah_eval.embeddings import cached_vectors, encode_split
 from benang_merah_eval.jsonio import dumps, rounded
 from benang_merah_eval.metrics import retrieval_ranks
-from benang_merah_eval.nusax import LANGUAGES, LOCAL, Split, load_split
+from benang_merah_eval.nusax import LANGUAGES, PIVOT, SETTINGS, Split, load_sentiment, load_split
+from benang_merah_eval.texts import Item, by_language, item_vectors, items, rendering_transform
 
 
 def quiet(_: str) -> None:
@@ -26,18 +41,21 @@ def test_split() -> Split:
 
 
 @pytest.fixture(scope="module")
-def hash_vectors(
-    test_split: Split, tmp_path_factory: pytest.TempPathFactory
-) -> dict[str, np.ndarray]:
-    work = tmp_path_factory.mktemp("work")
-    return encode_split(
-        engine.load("hash"),
-        engine.fingerprint("hash"),
-        test_split,
-        test_split.languages,
-        work_dir=work,
-        log=quiet,
-    )
+def valid_split() -> Split:
+    return load_split("valid")
+
+
+@pytest.fixture(scope="module")
+def hashing() -> Embedder:
+    return engine.load("hash")
+
+
+@pytest.fixture(scope="module")
+def centred(test_split: Split, hashing: Embedder) -> dict[str, np.ndarray]:
+    return by_language(hashing, test_split, test_split.languages, "centred")
+
+
+THRESHOLDS = {"raw": 0.3, "centred": 0.2}
 
 
 def test_registry_models_are_all_evaluated_and_hash_is_a_baseline() -> None:
@@ -47,17 +65,6 @@ def test_registry_models_are_all_evaluated_and_hash_is_a_baseline() -> None:
     assert not engine.is_baseline(engine.default_model())
     card = engine.model_card(engine.default_model())
     assert card["onnx"]["bytes"] > 0 and card["licence"]
-
-
-def test_retrieval_reports_every_language_and_macro_groups(
-    hash_vectors: dict[str, np.ndarray],
-) -> None:
-    result = retrieval.evaluate(hash_vectors, LANGUAGES)
-    assert set(result["languages"]) == set(LANGUAGES) - {"id"}
-    for group in ("focus", "local", "all"):
-        macro = result["macro"][group]
-        assert 0.0 <= macro["to_id"]["top1"] <= macro["to_id"]["top5"] <= 1.0
-    assert result["macro"]["all"]["languages"][-1] == "en"
 
 
 def test_vectors_are_cached_and_found_again(test_split: Split, tmp_path: Path) -> None:
@@ -73,58 +80,196 @@ def test_vectors_are_cached_and_found_again(test_split: Split, tmp_path: Path) -
     assert other is None
 
 
-def test_threshold_calibration_on_the_validation_split() -> None:
-    valid = load_split("valid")
-    embedder = engine.load("hash")
-    vectors = {lang: embedder.encode(list(valid.texts[lang])) for lang in valid.languages}
-    result = threshold.calibrate(vectors, ("id", "jv", "ban"))
-    pairs = result["pairs"]
+def test_cached_embedder_serves_known_texts_only(hashing: Embedder) -> None:
+    texts = ["Enak sekali", "Mantep pisan"]
+    cached = engine.CachedEmbedder("hash", dict(zip(texts, hashing.encode(texts), strict=True)))
+    np.testing.assert_allclose(cached.encode(texts[::-1]), hashing.encode(texts[::-1]), atol=1e-6)
+    assert cached.name == "hash" and cached.dim == hashing.dim
+    with pytest.raises(KeyError):
+        cached.encode(["Tidak ada"])
+
+
+def test_items_go_sentence_by_sentence(test_split: Split) -> None:
+    chosen = items(test_split, [3, 1], ("id", "jv"))
+    assert [(item.sentence, item.lang) for item in chosen] == [
+        (test_split.ids[3], "id"),
+        (test_split.ids[3], "jv"),
+        (test_split.ids[1], "id"),
+        (test_split.ids[1], "jv"),
+    ]
+    assert len({item.key for item in chosen}) == 4
+    assert chosen[1].text == test_split.texts["jv"][3]
+
+
+def test_centred_vectors_are_the_engines(test_split: Split, hashing: Embedder) -> None:
+    langs = ("id", "ban", "bug")
+    chosen = items(test_split, range(50), langs)
+    vectors = item_vectors(hashing, chosen, "centred")
+    raw = hashing.encode([item.text for item in chosen])
+    expected = centre_by_language(raw, [item.lang for item in chosen])
+    np.testing.assert_allclose(vectors, expected, atol=1e-5)
+    np.testing.assert_allclose(item_vectors(hashing, chosen, "raw"), raw, atol=1e-6)
+    with pytest.raises(ValueError):
+        item_vectors(hashing, chosen, "other")
+
+
+def test_retrieval_reports_raw_and_centred(test_split: Split, hashing: Embedder) -> None:
+    result = retrieval.run(hashing, test_split)
+    for variant in ("raw", "centred"):
+        found = result[variant]
+        assert set(found["languages"]) == set(LANGUAGES) - {"id"}
+        for group in ("focus", "local", "all"):
+            macro = found["macro"][group]
+            assert 0.0 <= macro["to_id"]["top1"] <= macro["to_id"]["top5"] <= 1.0
+    assert result["raw"]["macro"]["focus"] != result["centred"]["macro"]["focus"]
+
+
+def test_scores_of_a_perfect_grouping_and_of_no_grouping() -> None:
+    chosen = [Item(f"{s}-{lang}", s, lang, "") for s in ("a", "b") for lang in ("id", "jv")]
+    perfect = grouping.score(np.array([1, 1, 2, 2]), chosen)
+    assert perfect["ari"] == pytest.approx(1.0) and perfect["nmi"] == pytest.approx(1.0)
+    assert perfect["cross_language_pair_recall"] == 1.0 and perfect["pair_precision"] == 1.0
+    assert perfect["groups"] == 2 and perfect["groups_with_several_languages"] == 2
+    alone = grouping.score(np.array([1, 2, 3, 4]), chosen)
+    assert alone["cross_language_pair_recall"] == 0.0 and alone["pair_precision"] is None
+    assert alone["groups"] == 0 and alone["grouped_share"] == 0.0
+
+
+def test_partition_is_disjoint_and_fixed() -> None:
+    parts = grouping.partition(400, seed=3)
+    assert [len(p) for p in parts] == [80] * 5
+    assert sorted(p for part in parts for p in part) == list(range(400))
+    assert parts == grouping.partition(400, seed=3)
+    with pytest.raises(ValueError):
+        grouping.partition(3, seed=3, samples=4)
+
+
+def test_threshold_calibration_on_the_validation_split(
+    valid_split: Split, hashing: Embedder
+) -> None:
+    found = threshold.calibrate(hashing, valid_split, ("id", "jv", "ban"), "centred")
+    pairs = found["pairs"]
     assert pairs["parallel"]["count"] == 100 * 3
     assert pairs["other_same_language"]["count"] == 3 * 100 * 99 // 2
     assert pairs["other_cross_language"]["count"] == 3 * 100 * 99
-    assert sum(result["histogram"]["parallel"]) == 300
-    assert 0.0 <= result["pair_f1"]["threshold"] <= 1.0
-    assert set(result["parallel_with_id"]) == {"jv", "ban"}
-    full = threshold.run(vectors)
-    assert full["recommended"]["threshold"] == full["pairs"]["focus"]["pair_f1"]["threshold"]
-    assert full["pairs"]["all"]["pairs"]["parallel"]["count"] == 100 * 66
-
-
-def test_glossing_only_touches_local_languages() -> None:
-    transform = ablation.glossing({"ban": {"tiang": ("saya",)}})
-    assert transform("ban", "Tiang demen") == "Tiang demen (saya)"
-    assert transform("ban", "Demen") == "Demen"
-    assert transform("id", "Tiang listrik") == "Tiang listrik"
-
-
-def test_ablation_compares_glosses_off_and_on(
-    test_split: Split, hash_vectors: dict[str, np.ndarray], tmp_path: Path
-) -> None:
-    lexicons = ablation.load_lexicons()
-    glossed = encode_split(
-        engine.load("hash"),
-        engine.fingerprint("hash"),
-        test_split,
-        LOCAL,
-        variant="glossed",
-        transform=ablation.glossing(lexicons),
-        work_dir=tmp_path,
-        log=quiet,
+    assert sum(found["histogram"]["parallel"]) == 300
+    sweep = found["grouping"]["sweep"]
+    assert len(sweep["threshold"]) == len(threshold.GRID) == 100
+    best = found["grouping"]["best"]
+    assert best["ari"] == max(sweep["ari"])
+    assert best["threshold"] == max(
+        t for t, ari in zip(sweep["threshold"], sweep["ari"], strict=True) if ari == best["ari"]
     )
-    result = ablation.run(test_split, hash_vectors, glossed, lexicons)
+    assert set(found["parallel_with_id"]) == {"jv", "ban"}
+    assert 0.0 <= found["parallel_with_id"]["jv"]["at_or_above_threshold"] <= 1.0
+
+
+def test_the_translation_threshold_is_the_best_one_on_the_focus_setting(
+    valid_split: Split, hashing: Embedder
+) -> None:
+    found = threshold.run(hashing, valid_split)
+    focus = found["settings"]["focus"]
+    for variant in ("raw", "centred"):
+        best = focus[variant]["grouping"]["best"]
+        assert found["translation_threshold"][variant] == best["threshold"]
+        assert found["translation_threshold"]["best"][variant] == best
+    assert found["settings"]["all"]["raw"]["pairs"]["parallel"]["count"] == 100 * 66
+
+
+def test_grouping_reports_settings_variants_and_modes(test_split: Split, hashing: Embedder) -> None:
+    found = grouping.run(hashing, test_split, THRESHOLDS, seed=2)
+    assert found["samples"] == [80] * 5
+    for setting in SETTINGS:
+        for variant in ("raw", "centred"):
+            fixed = found["settings"][setting][variant]["fixed"]
+            assert len(fixed["runs"]) == 5
+            assert {run["threshold"] for run in fixed["runs"]} == {THRESHOLDS[variant]}
+            assert -1.0 <= fixed["mean"]["ari"] <= 1.0
+    # Auto starts as the engine ships, from the data, never from the translation threshold.
+    sample = items(test_split, grouping.partition(400, seed=2)[0], SETTINGS["focus"])
+    for variant in ("raw", "centred"):
+        vectors = item_vectors(hashing, sample, variant)
+        _, expected = engine.cluster(vectors, "auto")
+        first = found["settings"]["focus"][variant]["auto"]["runs"][0]
+        assert first["threshold"] == expected
+    assert set(found["pairs_with_id"]) == set(LANGUAGES) - {PIVOT}
+
+
+def test_the_nusax_lexicon_renders_local_words_only(test_split: Split) -> None:
+    dictionary = ablation.nusax_dictionary()
+    rendered = engine.rendering(dictionary, "ban", test_split.texts["ban"][0])
+    assert rendered is not None and rendered != test_split.texts["ban"][0]
+    assert engine.rendering(dictionary, "id", test_split.texts["id"][0]) is None
+    transform = rendering_transform(dictionary)
+    assert transform("id", "Enak") == "Enak"
+    assert transform("ban", test_split.texts["ban"][0]) == rendered
+
+
+def test_ablation_compares_the_signal_off_and_on(
+    test_split: Split, valid_split: Split, hashing: Embedder
+) -> None:
+    dictionary = ablation.nusax_dictionary()
+    found = ablation.run(hashing, test_split, valid_split, dictionary, THRESHOLDS, seed=2)
     for lang in ("ban", "bug"):
-        found = result["languages"][lang]
-        assert 0.0 < found["coverage"]["covered"] < 1.0
-        change = found["change"]["to_id"]["top1"]
-        assert change == pytest.approx(found["on"]["to_id"]["top1"] - found["off"]["to_id"]["top1"])
-    off = retrieval.evaluate(hash_vectors, LANGUAGES)
-    assert result["macro"]["focus"]["off"] == off["macro"]["focus"]["mean"]
+        stats = found["coverage"][lang]
+        assert 0.0 < stats["coverage"]["covered"] < 1.0
+        assert 0.0 < stats["texts_with_rendering"] <= 1.0
+    for variant in ("raw", "centred"):
+        result = found[variant]["retrieval"]["languages"]["bug"]
+        assert result["change"]["top1"] == pytest.approx(
+            result["on"]["top1"] - result["off"]["top1"]
+        )
+        grouped = found[variant]["grouping"]
+        assert grouped["threshold"] == THRESHOLDS[variant]
+        assert grouped["change"]["ari"] == pytest.approx(
+            grouped["on"]["ari"] - grouped["off"]["ari"]
+        )
+    off = retrieval.evaluate(
+        by_language(hashing, test_split, test_split.languages, "raw"), test_split.languages
+    )
+    assert found["raw"]["retrieval"]["macro"]["focus"]["off"] == off["macro"]["focus"]["mean"]
+
+
+@pytest.mark.parametrize("kind", ["control", "confounded"])
+def test_stress_samples_share_twelve_sentences_and_lean_as_designed(
+    test_split: Split, kind: str
+) -> None:
+    labels = load_sentiment(test_split)
+    positions, lean = stress.draw(labels, np.random.default_rng(1), kind)
+    assert set(positions) == set(stress.LANGS)
+    shared = set.intersection(*(set(chosen) for chosen in positions.values()))
+    assert len(shared) == 12
+    assert Counter(labels[p] for p in shared) == {"positive": 4, "neutral": 4, "negative": 4}
+    specific = {lang: set(chosen) - shared for lang, chosen in positions.items()}
+    every = [p for chosen in specific.values() for p in chosen]
+    assert len(every) == len(set(every)) == 6 * 36
+    for lang, chosen in specific.items():
+        counts = Counter(labels[p] for p in chosen)
+        if kind == "control":
+            assert counts == {"positive": 18, "negative": 18} and not lean
+        else:
+            assert counts == {lean[lang]: 36}
+    if kind == "confounded":
+        assert Counter(lean.values()) == {"positive": 3, "negative": 3}
+
+
+def test_stress_run_reports_the_change_from_centring(test_split: Split, hashing: Embedder) -> None:
+    labels = load_sentiment(test_split)
+    found = stress.run(hashing, test_split, labels, THRESHOLDS, seed=2, repeats=2)
+    assert len(found["confounded_leanings"]) == 2
+    for kind in stress.KINDS:
+        sample = found["samples"][kind]
+        change = sample["centring_change"]["fixed"]["ari"]
+        assert change == pytest.approx(
+            sample["centred"]["fixed"]["ari"] - sample["raw"]["fixed"]["ari"]
+        )
+        assert 0.0 <= sample["raw"]["auc"] <= 1.0
 
 
 def test_explorer_neighbours_are_in_other_languages(
-    test_split: Split, hash_vectors: dict[str, np.ndarray]
+    test_split: Split, centred: dict[str, np.ndarray]
 ) -> None:
-    data = explorer.build(test_split, hash_vectors, engine.model_card("hash"), 0.5, seed=4)
+    data = explorer.build(test_split, centred, engine.model_card("hash"), 0.2, seed=4)
     assert len(data["entries"]) == explorer.EXPLORER_SENTENCES
     for entry in data["entries"]:
         assert set(entry["neighbours"]) == set(LANGUAGES)
@@ -133,23 +278,61 @@ def test_explorer_neighbours_are_in_other_languages(
             assert all(n["lang"] != lang for n in found)
             assert all(n["lang"] in data["sentences"][n["id"]] for n in found)
     assert data["attribution"]["licence"] == "CC BY-SA 4.0"
+    assert data["translation_threshold"] == 0.2
+    assert "threshold" not in data
     size = len(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     assert size < 300_000
 
 
 def test_explorer_ranks_agree_with_retrieval(
-    test_split: Split, hash_vectors: dict[str, np.ndarray]
+    test_split: Split, centred: dict[str, np.ndarray]
 ) -> None:
-    data = explorer.build(test_split, hash_vectors, engine.model_card("hash"), 0.5, seed=4)
+    data = explorer.build(test_split, centred, engine.model_card("hash"), 0.2, seed=4)
     position = {sentence: i for i, sentence in enumerate(test_split.ids)}
     for lang in ("ban", "bug", "en"):
-        ranks = retrieval_ranks(hash_vectors[lang], hash_vectors["id"])
+        ranks = retrieval_ranks(centred[lang], centred["id"])
         for entry in data["entries"]:
             found = entry["to_id"][lang]
             assert found["rank"] == ranks[position[entry["id"]]]
             assert (found["nearest"] == entry["id"]) == (found["rank"] == 1)
             assert "id" in data["sentences"][found["nearest"]]
     assert "id" not in data["entries"][0]["to_id"]
+
+
+def test_synthetic_check_scores_both_starts_against_the_intended_ideas(
+    hashing: Embedder,
+) -> None:
+    responses, _, ideas = synthetic.load()
+    assert len(responses) == len(ideas) == 72
+    found = synthetic.run(hashing, 0.4)
+    assert (found["responses"], found["scored_responses"], found["ideas"]) == (72, 63, 14)
+    shipped, strict = found["starts"]["data_driven"], found["starts"]["translation_threshold"]
+    assert shipped["prior_source"] == "quantile"
+    assert strict["prior_source"] == "registry" and strict["prior"] == 0.4
+    assert shipped["centred"] and strict["centred"]
+    for start in (shipped, strict):
+        assert -1.0 <= start["ari"] <= 1.0
+        assert start["grouped_responses"] + start["unique"] <= 72
+    assert engine.with_threshold(hashing, 0.4).spec.threshold == 0.4
+    assert hashing.spec.threshold is None
+
+
+def test_synthetic_score_counts_responses_left_alone_as_groups_of_one() -> None:
+    ideas = {"a": "x", "b": "x", "c": "y", "d": "noise-empty"}
+    document = {
+        "groups": [{"id": "g1", "members": ["a", "c", "d"]}],
+        "unique": [{"response_id": "b"}],
+        "generator": {
+            "settings": {
+                "threshold": {"value": 0.2, "prior": 0.25, "prior_source": "quantile"},
+                "centre": {"applied": True},
+            }
+        },
+    }
+    found = synthetic.score(document, ideas)
+    assert (found["groups"], found["grouped_responses"], found["unique"]) == (1, 3, 1)
+    assert found["pair_recall"] == 0.0
+    assert found["pair_precision"] == 0.0
 
 
 def test_cost_sample_is_fixed_and_spans_languages(test_split: Split) -> None:
@@ -181,32 +364,55 @@ def test_cost_measurement_with_the_hash_backend(workload: str) -> None:
     assert result["mean_tokens"] is None
 
 
-def row(name: str, score: float, peak: int, baseline: bool = False) -> dict[str, Any]:
-    return {"name": name, "score": score, "peak_memory_bytes": peak, "baseline": baseline}
+def row(
+    name: str,
+    top1: float | list[float],
+    peak_mb: float = 700,
+    seconds: float = 6.0,
+    synthetic_ari: float | None = 0.3,
+    baseline: bool = False,
+) -> dict[str, Any]:
+    by_focus = top1 if isinstance(top1, list) else [top1] * 5
+    return {
+        "name": name,
+        "baseline": baseline,
+        "peak_memory_bytes": int(peak_mb * 1_000_000),
+        "encode_1000_seconds": {"1": seconds * 2, "2": seconds},
+        "retrieval_by_language": {
+            lang: {"centred": {"mean": {"top1": value}}}
+            for lang, value in zip(("ban", "bjn", "bug", "jv", "mad"), by_focus, strict=True)
+        },
+        "synthetic": None if synthetic_ari is None else {"data_driven": {"ari": synthetic_ari}},
+    }
 
 
-def test_choose_prefers_the_best_model_that_fits() -> None:
+def test_choose_keeps_the_default_unless_a_model_passes_every_check() -> None:
     rows = [
-        row("big", 0.9, 3 << 30),
-        row("mid", 0.8, 700 << 20),
-        row("small", 0.7, 300 << 20),
-        row("hash", 0.95, 100 << 20, baseline=True),
+        row("default", 0.80),
+        row("big", 0.95, peak_mb=2100),
+        row("slow", 0.95, seconds=45.0),
+        row("one_language_worse", [0.99, 0.99, 0.79, 0.99, 0.99]),
+        row("worse_on_synthetic", 0.90, synthetic_ari=0.2),
+        row("not_run_on_synthetic", 0.90, synthetic_ari=None),
+        row("hash", 0.99, peak_mb=90, baseline=True),
     ]
-    chosen, _ = summary.choose(rows)
-    assert chosen["name"] == "mid"
+    chosen, reason = summary.choose(rows, "default")
+    assert chosen["name"] == "default"
+    assert "default" in reason
+    checks = summary.checks(rows[5], rows[0])
+    assert checks == {
+        "fits_2_vcpus": True,
+        "retrieves_better_than_default": True,
+        "groups_synthetic_at_least_as_well": None,
+    }
 
 
-def test_choose_prefers_less_memory_on_a_near_tie() -> None:
-    rows = [row("mid", 0.805, 700 << 20), row("small", 0.8, 300 << 20)]
-    chosen, reason = summary.choose(rows)
-    assert chosen["name"] == "small"
-    assert "mid" in reason
-
-
-def test_choose_falls_back_to_the_smallest_when_nothing_fits() -> None:
-    rows = [row("big", 0.9, 3 << 30), row("bigger", 0.95, 4 << 30)]
-    chosen, _ = summary.choose(rows)
-    assert chosen["name"] == "big"
+def test_choose_takes_the_best_model_that_passes_every_check() -> None:
+    rows = [row("default", 0.80), row("better", 0.85), row("best", 0.90, synthetic_ari=0.31)]
+    chosen, _ = summary.choose(rows, "default")
+    assert chosen["name"] == "best"
+    assert summary.fits(row("edge", 0.9, peak_mb=999.9, seconds=29.9))
+    assert not summary.fits(row("edge", 0.9, peak_mb=1000))
 
 
 def test_rounding_and_compact_lists() -> None:

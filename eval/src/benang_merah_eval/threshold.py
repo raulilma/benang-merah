@@ -1,9 +1,10 @@
-"""Experiment b: how to set the grouping threshold for each model.
+"""Experiment b: the translation threshold of each model.
 
 Runs on the validation split only, so the threshold is never tuned on the test
-sentences that the other experiments report.
+sentences that the other experiments report. Everything is done twice: with
+raw vectors, and with vectors centred by language as the engine ships them.
 
-Every pair of texts in a setting is one of three kinds:
+Pairs. Every pair of texts is one of three kinds:
 
 * parallel: the same sentence id in two languages (the same idea, translated);
 * other, cross-language: different ids in different languages;
@@ -11,14 +12,23 @@ Every pair of texts in a setting is one of three kinds:
 
 The third kind matters for grouping across languages: if two unrelated
 sentences in the same language look more alike than a sentence and its
-translation, groups form by language instead of by idea.
+translation, groups form by language instead of by idea. The area under the
+ROC curve says how well a model's similarity separates parallel pairs from
+the others, whatever the threshold.
 
-Linking every pair at or above a threshold, the recommended threshold is the
-one with the best F1 for finding parallel pairs on the focus setting
-(Indonesian with Balinese, Banjar, Buginese, Javanese and Madurese). Only
-about 1 pair in 120 is parallel there, so F1 rewards a threshold that keeps
-false links rare: a missed link leaves an answer listed as a unique voice,
-while a false link hides it inside someone else's group.
+Grouping. Each text is a response of its own, and the engine groups them
+(average linkage) at every threshold from 0.00 to 0.99 in steps of 0.01. The
+translation threshold is the one with the best adjusted Rand index against
+the sentence ids on the focus setting (Indonesian with Balinese, Banjar,
+Buginese, Javanese and Madurese); on a tie the stricter one, because a wrong
+merge hides what someone said while a wrong split only leaves a curator one
+more merge to make.
+
+It is the threshold that best puts translations of one sentence together. A
+translation keeps the content of its sentence, while answers that share an
+idea usually say it in other words and are less alike, so for grouping by
+idea this is a ceiling, not a starting point: the engine's registry holds no
+threshold, and the synthetic step shows what starting from this one would do.
 """
 
 from __future__ import annotations
@@ -27,19 +37,28 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 import numpy as np
+from benang_merah.embed import Embedder
 
-from benang_merah_eval.metrics import best_index, describe, histogram, roc_auc, threshold_sweep
-from benang_merah_eval.nusax import PIVOT, SETTINGS
+from benang_merah_eval import engine
+from benang_merah_eval.grouping import score
+from benang_merah_eval.metrics import best_index, describe, histogram, roc_auc
+from benang_merah_eval.nusax import PIVOT, SETTINGS, Split
+from benang_merah_eval.texts import VARIANTS, Item, item_vectors, items
 
-GRID = np.round(np.arange(0.0, 1.0 + 1e-9, 0.005), 3)
-EDGES = np.round(np.arange(0.0, 1.0 + 1e-9, 0.02), 2)
+GRID = np.round(np.arange(0.0, 0.995, 0.01), 2)
+EDGES = np.round(np.arange(-1.0, 1.0 + 1e-9, 0.02), 2)
+SWEEP_KEYS = ("ari", "nmi", "cross_language_pair_recall", "pair_precision", "groups")
+RULE = (
+    "best adjusted Rand index of the engine's grouping on the validation split, focus "
+    "setting, thresholds 0.00 to 0.99 in steps of 0.01; on a tie the stricter threshold"
+)
 
 
 def pair_similarities(
     vectors: Mapping[str, np.ndarray], langs: Sequence[str]
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Similarity of every unordered pair of texts, with the sentence and language of both ends."""
-    matrix = np.concatenate([vectors[lang] for lang in langs])
+    matrix = np.concatenate([vectors[lang] for lang in langs]).astype(np.float64)
     n = vectors[langs[0]].shape[0]
     sentence = np.tile(np.arange(n), len(langs))
     language = np.repeat(np.arange(len(langs)), n)
@@ -48,7 +67,8 @@ def pair_similarities(
     return sims, sentence[left], sentence[right], language[left], language[right]
 
 
-def calibrate(vectors: Mapping[str, np.ndarray], langs: Sequence[str]) -> dict[str, Any]:
+def pair_statistics(vectors: Mapping[str, np.ndarray], langs: Sequence[str]) -> dict[str, Any]:
+    """Similarity distributions of the three kinds of pairs, and how well they separate."""
     sims, s_left, s_right, l_left, l_right = pair_similarities(vectors, langs)
     same_sentence = s_left == s_right
     same_language = l_left == l_right
@@ -57,13 +77,9 @@ def calibrate(vectors: Mapping[str, np.ndarray], langs: Sequence[str]) -> dict[s
     other_cross = sims[~same_sentence & ~same_language]
     other_same = sims[~same_sentence & same_language]
 
-    pair_sweep = threshold_sweep(parallel, other, GRID)
-    best = best_index(pair_sweep["f1"])
-    threshold = float(GRID[best])
-
-    pivot = langs.index(PIVOT) if PIVOT in langs else None
     with_pivot: dict[str, dict[str, float]] = {}
-    if pivot is not None:
+    if PIVOT in langs:
+        pivot = langs.index(PIVOT)
         for index, lang in enumerate(langs):
             if index == pivot:
                 continue
@@ -75,12 +91,8 @@ def calibrate(vectors: Mapping[str, np.ndarray], langs: Sequence[str]) -> dict[s
                 "mean": float(values.mean()),
                 "p05": float(np.quantile(values, 0.05)),
                 "p50": float(np.quantile(values, 0.5)),
-                "linked_at_pair_f1_threshold": float(np.mean(values >= threshold)),
             }
-
     return {
-        "languages": list(langs),
-        "sentences": int(vectors[langs[0]].shape[0]),
         "pairs": {
             "parallel": describe(parallel),
             "other_cross_language": describe(other_cross),
@@ -96,30 +108,53 @@ def calibrate(vectors: Mapping[str, np.ndarray], langs: Sequence[str]) -> dict[s
             "parallel_vs_other": roc_auc(parallel, other),
             "parallel_vs_other_same_language": roc_auc(parallel, other_same),
         },
-        "pair_f1": {
-            "threshold": threshold,
-            "f1": pair_sweep["f1"][best],
-            "precision": pair_sweep["precision"][best],
-            "recall": pair_sweep["recall"][best],
-            "false_positive_rate": pair_sweep["false_positive_rate"][best],
-            "other_same_language_above": float(np.mean(other_same >= threshold)),
-            "other_cross_language_above": float(np.mean(other_cross >= threshold)),
-        },
         "parallel_with_id": with_pivot,
-        "sweep": pair_sweep,
     }
 
 
-def run(vectors: Mapping[str, np.ndarray]) -> dict[str, Any]:
-    pairs = {name: calibrate(vectors, langs) for name, langs in SETTINGS.items()}
-    focus = pairs["focus"]["pair_f1"]
+def grouping_sweep(chosen: Sequence[Item], vectors: np.ndarray) -> dict[str, Any]:
+    """Score the engine's grouping of ``chosen`` at every threshold of GRID."""
+    runs = [score(engine.cluster(vectors, float(t), None)[0], chosen) for t in GRID]
+    sweep = {key: [run[key] for run in runs] for key in SWEEP_KEYS}
+    best = best_index(sweep["ari"])
     return {
-        "pairs": pairs,
-        "recommended": {
-            "threshold": focus["threshold"],
-            "rule": "best F1 for linking parallel pairs on the validation split, focus setting; "
-            "on a tie the stricter threshold",
+        "best": {"threshold": float(GRID[best]), **runs[best]},
+        "sweep": {"threshold": [float(t) for t in GRID], **sweep},
+    }
+
+
+def calibrate(
+    embedder: Embedder, split: Split, langs: Sequence[str], variant: str
+) -> dict[str, Any]:
+    chosen = items(split, range(len(split)), langs)
+    matrix = item_vectors(embedder, chosen, variant)
+    vectors = {lang: matrix[index :: len(langs)] for index, lang in enumerate(langs)}
+    pairs = pair_statistics(vectors, langs)
+    grouping = grouping_sweep(chosen, matrix)
+    threshold = grouping["best"]["threshold"]
+    for lang, stats in pairs["parallel_with_id"].items():
+        sims = np.sum(vectors[lang].astype(np.float64) * vectors[PIVOT], axis=1)
+        stats["at_or_above_threshold"] = float(np.mean(sims >= threshold))
+    return {
+        "languages": list(langs),
+        "sentences": len(split),
+        **pairs,
+        "grouping": grouping,
+    }
+
+
+def run(embedder: Embedder, split: Split) -> dict[str, Any]:
+    settings = {
+        name: {variant: calibrate(embedder, split, langs, variant) for variant in VARIANTS}
+        for name, langs in SETTINGS.items()
+    }
+    focus = settings["focus"]
+    return {
+        "settings": settings,
+        "translation_threshold": {
+            **{variant: focus[variant]["grouping"]["best"]["threshold"] for variant in VARIANTS},
+            "rule": RULE,
             "setting": "focus",
-            **{k: v for k, v in focus.items() if k != "threshold"},
+            "best": {variant: focus[variant]["grouping"]["best"] for variant in VARIANTS},
         },
     }

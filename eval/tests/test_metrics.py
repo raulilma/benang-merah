@@ -12,7 +12,6 @@ from benang_merah_eval.metrics import (
     pair_scores,
     retrieval_ranks,
     roc_auc,
-    threshold_sweep,
     top_k,
 )
 
@@ -97,16 +96,9 @@ def test_roc_auc() -> None:
     assert roc_auc(np.array([0.9, 0.3]), np.array([0.5, 0.1])) == pytest.approx(0.75)
 
 
-def test_threshold_sweep_and_best_index() -> None:
-    positives = np.array([0.9, 0.8, 0.7])
-    negatives = np.array([0.75, 0.2, 0.1, 0.0])
-    sweep = threshold_sweep(positives, negatives, np.array([0.5, 0.76, 0.95]))
-    assert sweep["recall"] == pytest.approx([1.0, 2 / 3, 0.0])
-    assert sweep["false_positive_rate"] == pytest.approx([0.25, 0.0, 0.0])
-    assert sweep["precision"] == pytest.approx([0.75, 1.0, 1.0])
-    assert sweep["f1"][0] == pytest.approx(2 * 0.75 / 1.75)
-    assert sweep["f1"][2] == 0.0
+def test_best_index_prefers_the_later_of_equal_values() -> None:
     assert best_index([0.1, 0.5, 0.5, 0.2]) == 2
+    assert best_index([0.9, 0.5]) == 0
 
 
 def test_describe_and_histogram() -> None:
