@@ -6,11 +6,15 @@ on:
     paths:
       - "eval/**"
       - "engine/**"
+      - "data/synthetic/**"
+      - "docs/evaluation.md"
       - ".github/workflows/eval.yml"
   pull_request:
     paths:
       - "eval/**"
       - "engine/**"
+      - "data/synthetic/**"
+      - "docs/evaluation.md"
       - ".github/workflows/eval.yml"
 
 permissions:
