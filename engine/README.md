@@ -165,6 +165,19 @@ What simple rules cannot catch:
 - The filler list knows the defaults in [`flags.py`](src/benang_merah/flags.py) and the texts given with `--placeholder`. A wiki with its own form defaults should add them.
 - `too_short` counts words. A short but clear answer, such as "Hapus ranking kelas", is listed as a unique voice rather than grouped. Lower `--min-words` for a question that invites short answers.
 
+## Speed and memory
+
+[`scripts/benchmark.py`](scripts/benchmark.py) times one whole grouping run in a fresh Python process, from start to the written file: imports, reading the input, loading the model, embedding, grouping, keywords and writing the JSON. Each input ran three times and the table shows the median. Peak memory is the largest resident set size of the process. The 1,000 responses are sentences of the synthetic answers recombined with a fixed seed: they read as nonsense and only serve to time a larger input. Every run is in [`benchmarks/cpu.json`](benchmarks/cpu.json).
+
+| Input | Responses | Texts embedded | Wall time | CPU time | Peak memory |
+|---|---:|---:|---:|---:|---:|
+| Synthetic Wikithon | 72 | 81 | 0.9 s | 1.4 s | 648 MB |
+| 1,000 recombined | 1,000 | 1,166 | 6.3 s | 11.4 s | 692 MB |
+
+Measured with `e5-small` on an Apple M3 Pro (12 logical cores) under macOS 26.5.2 on arm64, with CPython 3.12.13 (built with Clang 22.1.3), ONNX Runtime 1.32.0, NumPy 2.5.5 and SciPy 1.18.1. ONNX Runtime used 2 threads and the linear algebra libraries were asked to use 2, so CPU time can exceed wall time. Loading the model took a median of 0.3 s. The Mac was shared with other work (load average 6.8 at the start and 8.1 at the end), so an idle machine may be a little faster. The three runs of each input wrote byte-identical files.
+
+On the synthetic Wikithon this run formed 21 groups, kept 9 unique voices and flagged 9 responses, with an automatic threshold of 0.159. We have not measured a small x86 server yet.
+
 ## Embedding models
 
 | Name | Upstream model | Size of vector | Pooling | ONNX file | Download | Licence |
