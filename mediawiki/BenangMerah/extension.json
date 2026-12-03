@@ -130,9 +130,28 @@
 		}
 	},
 	"config": {
+		"BenangMerahFieldMap": {
+			"value": {
+				"wikithon": "Response wikithon",
+				"created": "Creation date",
+				"title": {
+					"id": "Response title id",
+					"ban": "Response title ban",
+					"en": "Response title en"
+				},
+				"text": {
+					"id": "Response text id",
+					"ban": "Response text ban",
+					"en": "Response text en"
+				},
+				"meta": {}
+			},
+			"merge_strategy": "array_replace_recursive",
+			"description": "Semantic MediaWiki property names read by exportResponses.php. 'title' and 'text' map a language code to a property; 'meta' maps a key to a property and is empty by default, so no personal context is exported unless a wiki asks for it. Set a mapping to null to drop it."
+		},
 		"BenangMerahOptOutCategory": {
 			"value": "Benang Merah opt-out",
-			"description": "Name of the category, without the namespace prefix, that a response page joins to opt out. Special:BenangMerah hides their words."
+			"description": "Name of the category, without the namespace prefix, that a response page joins to opt out. exportResponses.php skips its members, and Special:BenangMerah hides their words."
 		}
 	},
 	"manifest_version": 2
