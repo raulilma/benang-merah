@@ -48,3 +48,11 @@ jobs:
         run: uv run mypy
       - name: Tests (offline, hash backend)
         run: uv run pytest
+      - name: Group the synthetic Wikithon from the command line
+        run: |
+          uv run benang-merah group ../data/synthetic/responses.jsonl \
+            --wikithon ../data/synthetic/wikithon.json \
+            --dictionary ../data/synthetic/dictionary.tsv \
+            --model hash -o "$RUNNER_TEMP/synthetic.clusters.json"
+          uv run benang-merah report "$RUNNER_TEMP/synthetic.clusters.json" > "$RUNNER_TEMP/laporan.md"
+          uv run benang-merah report "$RUNNER_TEMP/synthetic.clusters.json" --lang en > "$RUNNER_TEMP/report.md"

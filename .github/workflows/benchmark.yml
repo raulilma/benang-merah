@@ -1,0 +1,101 @@
+name: benchmark
+
+# Measures the time and peak memory of a grouping run on GitHub's standard
+# Linux runner (x86_64), with the same script that produced the Mac numbers in
+# engine/README.md. It also checks the model's vectors against the published
+# reference vectors on this CPU, and groups the synthetic Wikithon so the result
+# can be compared with other machines. Started by hand only; the JSON outputs
+# are kept as an artifact.
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Embedding model from the registry
+        type: choice
+        default: e5-small
+        options:
+          - e5-small
+          - minilm-l12
+          - e5-base
+          - labse
+          - bge-m3
+      threads:
+        description: ONNX Runtime threads
+        type: choice
+        default: "2"
+        options:
+          - "1"
+          - "2"
+          - "4"
+      threshold:
+        description: Threshold for grouping the synthetic Wikithon, auto or a cosine similarity
+        type: string
+        default: auto
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Grouping time, memory and parity (${{ inputs.model }}, ${{ inputs.threads }} threads)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MODEL: ${{ inputs.model }}
+      THREADS: ${{ inputs.threads }}
+      THRESHOLD: ${{ inputs.threshold }}
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: engine/uv.lock
+      - name: Install from the lock file
+        run: uv sync --locked
+      - name: Download and verify the model
+        run: uv run benang-merah models --fetch "$MODEL"
+      - name: Compare the vectors with the reference vectors on this CPU
+        run: |
+          uv run pytest -m onnx -s -q \
+            "tests/test_onnx_parity.py::test_onnx_matches_sentence_transformers[$MODEL]"
+      - name: Group the synthetic Wikithon
+        run: |
+          uv run benang-merah group ../data/synthetic/responses.jsonl \
+            --wikithon ../data/synthetic/wikithon.json \
+            --dictionary ../data/synthetic/dictionary.tsv \
+            --model "$MODEL" --threshold "$THRESHOLD" -o "$RUNNER_TEMP/synthetic.clusters.json"
+      - name: Run the benchmark
+        run: |
+          uv run python scripts/benchmark.py --model "$MODEL" --threads "$THREADS" \
+            --output "$RUNNER_TEMP/cpu-linux-x86_64.json"
+      - name: Summarise
+        run: |
+          uv run python - "$RUNNER_TEMP/cpu-linux-x86_64.json" >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import json
+          import sys
+
+          doc = json.load(open(sys.argv[1], encoding="utf-8"))
+          machine = doc["machine"]
+          print(f"### {doc['model']} on {machine['cpu']}, {machine['threads']} threads\n")
+          print("| Case | Responses | Groups | Unique | Flagged | Wall s | CPU s | Peak MB | Same output |")
+          print("|---|---|---|---|---|---|---|---|---|")
+          for row in doc["summary"]:
+              total = row["median_seconds"]["total"]
+              print(
+                  f"| {row['case']} | {row['responses']} | {row['groups']} | {row['unique']} "
+                  f"| {row['flagged']} | {total['wall']} | {total['cpu']} "
+                  f"| {row['median_peak_rss_mb']} | {row['identical_output']} |"
+              )
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-${{ inputs.model }}-${{ inputs.threads }}-threads
+          path: |
+            ${{ runner.temp }}/cpu-linux-x86_64.json
+            ${{ runner.temp }}/synthetic.clusters.json
+          if-no-files-found: error
