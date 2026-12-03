@@ -8,7 +8,7 @@
   stored: a reload starts again from the engine's result.
 */
 
-import { LANG, h, num, fixed, isNumber, bar, langName, shortId, announce, truncate, dateFormat, timeFormat } from "./lib.js";
+import { LANG, h, num, fixed, threshold, isNumber, bar, langName, shortId, announce, truncate, dateFormat, timeFormat } from "./lib.js";
 import { T } from "./strings.js";
 
 function syntheticTag() {
@@ -179,11 +179,11 @@ export function createWikithon(doc, wikithonRoot, curatorRoot) {
     if (!t || !isNumber(t.value)) return null;
     const lines = [];
     if (t.mode === "auto") {
-      lines.push(T.thresholdAuto(fixed(t.value, 3)));
-      if (isNumber(t.prior)) lines.push(t.prior_source === "registry" ? T.priorRegistry(fixed(t.prior, 3)) : T.priorQuantile(fixed(t.prior, 3)));
-      if (Array.isArray(t.searched) && t.searched.length === 2) lines.push(T.searched(fixed(t.searched[0], 3), fixed(t.searched[1], 3)));
+      lines.push(T.thresholdAuto(threshold(t.value)));
+      if (isNumber(t.prior)) lines.push(t.prior_source === "registry" ? T.priorRegistry(threshold(t.prior)) : T.priorQuantile(threshold(t.prior)));
+      if (Array.isArray(t.searched) && t.searched.length === 2) lines.push(T.searched(threshold(t.searched[0]), threshold(t.searched[1])));
     } else {
-      lines.push(T.thresholdFixed(fixed(t.value, 3)));
+      lines.push(T.thresholdFixed(threshold(t.value)));
     }
     if (settings.centre && settings.centre.applied) lines.push(T.centredNote);
     return h("p", null, lines.join(" "));

@@ -15,11 +15,16 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 
 const numberFormat = new Intl.NumberFormat(LOCALE);
 const percentFormat = new Intl.NumberFormat(LOCALE, { style: "percent", maximumFractionDigits: 0 });
+const percentFine = new Intl.NumberFormat(LOCALE, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const decimals = [0, 1, 2, 3].map((d) => new Intl.NumberFormat(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d }));
+const thresholdFormat = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
 export const num = (x) => numberFormat.format(x);
-export const pct = (x) => percentFormat.format(x);
+/* Whole percentages, except that a share short of all is never shown as 100%. */
+export const pct = (x) => (x < 1 && x >= 0.995 ? percentFine.format(Math.floor(x * 1000) / 1000) : percentFormat.format(x));
 export const fixed = (x, digits = 2) => decimals[digits].format(x);
+/* A threshold as precise as it was set: 0.32 stays 0.32, 0.159 stays 0.159. */
+export const threshold = (x) => thresholdFormat.format(x);
 export const isNumber = (x) => typeof x === "number" && Number.isFinite(x);
 
 export const dateFormat = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });

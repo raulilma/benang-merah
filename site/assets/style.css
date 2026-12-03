@@ -798,6 +798,14 @@ button:disabled {
   color: var(--ink-soft);
 }
 
+/* A second number for the same figure, such as the score without centring */
+.figures .what--aside {
+  margin-top: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px dotted var(--rule-strong);
+  font-weight: 600;
+}
+
 .meters {
   display: grid;
   gap: 0.55rem;
@@ -1829,14 +1837,23 @@ tr.is-default th {
 }
 
 table.models thead th {
-  min-width: 5.5rem;
+  min-width: 4.25rem;
   white-space: normal;
   vertical-align: bottom;
 }
 
+/* In the wide models table a tag may sit under the model name */
+table.models tbody th[scope="row"] {
+  white-space: normal;
+}
+
+table.models tbody th[scope="row"] .tag {
+  white-space: nowrap;
+}
+
 table.models th,
 table.models td {
-  padding: 0.5rem 0.6rem;
+  padding: 0.5rem 0.5rem;
 }
 
 table.narrow {

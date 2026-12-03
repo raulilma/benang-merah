@@ -7,7 +7,7 @@
   sentences, and the three closest texts in other languages.
 */
 
-import { h, num, fixed, isNumber, langName, announce, truncate, message } from "./lib.js";
+import { h, num, fixed, threshold as formatThreshold, isNumber, langName, announce, truncate, message } from "./lib.js";
 import { T } from "./strings.js";
 
 export function createExplorer(data, root) {
@@ -33,7 +33,7 @@ export function createExplorer(data, root) {
 
   const notes = [];
   if (data.model && data.model.name && isNumber(candidates)) notes.push(h("p", null, T.explorerModel(data.model.name, candidates)));
-  if (isNumber(threshold)) notes.push(h("p", null, T.explorerThreshold(fixed(threshold, 3))));
+  if (isNumber(threshold)) notes.push(h("p", null, T.explorerThreshold(formatThreshold(threshold))));
   const a = data.attribution;
   if (a) {
     notes.push(h("p", null, T.quoted(a.dataset, a.licence), " ",

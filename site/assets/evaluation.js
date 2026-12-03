@@ -8,7 +8,7 @@
   has a table with the same numbers.
 */
 
-import { LANG, LOCALE, REPO, h, s, num, pct, fixed, isNumber, langName, tableScroll, responsive, dateFormat, message } from "./lib.js";
+import { LANG, LOCALE, REPO, h, s, num, pct, fixed, threshold, isNumber, langName, tableScroll, responsive, dateFormat, message } from "./lib.js";
 import { T } from "./strings.js";
 
 const get = (obj, ...path) => path.reduce((x, key) => (x === null || x === undefined ? undefined : x[key]), obj);
@@ -65,14 +65,16 @@ export function createEvaluation(data, root) {
   parts.push(h("p", { class: "eval-model" }, `${T.defaultModel}: `, h("strong", { class: "nowrap" }, chosen.name),
     rec.engine_default === chosen.name ? [" ", h("span", { class: "tag" }, T.engineDefault)] : null));
   const figures = [
-    [get(chosen, "retrieval", "centred", "focus", "top1"), T.focusTop1, pct],
+    [get(chosen, "retrieval", "centred", "focus", "top1"), T.focusTop1, pct,
+      isNumber(get(chosen, "retrieval", "raw", "focus", "top1")) ? T.rawFigure(pct(get(chosen, "retrieval", "raw", "focus", "top1"))) : null],
     [get(chosen, "retrieval", "centred", "focus", "top5"), T.focusTop5, pct],
     [get(chosen, "encode_1000_seconds", threads), T.encode(threads, budget.encode_1000_seconds), (x) => fixed(x, 1)],
     [chosen.peak_memory_mb, T.peakMemory(isNumber(budget.peak_memory_mb) ? mb(budget.peak_memory_mb) : null), mb],
     [chosen.download_mb, T.download, mb],
   ].filter(([value]) => isNumber(value));
   parts.push(h("ul", { class: "figures figures--eval", "aria-label": `${T.defaultModel}: ${chosen.name}` },
-    figures.map(([value, what, format]) => h("li", null, h("span", { class: "value" }, format(value)), " ", h("span", { class: "what" }, what)))));
+    figures.map(([value, what, format, aside]) => h("li", null, h("span", { class: "value" }, format(value)), " ", h("span", { class: "what" }, what),
+      aside ? [" ", h("span", { class: "what what--aside" }, aside)] : null))));
 
   /* Why this model: the rule, the result, and how the others fared */
   const why = [h("div", { class: "prose" }, h("p", null, T.rule(
@@ -124,12 +126,14 @@ export function createEvaluation(data, root) {
   /* Table: the models side by side */
   const threadCols = Object.keys(chosen.encode_1000_seconds || {}).sort((a, b) => Number(a) - Number(b));
   const focusTop1 = (m) => get(m, "retrieval", "centred", "focus", "top1");
+  const focusTop1Raw = (m) => get(m, "retrieval", "raw", "focus", "top1");
   parts.push(block(T.modelsTitle,
     note(T.modelsNote),
     table(T.modelsTitle,
       h("tr", null,
         h("th", { scope: "col" }, T.colModel),
         h("th", { scope: "col", class: "num" }, T.colFocus1),
+        h("th", { scope: "col", class: "num" }, T.colFocus1Raw),
         h("th", { scope: "col", class: "num" }, T.colFocus5),
         h("th", { scope: "col", class: "num" }, T.colAll1),
         threadCols.map((t) => h("th", { scope: "col", class: "num" }, T.colSpeed(t))),
@@ -139,10 +143,11 @@ export function createEvaluation(data, root) {
       ordered.map((m) => {
         const over = isNumber(budget.peak_memory_mb) && isNumber(m.peak_memory_mb) && m.peak_memory_mb >= budget.peak_memory_mb;
         return h("tr", { class: m === chosen ? "is-default" : null },
-          h("th", { scope: "row" }, m.name,
+          h("th", { scope: "row" }, h("span", { class: "nowrap" }, m.name),
             m === chosen ? [" ", h("span", { class: "tag tag--thread" }, T.recommended)] : null,
             m.baseline ? [" ", h("span", { class: "tag" }, T.baseline)] : null),
           cell(focusTop1(m), pct),
+          cell(focusTop1Raw(m), pct),
           cell(get(m, "retrieval", "centred", "focus", "top5"), pct),
           cell(get(m, "retrieval", "centred", "all", "top1"), pct),
           threadCols.map((t) => cell(get(m, "encode_1000_seconds", t), (x) => fixed(x, 1))),
@@ -152,8 +157,9 @@ export function createEvaluation(data, root) {
           h("td", { class: "nowrap" }, m.licence || ""));
       }),
       "models"),
-    baselines.map((b) => note(T.baselineNote(b.name),
-      isNumber(focusTop1(b)) && focusTop1(b) > focusTop1(chosen) ? [" ", T.baselineHigher(b.name)] : null))));
+    baselines.map((b) => note(T.baselineNote(b.name), " ", T.baselineWhy(b.name),
+      isNumber(focusTop1Raw(b)) && isNumber(focusTop1Raw(chosen)) && focusTop1Raw(chosen) < focusTop1Raw(b)
+        ? [" ", T.rawBelowBaseline(chosen.name, pct(focusTop1Raw(chosen)), b.name, pct(focusTop1Raw(b)))] : null))));
 
   /* Chart: grouping NusaX translations, without and with centring */
   const groupRows = ordered
@@ -171,10 +177,11 @@ export function createEvaluation(data, root) {
           h("th", { scope: "col", class: "num" }, T.colCentredAuto),
           h("th", { scope: "col", class: "num" }, T.colCentredFixed)),
         groupRows.map((r) => h("tr", { class: r.model === chosen ? "is-default" : null },
-          h("th", { scope: "row" }, r.model.name),
+          h("th", { scope: "row" }, h("span", { class: "nowrap" }, r.model.name)),
           cell(r.raw, (x) => fixed(x, 2)),
           cell(r.centred, (x) => fixed(x, 2)),
-          cell(r.fixed, (x) => fixed(x, 2)))))));
+          cell(r.fixed, (x) => fixed(x, 2)))),
+        "models")));
     responsive(box, (width) => box.replaceChildren(dumbbell(groupRows.map((r) => ({ name: r.model.name, focus: r.model === chosen, from: r.raw, to: r.centred })), width)));
   }
 
@@ -196,7 +203,7 @@ export function createEvaluation(data, root) {
           cell(get(stress, kind, "centred", "ari"), (x) => fixed(x, 2)),
           cell(get(stress, kind, "raw", "auc"), (x) => fixed(x, 2)),
           cell(get(stress, kind, "centred", "auc"), (x) => fixed(x, 2)))),
-        "narrow")));
+        "narrow models")));
   }
 
   /* The translation threshold, and why the engine does not group at it */
@@ -206,7 +213,7 @@ export function createEvaluation(data, root) {
     const kids = [];
     if (isNumber(translation)) {
       kids.push(h("div", { class: "prose" },
-        h("p", null, T.thresholdText(fixed(translation, 3), chosen.name)),
+        h("p", null, T.thresholdText(threshold(translation), chosen.name)),
         h("p", null, T.thresholdHonest)));
     }
     if (smoke.length) {
@@ -226,7 +233,7 @@ export function createEvaluation(data, root) {
           return h("tr", { class: m === chosen ? "is-default" : null },
             h("th", { scope: "row" }, m.name),
             h("td", null, T.start[start]),
-            cell(r.threshold, (x) => fixed(x, 3)),
+            cell(r.threshold, threshold),
             cell(r.groups, num),
             cell(r.unique, num),
             cell(r.ari, (x) => fixed(x, 2)),
@@ -249,15 +256,17 @@ export function createEvaluation(data, root) {
           h("th", { scope: "col", class: "num" }, T.colRetrievalOff),
           h("th", { scope: "col", class: "num" }, T.colRetrievalOn),
           h("th", { scope: "col", class: "num" }, T.colAriOff),
-          h("th", { scope: "col", class: "num" }, T.colAriOn)),
+          h("th", { scope: "col", class: "num" }, T.colAriOn),
+          h("th", { scope: "col", class: "num" }, T.colAriOnAgain)),
         dictRows.map((m) => {
           const d = m.dictionary.centred;
           return h("tr", { class: m === chosen ? "is-default" : null },
-            h("th", { scope: "row" }, m.name),
+            h("th", { scope: "row" }, h("span", { class: "nowrap" }, m.name)),
             cell(d.retrieval_top1_focus_off, pct),
             cell(d.retrieval_top1_focus_on, pct),
             cell(d.grouping_ari_off, (x) => fixed(x, 2)),
-            cell(d.grouping_ari_on, (x) => fixed(x, 2)));
+            cell(d.grouping_ari_on, (x) => fixed(x, 2)),
+            cell(d.grouping_ari_on_recalibrated, (x) => fixed(x, 2)));
         }),
         "models")));
   }
@@ -291,7 +300,7 @@ export function createEvaluation(data, root) {
   const source = [];
   if (machine.cpu && data.measured_at) {
     source.push(h("p", null, T.machine(machine.cpu, machine.logical_cpus,
-      isNumber(machine.memory_bytes) ? T.gigabytes(machine.memory_bytes / 1e9) : "",
+      isNumber(machine.memory_bytes) ? T.gigabytes(machine.memory_bytes / 2 ** 30) : "",
       machine.system || "", dateFormat.format(new Date(data.measured_at)))));
   }
   source.push(h("p", null, T.sourcesText, " ",
