@@ -5,6 +5,10 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
 
 - the list and result views, in English and Indonesian, for readers, and the
   styles they load;
+- that each wide table of the extension, the list of results and the table of
+  groups on a result page, sits in a box that scrolls on a narrow screen,
+  with role="region", a tab stop and a name, and that this check fails when
+  the box loses any of them;
 - curator actions with login and CSRF token, through the API and through the
   form on Special:BenangMerah: each makes a new revision with the right edit
   summary, user and tag, a stale base revision is refused as a conflict, an
@@ -61,6 +65,11 @@ OPTED_OUT_PAGE = "WikithonResponse:Sintetis_opt_out"
 QUOTED_RESPONSE = "WikithonResponse:Contoh_ruang_curhat"
 QUOTED_WORDS = "Aku pengin ruang BK sing kepenak"
 GROUP_LABEL = "ruang BK yang nyaman"
+# The tables with too many columns for a narrow screen, which scroll in a box.
+WIDE_TABLES = ("ext-benangmerah-list", "ext-benangmerah-grouptable")
+SCROLL_BOX = re.compile(r"<div\b[^>]*\bclass=[\"']?ext-benangmerah-scroll\b[^>]*>")
+# Elements without an end tag.
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
 # Each entry in the PHP notice log starts with the time it was logged.
 LOG_ENTRY = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ")
 
@@ -162,6 +171,77 @@ def forms_of(html: str) -> list[dict]:
     parser = Forms()
     parser.feed(html)
     return parser.forms
+
+
+class ScrollBoxes(HTMLParser):
+    """Find the extension's wide tables, the scroll box around each, and the text of every id."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.open: list[tuple[str, dict[str, str]]] = []
+        self.tables: list[tuple[str, dict[str, str] | None]] = []
+        self.text: dict[str, str] = {}
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = {name: value or "" for name, value in attrs}
+        classes = values.get("class", "").split()
+        if tag == "table":
+            for name in set(WIDE_TABLES) & set(classes):
+                boxes = [
+                    box
+                    for element, box in self.open
+                    if element == "div" and "ext-benangmerah-scroll" in box.get("class", "").split()
+                ]
+                self.tables.append((name, boxes[-1] if boxes else None))
+        if "id" in values:
+            self.text.setdefault(values["id"], "")
+        if tag not in VOID:
+            self.open.append((tag, values))
+
+    def handle_endtag(self, tag: str) -> None:
+        for depth in range(len(self.open) - 1, -1, -1):
+            if self.open[depth][0] == tag:
+                del self.open[depth:]
+                return
+
+    def handle_data(self, data: str) -> None:
+        for _, values in self.open:
+            if "id" in values:
+                self.text[values["id"]] += data
+
+
+def scroll_box_problems(html: str) -> list[str]:
+    """What keeps a wide table on the page from scrolling in a named box that takes focus."""
+    parser = ScrollBoxes()
+    parser.feed(html)
+    parser.close()
+    if not parser.tables:
+        return ["no wide table of the extension on the page"]
+    problems = []
+    for name, box in parser.tables:
+        if box is None:
+            problems.append(f"{name} is not in a scroll box")
+            continue
+        if box.get("role") != "region":
+            problems.append(f"the box of {name} has no role region")
+        if box.get("tabindex") != "0":
+            problems.append(f"the box of {name} is not a tab stop")
+        label = box.get("aria-label", "").strip()
+        target = box.get("aria-labelledby", "")
+        if not label and not (target and parser.text.get(target, "").strip()):
+            problems.append(f"the box of {name} has no name")
+    return problems
+
+
+def box_without(html: str, attribute: str) -> str:
+    """The page with one attribute taken out of the first scroll box."""
+    return SCROLL_BOX.sub(
+        lambda box: re.sub(
+            rf"\s{attribute}(?=[\s=/>])(=(\"[^\"]*\"|'[^']*'|[^\s>]*))?", "", box.group(0)
+        ),
+        html,
+        count=1,
+    )
 
 
 def latest_revision(session: Session, title: str) -> dict:
@@ -271,6 +351,47 @@ def check_reader_views(anon: Session) -> None:
         and QUOTED_WORDS not in html,
         "the result page shows its groups without quoting anyone",
     )
+
+
+def check_scroll_boxes(anon: Session) -> None:
+    """Each wide table scrolls in its own box, which has a name and takes keyboard focus."""
+    # A result page parsed before the boxes existed keeps that HTML in the
+    # parser cache until it is parsed again, so parse both again first.
+    anon.api(action="purge", titles=f"{RESULT_PAGE}|{SYNTHETIC_RESULT_PAGE}")
+    pages = {}
+    for what, title, table in (
+        ("the list of results", "Special:BenangMerah", "ext-benangmerah-list"),
+        ("the example's result page", RESULT_PAGE, "ext-benangmerah-grouptable"),
+        ("the synthetic result page", SYNTHETIC_RESULT_PAGE, "ext-benangmerah-grouptable"),
+    ):
+        for lang in ("en", "id"):
+            status, _, html = anon.get("index.php", title=title, uselang=lang)
+            problems = scroll_box_problems(html)
+            check(
+                status == 200 and f"wikitable {table}" in html and not problems,
+                f"{what} ({lang}): its wide table scrolls in a named box that takes focus",
+                "; ".join(problems),
+            )
+            pages[table] = html
+
+    # The check must be able to fail: take the role, the tab stop or the
+    # name away from the box, point its name at nothing, or drop the box.
+    listing, result = pages["ext-benangmerah-list"], pages["ext-benangmerah-grouptable"]
+    broken = {
+        "without role": box_without(listing, "role"),
+        "without a tab stop": box_without(listing, "tabindex"),
+        "without aria-labelledby": box_without(listing, "aria-labelledby"),
+        "named by a missing id": re.sub(
+            r"\bid=[\"']?ext-benangmerah-list-caption\b[\"']?",
+            'id="ext-benangmerah-elsewhere"',
+            listing,
+            count=1,
+        ),
+        "without a box": SCROLL_BOX.sub("<div>", listing, count=1),
+        "on a result page, without aria-label": box_without(result, "aria-label"),
+    }
+    for how, html in broken.items():
+        check(bool(scroll_box_problems(html)), f"the scroll box check fails for a box {how}")
 
 
 def check_curation(base: str, mw: Path, credentials: dict[str, str]) -> None:
@@ -757,6 +878,7 @@ def main() -> None:
 
     check_extensions(Session(args.base), args.smw)
     check_reader_views(Session(args.base))
+    check_scroll_boxes(Session(args.base))
     check_curation(args.base, args.mw, credentials)
     check_merge(args.base, args.root, args.work, credentials)
     check_opt_out_display(args.base, args.mw, credentials)
