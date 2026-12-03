@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Take the screenshots in docs/img from the development wiki.
+
+Three views, each in English and Indonesian: the list on Special:BenangMerah,
+a result as readers see it, and one group with the curator controls open.
+The browser is a headless Chromium in a throwaway profile; the pictures are
+reduced to 256 colours so each stays well under 300 KB.
+
+screenshots.sh starts the web server and runs this script:
+uv run --no-project --with playwright==1.64.1 --with pillow==12.3.0 python \
+    mediawiki/dev/screenshots.py ...
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import shutil
+from pathlib import Path
+
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+EXAMPLE = "Wikithon:Contoh_Kesehatan_Mental_di_Sekolah"
+LIMIT = 300 * 1024
+
+
+def save(png: bytes, path: Path) -> int:
+    image = Image.open(io.BytesIO(png)).convert("RGB")
+    small = image.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    small.save(path, optimize=True)
+    size = path.stat().st_size
+    if size >= LIMIT:
+        raise SystemExit(f"{path} is {size} bytes, over the 300 KB limit")
+    return size
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--base", required=True)
+    parser.add_argument("--work", required=True, type=Path)
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--browser", required=True, help="Path to chrome-headless-shell")
+    args = parser.parse_args()
+    credentials = dict(
+        line.split("=", 1)
+        for line in (args.work / "credentials.env").read_text().splitlines()
+        if "=" in line
+    )
+    profile = args.work / "browser-profile"
+    shutil.rmtree(profile, ignore_errors=True)
+    args.out.mkdir(parents=True, exist_ok=True)
+
+    shots: list[tuple[str, bytes]] = []
+    # The browser only takes the pictures and is closed straight after, even
+    # when a page fails; the pictures are reduced once it is gone.
+    try:
+        with sync_playwright() as playwright:
+            context = playwright.chromium.launch_persistent_context(
+                str(profile),
+                executable_path=args.browser,
+                headless=True,
+                viewport={"width": 1200, "height": 900},
+                device_scale_factor=1,
+            )
+            try:
+                page = context.new_page()
+
+                def shot(name: str, url: str, selector: str) -> None:
+                    page.goto(f"{args.base}/index.php?{url}", wait_until="networkidle")
+                    # Vector 2022 pins its Appearance menu beside the content.
+                    # Move it into the header, as a reader can, so the
+                    # pictures show the page itself at full width.
+                    unpin = page.locator(
+                        "#vector-appearance-pinned-container .vector-pinnable-header-unpin-button"
+                    )
+                    if unpin.count() and unpin.first.is_visible():
+                        unpin.first.click()
+                        page.wait_for_load_state("networkidle")
+                    shots.append((name, page.locator(selector).screenshot()))
+
+                for lang in ("en", "id"):
+                    shot(
+                        f"mediawiki-list-{lang}",
+                        f"title=Special:BenangMerah&uselang={lang}",
+                        "#content",
+                    )
+                    shot(
+                        f"mediawiki-result-{lang}",
+                        f"title=Special:BenangMerah/{EXAMPLE}&uselang={lang}",
+                        "#content",
+                    )
+
+                page.goto(
+                    f"{args.base}/index.php?title=Special:UserLogin&uselang=en",
+                    wait_until="networkidle",
+                )
+                page.fill("#wpName1", credentials["CURATOR_USER"])
+                page.fill("#wpPassword1", credentials["CURATOR_PASS"])
+                page.click("#wpLoginAttempt")
+                page.wait_for_load_state("networkidle")
+                for lang in ("en", "id"):
+                    shot(
+                        f"mediawiki-curate-{lang}",
+                        f"title=Special:BenangMerah/{EXAMPLE}&bm-group=g1&uselang={lang}",
+                        "#ext-benangmerah-g1",
+                    )
+            finally:
+                context.close()
+    finally:
+        shutil.rmtree(profile, ignore_errors=True)
+
+    for name, png in shots:
+        path = args.out / f"{name}.png"
+        print(f"{path.name}: {save(png, path) // 1024} KB")
+
+
+if __name__ == "__main__":
+    main()

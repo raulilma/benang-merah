@@ -1,0 +1,307 @@
+# BenangMerah, the MediaWiki extension
+
+This folder holds the wiki side of Benang Merah: a MediaWiki extension that takes the responses to a Wikithon question out of a Semantic MediaWiki wiki, stores the grouping result that the engine makes from them, lets curators review the groups on the wiki, and shows the groups that matter most on any page.
+
+1. `exportResponses.php` writes the responses to a Wikithon as `responses.jsonl`.
+2. The engine groups them into `clusters.json`.
+3. `importClusters.php` saves that result as the page `BenangMerah:<Wikithon id>`.
+4. Curators review the groups on `Special:BenangMerah`.
+5. `{{#benangmerah:<Wikithon id>}}` shows the priority groups on any page.
+
+Every curator decision is an ordinary edit to a page, with an edit summary, a change tag and a place in the page history. Nothing is decided by the machine alone, and nothing is deleted.
+
+- [Requirements](#requirements)
+- [Install](#install)
+- [Configuration](#configuration)
+- [Rights](#rights)
+- [Using it](#using-it)
+- [Curation history](#curation-history)
+- [API](#api)
+- [Privacy](#privacy)
+- [Mapping onto a Semantic MediaWiki and Page Forms wiki](#mapping-onto-a-semantic-mediawiki-and-page-forms-wiki)
+- [What is checked on save](#what-is-checked-on-save)
+- [Development wiki and tests](#development-wiki-and-tests)
+- [Known limits](#known-limits)
+
+![Special:BenangMerah listing the example result, in English](../docs/img/mediawiki-list-en.png)
+
+## Requirements
+
+- MediaWiki 1.43 (the current LTS) or newer, PHP 8.1 or newer.
+- [Semantic MediaWiki](https://www.semantic-mediawiki.org/) for `exportResponses.php` only. It is tested with Semantic MediaWiki 7.4.1 and uses class names that versions 5 and 6 also have.
+- [Page Forms](https://www.mediawiki.org/wiki/Extension:Page_Forms) is not needed by the extension; the development wiki uses it, as Wikithon wikis do, to write responses.
+
+No other extension, library or external service is needed. JSON Schema checks use `justinrainbow/json-schema`, which MediaWiki core already ships.
+
+## Install
+
+1. Put this folder's `BenangMerah` directory in the wiki's `extensions/` directory.
+2. Add to `LocalSettings.php`:
+
+   ```php
+   wfLoadExtension( 'BenangMerah' );
+   ```
+
+3. Give curators the right (see [Rights](#rights)), and read [Privacy](#privacy) before the first export.
+
+The extension has no database tables, so `update.php` is not needed for it.
+
+### Namespace
+
+Results live in their own namespace, so that only curators can change them and nothing else can be saved there:
+
+| Constant | Number | Name |
+|---|---|---|
+| `NS_BENANGMERAH` | 2440 | `BenangMerah` |
+| `NS_BENANGMERAH_TALK` | 2441 | `BenangMerah_talk` (`Pembicaraan_BenangMerah` in Indonesian) |
+
+The numbers follow [Extension default namespaces](https://www.mediawiki.org/wiki/Extension_default_namespaces): extensions use 200 to 2999 or 5000 to 9999, and 3000 to 4999 is left to wikis. No extension listed there uses 2440 or 2441 (checked on 4 December 2026); they are not registered on that page yet. A wiki that already uses these numbers can pick others by defining the constants before loading the extension:
+
+```php
+define( 'NS_BENANGMERAH', 2450 );
+define( 'NS_BENANGMERAH_TALK', 2451 );
+wfLoadExtension( 'BenangMerah' );
+```
+
+The result for the Wikithon `Wikithon:Sampah_Upacara` is the page `BenangMerah:Wikithon:Sampah_Upacara`. Its content model is `BenangMerahClusters`: JSON in the format of [`schema/clusters.schema.json`](../schema/clusters.schema.json), shown as a readable summary rather than as a table of keys.
+
+## Configuration
+
+### `$wgBenangMerahFieldMap`
+
+Which Semantic MediaWiki property holds each field of a response. `title` and `text` map a language code to a property; `meta` maps a key to a property and is empty by default. The defaults:
+
+| Field | Property |
+|---|---|
+| `wikithon` | `Response wikithon` |
+| `created` | `Creation date` |
+| `title.id`, `title.ban`, `title.en` | `Response title id`, `Response title ban`, `Response title en` |
+| `text.id`, `text.ban`, `text.en` | `Response text id`, `Response text ban`, `Response text en` |
+| `meta` | (nothing) |
+
+A wiki's own setting is merged into the defaults, so it only names what differs. `null` drops a field. For example, a wiki whose responses are in Javanese rather than Balinese, and whose date is a property of its own:
+
+```php
+$wgBenangMerahFieldMap = [
+	'created' => 'Response date',
+	'title' => [ 'jv' => 'Response title jv', 'ban' => null ],
+	'text' => [ 'jv' => 'Response text jv', 'ban' => null ],
+];
+```
+
+Language codes must be two or three lowercase letters, as in the responses format. `exportResponses.php` stops with a clear message when the map is not usable.
+
+`Creation date` is Semantic MediaWiki's own record of when a page was created. It is only kept when the wiki asks for it:
+
+```php
+$smwgPageSpecialProperties = [ '_MDAT', '_CDAT' ];
+```
+
+### `$wgBenangMerahOptOutCategory`
+
+The name of the category, without the `Category:` prefix, that a response joins when its author opts out. Default: `Benang Merah opt-out`. See [Privacy](#privacy).
+
+## Rights
+
+| Right | Who has it | What it allows |
+|---|---|---|
+| `benangmerah-curate` | `sysop`, and the new group `benangmerah-curator` | Every curator action, and any edit to pages in the BenangMerah namespace |
+
+Curators are added on `Special:UserRights` like any other group. The right also comes with the `editpage` grant, so a bot password or OAuth consumer of a curator can use the [API](#api).
+
+## Using it
+
+### 1. Export the responses
+
+```sh
+php maintenance/run.php BenangMerah:exportResponses \
+	--wikithon Wikithon:Sampah_Upacara --output responses.jsonl
+```
+
+Pages are found with the Semantic MediaWiki query `[[Response wikithon::Wikithon:Sampah_Upacara]]` (without `--wikithon`, every page that has the property). Each page becomes one line of [`responses.jsonl`](../docs/data-format.md), checked against [`schema/responses.schema.json`](../schema/responses.schema.json) before it is written:
+
+- `id` is the page title, such as `WikithonResponse:Sampah_01`;
+- `title` and `text` hold one entry per language that has words, so an empty response comes out as `"text": {}` and is flagged by the engine, not lost;
+- `created` is in UTC; a date without a time reads as midnight UTC;
+- `url` is the page's address on the wiki;
+- `meta` appears only for keys a wiki maps.
+
+The records go to standard output or to `--output`; counts and warnings go to standard error, so the two never mix. A file written with `--output` appears whole or not at all, and only its owner can read it.
+
+The report says how many responses were exported, how many were skipped because they opted out, and how many records have each field. A field with a count of 0 usually means a property name in the field map does not match the wiki.
+
+### 2. Group them
+
+Run the engine on `responses.jsonl` (see the main [README](../README.md)). It writes `clusters.json`.
+
+### 3. Import the result
+
+```sh
+php maintenance/run.php BenangMerah:importClusters clusters.json
+```
+
+The file is checked first (see [What is checked on save](#what-is-checked-on-save)); a file that fails is not saved, and the reasons are printed. The result goes to `BenangMerah:<Wikithon id>`, with an edit summary that gives its counts and the engine version, and the tag `benangmerah-import`.
+
+| Option | Effect |
+|---|---|
+| `--dry-run` | Check the file and say whether the page would be created or updated, without saving |
+| `--user` | Save as this user (default: the `Maintenance script` user) |
+| `--summary` | Use this edit summary |
+| `--force` | Replace a result that curators have already worked on. Their decisions stay in the page history |
+
+Importing the same file twice changes nothing.
+
+### 4. Review the groups
+
+`Special:BenangMerah` lists every Wikithon with a result: its counts, its priority groups and its last change. `Special:BenangMerah/<Wikithon id>` shows one result:
+
+- the question in each language it was asked in;
+- the counts and the languages the responses were written in;
+- each group with its label, keywords, size, languages, status, curator note, and a few responses that show it well, **in the contributors' own words first**, in their language, with a reading aid after it that is labelled as the author's own version or as word by word glosses from a dictionary;
+- the unique voices, in full;
+- the flagged responses and why they were flagged.
+
+![A result on Special:BenangMerah, in Indonesian](../docs/img/mediawiki-result-id.png)
+
+Curators also see, under each group:
+
+| Action | What it does |
+|---|---|
+| Confirm, Reject | Sets the status. A rejected group stays visible, marked as rejected |
+| Mark as priority, Remove priority | Priority groups are what `{{#benangmerah:}}` shows |
+| Label | A label per language; the engine's suggestion becomes the curator's label |
+| Note | Context for other curators and readers |
+| Merge | Moves a group's responses into another group. The merged group keeps its own members and can be split off again with Undo merge |
+
+![The curator controls of one group, in English](../docs/img/mediawiki-curate-en.png)
+
+Each form carries the curator's edit token and the revision it was made from. If someone else changed the result in between, nothing is saved and the curator is asked to look again.
+
+### 5. Show the priorities
+
+On any page:
+
+```
+{{#benangmerah:Wikithon:Sampah_Upacara}}
+```
+
+shows the priority groups of that result: label, size, languages and note, with a link to the full result. Until the Wikithon has a result, it shows a short note saying so. The result page counts as a template of the page that embeds it, so a curator decision or a new import refreshes the embedding pages through the job queue, as an edited template does. The function is counted as an expensive parser function.
+
+### Screenshots
+
+Taken from the development wiki with `dev/screenshots.sh`, so they show the small example result from `docs/examples`:
+
+| View | English | Indonesian |
+|---|---|---|
+| The list on `Special:BenangMerah` | [mediawiki-list-en.png](../docs/img/mediawiki-list-en.png) | [mediawiki-list-id.png](../docs/img/mediawiki-list-id.png) |
+| A result, as readers see it | [mediawiki-result-en.png](../docs/img/mediawiki-result-en.png) | [mediawiki-result-id.png](../docs/img/mediawiki-result-id.png) |
+| A group with the curator controls open | [mediawiki-curate-en.png](../docs/img/mediawiki-curate-en.png) | [mediawiki-curate-id.png](../docs/img/mediawiki-curate-id.png) |
+
+## Curation history
+
+A curator action is an edit to `BenangMerah:<Wikithon id>` made by the curator, with:
+
+- an edit summary in the wiki's language, such as `Benang Merah: merged group g3 into group g1`;
+- the change tag `benangmerah-curation` (imports carry `benangmerah-import`), so `Special:RecentChanges` and page histories can be filtered by either;
+- a normal revision, so the history shows who decided what and when, diffs show the exact change, and any decision can be undone or rolled back with the usual tools.
+
+The same checks run however the page is saved: by a curator action, an import, the API, an undo or a raw edit of the JSON.
+
+## API
+
+`action=benangmerah` makes one curator decision. It needs a POST request, a CSRF token and the `benangmerah-curate` right.
+
+| Parameter | |
+|---|---|
+| `wikithon` | Wikithon id, such as `Wikithon:Sampah_Upacara` |
+| `op` | `confirm`, `reject`, `setpriority`, `clearpriority`, `rename`, `note`, `merge` or `unmerge` |
+| `group` | Group id, such as `g3` |
+| `lang`, `label` | For `rename`: one language's label. Other languages keep theirs |
+| `note` | For `note`. Empty removes the note |
+| `into` | For `merge`: the group to merge into |
+| `baserevid` | The revision the decision is based on. If the page changed since, the call fails with `benangmerah-error-conflict` |
+
+```
+api.php?action=benangmerah&wikithon=Wikithon:Sampah_Upacara&op=merge&group=g3&into=g1&token=…
+```
+
+The answer gives the old and new revision ids and the edit summary, or `nochange` when the result already said so. Errors carry codes such as `benangmerah-error-permission` and `benangmerah-error-merged`.
+
+## Privacy
+
+Benang Merah handles the words of young people, so the defaults keep as little as they can:
+
+- **No personal context leaves the wiki by default.** `meta` in `$wgBenangMerahFieldMap` is empty, so age bands, schools or user names are not exported unless a wiki maps them on purpose. Even then, the engine never copies `meta` into a result.
+- **Contributors can opt out.** A response page in the opt-out category (`$wgBenangMerahOptOutCategory`, default `Category:Benang Merah opt-out`) is:
+  - skipped by `exportResponses.php` before any of its data is read. The report gives only the number skipped; the titles are listed only with `--verbose`, for the person running the export;
+  - not quoted on `Special:BenangMerah`, even in a result made before the author opted out: the quote is replaced by a short note, and the response is no longer linked. This is checked on every view, so it takes effect at once.
+
+  A Page Forms wiki can offer opting out as a checkbox that adds the category; the development wiki's [form](dev/pages/Form-WikithonResponse.wikitext) and [template](dev/pages/Template-WikithonResponse.wikitext) show one way. The response itself stays on the wiki, as its author wrote it.
+- **Quotes appear only where they can be withdrawn at once.** The result page and `{{#benangmerah:}}` are cached by MediaWiki, so they show counts, labels and notes but no quotes; quotes appear only on `Special:BenangMerah`, which applies opt-outs on every view.
+- **Exports stay private.** A file written with `--output` can be read by its owner only.
+- **Nothing leaves the server.** No external fonts, scripts, images, trackers or third-party services; the styles are Codex design tokens from MediaWiki itself.
+- **Test data is synthetic.** The development wiki holds only the synthetic Wikithon from [`data/synthetic`](../data/synthetic) and the examples from [`docs/examples`](../docs/examples), and every response page says so.
+
+## Mapping onto a Semantic MediaWiki and Page Forms wiki
+
+The extension reads Semantic MediaWiki properties, so it works with whatever template and form a wiki already has. What it needs:
+
+1. **One page per response**, with a property that links it to its Wikithon (`Response wikithon` by default). A Page type property is best: the export then writes the Wikithon as a page title, which is what `importClusters.php` uses to name the result page.
+2. **One property per language and field**, such as `Response text id` and `Response title jv`, of type Text. Map them in `$wgBenangMerahFieldMap`.
+3. **Semantic annotations in the response namespace.** If responses live in their own namespace, add it to `$smwgNamespacesWithSemanticLinks`, then run `php maintenance/run.php SemanticMediaWiki:rebuildData`.
+4. **A date**, if the engine should know when responses were written: `Creation date` with `$smwgPageSpecialProperties[] = '_CDAT'`, or a Date property of the wiki's own.
+5. **An opt-out**, such as a checkbox in the form that adds the opt-out category.
+
+The development wiki is a complete example. Its template stores the fields with `#set`:
+
+```
+{{#set:Response wikithon={{{wikithon|}}}
+|Response title id={{{title_id|}}}
+|Response text id={{{text_id|}}}
+|Response text jv={{{text_jv|}}}
+…
+}}
+[[Category:WikithonResponse]]{{#switch:{{lc:{{{opt_out|}}}}}|yes|ya|true|on|1=[[Category:Benang Merah opt-out]]}}
+```
+
+and its namespaces, properties and settings are in [`dev/LocalSettings.dev.php`](dev/LocalSettings.dev.php) and [`dev/make_seed.py`](dev/make_seed.py).
+
+## What is checked on save
+
+Every save of a result page, whatever its source, is checked by the content handler, and a page that fails is not saved:
+
+- **The schema.** The page must fit [`schema/clusters.schema.json`](../schema/clusters.schema.json). The check uses the JSON Schema library that MediaWiki core ships (`justinrainbow/json-schema` 5.3), which knows draft 4. The schema is written in draft 2020-12, so it is translated on load: `const` becomes a one-value `enum`, and `propertyNames` with `additionalProperties` becomes `patternProperties`. Both translations accept exactly the same documents; any keyword without an exact translation stops the check instead of being skipped. The extension keeps its own copy of the schema files, and CI fails if they drift from `schema/`.
+- **The accounting rule** of the [data format](../docs/data-format.md#accounting): every response is in one group, among the unique voices, or flagged empty, exactly once, and the summary counts match.
+- **Merges**: a merged group names the group it is merged into, that group exists and is not itself merged. Merging never chains: groups already merged into the one being merged move along with it.
+- **The page title**: the result's `wikithon.id` must match the page it is saved on.
+
+## Development wiki and tests
+
+```sh
+bash mediawiki/dev/setup.sh      # build the wiki in mediawiki/dev/.work
+bash mediawiki/dev/smoke.sh      # check it end to end
+php -S 127.0.0.1:8080 -t mediawiki/dev/.work/mediawiki   # browse it
+```
+
+`setup.sh` downloads MediaWiki 1.43.13 and checks its SHA-256, installs Semantic MediaWiki 7.4.1 and Page Forms 6.0.11 with Composer, installs the wiki on SQLite, links this extension in, creates an `Admin` and a `Curator` account (random passwords in `mediawiki/dev/.work/credentials.env`), imports the properties, template, form, both Wikithons and their 76 response pages (72 from `data/synthetic`, 3 from `docs/examples`, and 1 synthetic page that opts out), rebuilds the Semantic MediaWiki data and imports `docs/examples/clusters.json`. Everything stays in `mediawiki/dev/.work`, which git ignores; run it again to pick up changes, or delete `.work` to start over.
+
+`smoke.sh` starts PHP's web server on a free port and checks, over HTTP: the list and result views in English and Indonesian, and the styles they load; curator actions with login and CSRF token, through the form and through the API, each making a new revision with the right summary, user and tag; that a stale base revision is refused and an undo works; that a reader without the right is refused; that the issue page follows a priority decision once the job queue has run; that opting a response out hides its words at once. Then it runs `exportResponses.php` and checks that the 72 synthetic responses come back, valid against the schema, with the same Wikithon, titles, texts and times as `data/synthetic/responses.jsonl`, and that the opted-out page is skipped and only counted.
+
+`screenshots.sh <path to chrome-headless-shell>` takes the pictures in `docs/img` with Playwright and a headless Chromium in a throwaway profile, after `smoke.sh` has left a curator decision to show. Each picture is reduced to 256 colours.
+
+The extension's own checks run from its folder:
+
+```sh
+cd mediawiki/BenangMerah
+composer install
+composer test   # php -l, MediaWiki code style, file modes, unit tests
+```
+
+The CI workflow [`mediawiki.yml`](../.github/workflows/mediawiki.yml) runs `php -l` on every PHP file, the code style and unit tests, and the full development wiki with the smoke test.
+
+## Known limits
+
+- Until the engine lands, the only result in the development wiki is the small example from `docs/examples`, so the screenshots show one group.
+- `exportResponses.php` reads at most `$smwgQMaxLimit` responses (10000 by default) in one run and says so when there are more.
+- Merging is a curator decision about how to show groups; it does not move responses between groups in the engine's sense, and a new import starts from the engine's groups again.
+- The interface is in English and Indonesian.
