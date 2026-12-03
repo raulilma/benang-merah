@@ -1,0 +1,42 @@
+# Contributing to Benang Merah
+
+Thank you for wanting to help. Benang Merah is small and young, so the most useful contributions right now are questions, careful reading and honest feedback, especially from people who write in or work with Indonesia's local languages.
+
+## Ground rules
+
+1. **Never add real answers written by young people.** Not in issues, tests, fixtures, screenshots or examples, and not paraphrased either. Use [`data/synthetic/`](data/synthetic/) or write new examples that are clearly marked as synthetic. If you find real personal data anywhere in this repository, open a private report (see [SECURITY.md](SECURITY.md)) instead of a public issue.
+2. **Read the [principles](docs/principles.md) first.** A change that profiles people, hides an answer, sends text to a third-party service or presents generated text as someone's words will not be merged, however useful it looks.
+3. **Be kind.** Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Writing style
+
+- Plain, warm English or Indonesian. British spelling in English text (organisation, labelled).
+- No em dashes, en dashes or other dash punctuation, and no hyphen with spaces around it used as a dash. Use commas, colons, parentheses, or "to" for ranges. Hyphens inside compound words are fine.
+- Language keys follow BCP 47: `id`, `en`, `jv`, `ban`, `bjn`, `bug`, `sas`, `mak` and so on (see [docs/data-format.md](docs/data-format.md#language-codes)).
+
+## Checks
+
+Every pull request runs these checks. Run them locally before you push:
+
+```sh
+python3 tools/check_text.py
+uv run --no-project --with jsonschema --with rfc3339-validator python tools/validate_json.py
+```
+
+Each part of the project has its own tests and instructions:
+
+- engine: `engine/README.md`
+- evaluation: `docs/evaluation.md`
+- MediaWiki extension and dev wiki: `mediawiki/README.md`
+- demo site: `site/`
+
+## Issues and pull requests
+
+- One issue per change. Say what is wrong or missing and why it matters.
+- One pull request per issue, with `Closes #N` in the description. Describe what changed, how you tested it (real commands, real numbers) and any limits.
+- Keep commits small and meaningful.
+- Numbers in documentation must come from a run whose script and output are in the repository.
+
+## Licences
+
+By contributing you agree that your contribution is released under the licence of the part you changed: Apache 2.0 for code, GPL 2.0 or later for `mediawiki/`, CC BY-SA 4.0 for documentation and data.
