@@ -23,6 +23,8 @@ python3 tools/check_text.py
 uv run --no-project --with jsonschema --with rfc3339-validator python tools/validate_json.py
 ```
 
+Pull requests that touch `site/` also run the demo site check in a headless browser: axe-core for WCAG 2.2 A and AA, requests outside the site, console errors and sideways scrolling, on both pages in light and dark at 320 px and 1280 px. It needs Node.js 20 or newer and Python 3; [`site/README.md`](site/README.md#check-it) says how to run it.
+
 Each part of the project has its own tests and instructions:
 
 - engine: [`engine/README.md`](engine/README.md)
