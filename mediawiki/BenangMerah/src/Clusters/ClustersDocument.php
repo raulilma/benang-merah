@@ -373,12 +373,14 @@ class ClustersDocument {
 	}
 
 	/**
+	 * @param stdClass[]|null $flags Some of the flags, such as one page of them;
+	 *  all of them when null
 	 * @return string[] The responses the flags name, each once: the flagged
 	 *  responses and the ones they repeat
 	 */
-	public function getFlaggedIds(): array {
+	public function getFlaggedIds( ?array $flags = null ): array {
 		$ids = [];
-		foreach ( $this->getFlags() as $flag ) {
+		foreach ( $flags ?? $this->getFlags() as $flag ) {
 			foreach ( [ 'response_id', 'duplicate_of' ] as $key ) {
 				if ( isset( $flag->$key ) && is_string( $flag->$key ) ) {
 					$ids[$flag->$key] = true;

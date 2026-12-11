@@ -40,6 +40,12 @@ class ClustersRenderer {
 	/** A group lists at most this many of its proposals; the rest are a link away. */
 	public const GROUP_MEMBERS = 50;
 
+	/**
+	 * Groups on one page of a result: on Special:BenangMerah, and in the table
+	 * on the result page, which shows the first page and links to the others.
+	 */
+	public const GROUPS_PER_PAGE = 50;
+
 	private MessageLocalizer $localizer;
 
 	private Language $language;
@@ -346,7 +352,7 @@ class ClustersRenderer {
 	 * sense on their own, without a script.
 	 *
 	 * @param Slice $slice
-	 * @param string $kind What the list holds: groups, unique, members or results
+	 * @param string $kind What the list holds: groups, unique, flags, members or results
 	 * @param Title $page Where the links go
 	 * @param array<string,string|int> $query Query of the links, besides the offset
 	 * @param string $param The query parameter that holds the offset
@@ -370,6 +376,7 @@ class ClustersRenderer {
 			}
 			// Messages: benangmerah-pager-groups-previous, benangmerah-pager-groups-next,
 			// benangmerah-pager-unique-previous, benangmerah-pager-unique-next,
+			// benangmerah-pager-flags-previous, benangmerah-pager-flags-next,
 			// benangmerah-pager-members-previous, benangmerah-pager-members-next,
 			// benangmerah-pager-results-previous, benangmerah-pager-results-next
 			$links .= Html::rawElement( 'li', [], $this->linkRenderer->makeKnownLink(
@@ -387,12 +394,12 @@ class ClustersRenderer {
 
 	/**
 	 * @param Slice $slice
-	 * @param string $kind What the list holds: groups, unique, members or results
+	 * @param string $kind What the list holds: groups, unique, flags, members or results
 	 * @return string HTML that says which items are shown, of how many
 	 */
 	private function sliceCount( Slice $slice, string $kind ): string {
-		// Messages: benangmerah-pager-groups, benangmerah-pager-unique, benangmerah-pager-members,
-		// benangmerah-pager-results
+		// Messages: benangmerah-pager-groups, benangmerah-pager-unique, benangmerah-pager-flags,
+		// benangmerah-pager-members, benangmerah-pager-results
 		return Html::element( 'p', [ 'class' => 'ext-benangmerah-pager-count' ],
 			$this->msg( "benangmerah-pager-$kind" )
 				->numParams( $slice->first(), $slice->last(), $slice->total )->text()
@@ -401,16 +408,17 @@ class ClustersRenderer {
 
 	/**
 	 * @param ClustersDocument $doc
+	 * @param Slice|null $slice The page of flags to show; all of them when null
 	 * @return string HTML table of flagged responses
 	 */
-	public function renderFlags( ClustersDocument $doc ): string {
+	public function renderFlags( ClustersDocument $doc, ?Slice $slice = null ): string {
 		$flags = $doc->getFlags();
 		if ( !$flags ) {
 			return Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
 				$this->msg( 'benangmerah-flags-none' )->text() );
 		}
 		$rows = '';
-		foreach ( $flags as $flag ) {
+		foreach ( $slice ? $slice->items( $flags ) : $flags as $flag ) {
 			$reasons = [];
 			foreach ( $flag->reasons ?? [] as $reason ) {
 				// Messages: benangmerah-flag-empty, benangmerah-flag-too_short, benangmerah-flag-placeholder,
@@ -447,7 +455,10 @@ class ClustersRenderer {
 
 	/**
 	 * The short view on the result page. It shows no excerpts, so cached copies
-	 * never keep the words of someone who opts out later.
+	 * never keep the words of someone who opts out later. Its table lists the
+	 * first page of groups and links to the next one on Special:BenangMerah,
+	 * which shows the groups a page at a time, so that the page costs about the
+	 * same however many groups a result has.
 	 *
 	 * @param ClustersDocument $doc
 	 * @param Title $resultPage
@@ -464,9 +475,11 @@ class ClustersRenderer {
 		$html .= $this->renderIntro( $doc, $resultPage );
 		$html .= $this->heading( 'h2', 'benangmerah-heading-summary' ) . $this->renderSummary( $doc );
 		$html .= $this->heading( 'h2', 'benangmerah-heading-groups' );
+		$groups = $doc->getTopLevelGroups();
+		$slice = new Slice( count( $groups ), 0, self::GROUPS_PER_PAGE );
 		$rows = '';
 		$borderline = false;
-		foreach ( $doc->getTopLevelGroups() as $group ) {
+		foreach ( $slice->items( $groups ) as $group ) {
 			$borderline = $borderline || ClustersDocument::getBorderline( $group );
 			$rows .= Html::rawElement( 'tr', [],
 				Html::element( 'td', [], (string)$group->id ) .
@@ -481,7 +494,8 @@ class ClustersRenderer {
 			return $html . Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
 				$this->msg( 'benangmerah-groups-none' )->text() );
 		}
-		return $html . self::scrollBox(
+		$pager = $this->pager( $slice, 'groups', $special, [], 'bm-groups', 'ext-benangmerah-groups' );
+		return $html . $pager . self::scrollBox(
 			Html::rawElement( 'table', [ 'class' => 'wikitable ext-benangmerah-grouptable' ],
 				Html::rawElement( 'thead', [], Html::rawElement( 'tr', [],
 					Html::element( 'th', [ 'scope' => 'col' ], $this->msg( 'benangmerah-table-group' )->text() ) .
@@ -495,7 +509,7 @@ class ClustersRenderer {
 		) . ( $borderline ? Html::element( 'p', [ 'class' => 'ext-benangmerah-borderline-legend' ],
 			$this->msg( 'benangmerah-borderline-legend' )
 				->params( $this->msg( 'benangmerah-status-borderline' )->text() )->text()
-		) : '' );
+		) : '' ) . $pager;
 	}
 
 	/**

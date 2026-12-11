@@ -38,19 +38,20 @@ use stdClass;
  * Long lists are shown a page at a time, and only the proposals a page names
  * or quotes are looked up, so a view of a large Wikithon costs about what a
  * view of a small one does: the list of results (bm-offset), the groups
- * (bm-groups) and the unique voices (bm-unique) of a result, and the
- * proposals of one group, on a page of their own (bm-members, bm-offset).
+ * (bm-groups), the unique voices (bm-unique) and the flagged proposals
+ * (bm-flags) of a result, and the proposals of one group, on a page of their
+ * own (bm-members, bm-offset).
  * Merging a group (bm-merge) has a page of its own too.
  */
 class SpecialBenangMerah extends SpecialPage {
 
 	private const HELP_URL = 'https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md';
 
-	/** Groups on one page of a result. */
-	private const GROUPS_PER_PAGE = 50;
-
 	/** Unique voices on one page of a result. */
 	private const UNIQUE_PER_PAGE = 50;
+
+	/** Flagged proposals on one page of a result. */
+	private const FLAGS_PER_PAGE = 50;
 
 	/** Proposals on one page of the list of a group's proposals. */
 	private const MEMBERS_PER_PAGE = 500;
@@ -394,14 +395,16 @@ class SpecialBenangMerah extends SpecialPage {
 		$shown = $openGroup !== '' ? $doc->getShownGroup( $openGroup ) : null;
 		$index = $shown ? array_search( $shown, $groups, true ) : false;
 		$groupSlice = $index !== false
-			? Slice::containing( count( $groups ), $index, self::GROUPS_PER_PAGE )
-			: new Slice( count( $groups ), $request->getInt( 'bm-groups' ), self::GROUPS_PER_PAGE );
+			? Slice::containing( count( $groups ), $index, ClustersRenderer::GROUPS_PER_PAGE )
+			: new Slice( count( $groups ), $request->getInt( 'bm-groups' ), ClustersRenderer::GROUPS_PER_PAGE );
 		$unique = $doc->getUnique();
 		$uniqueSlice = new Slice( count( $unique ), $request->getInt( 'bm-unique' ), self::UNIQUE_PER_PAGE );
+		$flags = $doc->getFlags();
+		$flagSlice = new Slice( count( $flags ), $request->getInt( 'bm-flags' ), self::FLAGS_PER_PAGE );
 		$pageGroups = $groupSlice->items( $groups );
 
 		// Only the proposals this page names or quotes are looked up.
-		$named = $doc->getFlaggedIds();
+		$named = $doc->getFlaggedIds( $flagSlice->items( $flags ) );
 		$quoted = [];
 		foreach ( $pageGroups as $group ) {
 			array_push( $named,
@@ -420,8 +423,12 @@ class SpecialBenangMerah extends SpecialPage {
 		$html .= $renderer->heading( 'h2', 'benangmerah-heading-summary' ) . $renderer->renderSummary( $doc );
 
 		$page = $this->getPageTitle( $wikithonId );
-		// Each pager keeps where the other list stands.
-		$keep = array_filter( [ 'bm-groups' => $groupSlice->offset, 'bm-unique' => $uniqueSlice->offset ] );
+		// Each pager keeps where the other lists stand.
+		$keep = array_filter( [
+			'bm-groups' => $groupSlice->offset,
+			'bm-unique' => $uniqueSlice->offset,
+			'bm-flags' => $flagSlice->offset,
+		] );
 		$groupsPager = $renderer->pager( $groupSlice, 'groups', $page,
 			array_diff_key( $keep, [ 'bm-groups' => true ] ), 'bm-groups', 'ext-benangmerah-groups' );
 		$html .= $renderer->heading( 'h2', 'benangmerah-heading-groups', [ 'id' => 'ext-benangmerah-groups' ] ) .
@@ -443,10 +450,12 @@ class SpecialBenangMerah extends SpecialPage {
 			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
 				$this->msg( 'benangmerah-unique-intro' )->text() ) .
 			$uniquePager . $renderer->renderUnique( $doc, $uniqueSlice ) . $uniquePager;
-		$html .= $renderer->heading( 'h2', 'benangmerah-heading-flags' ) .
+		$flagsPager = $renderer->pager( $flagSlice, 'flags', $page,
+			array_diff_key( $keep, [ 'bm-flags' => true ] ), 'bm-flags', 'ext-benangmerah-flags' );
+		$html .= $renderer->heading( 'h2', 'benangmerah-heading-flags', [ 'id' => 'ext-benangmerah-flags' ] ) .
 			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
 				$this->msg( 'benangmerah-flags-intro' )->text() ) .
-			$renderer->renderFlags( $doc );
+			$flagsPager . $renderer->renderFlags( $doc, $flagSlice ) . $flagsPager;
 		$html .= $this->optOutNote();
 		$out->addHTML( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ], $html ) );
 	}

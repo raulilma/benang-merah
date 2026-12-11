@@ -78,12 +78,13 @@ result, without the field, shows no mark.
 Then it measures the result views at scale: make_scale.py writes 3,000
 synthetic proposal pages and results for 72, 1,000 and 3,000 of them, which
 are imported; the reader and curator views of each, the page that merges a
-group, one curator action, the list of results, and an import above the page
-size limit are timed on a web server of their own, and the table is printed,
-kept as bench.md in the work folder and added to the summary of a GitHub
-Actions run. With those results it checks that the groups, the unique voices,
-the proposals of a long group and the list of results come a page at a time,
-each page saying what it shows, and that a result larger than a page of the
+group, the result page, one curator action, the list of results, and an
+import above the page size limit are timed on a web server of their own, and
+the table is printed, kept as bench.md in the work folder and added to the
+summary of a GitHub Actions run. With those results it checks that the
+groups, the unique voices and the flagged proposals of a result, the table of
+groups on its result page, the proposals of a long group and the list of
+results come a page at a time, each page saying what it shows, and that a result larger than a page of the
 wiki may be is refused, by importClusters.php and by a curator action.
 
 Last, that neither these checks nor setup.sh made the extension raise a PHP
@@ -2545,6 +2546,14 @@ def shown_groups(html: str) -> list[str]:
     return re.findall(r'id="ext-benangmerah-(g\d+)"', html)
 
 
+def flag_rows(html: str) -> int:
+    """How many flagged proposals the table of flags on a result view lists."""
+    found = re.search(
+        r'<table class="wikitable ext-benangmerah-flags">(.*?)</table>', html, re.DOTALL
+    )
+    return found.group(1).count("<tr>") - 1 if found else 0
+
+
 def member_count(html: str) -> int:
     """How many proposals the page that lists a group's proposals shows."""
     found = re.search(r'<ol class="ext-benangmerah-member-list"[^>]*>(.*?)</ol>', html, re.DOTALL)
@@ -2558,8 +2567,8 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
 
     The proposals are pages on the wiki, so the views link to them and quote
     them as on a real Wikithon. Each size is imported with importClusters.php,
-    then viewed by a reader and by a curator, the page that merges a group is
-    viewed, and one curator action is timed. Then the list of results, and an
+    then viewed by a reader and by a curator, the page that merges a group and
+    the result page are viewed, and one curator action is timed. Then the list of results, and an
     import of a result above the page size limit. The table is printed, kept as
     bench.md in the work folder, and added to the summary of a GitHub Actions run.
     """
@@ -2616,6 +2625,7 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
                 )
             curating = measure(curator, view)
             merging = measure(curator, view, **{"bm-merge": "g2"})
+            result_page = measure(anon, f"BenangMerah:{wikithon}")
             length = page_info(anon, f"BenangMerah:{wikithon}")[0]["length"]
             token = curator.token()
             start = time.perf_counter()
@@ -2642,6 +2652,7 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
                     "reader": reader,
                     "curator": curating,
                     "merge": merging,
+                    "page": result_page,
                     "action_seconds": action_seconds if acted else None,
                 }
             )
@@ -2666,9 +2677,10 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
             all(
                 row[name]["status"] == 200 and row[name]["bytes"] < 1e6
                 for row in rows
-                for name in ("reader", "curator", "merge")
+                for name in ("reader", "curator", "merge", "page")
             ),
-            f"the reader, curator and merge views answer, under 1 MB, up to {largest:,} proposals",
+            f"the reader, curator and merge views and the result page answer, under 1 MB,"
+            f" up to {largest:,} proposals",
         )
         check(
             refused
@@ -2698,10 +2710,10 @@ def report(
         + (", Semantic MediaWiki" if smw else ", no Semantic MediaWiki"),
         "",
         (
-            "| Proposals | Groups | Unique voices | Result page | Import | Reader view "
-            "| Curator view | Merge page | Curator action |"
+            "| Proposals | Groups | Unique voices | Stored result | Import | Reader view "
+            "| Curator view | Merge page | Result page view | Curator action |"
         ),
-        "|---:|---:|---:|---:|---:|---|---|---|---:|",
+        "|---:|---:|---:|---:|---:|---|---|---|---|---:|",
     ]
     for row in rows:
         action = duration(row["action_seconds"]) if row["action_seconds"] is not None else "failed"
@@ -2709,7 +2721,7 @@ def report(
             f"| {row['proposals']:,} | {row['groups']:,} | {row['unique']:,} "
             f"| {amount(row['stored'])} | {duration(row['import_seconds'])} "
             f"| {view_cell(row['reader'])} | {view_cell(row['curator'])} "
-            f"| {view_cell(row['merge'])} | {action} |"
+            f"| {view_cell(row['merge'])} | {view_cell(row['page'])} | {action} |"
         )
     lines += [
         "",
@@ -2735,10 +2747,11 @@ def report(
 
 def check_paging(mw: Path, scale: Path, base: str, anon: Session) -> None:
     """Long lists come a page at a time, and each page says what it shows: the
-    groups and the unique voices of a result, the proposals of a group, and the
-    list of results."""
+    groups, the unique voices and the flagged proposals of a result, the table
+    of groups on the result page, the proposals of a group, and the list of
+    results."""
     data = make_scale.result(1000)
-    groups, unique = len(data["groups"]), len(data["unique"])
+    groups, unique, flags = len(data["groups"]), len(data["unique"]), len(data["flags"])
     view = f"Special:BenangMerah/{data['wikithon']['id']}"
     _, _, html = anon.get("index.php", title=view, uselang="en")
     check(
@@ -2774,6 +2787,39 @@ def check_paging(mw: Path, scale: Path, base: str, anon: Session) -> None:
     check(
         "g120" in shown_groups(page) and f"Showing groups 101 to 150 of {groups}." in page,
         "a link to group g120 opens the page of groups that holds it",
+    )
+
+    # The flagged proposals, and the table of groups on the result page.
+    check(
+        flag_rows(html) == 50 and f"Showing flagged proposals 1 to 50 of {flags}." in html,
+        f"a result with {flags} flagged proposals lists 50 of them, and says so",
+    )
+    _, _, page = follow(anon, base, link(html, "Next 50 flagged proposals"))
+    check(
+        flag_rows(page) == 50
+        and f"Showing flagged proposals 51 to 100 of {flags}." in page
+        and f"Showing groups 1 to 50 of {groups}." in page
+        and f"Showing unique voices 1 to 50 of {unique}." in page
+        and link(page, "Previous 50 flagged proposals") is not None,
+        "Next 50 flagged proposals shows 51 to 100, and the groups and unique voices stay"
+        " where they were",
+    )
+    _, _, page = follow(anon, base, link(html, "Next 50 groups"))
+    _, _, page = follow(anon, base, link(page, "Next 50 flagged proposals"))
+    check(
+        f"Showing flagged proposals 51 to 100 of {flags}." in page
+        and shown_groups(page) == [f"g{n}" for n in range(51, 101)],
+        "the flagged proposals move on from the second page of groups, which stays",
+    )
+    _, _, page = anon.get("index.php", title=f"BenangMerah:{data['wikithon']['id']}", uselang="en")
+    _, _, more = follow(anon, base, link(page, "Next 50 groups"))
+    check(
+        re.findall(r"<tr><td>(g\d+)</td>", page) == [f"g{n}" for n in range(1, 51)]
+        and page.count(f"Showing groups 1 to 50 of {groups}.") == 2
+        and shown_groups(more) == [f"g{n}" for n in range(51, 101)]
+        and f"Showing groups 51 to 100 of {groups}." in more,
+        f"the table on the result page lists the first 50 of {groups} groups, says so above"
+        " and below it, and links to the next 50 on Special:BenangMerah",
     )
 
     # A group too long to list in full on the result view.
