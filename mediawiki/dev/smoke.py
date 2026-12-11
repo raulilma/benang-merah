@@ -33,9 +33,16 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
 and on the command line, that exportResponses.php writes one valid record per
 synthetic response, skips the response in the opt-out category and only counts
 it, and gives back the same text and dates as data/synthetic/responses.jsonl.
-Last, that neither these checks nor setup.sh made the extension raise a PHP
+Then, that neither these checks nor setup.sh made the extension raise a PHP
 warning or a deprecation notice, since what one release deprecates, a later
 one removes.
+
+Last, it measures the result views at scale: make_scale.py writes 3,000
+synthetic proposal pages and results for 72, 1,000 and 3,000 of them, which
+are imported; the reader and curator views of each, one curator action, the
+list of results, and an import above the page size limit are timed on a web
+server of their own, and the table is printed, kept as bench.md in the work
+folder and added to the summary of a GitHub Actions run.
 
 With --without-smw, for the MediaWiki 1.47 wiki, which has no Semantic
 MediaWiki, the export checks are replaced by a check that exportResponses.php
@@ -50,9 +57,13 @@ Needs the jsonschema package: uv run --no-project --with jsonschema
 from __future__ import annotations
 
 import argparse
+import hashlib
 import http.cookiejar
 import json
+import os
 import re
+import socket
+import statistics
 import subprocess
 import sys
 import time
@@ -64,6 +75,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+import make_scale
 from jsonschema import Draft202012Validator, FormatChecker
 
 EXAMPLE = "Wikithon:Contoh_Kesehatan_Mental_di_Sekolah"
@@ -109,8 +121,9 @@ def check(condition: bool, what: str, detail: str = "") -> None:
 class Session:
     """A browser-like client with its own cookies."""
 
-    def __init__(self, base: str) -> None:
+    def __init__(self, base: str, timeout: float = 60) -> None:
         self.base = base
+        self.timeout = timeout
         self.opener = urllib.request.build_opener(
             urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
         )
@@ -127,7 +140,7 @@ class Session:
 
     def _open(self, request: urllib.request.Request) -> tuple[int, str, str]:
         try:
-            with self.opener.open(request, timeout=60) as response:
+            with self.opener.open(request, timeout=self.timeout) as response:
                 return response.status, response.geturl(), response.read().decode("utf-8")
         except urllib.error.HTTPError as error:
             return error.code, error.geturl(), error.read().decode("utf-8")
@@ -1157,6 +1170,267 @@ def check_notices(mw: Path, work: Path) -> None:
     )
 
 
+# Sizes of the synthetic Wikithons the measurements use, in proposals, and of
+# one more whose result is larger than MediaWiki's default page size limit.
+SCALE_SIZES = (72, 1000, 3000)
+SCALE_OVER_LIMIT = 8000
+# PHP stops a request of the measurements after this many seconds.
+BENCH_TIME_LIMIT = 120
+
+
+class BenchServer:
+    """PHP's web server for the measurements, with a time limit on each request.
+
+    The server that smoke.sh starts has none, so one slow view would hold up
+    every request after it; this one gives up after BENCH_TIME_LIMIT seconds.
+    """
+
+    def __init__(self, mw: Path, log: Path) -> None:
+        self.mw = mw
+        self.log = log
+        self.process: subprocess.Popen | None = None
+
+    def __enter__(self) -> str:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        base = f"http://127.0.0.1:{port}"
+        with self.log.open("a") as log:
+            self.process = subprocess.Popen(
+                ["php", "-d", f"max_execution_time={BENCH_TIME_LIMIT}"]
+                + ["-S", f"127.0.0.1:{port}", "-t", str(self.mw)],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
+        for _ in range(100):
+            try:
+                urllib.request.urlopen(
+                    f"{base}/api.php?action=query&format=json", timeout=5
+                ).close()
+                return base
+            except OSError:
+                time.sleep(0.2)
+        raise SystemExit("FAILED: the web server for the measurements did not start")
+
+    def __exit__(self, *_: object) -> None:
+        if self.process:
+            self.process.kill()
+            self.process.wait()
+
+
+def php_problem(body: str) -> str:
+    """Why PHP stopped a request, when it says so."""
+    if "Allowed memory size" in body:
+        return "out of memory"
+    if "Maximum execution time" in body:
+        return f"stopped after {BENCH_TIME_LIMIT} s"
+    return ""
+
+
+def measure(session: Session, title: str) -> dict:
+    """Status, size and time of one view: the median of three runs, or one run
+    when it fails or takes more than ten seconds."""
+    times: list[float] = []
+    status, body = 0, ""
+    for _ in range(3):
+        start = time.perf_counter()
+        try:
+            status, _, body = session.get("index.php", title=title, uselang="en")
+        except OSError:
+            seconds = time.perf_counter() - start
+            return {
+                "status": 0,
+                "bytes": 0,
+                "seconds": seconds,
+                "problem": "no answer",
+                "quotes": 0,
+            }
+        times.append(time.perf_counter() - start)
+        if status != 200 or times[-1] > 10:
+            break
+    return {
+        "status": status,
+        "bytes": len(body.encode("utf-8")),
+        "seconds": statistics.median(times),
+        "problem": "" if status == 200 else php_problem(body) or f"HTTP {status}",
+        "quotes": body.count('class="ext-benangmerah-original"'),
+    }
+
+
+def page_info(session: Session, *titles: str) -> list[dict]:
+    pages = session.api(action="query", prop="info", titles="|".join(titles))["query"]["pages"]
+    by_title = {page["title"].replace(" ", "_"): page for page in pages}
+    return [by_title[title.replace(" ", "_")] for title in titles]
+
+
+def stored(data: dict) -> int:
+    """Bytes of a result as the wiki stores it: JSON indented with tabs, as
+    MediaWiki's FormatJson writes it, without the proposals' words."""
+    return len(json.dumps(data, ensure_ascii=False, indent="\t").encode("utf-8"))
+
+
+def amount(count: int) -> str:
+    return f"{count / 1e6:.1f} MB" if count >= 1e6 else f"{count / 1e3:.0f} kB"
+
+
+def duration(seconds: float) -> str:
+    return f"{seconds:.2f} s" if seconds < 10 else f"{seconds:.0f} s"
+
+
+def view_cell(view: dict) -> str:
+    if view["status"] == 200:
+        return f"{amount(view['bytes'])} in {duration(view['seconds'])}"
+    return f"failed ({view['problem']}) after {duration(view['seconds'])}"
+
+
+def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) -> None:
+    """Measure the result views for 72, 1,000 and 3,000 synthetic proposals.
+
+    The proposals are pages on the wiki, so the views link to them and quote
+    them as on a real Wikithon. Each size is imported with importClusters.php,
+    then viewed by a reader and by a curator, and one curator action is timed.
+    Then the list of results, and an import of a result above the page size
+    limit. The table is printed, kept as bench.md in the work folder, and added
+    to the summary of a GitHub Actions run.
+    """
+    scale = work / "scale"
+    scale.mkdir(exist_ok=True)
+    largest = max(SCALE_SIZES)
+    pages = scale / "pages.xml"
+    pages.write_text(make_scale.pages_xml(largest), encoding="utf-8")
+    imported = work / "state" / f"scale-{hashlib.sha256(pages.read_bytes()).hexdigest()[:16]}"
+    if not imported.exists():
+        start = time.perf_counter()
+        run_maintenance(mw, "importDump", "--username-prefix=scale", str(pages))
+        run_maintenance(mw, "runJobs")
+        took = duration(time.perf_counter() - start)
+        print(f"[bench] Imported {largest:,} synthetic proposal pages in {took}")
+        imported.touch()
+
+    rows = []
+    with BenchServer(mw, work / "logs" / "bench-server.log") as base:
+        anon = Session(base, timeout=BENCH_TIME_LIMIT + 60)
+        curator = Session(base, timeout=BENCH_TIME_LIMIT + 60)
+        curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+        general = anon.api(action="query", meta="siteinfo", siprop="general")["query"]["general"]
+        for proposals in SCALE_SIZES:
+            data = make_scale.result(proposals)
+            path = scale / f"clusters-{proposals}.json"
+            path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            wikithon = data["wikithon"]["id"]
+            start = time.perf_counter()
+            run_maintenance(mw, "BenangMerah:importClusters", "--force", str(path))
+            import_seconds = time.perf_counter() - start
+            view = f"Special:BenangMerah/{wikithon}"
+            if smw and proposals == SCALE_SIZES[0]:
+                # Semantic MediaWiki may keep the data of imported pages for its
+                # rebuild; the views only quote what it holds.
+                _, _, html = anon.get("index.php", title=view, uselang="en")
+                if 'class="ext-benangmerah-original"' not in html:
+                    first, last = page_info(
+                        anon, make_scale.page_title(1), make_scale.page_title(largest)
+                    )
+                    run_maintenance(
+                        mw,
+                        "SemanticMediaWiki:rebuildData",
+                        "-s",
+                        str(first["pageid"]),
+                        "-e",
+                        str(last["pageid"]),
+                    )
+                    run_maintenance(mw, "runJobs")
+            reader = measure(anon, view)
+            if smw and proposals == SCALE_SIZES[0]:
+                check(
+                    reader["quotes"] > 0, f"the view of {proposals} synthetic proposals quotes them"
+                )
+            curating = measure(curator, view)
+            length = page_info(anon, f"BenangMerah:{wikithon}")[0]["length"]
+            token = curator.token()
+            start = time.perf_counter()
+            status, _, body = curator.post(
+                "api.php",
+                {
+                    "action": "benangmerah",
+                    "format": "json",
+                    "wikithon": wikithon,
+                    "op": "confirm",
+                    "group": "g1",
+                    "token": token,
+                },
+            )
+            action_seconds = time.perf_counter() - start
+            acted = status == 200 and '"result":"Success"' in body.replace(" ", "")
+            rows.append(
+                {
+                    "proposals": proposals,
+                    "groups": len(data["groups"]),
+                    "unique": len(data["unique"]),
+                    "stored": length,
+                    "import_seconds": import_seconds,
+                    "reader": reader,
+                    "curator": curating,
+                    "action_seconds": action_seconds if acted else None,
+                }
+            )
+        listing = measure(anon, "Special:BenangMerah")
+
+    over = make_scale.result(SCALE_OVER_LIMIT)
+    path = scale / f"clusters-{SCALE_OVER_LIMIT}.json"
+    path.write_text(json.dumps(over, ensure_ascii=False), encoding="utf-8")
+    answer = subprocess.run(
+        ["php", "maintenance/run.php", "BenangMerah:importClusters", "--force", str(path)],
+        cwd=mw,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    said = (answer.stderr.strip() or answer.stdout.strip()).splitlines()
+    outcome = (
+        "saved anyway"
+        if answer.returncode == 0
+        else f"refused: {said[0] if said else 'no message'}"
+    )
+
+    lines = [
+        f"### Scale: {general['generator']}, PHP {general['phpversion']}"
+        + (", Semantic MediaWiki" if smw else ", no Semantic MediaWiki"),
+        "",
+        (
+            "| Proposals | Groups | Unique voices | Result page | Import | Reader view "
+            "| Curator view | Curator action |"
+        ),
+        "|---:|---:|---:|---:|---:|---|---|---:|",
+    ]
+    for row in rows:
+        action = duration(row["action_seconds"]) if row["action_seconds"] is not None else "failed"
+        lines.append(
+            f"| {row['proposals']:,} | {row['groups']:,} | {row['unique']:,} "
+            f"| {amount(row['stored'])} | {duration(row['import_seconds'])} "
+            f"| {view_cell(row['reader'])} | {view_cell(row['curator'])} | {action} |"
+        )
+    lines += [
+        "",
+        f"List of results (Special:BenangMerah): {view_cell(listing)}.",
+        (
+            f"A result of {SCALE_OVER_LIMIT:,} proposals ({amount(stored(over))}, above the "
+            f"default limit of 2 MiB): importClusters.php {outcome}."
+        ),
+        "",
+    ]
+    table = "\n".join(lines)
+    print(table)
+    (work / "bench.md").write_text(table, encoding="utf-8")
+    (work / "bench.json").write_text(
+        json.dumps({"rows": rows, "list": listing, "over_limit": outcome}, indent=1),
+        encoding="utf-8",
+    )
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as out:
+            out.write(table + "\n")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
@@ -1197,6 +1471,7 @@ def main() -> None:
     else:
         check_export_needs_smw(args.mw)
     check_notices(args.mw, args.work)
+    bench_scale(args.mw, args.work, credentials, args.smw)
     print(f"All {checks} checks passed.")
 
 
