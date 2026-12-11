@@ -2199,6 +2199,12 @@ def check_borderline(
         """Each row of the table of groups on a result page, by group id."""
         return dict(re.findall(r"<tr><td>(g\d+)</td>(.*?)</tr>", html, re.DOTALL))
 
+    def head(html: str, gid: str) -> str:
+        """The head of a group's card: its label and its status chips, without
+        the groups merged into it, which carry marks of their own."""
+        card = section(html, gid)
+        return card[: card.find("</ul>")]
+
     def options(html: str) -> dict[str, str]:
         """Each choice of the merge menu, by group id, with its end tag."""
         return {
@@ -2214,7 +2220,7 @@ def check_borderline(
         entry["id"]
         for entry in top[:50]
         if said_marks(section(html, entry["id"])) != marks(entry)
-        or (BORDERLINE_CHIP in section(html, entry["id"])) != bool(marks(entry))
+        or (BORDERLINE_CHIP in head(html, entry["id"])) != bool(marks(entry))
     ]
     check(
         not wrong,
@@ -2225,16 +2231,17 @@ def check_borderline(
 
     clean_up()
     try:
-        # A copy of it with chosen marks: none on the first group, then split,
-        # join, and both on a priority group, which the embed shows.
+        # A copy of it with chosen marks and no curator decisions: none on the
+        # first group, then split, join, and both on the only priority group,
+        # which the embed shows.
         data = json.loads(json.dumps(engine))
         data["wikithon"]["id"] = BORDERLINE_WIKITHON
-        top = [entry for entry in data["groups"] if status_of(entry) != "merged"]
+        top = data["groups"]
         chosen = {1: {"split"}, 2: {"join"}, 3: {"split", "join"}}
         for index, entry in enumerate(top):
             kinds = chosen.get(index, set())
             entry["borderline"] = {"split": "split" in kinds, "join": "join" in kinds}
-        top[3].setdefault("curation", {"status": "auto"})["priority"] = True
+            entry["curation"] = {"status": "auto", "priority": index == 3}
         path = work / "borderline.clusters.json"
         path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         run_maintenance(mw, "BenangMerah:importClusters", str(path))
@@ -2258,7 +2265,7 @@ def check_borderline(
             gid
             for gid in ids[:50]
             if said_marks(section(html, gid)) != marked[gid]
-            or (BORDERLINE_CHIP in section(html, gid)) != bool(marked[gid])
+            or (BORDERLINE_CHIP in head(html, gid)) != bool(marked[gid])
             or (BORDERLINE_SAYS["hint"] in section(html, gid)) != bool(marked[gid])
         ]
         check(
@@ -2276,8 +2283,8 @@ def check_borderline(
             "the mark speaks Indonesian with uselang=id",
         )
 
-        table = rows(view(anon, BORDERLINE_RESULT_PAGE))
         page = view(anon, BORDERLINE_RESULT_PAGE)
+        table = rows(page)
         check(
             list(table) == ids
             and all((BORDERLINE_CHIP in table[gid]) == bool(marked[gid]) for gid in ids)
