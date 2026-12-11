@@ -4,11 +4,12 @@
 namespace MediaWiki\Extension\BenangMerah\Special;
 
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
-use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
+use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
 use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\LoadedResult;
 use MediaWiki\Extension\BenangMerah\ProposalLookup;
+use MediaWiki\Extension\BenangMerah\ProposalPolicy;
 use MediaWiki\Extension\BenangMerah\ProposalSet;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Extension\BenangMerah\View\CurationForms;
@@ -58,7 +59,7 @@ class SpecialBenangMerah extends SpecialPage {
 
 	private CurationService $curation;
 
-	private ConsentPolicy $consent;
+	private ProposalPolicy $policy;
 
 	private ProposalLookup $proposalLookup;
 
@@ -69,7 +70,7 @@ class SpecialBenangMerah extends SpecialPage {
 	/**
 	 * @param WikithonPages $pages
 	 * @param CurationService $curation
-	 * @param ConsentPolicy $consent
+	 * @param ProposalPolicy $policy
 	 * @param ProposalLookup $proposalLookup
 	 * @param LanguageNameUtils $languageNameUtils
 	 * @param RevisionLookup $revisionLookup
@@ -77,7 +78,7 @@ class SpecialBenangMerah extends SpecialPage {
 	public function __construct(
 		WikithonPages $pages,
 		CurationService $curation,
-		ConsentPolicy $consent,
+		ProposalPolicy $policy,
 		ProposalLookup $proposalLookup,
 		LanguageNameUtils $languageNameUtils,
 		RevisionLookup $revisionLookup
@@ -85,7 +86,7 @@ class SpecialBenangMerah extends SpecialPage {
 		parent::__construct( 'BenangMerah' );
 		$this->pages = $pages;
 		$this->curation = $curation;
-		$this->consent = $consent;
+		$this->policy = $policy;
 		$this->proposalLookup = $proposalLookup;
 		$this->languageNameUtils = $languageNameUtils;
 		$this->revisionLookup = $revisionLookup;
@@ -109,7 +110,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$this->outputHeader();
 		$this->addHelpLink( self::HELP_URL, true );
 		$this->getOutput()->addModuleStyles( [ 'ext.benangMerah.styles' ] );
-		$this->getOutput()->addHTML( $this->consentProblems() );
+		$this->getOutput()->addHTML( $this->settingsProblems() );
 
 		$subPage = trim( (string)$subPage );
 		if ( $subPage === '' ) {
@@ -242,10 +243,10 @@ class SpecialBenangMerah extends SpecialPage {
 		$doc = $result->document;
 		$linkRenderer = $this->getLinkRenderer();
 		$wikithonId = $this->pages->getWikithonId( $result->title );
-		$question = ClustersDocument::pick( $doc->getQuestion(), [ $this->getLanguage()->getCode(), 'id', 'en' ] );
+		$question = $renderer->pickText( $doc->getQuestion() );
 		$name = Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-list-name' ],
 			$linkRenderer->makeKnownLink(
-				$this->getPageTitle( $wikithonId ), str_replace( '_', ' ', $wikithonId )
+				$this->getPageTitle( $wikithonId ), self::wikithonName( $wikithonId ), [ 'dir' => 'auto' ]
 			) .
 			( in_array( $doc->getSource(), [ 'synthetic', 'nusax' ], true )
 				? ' ' . Html::rawElement( 'span', [ 'class' => 'cdx-info-chip ext-benangmerah-chip' ],
@@ -255,8 +256,11 @@ class SpecialBenangMerah extends SpecialPage {
 				: '' )
 		);
 		if ( $question ) {
-			$name .= Html::element( 'div', [ 'class' => 'ext-benangmerah-list-question', 'lang' => $question[0] ],
-				$question[1] );
+			$name .= Html::element( 'div', [
+				'class' => 'ext-benangmerah-list-question',
+				'lang' => $question[0],
+				'dir' => 'auto',
+			], $question[1] );
 		}
 		$groups = array_filter(
 			$doc->getTopLevelGroups(),
@@ -307,7 +311,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$request = $this->getRequest();
 		$wikithonId = $this->pages->getWikithonId( $title );
 		$out->setPageTitleMsg(
-			$this->msg( 'benangmerah-result-title' )->plaintextParams( str_replace( '_', ' ', $wikithonId ) )
+			$this->msg( 'benangmerah-result-title' )->plaintextParams( self::wikithonName( $wikithonId ) )
 		);
 
 		$result = $this->pages->loadLatest( $title );
@@ -315,7 +319,8 @@ class SpecialBenangMerah extends SpecialPage {
 			$out->addBacklinkSubtitle( $this->getPageTitle() );
 			$out->setStatusCode( 404 );
 			$out->addHTML( Html::errorBox(
-				$this->msg( 'benangmerah-error-noresult' )->plaintextParams( $title->getPrefixedText() )->parse()
+				$this->msg( 'benangmerah-error-noresult' )
+					->plaintextParams( DirectionControls::strip( $title->getPrefixedText() ) )->parse()
 			) );
 			return;
 		}
@@ -460,7 +465,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$id = (string)$group->id;
 		$wikithonId = $this->pages->getWikithonId( $result->title );
 		$out->setPageTitleMsg(
-			$this->msg( 'benangmerah-merge-title' )->plaintextParams( $id, str_replace( '_', ' ', $wikithonId ) )
+			$this->msg( 'benangmerah-merge-title' )->plaintextParams( $id, self::wikithonName( $wikithonId ) )
 		);
 		$this->addResultBacklink( $wikithonId, $id );
 		if ( $error ) {
@@ -494,7 +499,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$id = (string)$group->id;
 		$wikithonId = $this->pages->getWikithonId( $result->title );
 		$out->setPageTitleMsg(
-			$this->msg( 'benangmerah-members-title' )->plaintextParams( $id, str_replace( '_', ' ', $wikithonId ) )
+			$this->msg( 'benangmerah-members-title' )->plaintextParams( $id, self::wikithonName( $wikithonId ) )
 		);
 		$this->addResultBacklink( $wikithonId, $id );
 		$members = $doc->getCombinedMembers( $group );
@@ -572,7 +577,8 @@ class SpecialBenangMerah extends SpecialPage {
 			);
 		}
 		return Html::successBox(
-			$this->msg( 'benangmerah-saved' )->plaintextParams( $comment ? $comment->text : '' )->escaped() . ' ' .
+			$this->msg( 'benangmerah-saved' )
+				->plaintextParams( $comment ? DirectionControls::strip( $comment->text ) : '' )->escaped() . ' ' .
 				$this->getLanguage()->pipeList( $links ),
 			'ext-benangmerah-saved'
 		);
@@ -583,14 +589,15 @@ class SpecialBenangMerah extends SpecialPage {
 	 *  mode, those whose authors said yes; in opt-out mode, all but those that opted out
 	 */
 	private function optOutNote(): string {
-		$consent = $this->consent->getConsentCategory();
-		$optOut = $this->consent->getOptOutCategory();
-		if ( $this->consent->getProblems() || !$consent || !$optOut ) {
-			// consentProblems() says what is wrong, at the top of the page.
+		$policy = $this->policy->getConsent();
+		$consent = $policy->getConsentCategory();
+		$optOut = $policy->getOptOutCategory();
+		if ( $this->policy->getProblems() || !$consent || !$optOut ) {
+			// settingsProblems() says what is wrong, at the top of the page.
 			return '';
 		}
 		$linkRenderer = $this->getLinkRenderer();
-		$message = $this->consent->getMode() === ConsentRule::OPT_OUT
+		$message = $policy->getMode() === ConsentRule::OPT_OUT
 			? $this->msg( 'benangmerah-optout-note' )->rawParams(
 				$linkRenderer->makeLink( $optOut, $optOut->getText() ) )
 			: $this->msg( 'benangmerah-consent-note' )->rawParams(
@@ -600,13 +607,14 @@ class SpecialBenangMerah extends SpecialPage {
 	}
 
 	/**
-	 * While a consent setting is not usable, no proposal is named or quoted, and
-	 * this says why, so that an administrator can fix it.
+	 * While a setting that decides which proposals may be used is not usable, no
+	 * proposal is named or quoted, and this says why, so that an administrator
+	 * can fix it.
 	 *
 	 * @return string HTML error box, or an empty string when the settings are fine
 	 */
-	private function consentProblems(): string {
-		$problems = $this->consent->getProblems();
+	private function settingsProblems(): string {
+		$problems = $this->policy->getProblems();
 		if ( !$problems ) {
 			return '';
 		}
@@ -615,10 +623,18 @@ class SpecialBenangMerah extends SpecialPage {
 			$items .= Html::element( 'li', [], $this->msg( $problem )->text() );
 		}
 		return Html::errorBox(
-			$this->msg( 'benangmerah-consent-error-views' )->escaped() . Html::rawElement( 'ul', [], $items ),
+			$this->msg( 'benangmerah-settings-error-views' )->escaped() . Html::rawElement( 'ul', [], $items ),
 			'',
-			'ext-benangmerah-consent-error'
+			'ext-benangmerah-settings-error'
 		);
+	}
+
+	/**
+	 * @param string $wikithonId
+	 * @return string The Wikithon's name as text, with spaces and without direction controls
+	 */
+	private static function wikithonName( string $wikithonId ): string {
+		return DirectionControls::strip( str_replace( '_', ' ', $wikithonId ) );
 	}
 
 	/**

@@ -11,7 +11,7 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 | 1 | Which MediaWiki release and PHP version does the wiki run, and does that release still get security fixes? | MediaWiki 1.43, PHP 8.1 or newer | |
 | 2 | Are the fields of a proposal stored with Semantic MediaWiki, with Cargo, or neither? | Semantic MediaWiki | |
 | 3 | How do young people write their proposals: with Page Forms, another form, or the editor? | Any way that gives each proposal its own page | |
-| 4 | Are edits reviewed before readers see them, with FlaggedRevs or Approved Revs? | No review, or a test that shows which words are exported | |
+| 4 | Are edits reviewed before readers see them, with FlaggedRevs or Approved Revs? | Either: no review, or one of the two | |
 | 5 | Who can install an extension and run maintenance scripts on the wiki server? | A named person, at each Wikithon | |
 | 6 | Where can the engine run: on the wiki server, or on another machine the host controls? | A machine the host controls, with Python 3.11 or newer | |
 | 7 | How much memory and disk are free there? | 1 GB of memory while the engine runs, and room for a 135 MB model | |
@@ -36,14 +36,14 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 ### 3. Page Forms
 
 - **Why it matters.** A form is the easiest way for young people to fill in each field of a proposal, the answer to the consent question among them (note 9). The development wiki writes its proposals with Page Forms 6.0.11.
-- **Without it.** Nothing in Benang Merah needs Page Forms. The export reads the properties of a proposal page, however they were saved.
+- **Without it.** Nothing in Benang Merah needs Page Forms. The export reads the properties of a proposal page, however they were saved. A proposal page is a page in the namespaces that `$wgBenangMerahProposalNamespaces` names, the main namespace by default; a proposal saved anywhere else, such as on a user page, is not read ([configuration](../mediawiki/README.md#wgbenangmerahproposalnamespaces)).
 - **Workaround.** Writers fill in the fields of the proposal template in the editor, the consent answer among them.
 
 ### 4. FlaggedRevs or Approved Revs
 
 - **Why it matters.** A wiki where people under 18 write may review edits before readers see them. Then the words Benang Merah groups and quotes should be the reviewed ones.
-- **Without it.** Nothing changes: Benang Merah needs neither. With one of them, Benang Merah does not check reviews yet. The export and the quotes take the words Semantic MediaWiki holds for each proposal page, and where that is the latest revision, an edit nobody has reviewed is exported and quoted as if it had been approved.
-- **Workaround.** On a staging copy, before the first export, see which words `exportResponses.php` writes for a page with an edit waiting for review. Review the waiting edits on proposal pages before each export. `Special:BenangMerah` reads its quotes again on every view, so an edit made after that review can show there before anyone reviews it.
+- **Without it.** Nothing changes: Benang Merah needs neither. With one of them, a proposal on a page it reviews is used only while the page says what a reviewer accepted. A proposal with an edit waiting for review is left out of the export and counted, and reads as withdrawn on `Special:BenangMerah` until the edit is accepted ([privacy](../mediawiki/README.md#privacy)). CI checks this with Approved Revs 2.4.2; FlaggedRevs is checked [by hand](../mediawiki/README.md#reviewed-revisions-with-flaggedrevs).
+- **Workaround.** None is needed. With Approved Revs and Semantic MediaWiki, rebuild a page's data after approving an edit that was saved earlier; until then the words approved before stay in use ([known limits](../mediawiki/README.md#known-limits)).
 
 ### 5. Installing and running maintenance scripts
 

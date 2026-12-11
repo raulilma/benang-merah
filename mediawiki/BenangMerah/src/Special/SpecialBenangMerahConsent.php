@@ -6,6 +6,7 @@ namespace MediaWiki\Extension\BenangMerah\Special;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentLog;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
 use MediaWiki\Extension\BenangMerah\CurationService;
+use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Html\Html;
 use MediaWiki\HTMLForm\HTMLForm;
 use MediaWiki\SpecialPage\FormSpecialPage;
@@ -142,7 +143,7 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 		$this->getOutput()->addHTML( Html::successBox(
 			// Messages: benangmerah-consent-saved-consent, benangmerah-consent-saved-withdraw
 			$this->msg( 'benangmerah-consent-saved-' . $this->record )
-				->rawParams( $linkRenderer->makeLink( $this->page ) )->escaped() . ' ' .
+				->rawParams( ClustersRenderer::pageLink( $linkRenderer, $this->page ) )->escaped() . ' ' .
 			$linkRenderer->makeKnownLink(
 				SpecialPage::getTitleFor( 'Log', ConsentLog::TYPE ),
 				$this->msg( 'benangmerah-consent-log-link' )->text(),

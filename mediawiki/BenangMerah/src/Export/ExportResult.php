@@ -16,7 +16,9 @@ class ExportResult {
 
 	/**
 	 * @var array<string,string[]> Titles of the pages that were left out, by why:
-	 *  the ConsentRule::LEFT_* constants. Only reasons with a page are there.
+	 *  the ConsentRule::LEFT_* and ProposalRule::LEFT_* constants. Pages that are
+	 *  not proposal pages are there too, as ProposalRule::LEFT_ELSEWHERE. Only
+	 *  reasons with a page are there.
 	 */
 	public array $leftOut;
 
