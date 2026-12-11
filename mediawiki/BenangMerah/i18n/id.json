@@ -76,6 +76,7 @@
 	"benangmerah-flag-personal_data": "Memuat sesuatu yang tampak seperti data pribadi, misalnya nomor telepon, alamat email, nomor identitas, atau alamat rumah",
 	"benangmerah-flag-link": "Memuat tautan ke situs web",
 	"benangmerah-flag-needs_care": "Memuat kata atau frasa dari daftar kata komunitas yang perlu dibaca dulu",
+	"benangmerah-flag-unreadable_script": "Ditulis dengan aksara yang tidak bisa dibaca model pengelompokan, jadi ditampilkan tersendiri untuk dibaca orang",
 	"benangmerah-flag-duplicate-of": "Sama dengan $1",
 	"benangmerah-question": "Pertanyaan:",
 	"benangmerah-in-language": "Dalam $1:",
