@@ -120,7 +120,7 @@ return [
 			),
 			$services->get( 'BenangMerah.ConsentPolicy' ),
 			new ReviewedRevisions(
-				array_filter( array_keys( ReviewedRevisions::EXTENSIONS ), [ $registry, 'isLoaded' ] ),
+				array_filter( ReviewedRevisions::EXTENSIONS, [ $registry, 'isLoaded' ] ),
 				$services->getRevisionLookup(),
 				LoggerFactory::getInstance( 'BenangMerah' )
 			)

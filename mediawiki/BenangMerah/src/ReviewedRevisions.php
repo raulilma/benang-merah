@@ -27,11 +27,8 @@ use Wikimedia\Message\MessageValue;
  */
 class ReviewedRevisions {
 
-	/** The review extensions Benang Merah knows, by the name MediaWiki loads them by */
-	public const EXTENSIONS = [
-		'FlaggedRevs' => 'FlaggedRevs',
-		'ApprovedRevs' => 'Approved Revs',
-	];
+	/** The review extensions Benang Merah knows, by the names in their extension.json */
+	public const EXTENSIONS = [ 'FlaggedRevs', 'Approved Revs' ];
 
 	/** @var string[] */
 	private array $extensions;
@@ -41,21 +38,21 @@ class ReviewedRevisions {
 	private LoggerInterface $logger;
 
 	/**
-	 * @param string[] $extensions The keys of self::EXTENSIONS that this wiki runs
+	 * @param string[] $extensions Those of self::EXTENSIONS that this wiki runs
 	 * @param RevisionLookup $revisionLookup
 	 * @param LoggerInterface $logger
 	 */
 	public function __construct( array $extensions, RevisionLookup $revisionLookup, LoggerInterface $logger ) {
-		$this->extensions = array_values( array_intersect( array_keys( self::EXTENSIONS ), $extensions ) );
+		$this->extensions = array_values( array_intersect( self::EXTENSIONS, $extensions ) );
 		$this->revisionLookup = $revisionLookup;
 		$this->logger = $logger;
 	}
 
 	/**
-	 * @return string[] The review extensions this wiki runs, by the names people know them by
+	 * @return string[] The review extensions this wiki runs
 	 */
 	public function getNames(): array {
-		return array_map( static fn ( string $extension ) => self::EXTENSIONS[$extension], $this->extensions );
+		return $this->extensions;
 	}
 
 	/**
@@ -69,8 +66,7 @@ class ReviewedRevisions {
 		$problems = [];
 		foreach ( $this->extensions as $extension ) {
 			if ( !$this->canAsk( $extension ) ) {
-				$problems[] = MessageValue::new( 'benangmerah-review-error' )
-					->plaintextParams( self::EXTENSIONS[$extension] );
+				$problems[] = MessageValue::new( 'benangmerah-review-error' )->plaintextParams( $extension );
 			}
 		}
 		return $problems;
@@ -86,11 +82,15 @@ class ReviewedRevisions {
 		foreach ( $pages as $id => $page ) {
 			foreach ( $this->extensions as $extension ) {
 				$reviewed = $this->reviewedRevision( $extension, $page );
+				if ( $reviewed === null ) {
+					// Not a page this extension reviews.
+					continue;
+				}
 				$latest = $page->getLatestRevID();
 				$reason = ProposalRule::review(
 					$reviewed,
 					$latest,
-					fn () => $this->sameText( (int)$reviewed, $latest )
+					fn () => $this->sameText( $reviewed, $latest )
 				);
 				if ( $reason !== null ) {
 					$waiting[$id] = $reason;
@@ -102,7 +102,7 @@ class ReviewedRevisions {
 	}
 
 	/**
-	 * @param string $extension A key of self::EXTENSIONS
+	 * @param string $extension One of self::EXTENSIONS
 	 * @return bool Whether the extension's classes have what Benang Merah asks them
 	 */
 	private function canAsk( string $extension ): bool {
@@ -116,7 +116,7 @@ class ReviewedRevisions {
 	}
 
 	/**
-	 * @param string $extension A key of self::EXTENSIONS
+	 * @param string $extension One of self::EXTENSIONS
 	 * @param Title $page
 	 * @return int|null The revision a reviewer accepted, 0 when the extension reviews
 	 *  the page but accepted none of its revisions yet, or null when it does not review it
@@ -130,7 +130,7 @@ class ReviewedRevisions {
 			return ApprovedRevs::pageIsApprovable( $page ) ? (int)ApprovedRevs::getApprovedRevID( $page ) : null;
 		} catch ( Throwable $e ) {
 			$this->logger->warning( 'Cannot read what {extension} accepted of {page}: {message}', [
-				'extension' => self::EXTENSIONS[$extension],
+				'extension' => $extension,
 				'page' => $page->getPrefixedText(),
 				'message' => $e->getMessage(),
 			] );
