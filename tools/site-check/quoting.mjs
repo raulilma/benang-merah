@@ -10,9 +10,11 @@
   each back:
 
   - a representative is flagged personal_data, a member that no excerpt
-    quotes is flagged link, a unique voice is flagged needs_care, and a
-    representative is flagged unscreened_script, each with its quote left
-    unmasked, so only the flag keeps it back;
+    quotes is flagged link (a representative of the fifth group when every
+    member that may be quoted is a representative, as in groups of three or
+    fewer), a unique voice is flagged needs_care, and a representative is
+    flagged unscreened_script, each with its quote left unmasked, so only the
+    flag keeps it back;
   - the quote of a representative is masked, with no flag;
   - a representative is opted out after the result was made: it leaves the
     proposals, while the result still places and quotes it.
@@ -101,7 +103,7 @@ function choose(doc, records, points) {
   const groups = list(doc.groups);
   const picked = {
     personal_data: reps(groups[0] || {})[0],
-    link: groups.flatMap(others)[0],
+    link: groups.flatMap(others)[0] || reps(groups[4] || {})[0],
     needs_care: unique[0] && unique[0].response_id,
     unscreened_script: reps(groups[1] || {})[0],
     masked: reps(groups[2] || {})[0],
