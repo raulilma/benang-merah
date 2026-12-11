@@ -5,7 +5,7 @@ import re
 import pytest
 from conftest import FIXTURES
 
-from benang_merah.report import TEXT, _code, _md, render
+from benang_merah.report import TEXT, _code, _link, _md, render
 
 
 @pytest.fixture(scope="module")
@@ -109,7 +109,13 @@ def test_hand_edited_fields_do_not_break_the_report(doc):
     del edited["groups"][2]["curation"]
     edited["groups"][3]["cohesion"] = "tinggi"
     edited["flags"][0]["reasons"] = ["personal_data"]
+    # A document exported from a wiki keeps pointers to proposals, not their words.
+    for item in [*edited["unique"], *(r for g in edited["groups"] for r in g["representatives"])]:
+        item.pop("text", None)
+        item.pop("gloss", None)
     text = render(edited, "id")
+    rid = edited["unique"][0]["response_id"]
+    assert _link(rid, edited["unique"][0]["url"]) in text
     assert f"*{TEXT['id']['label_auto']}, ditolak*" in text
     assert "kekompakan ?" in text
     assert "personal\\_data" in text
