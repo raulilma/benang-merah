@@ -200,33 +200,45 @@
     <g class="tags">
       <g class="tag" data-g="0">
         <path class="tag__string" d="M52.1 152.7V161.7"/>
-        <rect class="tag__card" x="44.1" y="161.7" width="115" height="19" rx="2"/>
+        <rect class="tag__card" x="44.1" y="161.7" width="168" height="19" rx="2"/>
         <circle class="tag__eyelet" cx="52.1" cy="162.2" r="2"/>
-        <text class="tag__text" x="51.1" y="174.9" lang="id">kotak, nama, BK</text>
+        <text class="tag__text" x="51.1" y="174.9" lang="id">kotak, nama, dibaca guru</text>
       </g>
       <g class="tag" data-g="7">
         <path class="tag__string" d="M323.7 152.7V161.7"/>
-        <rect class="tag__card" x="189.7" y="161.7" width="142" height="19" rx="2"/>
+        <rect class="tag__card" x="244.7" y="161.7" width="87" height="19" rx="2"/>
         <circle class="tag__eyelet" cx="323.7" cy="162.2" r="2"/>
-        <text class="tag__text" x="196.7" y="174.9" lang="id">tidur, teman, ulangan</text>
+        <text class="tag__text" x="251.7" y="174.9" lang="id">tidur, teman</text>
       </g>
-      <g class="tag" data-g="8">
-        <path class="tag__string" d="M43.3 357.3V366.3"/>
-        <rect class="tag__card" x="35.3" y="366.3" width="164" height="19" rx="2"/>
-        <circle class="tag__eyelet" cx="43.3" cy="366.8" r="2"/>
-        <text class="tag__text" x="42.3" y="379.5" lang="id">orang tua, anak, sekolah</text>
+      <g class="tag" data-g="9">
+        <path class="tag__string" d="M78.9 357.3V366.3"/>
+        <rect class="tag__card" x="53.9" y="366.3" width="33" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="78.9" cy="366.8" r="2"/>
+        <text class="tag__text" x="60.9" y="379.5">BK</text>
       </g>
-      <g class="tag" data-g="15">
-        <path class="tag__string" d="M265.8 357.3V366.3"/>
-        <rect class="tag__card" x="208.3" y="366.3" width="115" height="19" rx="2"/>
-        <circle class="tag__eyelet" cx="265.8" cy="366.8" r="2"/>
-        <text class="tag__text" x="215.3" y="379.5" lang="id">diam, guru, anak</text>
+      <g class="tag" data-g="11">
+        <path class="tag__string" d="M141.2 357.3V366.3"/>
+        <rect class="tag__card" x="108.2" y="366.3" width="41" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="141.2" cy="366.8" r="2"/>
+        <text class="tag__text" x="115.2" y="379.5">peer</text>
+      </g>
+      <g class="tag" data-g="14">
+        <path class="tag__string" d="M234.7 357.3V366.3"/>
+        <rect class="tag__card" x="165.7" y="366.3" width="77" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="234.7" cy="366.8" r="2"/>
+        <text class="tag__text" x="172.7" y="379.5">wali kelas</text>
+      </g>
+      <g class="tag" data-g="16">
+        <path class="tag__string" d="M297 357.3V366.3"/>
+        <rect class="tag__card" x="257" y="366.3" width="48" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="297" cy="366.8" r="2"/>
+        <text class="tag__text" x="264" y="379.5">tugas</text>
       </g>
       <g class="tag" data-g="18">
         <path class="tag__string" d="M38.8 562V571"/>
         <rect class="tag__card" x="30.8" y="571" width="209" height="19" rx="2"/>
         <circle class="tag__eyelet" cx="38.8" cy="571.5" r="2"/>
-        <text class="tag__text" x="37.8" y="584.2" lang="id">kesehatan mental, hati, sekolah</text>
+        <text class="tag__text" x="37.8" y="584.2">kesehatan mental, hati, sekolah</text>
       </g>
     </g>
   </g>
