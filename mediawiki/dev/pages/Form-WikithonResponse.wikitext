@@ -35,8 +35,11 @@ The form for a Wikithon response, as a Wikithon wiki would have it: each respons
 ! Age band (optional):
 | {{{field|age_band|size=10}}}
 |-
-! Opt out:
-| {{{field|opt_out|input type=checkbox}}} Leave my words out of Benang Merah. The proposal stays on the wiki, but it is never exported for grouping and its words are not quoted.
+! Consent:
+| {{{field|consent|input type=radiobutton|values=yes,no}}}
+<div class="wikithon-consent-draft" style="margin-top: 0.5em; padding: 0.5em 1em; border-left: 4px solid #a2a9b1; background: #f8f9fa;">'''Draft placeholder, not a consent text.''' The host and the youth panel write the real question here, in Indonesian and in the local language, along with what a guardian is asked for a writer under 18. Until then this field only shows where the question goes.
+
+<span lang="id">'''Teks sementara, bukan teks persetujuan.''' Pertanyaan yang sebenarnya ditulis di sini oleh tuan rumah dan panel anak muda, dalam bahasa Indonesia dan bahasa daerah, bersama apa yang ditanyakan kepada wali untuk penulis di bawah 18 tahun.</span></div>
 |}
 {{{end template}}}
 

@@ -4,7 +4,8 @@
   in light and dark, at 320 and 1280 px wide, first as loaded and then with
   every disclosure of the interactive parts open and a toggle pressed in each
   (on a /next/ page, the language lens after centring with its first
-  proposal lit, and the first thread of the loom in focus, so both cards
+  proposal lit, the proposal reader on the closest proposal to the one it
+  shows first, and the first thread of the loom in focus, so both cards
   show). A run fails when
 
   - axe-core finds a violation of WCAG 2.0, 2.1 or 2.2 at level A or AA,
@@ -106,7 +107,8 @@ function settle(page) {
   shows a button to restore the one before. The buttons come first, because
   they redraw their part, which would close its <details> again. On a /next/
   page, the language lens then shows its picture after centring with the card
-  of its first proposal, and the first thread of the loom takes the focus.
+  of its first proposal, the proposal reader moves to the closest proposal to
+  the one it shows first, and the first thread of the loom takes the focus.
 */
 async function openDisclosures(page) {
   await page.evaluate(() => {
@@ -129,6 +131,8 @@ async function openDisclosures(page) {
       lens.querySelector(".lens-key")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     }
   });
+  /* The proposal reader: the closest proposal to the one it shows first becomes the one being read. */
+  await page.evaluate(() => document.querySelector("[data-reader] .reader-view:not([hidden]) .reader-near__foot a")?.click());
   await settle(page);
   await page.evaluate(() => document.querySelector("[data-loom] .loom-key:not(.loom-key--knot)")?.focus());
 }

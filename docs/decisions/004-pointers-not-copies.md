@@ -7,6 +7,8 @@
 - **Date:** 2026-12
 - **Panel review:** not yet
 
+Since [006](006-consent-by-default.md), a proposal is used only with its author's consent by default, and a proposal whose page was moved is followed to its new title.
+
 ## Context
 
 Earlier versions of the extension kept a copy of the words of every proposal a result quoted. Opting out hid the quote, but the words stayed in the result page, its history, its diffs, its raw view and the API, and a proposal whose page was deleted was still quoted in full ([#63](https://github.com/raulilma/benang-merah/issues/63)).

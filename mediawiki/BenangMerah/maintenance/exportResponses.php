@@ -5,7 +5,10 @@ namespace MediaWiki\Extension\BenangMerah\Maintenance;
 
 use InvalidArgumentException;
 use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
 use MediaWiki\Extension\BenangMerah\Export\ExportException;
+use MediaWiki\Extension\BenangMerah\Export\ExportResult;
 use MediaWiki\Extension\BenangMerah\Export\FieldMap;
 use MediaWiki\Extension\BenangMerah\Export\ResponseExporter;
 use MediaWiki\Json\FormatJson;
@@ -22,9 +25,12 @@ require_once "$IP/maintenance/Maintenance.php";
 
 /**
  * Write the responses of a Wikithon as JSON Lines in the responses format, for
- * the grouping engine. Pages are found with Semantic MediaWiki, fields are read
- * from the properties in $wgBenangMerahFieldMap, and pages in the opt-out
- * category ($wgBenangMerahOptOutCategory) are left out.
+ * the grouping engine. Pages are found with Semantic MediaWiki, and fields are
+ * read from the properties in $wgBenangMerahFieldMap. Only the pages that
+ * ConsentPolicy lets the export use are written: by default, those whose
+ * authors said yes ($wgBenangMerahConsentMode). The others are only counted,
+ * by why they were left out. A consent setting that is not usable stops the
+ * export before it reads any page.
  *
  * The records go to standard output or --output; everything else goes to
  * standard error, so the two never mix.
@@ -37,12 +43,12 @@ class ExportResponses extends Maintenance {
 		parent::__construct();
 		$this->addDescription(
 			'Export Wikithon responses as JSON Lines for the Benang Merah engine. ' .
-			'Pages in the opt-out category are skipped and only counted.'
+			'By default only responses whose authors said yes are exported; the others are only counted.'
 		);
 		$this->addOption( 'wikithon', 'Only export responses to this Wikithon, for example ' .
 			'"Wikithon:Sampah_Upacara" (default: every Wikithon)', false, true );
 		$this->addOption( 'output', 'Write the records to this file instead of standard output', false, true );
-		$this->addOption( 'verbose', 'Also list the titles of the opted-out pages that were skipped' );
+		$this->addOption( 'verbose', 'Also list the titles of the pages that were left out, and why' );
 		$this->requireExtension( 'BenangMerah' );
 		$this->requireExtension( 'SemanticMediaWiki' );
 	}
@@ -55,10 +61,19 @@ class ExportResponses extends Maintenance {
 		} catch ( InvalidArgumentException $e ) {
 			$this->fatalError( '$wgBenangMerahFieldMap: ' . $e->getMessage() );
 		}
-		$optOut = $this->getServiceContainer()->get( 'BenangMerah.OptOut' );
+		/** @var ConsentPolicy $consent */
+		$consent = $this->getServiceContainer()->get( 'BenangMerah.ConsentPolicy' );
+		$problems = $consent->getProblems();
+		if ( $problems ) {
+			$why = [ wfMessage( 'benangmerah-export-error-consent' )->text() ];
+			foreach ( $problems as $problem ) {
+				$why[] = wfMessage( $problem )->text();
+			}
+			$this->fatalError( implode( "\n", $why ) );
+		}
 		$exporter = new ResponseExporter(
 			$fieldMap,
-			$optOut,
+			$consent,
 			StoreFactory::getStore(),
 			(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 )
 		);
@@ -95,14 +110,7 @@ class ExportResponses extends Maintenance {
 		$scope = $wikithon === null ? 'every Wikithon' : $exporter->normaliseWikithon( trim( $wikithon ) );
 		$this->report( 'Exported responses: ' . count( $result->records ) . " ($scope)" .
 			( $output === null ? '' : ", written to $output" ) );
-		$category = $optOut->getCategory();
-		$this->report( 'Skipped, opted out: ' . count( $result->optedOut ) .
-			' (members of ' . ( $category ? $category->getPrefixedText() : 'no valid category' ) . ')' );
-		if ( $this->hasOption( 'verbose' ) ) {
-			foreach ( $result->optedOut as $title ) {
-				$this->report( "  opted out: $title" );
-			}
-		}
+		$this->reportConsent( $consent, $result );
 		$fields = [];
 		foreach ( $result->fieldCounts as $field => $count ) {
 			$fields[] = "$field $count";
@@ -110,6 +118,52 @@ class ExportResponses extends Maintenance {
 		$this->report( 'Records with each field: ' . implode( ', ', $fields ) );
 		foreach ( $result->warnings as $warning ) {
 			$this->report( "Warning: $warning" );
+		}
+	}
+
+	/**
+	 * The consent mode, and how many pages were left out for each reason. Only
+	 * with --verbose are their titles listed, here and never in the file.
+	 *
+	 * @param ConsentPolicy $consent
+	 * @param ExportResult $result
+	 */
+	private function reportConsent( ConsentPolicy $consent, ExportResult $result ): void {
+		$mode = (string)$consent->getMode();
+		$consentCategory = $consent->getConsentCategory();
+		$optOutCategory = $consent->getOptOutCategory();
+		$this->report( $mode === ConsentRule::OPT_OUT
+			? wfMessage( 'benangmerah-export-mode-opt-out' )
+				->plaintextParams( $optOutCategory ? $optOutCategory->getPrefixedText() : '' )->text()
+			: wfMessage( 'benangmerah-export-mode-opt-in' )->plaintextParams(
+				$consentCategory ? $consentCategory->getPrefixedText() : '',
+				$optOutCategory ? $optOutCategory->getPrefixedText() : ''
+			)->text()
+		);
+		$reasons = array_unique( array_merge( ConsentRule::leftOutReasons( $mode ), array_keys( $result->leftOut ) ) );
+		$total = 0;
+		$counts = [];
+		$labels = [];
+		foreach ( $reasons as $reason ) {
+			// Messages: benangmerah-left-out-opted-out, benangmerah-left-out-withdrawn,
+			// benangmerah-left-out-no-consent, benangmerah-left-out-not-author,
+			// benangmerah-left-out-missing, benangmerah-left-out-settings
+			$labels[$reason] = wfMessage( "benangmerah-left-out-$reason" )->text();
+			$count = count( $result->leftOut[$reason] ?? [] );
+			$total += $count;
+			$counts[] = wfMessage( 'benangmerah-export-left-out-count' )
+				->plaintextParams( $labels[$reason] )->numParams( $count )->text();
+		}
+		$language = $this->getServiceContainer()->getContentLanguage();
+		$this->report( wfMessage( 'benangmerah-export-left-out' )
+			->numParams( $total )->plaintextParams( $language->commaList( $counts ) )->text() );
+		if ( $this->hasOption( 'verbose' ) ) {
+			foreach ( $reasons as $reason ) {
+				foreach ( $result->leftOut[$reason] ?? [] as $title ) {
+					$this->report( '  ' . wfMessage( 'benangmerah-export-left-out-page' )
+						->plaintextParams( $labels[$reason], $title )->text() );
+				}
+			}
 		}
 	}
 

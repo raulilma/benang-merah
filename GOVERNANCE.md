@@ -101,7 +101,7 @@ After each panel meeting, the maintainer, or a member who wants to, writes up wh
 ## What holds today, while there is no panel
 
 - The safety floor holds, as it always will.
-- The maintainer decides and merges. Each decision that matters is recorded as decided by the maintainer and open for review with the panel; the first five are in [`docs/decisions/`](docs/decisions/README.md).
+- The maintainer decides and merges. Each decision that matters is recorded as decided by the maintainer and open for review with the panel; the first six are in [`docs/decisions/`](docs/decisions/README.md).
 - The maintainer can still change the draft principles and what contributors would see. Each such change is recorded the same way, and the maintainer brings all of these records to the panel's first meetings.
 - No real proposals are used. The project's first pilot on a real Wikithon does not start until the host wiki has agreed to it and the panel has reviewed the consent and opt-out text, as quarters 1 and 2 of the [roadmap](docs/roadmap.md#plan-by-quarter) plan.
 - Security and code of conduct reports reach the maintainer alone. That is a gap, not a design. It narrows when the panel's safeguarding contact is named, and closes when a second maintainer joins.

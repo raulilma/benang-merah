@@ -1,0 +1,209 @@
+<?php
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+namespace MediaWiki\Extension\BenangMerah\Tests\Unit\Consent;
+
+use LogicException;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentDecision;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * @covers \MediaWiki\Extension\BenangMerah\Consent\ConsentRule
+ * @covers \MediaWiki\Extension\BenangMerah\Consent\ConsentDecision
+ */
+class ConsentRuleTest extends TestCase {
+
+	/** The actor ids of the users in these histories. */
+	private const AUTHOR = 1;
+	private const OTHER = 2;
+	private const CURATOR = 3;
+
+	public static function provideModes(): array {
+		return [
+			'opt-in' => [ 'opt-in', ConsentRule::OPT_IN ],
+			'opt-out' => [ 'opt-out', ConsentRule::OPT_OUT ],
+			'another word' => [ 'opt-maybe', null ],
+			'a capital letter' => [ 'Opt-in', null ],
+			'no hyphen' => [ 'optin', null ],
+			'spaces around it' => [ ' opt-in ', null ],
+			'empty' => [ '', null ],
+			'null' => [ null, null ],
+			'true' => [ true, null ],
+			'a list' => [ [ 'opt-in' ], null ],
+		];
+	}
+
+	/**
+	 * @dataProvider provideModes
+	 * @param mixed $setting
+	 * @param string|null $expected
+	 */
+	public function testMode( $setting, ?string $expected ): void {
+		$this->assertSame( $expected, ConsentRule::mode( $setting ) );
+	}
+
+	public function testLeftOutReasons(): void {
+		$this->assertSame(
+			[ ConsentRule::LEFT_OPTED_OUT, ConsentRule::LEFT_WITHDRAWN, ConsentRule::LEFT_NO_CONSENT,
+				ConsentRule::LEFT_NOT_AUTHOR ],
+			ConsentRule::leftOutReasons( ConsentRule::OPT_IN )
+		);
+		$this->assertSame(
+			[ ConsentRule::LEFT_OPTED_OUT, ConsentRule::LEFT_WITHDRAWN ],
+			ConsentRule::leftOutReasons( ConsentRule::OPT_OUT )
+		);
+	}
+
+	public static function provideDecisions(): array {
+		$in = ConsentRule::OPT_IN;
+		$out = ConsentRule::OPT_OUT;
+		$consent = ConsentRule::RECORD_CONSENT;
+		$withdraw = ConsentRule::RECORD_WITHDRAW;
+		return [
+			// mode, opted out, curator's record, says yes, yes by author => used, reason, author asked
+			'opt-in: the author said yes' => [ $in, false, null, true, true, true, ConsentRule::USED_AUTHOR, true ],
+			'opt-in: someone else said yes' => [
+				$in, false, null, true, false, false, ConsentRule::LEFT_NOT_AUTHOR, true ],
+			'opt-in: nobody said yes' => [ $in, false, null, false, true, false, ConsentRule::LEFT_NO_CONSENT, false ],
+			'opt-in: a curator recorded consent' => [
+				$in, false, $consent, false, false, true, ConsentRule::USED_RECORD, false ],
+			'opt-in: a curator recorded consent over a yes by someone else' => [
+				$in, false, $consent, true, false, true, ConsentRule::USED_RECORD, false ],
+			'opt-in: the page says no, over the author\'s yes' => [
+				$in, true, null, true, true, false, ConsentRule::LEFT_OPTED_OUT, false ],
+			'opt-in: the page says no, over a curator\'s record of consent' => [
+				$in, true, $consent, false, false, false, ConsentRule::LEFT_OPTED_OUT, false ],
+			'opt-in: a curator recorded a withdrawal, over the author\'s yes' => [
+				$in, false, $withdraw, true, true, false, ConsentRule::LEFT_WITHDRAWN, false ],
+			'opt-out: no answer' => [
+				$out, false, null, false, false, true, ConsentRule::USED_NOT_OPTED_OUT, false ],
+			'opt-out: a yes changes nothing' => [
+				$out, false, null, true, false, true, ConsentRule::USED_NOT_OPTED_OUT, false ],
+			'opt-out: the page says no' => [
+				$out, true, null, false, false, false, ConsentRule::LEFT_OPTED_OUT, false ],
+			'opt-out: a curator recorded a withdrawal' => [
+				$out, false, $withdraw, false, false, false, ConsentRule::LEFT_WITHDRAWN, false ],
+			'an unknown mode counts as opt-in' => [
+				'opt-maybe', false, null, false, false, false, ConsentRule::LEFT_NO_CONSENT, false ],
+		];
+	}
+
+	/**
+	 * @dataProvider provideDecisions
+	 */
+	public function testDecide(
+		string $mode,
+		bool $optedOut,
+		?string $record,
+		bool $saysYes,
+		bool $byAuthor,
+		bool $used,
+		string $reason,
+		bool $authorAsked
+	): void {
+		$asked = false;
+		$author = static function () use ( &$asked, $byAuthor ) {
+			$asked = true;
+			return $byAuthor;
+		};
+		$decision = ConsentRule::decide( $mode, $optedOut, $record, $saysYes, $author );
+		$this->assertInstanceOf( ConsentDecision::class, $decision );
+		$this->assertSame( [ $used, $reason ], [ $decision->used, $decision->reason ] );
+		$this->assertSame( $authorAsked, $asked, 'whether the page history was needed' );
+	}
+
+	public static function provideHistories(): array {
+		$a = self::AUTHOR;
+		$o = self::OTHER;
+		$c = self::CURATOR;
+		// Each revision: [ who made it, whether it carries the yes ]. The last one
+		// always carries it; the rule is only asked when the page says yes now.
+		return [
+			'the author made every revision' => [ [ [ $a, false ], [ $a, true ], [ $a, true ] ], true, [] ],
+			'the author said yes, then someone else edited' => [ [ [ $a, true ], [ $o, true ] ], true, [ 1 ] ],
+			'the author said yes, then a curator moved the page' => [
+				[ [ $a, true ], [ $a, true ], [ $c, true ] ], true, [ 2 ] ],
+			'someone else added the yes' => [ [ [ $a, false ], [ $o, true ] ], false, [ 1 ] ],
+			'someone else added the yes, then the author edited something else' => [
+				[ [ $a, false ], [ $o, true ], [ $a, true ] ], false, [ 2, 1 ] ],
+			'the author said yes after someone else edited' => [
+				[ [ $a, false ], [ $o, false ], [ $a, true ] ], true, [ 2 ] ],
+			'the author said yes, someone else edited, the author edited again' => [
+				[ [ $a, false ], [ $a, true ], [ $o, true ], [ $a, true ] ], true, [ 3, 2 ] ],
+			'someone else took the yes away and put it back' => [
+				[ [ $a, true ], [ $o, false ], [ $o, true ] ], false, [ 2 ] ],
+			'someone else took the yes away, and the author put it back' => [
+				[ [ $a, true ], [ $o, false ], [ $a, true ] ], true, [ 2 ] ],
+			'a curator\'s edit, not a record, does not stand in for the author' => [
+				[ [ $a, false ], [ $c, true ] ], false, [ 1 ] ],
+		];
+	}
+
+	/**
+	 * @dataProvider provideHistories
+	 * @param array[] $history
+	 * @param bool $expected
+	 * @param int[] $expectedReads Revision ids read, in order
+	 */
+	public function testRecordedByAuthor( array $history, bool $expected, array $expectedReads ): void {
+		[ $revisions, $carries ] = self::history( $history );
+		$reads = [];
+		$result = ConsentRule::recordedByAuthor( $revisions, static function ( int $id ) use ( &$reads, $carries ) {
+			$reads[] = $id;
+			return $carries[$id];
+		} );
+		$this->assertSame( $expected, $result );
+		$this->assertSame( $expectedReads, $reads, 'the older revisions read' );
+	}
+
+	public function testNoHistory(): void {
+		$this->assertFalse( ConsentRule::recordedByAuthor( [], self::noRead() ) );
+	}
+
+	public function testAuthorWithoutAName(): void {
+		$revisions = [ [ 'id' => 1, 'actor' => self::AUTHOR, 'named' => false ] ];
+		$this->assertFalse( ConsentRule::recordedByAuthor( $revisions, self::noRead() ),
+			'a yes from an IP address is not taken as the author\'s' );
+	}
+
+	public function testUnreadableRevision(): void {
+		[ $revisions ] = self::history( [ [ self::AUTHOR, true ], [ self::OTHER, true ] ] );
+		$this->assertFalse( ConsentRule::recordedByAuthor( $revisions, static fn () => null ),
+			'a revision that cannot be read leaves the yes unconfirmed' );
+	}
+
+	public function testHistoryTooLong(): void {
+		$history = [ [ self::AUTHOR, true ] ];
+		for ( $i = 0; $i < 5; $i++ ) {
+			$history[] = [ self::OTHER, true ];
+		}
+		[ $revisions, $carries ] = self::history( $history );
+		$read = static fn ( int $id ) => $carries[$id];
+		$this->assertTrue( ConsentRule::recordedByAuthor( $revisions, $read, 5 ) );
+		$this->assertFalse( ConsentRule::recordedByAuthor( $revisions, $read, 4 ),
+			'a yes further back than the revisions read is not confirmed' );
+	}
+
+	/**
+	 * @param array[] $history [ actor, carries the yes ] for each revision, oldest first
+	 * @return array{0:array,1:array<int,bool>} Revisions as ConsentRule takes them,
+	 *  and whether each carries the yes, by revision id
+	 */
+	private static function history( array $history ): array {
+		$revisions = [];
+		$carries = [];
+		foreach ( $history as $index => [ $actor, $yes ] ) {
+			$id = $index + 1;
+			$revisions[] = [ 'id' => $id, 'actor' => $actor, 'named' => true ];
+			$carries[$id] = $yes;
+		}
+		return [ $revisions, $carries ];
+	}
+
+	private static function noRead(): callable {
+		return static function () {
+			throw new LogicException( 'No revision should be read' );
+		};
+	}
+}

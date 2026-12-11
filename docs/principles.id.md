@@ -55,13 +55,16 @@ Kodenya open source. Setiap hasil mencatat versi mesin, model embedding, dan pen
 
 ## 7. Persetujuan dan hak untuk tidak diikutkan
 
-Usulan Wikithon terbit di wiki publik, tetapi mengelompokkannya dengan perangkat lunak adalah penggunaan baru yang belum tentu dibayangkan para kontributor. Wiki yang memakai Benang Merah sebaiknya:
+Usulan Wikithon terbit di wiki publik, tetapi mengelompokkannya dengan perangkat lunak adalah penggunaan baru yang belum tentu dibayangkan para kontributor. Karena itu, secara bawaan Benang Merah hanya memakai usulan yang penulisnya sudah menyatakan "ya". Wiki yang memakainya sebaiknya:
 
 - menyebutkan di halaman dan formulir Wikithon bahwa usulan dapat dikelompokkan oleh alat open source yang berjalan di server wiki itu sendiri, dan menautkan dokumen ini;
-- mengizinkan kontributor mana pun mengeluarkan usulannya dari pengelompokan, tanpa perlu memberi alasan;
+- menanyakan kepada setiap kontributor, di formulir, apakah usulannya boleh dikelompokkan dan dikutip, dengan kalimat yang ditulis oleh tuan rumah dan panel anak muda, dalam bahasa Indonesia dan bahasa daerah;
+- mengizinkan kontributor mana pun menarik kembali "ya"-nya, atau menyatakan tidak, kapan saja dan tanpa perlu memberi alasan;
 - mengikuti proses persetujuannya sendiri untuk kontributor di bawah 18 tahun, dengan melibatkan orang tua atau wali bila diwajibkan hukum. Undang-Undang Pelindungan Data Pribadi (UU Nomor 27 Tahun 2022) menggolongkan data anak sebagai data pribadi yang bersifat spesifik dan mewajibkan persetujuan orang tua atau wali untuk memprosesnya.
 
-*Di dalam kode:* skrip ekspor melewati setiap halaman respons (halaman wiki yang memuat satu usulan) yang masuk kategori keluar (opt-out) dan melaporkan berapa banyak yang dilewati. Hanya dengan `--verbose` skrip itu juga mencantumkan judul halamannya, di konsol operator dan tidak pernah di berkas hasil ekspor. Sejak tampilan berikutnya, `Special:BenangMerah` tidak lagi mengutip, menautkan, atau menyebut usulan yang memilih keluar, juga dalam hasil yang dibuat sebelumnya, dan tidak ada halaman hasil yang menyimpan salinan kata-katanya.
+Hanya Wikithon yang semua penulisnya sudah dewasa yang boleh memakai cara sebaliknya, yaitu memakai semua usulan kecuali yang menyatakan tidak, dan itu pun hanya bila para penulisnya sudah tahu sebelum mereka menulis.
+
+*Di dalam kode:* ekstensi berjalan dalam mode opt-in, kecuali wiki memasang mode opt-out untuk Wikithon yang semua penulisnya dewasa. Usulan hanya diekspor dan dikutip bila penulisnya sendiri yang menyimpan "ya" itu dalam suntingannya, atau bila kurator mencatat persetujuan yang diberikan di luar wiki, misalnya persetujuan wali, beserta alasannya, di log yang hanya bisa dibaca kurator. "Ya" yang ditambahkan orang lain ke halaman milik orang lain tidak dihitung. Pernyataan tidak selalu menang, begitu pula catatan kurator bahwa persetujuan sudah ditarik. Sejak tampilan dan ekspor berikutnya, `Special:BenangMerah` tidak lagi mengutip, menautkan, atau menyebut usulan yang tidak diikutkan, juga dalam hasil yang dibuat sebelumnya, dan tidak ada halaman hasil yang menyimpan salinan kata-katanya. Skrip ekspor melaporkan berapa banyak halaman respons (halaman wiki yang masing-masing memuat satu usulan) yang tidak diikutkan, beserta alasannya. Hanya dengan `--verbose` skrip itu juga mencantumkan judul halamannya, di konsol operator dan tidak pernah di berkas hasil ekspor. Pengaturan persetujuan yang menyebut kategori yang tidak ada di wiki akan menghentikan ekspor dan membuat semua usulan tidak ditampilkan, alih-alih diam-diam memakai semuanya.
 
 ## 8. Peduli saat seseorang sedang tidak baik-baik saja
 
@@ -101,7 +104,7 @@ Prinsip ini adalah titik awal. Ada pertanyaan yang tidak semestinya diputuskan p
 - Kata apa saja yang layak masuk daftar needs_care, dan siapa yang mengelolanya?
 - Perlukah kontributor melihat kelompok tempat usulannya masuk, dan bisa menyatakan tidak setuju?
 - Bagaimana menampilkan usulan yang hanya ditulis dalam bahasa daerah kepada pembaca yang hanya membaca bahasa Indonesia, tanpa menghilangkan rasanya?
-- Kalimat seperti apa yang membuat pilihan keluar (opt-out) jelas bagi anak berusia enam belas tahun?
+- Kalimat seperti apa yang membuat pertanyaan persetujuan, dan cara menarik kembali "ya", jelas bagi anak berusia enam belas tahun, dan apa yang perlu ditanyakan kepada orang tua atau wali?
 - Kapan sebuah kelompok terlalu kecil untuk ditampilkan tanpa membuat anggotanya mudah dikenali?
 
 ## Lisensi
