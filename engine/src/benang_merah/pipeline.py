@@ -42,8 +42,9 @@ LABEL_KEYWORDS = 3
 LABEL_MIN_SIZE = 3
 """Groups of two get no label from their words until a curator names them."""
 EXCERPT_CHARS = 1000
-"""Longest text in an excerpt. The default model reads 512 tokens, roughly
-1,500 characters or more of Indonesian, so a quote never goes past it."""
+"""Longest text in an excerpt. The default model reads 512 tokens, which is
+about 1,900 to 2,500 characters of the synthetic proposals, so a quote stays
+well within what it read."""
 MMR_BALANCE = 0.5
 """Weight of centrality against difference when picking extra representatives."""
 _SCREENED = frozenset(SCREENING)
