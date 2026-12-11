@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Build the Benang Merah development wiki: MediaWiki on SQLite with Semantic
-# MediaWiki, Page Forms and ParserFunctions, the BenangMerah extension linked
-# in, the synthetic Wikithon from data/synthetic as WikithonResponse pages,
-# and two grouping results: the example from docs/examples, and the synthetic
-# Wikithon as the engine in engine/ groups it on this machine.
+# MediaWiki, Page Forms, Approved Revs and ParserFunctions, the BenangMerah
+# extension linked in, the synthetic Wikithon from data/synthetic as
+# WikithonResponse pages, and two grouping results: the example from
+# docs/examples, and the synthetic Wikithon as the engine in engine/ groups it
+# on this machine.
 #
 # MediaWiki 1.43 LTS is the default. BENANG_MERAH_MEDIAWIKI=1.47 builds on
 # MediaWiki 1.47 LTS instead, without Semantic MediaWiki, which does not
@@ -91,21 +92,22 @@ if [ ! -f "$STATE/mediawiki-$MW_VERSION" ]; then
 	touch "$STATE/mediawiki-$MW_VERSION"
 fi
 
-# 2. Semantic MediaWiki, where this MediaWiki has it, and Page Forms, through
-# Composer as their installation guides say.
-composer_state="$STATE/composer-${SMW_VERSION:-none}-$PAGEFORMS_VERSION"
+# 2. Semantic MediaWiki, where this MediaWiki has it, Page Forms and Approved
+# Revs, through Composer as their installation guides say.
+composer_state="$STATE/composer-${SMW_VERSION:-none}-$PAGEFORMS_VERSION-$APPROVEDREVS_VERSION"
 if [ ! -f "$composer_state" ]; then
 	if [ -n "$SMW_VERSION" ]; then
-		log "Installing Semantic MediaWiki $SMW_VERSION and Page Forms $PAGEFORMS_VERSION with Composer"
+		log "Installing Semantic MediaWiki $SMW_VERSION, Page Forms $PAGEFORMS_VERSION and Approved Revs $APPROVEDREVS_VERSION with Composer"
 	else
-		log "Installing Page Forms $PAGEFORMS_VERSION with Composer"
+		log "Installing Page Forms $PAGEFORMS_VERSION and Approved Revs $APPROVEDREVS_VERSION with Composer"
 	fi
 	{
 		printf '{\n\t"require": {\n'
 		if [ -n "$SMW_VERSION" ]; then
 			printf '\t\t"mediawiki/semantic-media-wiki": "%s",\n' "$SMW_VERSION"
 		fi
-		printf '\t\t"mediawiki/page-forms": "%s"\n\t}\n}\n' "$PAGEFORMS_VERSION"
+		printf '\t\t"mediawiki/page-forms": "%s",\n' "$PAGEFORMS_VERSION"
+		printf '\t\t"mediawiki/approved-revs": "%s"\n\t}\n}\n' "$APPROVEDREVS_VERSION"
 	} >"$MW/composer.local.json"
 	if ! (cd "$MW" && COMPOSER_CACHE_DIR="$WORK/composer-cache" composer update --no-dev \
 		--no-interaction --no-progress --prefer-dist) >"$WORK/logs/composer.log" 2>&1; then
