@@ -78,12 +78,13 @@ result, without the field, shows no mark.
 Then it measures the result views at scale: make_scale.py writes 3,000
 synthetic proposal pages and results for 72, 1,000 and 3,000 of them, which
 are imported; the reader and curator views of each, the page that merges a
-group, one curator action, the list of results, and an import above the page
-size limit are timed on a web server of their own, and the table is printed,
-kept as bench.md in the work folder and added to the summary of a GitHub
-Actions run. With those results it checks that the groups, the unique voices,
-the proposals of a long group and the list of results come a page at a time,
-each page saying what it shows, and that a result larger than a page of the
+group, the result page, one curator action, the list of results, and an
+import above the page size limit are timed on a web server of their own, and
+the table is printed, kept as bench.md in the work folder and added to the
+summary of a GitHub Actions run. With those results it checks that the
+groups, the unique voices and the flagged proposals of a result, the table of
+groups on its result page, the proposals of a long group and the list of
+results come a page at a time, each page saying what it shows, and that a result larger than a page of the
 wiki may be is refused, by importClusters.php and by a curator action.
 
 Last, that neither these checks nor setup.sh made the extension raise a PHP
