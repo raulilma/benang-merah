@@ -219,7 +219,7 @@
             },
             "join": {
               "type": "boolean",
-              "description": "A threshold 0.01 lower would put more answers in the group, from another group or from the unique voices."
+              "description": "A threshold 0.01 lower would put more proposals in the group, from another group or from the unique voices."
             }
           }
         },

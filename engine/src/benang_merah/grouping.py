@@ -30,7 +30,7 @@ curator one more merge to make.
 
 Borderline groups. The groups are also cut one step (0.01) stricter and one
 step looser than the threshold, so each group can say whether it would
-split, or take in more answers, that close to it.
+split, or take in more proposals, that close to it.
 """
 
 from __future__ import annotations
@@ -276,10 +276,10 @@ class Grouping:
     stricter: np.ndarray
     """Labels one step above the threshold, to see which groups would split."""
     looser: np.ndarray
-    """Labels one step below the threshold, to see which groups would take in more answers."""
+    """Labels one step below the threshold, to see which groups would take in more proposals."""
 
     def borderline(self, rows: Sequence[int]) -> dict[str, bool]:
-        """Whether the group of ``rows`` would split, or join other answers, one step away."""
+        """Whether the group of ``rows`` would split, or join other proposals, one step away."""
         split = len({int(self.stricter[row]) for row in rows}) > 1
         join = int(np.count_nonzero(self.looser == self.looser[rows[0]])) > len(rows)
         return {"split": split, "join": join}
