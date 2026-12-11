@@ -70,8 +70,8 @@ SEED = 20261203
 """The evaluation's fixed seed: it draws the NusaX sentences and seeds t-SNE."""
 SENTENCES = 24
 PERPLEXITY = 10.0
-"""About the number of close neighbours each point weighs: an idea in the
-synthetic Wikithon has about five proposals, a NusaX sentence twelve versions."""
+"""Roughly how many close neighbours each point weighs: a NusaX sentence has
+twelve versions, and a group of synthetic proposals a handful of members."""
 ITERATIONS = 1000
 NEIGHBOURS = 5
 DIGITS = 3
@@ -91,10 +91,14 @@ ABOUT = (
     "mean nothing. neighbours compares each point's five nearest neighbours in the "
     "vectors with its five nearest on the picture."
 )
-CAUTION = (
-    "A flat picture of 384 dimensions keeps most close neighbours close, but its "
-    "distances, gaps and cloud sizes are only approximate."
-)
+
+
+def caution(dim: int) -> str:
+    """One line for the site to show next to the picture."""
+    return (
+        f"Distances on a flat picture of {dim} dimensions are only approximate: nearby "
+        "points are mostly near for the engine too, but gaps and cloud sizes mean little."
+    )
 
 
 def embedded(responses: Sequence[Response], rules: FlagRules | None = None) -> list[Response]:
@@ -276,6 +280,10 @@ def synthetic_set(embedder: Embedder, responses: Sequence[Response], source: str
 
 def nusax_set(embedder: Embedder, split: Split, count: int) -> dict[str, Any]:
     chosen = items(split, choose_sentences(split, count), LANGUAGES)
+    if len(chosen) < MIN_CENTRE_RESPONSES:
+        raise ValueError(
+            f"{len(chosen)} texts are too few: the engine centres {MIN_CENTRE_RESPONSES} or more"
+        )
     vectors = {
         "before": item_vectors(embedder, chosen, "raw"),
         "after": item_vectors(embedder, chosen, "centred"),
@@ -325,7 +333,7 @@ def build(
     nusax = nusax_set(embedder, split, sentences)
     return {
         "about": ABOUT,
-        "caution": CAUTION,
+        "caution": caution(embedder.dim),
         "generated_at": (stamp or generated_at()).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "generator": {
             "script": "eval/src/benang_merah_eval/layout.py",

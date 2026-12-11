@@ -1,6 +1,6 @@
 {
   "about": "Positions on a flat picture of the engine's vectors, before and after it subtracts each language's mean vector (centre_by_language in benang_merah.grouping). synthetic: every proposal of the synthetic Wikithon that the engine embeds; its id matches a response id in synthetic.clusters.json, which holds the groups and the text. nusax: the same NusaX test sentences in all twelve languages, each text a proposal of its own. x and y lie between -1 and 1; the axes and the orientation mean nothing. neighbours compares each point's five nearest neighbours in the vectors with its five nearest on the picture.",
-  "caution": "A flat picture of 384 dimensions keeps most close neighbours close, but its distances, gaps and cloud sizes are only approximate.",
+  "caution": "Distances on a flat picture of 384 dimensions are only approximate: nearby points are mostly near for the engine too, but gaps and cloud sizes mean little.",
   "generated_at": "2026-12-11T00:00:00Z",
   "generator": {
     "script": "eval/src/benang_merah_eval/layout.py",

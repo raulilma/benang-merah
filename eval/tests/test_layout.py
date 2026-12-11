@@ -61,7 +61,8 @@ def test_layout_runs_on_a_tiny_fixture_and_gives_the_same_bytes_twice(
     document = json.loads(outputs[0].read_text(encoding="utf-8"))
     assert document["generated_at"] == "2026-12-11T00:00:00Z"
     assert document["model"]["name"] == "hash"
-    assert document["caution"] and document["method"]["projection"] == "t-SNE"
+    assert document["caution"] == layout.caution(engine.load("hash").dim)
+    assert document["method"]["projection"] == "t-SNE"
 
     synthetic = document["synthetic"]
     assert synthetic["centred"] is True
@@ -76,6 +77,8 @@ def test_layout_runs_on_a_tiny_fixture_and_gives_the_same_bytes_twice(
     split = load_split("test", nusax)
     for point in points:
         assert point["text"] == split.texts[point["lang"]][split.ids.index(point["id"])]
+    with pytest.raises(ValueError, match="too few"):
+        layout.nusax_set(engine.load("hash"), split, 1)  # 12 texts: the engine would not centre
 
     values = coordinates(document)
     assert all(-1.0 <= value <= 1.0 and round(value, 3) == value for value in values)
@@ -92,6 +95,8 @@ def test_the_date_follows_source_date_epoch(monkeypatch: pytest.MonkeyPatch) -> 
 def test_the_layout_takes_the_proposals_the_engine_embeds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # The engine decides in build_document what to embed; layout.embedded must
+    # pick the same proposals, in the same order.
     responses = load_responses(RESPONSES)
     embedded: list[list[str]] = []
     original = grouping.response_vectors
