@@ -40,9 +40,19 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 	 * @param TitleFactory $titleFactory
 	 */
 	public function __construct( ConsentLog $log, TitleFactory $titleFactory ) {
-		parent::__construct( 'BenangMerahConsent', CurationService::RIGHT );
+		parent::__construct( 'BenangMerahConsent' );
+		if ( property_exists( SpecialPage::class, 'mRestriction' ) ) {
+			// MediaWiki 1.43 checks the right through this property; 1.47 calls
+			// getRestriction() and has no such property.
+			$this->mRestriction = CurationService::RIGHT;
+		}
 		$this->log = $log;
 		$this->titleFactory = $titleFactory;
+	}
+
+	/** @inheritDoc */
+	public function getRestriction(): string {
+		return CurationService::RIGHT;
 	}
 
 	/** @inheritDoc */
