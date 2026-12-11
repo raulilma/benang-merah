@@ -10,7 +10,7 @@
 
 > **Status: early prototype, started December 2026.** This is an independent open source project. It is not affiliated with or endorsed by any wiki, organisation or funder named here. The repository holds no real policy proposals from young people: tests and demos use a synthetic dataset written for this project, and the evaluation uses an openly licensed research corpus.
 
-**Try it.** The [demo site](https://raulilma.github.io/benang-merah/en/) shows what a curator would see for a synthetic Wikithon: 72 invented proposals in Indonesian, Javanese and English, grouped by idea. How well the engine matches the same sentence across twelve languages, and what that costs on an ordinary CPU, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the same result in the wiki, where curators confirm, rename and merge groups as ordinary edits.
+**Try it.** The [demo site](https://raulilma.github.io/benang-merah/en/) shows what a curator would see for a synthetic Wikithon: 72 invented proposals in Indonesian, Javanese and English, grouped by idea. How well the engine matches the same sentence across twelve languages, and in Sasak, and what that costs on an ordinary CPU, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the same result in the wiki, where curators confirm, rename and merge groups as ordinary edits.
 
 ![The demo site on the synthetic Wikithon: the question, how many proposals fell into groups or stood alone, and the largest group with its languages, keywords and the authors' own words](docs/img/site-en.png)
 
@@ -67,7 +67,7 @@ The full text is in [docs/principles.md](docs/principles.md).
 | Path | What |
 |---|---|
 | [`engine/`](engine/) | Grouping engine and command line tool (Python, ONNX Runtime on CPU) |
-| [`eval/`](eval/) | Cross-language evaluation on NusaX, and CPU timings ([findings](docs/evaluation.md)) |
+| [`eval/`](eval/) | Cross-language evaluation on NusaX and LoraxBench, and CPU timings ([findings](docs/evaluation.md)) |
 | [`mediawiki/`](mediawiki/) | MediaWiki extension and a development wiki |
 | [`site/`](site/) | Public demo site |
 | [`data/synthetic/`](data/synthetic/) | Synthetic Wikithon for tests and the demo |
@@ -80,6 +80,7 @@ The full text is in [docs/principles.md](docs/principles.md).
 - **No real proposals here.** Young people's writing is not republished in this repository, in tests or in the demo.
 - **Synthetic Wikithon.** Tests and the demo use invented proposals, marked as synthetic in every file.
 - **NusaX** ([Winata et al., 2023](https://aclanthology.org/2023.eacl-main.57/)) provides the same sentences in Indonesian, English and ten local languages. It is used to measure whether the same sentence, written in different languages, lands close together, and how often translations of one sentence end up in one group ([findings](docs/evaluation.md)).
+- **LoraxBench** ([Aji and Cohn, 2025](https://aclanthology.org/2025.emnlp-main.881/)) provides 251 Indonesian sentences from Wikipedia, news and web articles, from IndoNLI ([Mahendra et al., 2021](https://aclanthology.org/2021.emnlp-main.821/)), translated by native speakers into 19 languages of Indonesia. It is used to measure Sasak, which NusaX does not have, and four NusaX languages again: Sasak sentences land next to their Indonesian translation (`e5-small` top 1 0.988, 95% interval 0.974 to 0.998), but a baseline that sees only spelling does as well. Its sentences labelled Makassarese are mostly Buginese, so Makassarese is not measured yet ([findings](docs/evaluation.md#loraxbench-sasak-and-four-languages-again)).
 
 ## What comes next
 
@@ -91,9 +92,10 @@ The plan for the next twelve months, including who decides what, is in [docs/roa
 - MediaWiki extension in `mediawiki/`: [GPL 2.0 or later](LICENSES/GPL-2.0-or-later.txt), like MediaWiki itself.
 - Documentation and the synthetic dataset: [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt).
 - Data derived from NusaX keeps the licence of NusaX, with attribution.
+- The LoraxBench file in `eval/data/loraxbench/` keeps its licence, CC BY 4.0; results derived from it, and from the IndoNLI sentences in it, are shared under CC BY-SA 4.0, with attribution.
 
 ## Acknowledgements
 
-Benang Merah builds on [MediaWiki](https://www.mediawiki.org/), [Semantic MediaWiki](https://www.semantic-mediawiki.org/), [Page Forms](https://www.mediawiki.org/wiki/Extension:Page_Forms), [ONNX Runtime](https://onnxruntime.ai/), and the NusaX corpus by Genta Indra Winata, Alham Fikri Aji, Samuel Cahyawijaya and colleagues.
+Benang Merah builds on [MediaWiki](https://www.mediawiki.org/), [Semantic MediaWiki](https://www.semantic-mediawiki.org/), [Page Forms](https://www.mediawiki.org/wiki/Extension:Page_Forms), [ONNX Runtime](https://onnxruntime.ai/), the NusaX corpus by Genta Indra Winata, Alham Fikri Aji, Samuel Cahyawijaya and colleagues, and LoraxBench by Alham Fikri Aji and Trevor Cohn, built on IndoNLI by Rahmad Mahendra and colleagues.
 
 Maintained by Raul Ilma Rajasa ([@raulilma](https://github.com/raulilma)).
