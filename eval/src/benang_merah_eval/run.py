@@ -5,6 +5,7 @@
     uv run benang-merah-eval loraxbench --models e5-small,hash
     uv run benang-merah-eval neighbours --models e5-small
     uv run benang-merah-eval aksara --models e5-small
+    uv run benang-merah-eval methods --models e5-small
     uv run benang-merah-eval summary                  rebuild summary.json and explorer.json
     uv run benang-merah-eval report                   Markdown tables for docs/evaluation.md
 
@@ -14,10 +15,11 @@ its vectors are missing or its cost is measured. Unless --keep-models is
 given, each model other than the engine's default is deleted from the model
 cache after its run, to keep disk use small.
 
-The grouping, ablation, stress and synthetic steps use the translation
-thresholds that the threshold step found for the same model, so run threshold
-first. The synthetic and neighbours steps run the engine on the model itself,
-so the model must be in the cache or downloadable. The loraxbench step needs
+The grouping, ablation, stress, synthetic and methods steps use the
+translation thresholds that the threshold step found for the same model, so
+run threshold first. The synthetic, methods and neighbours steps run the
+engine on the model itself, so the model must be in the cache or
+downloadable. The loraxbench step needs
 only the LoraxBench sentences, so it can run on its own; so does the aksara
 step, which writes some of them in script and reads them back.
 """
@@ -43,6 +45,7 @@ from benang_merah_eval import (
     explorer,
     grouping,
     loraxbench,
+    methods,
     neighbours,
     report,
     retrieval,
@@ -73,6 +76,7 @@ MODEL_STEPS = (
     "ablation",
     "stress",
     "synthetic",
+    "methods",
     "neighbours",
     "loraxbench",
     "aksara",
@@ -86,6 +90,7 @@ NUSAX_STEPS = (
     "ablation",
     "stress",
     "synthetic",
+    "methods",
     "neighbours",
 )
 # Threads for encoding the accuracy vectors. The count does not change what is
@@ -162,6 +167,16 @@ HEADERS = {
         "The engine's pipeline on the 72 invented proposals of the synthetic Wikithon, starting "
         "its threshold search as it ships and from the translation threshold, scored against "
         "the intended idea of the 63 proposals that are not noise. Not a benchmark.",
+    ),
+    "methods": header(
+        "Grouping methods",
+        "test",
+        "The engine's grouping next to HDBSCAN and k-means from scikit-learn, on the vectors the "
+        "engine groups on (centred by language): the five test samples of experiment c in the "
+        "focus languages, against the sentence ids, and the synthetic Wikithon, against the "
+        "intended ideas. Each method with its settings chosen without the answers, on the "
+        "validation split, or with the answers of the set itself (an upper bound); ARI, groups, "
+        "unique voices, and stability when a random tenth of the proposals is left out.",
     ),
     "neighbours": header(
         "Closest proposals in other languages",
@@ -278,7 +293,7 @@ def evaluate_nusax(
         save("retrieval", retrieval.run(embedder, test, SEED))
     if "threshold" in steps:
         save("threshold", threshold_step.run(embedder, valid))
-    if {"grouping", "ablation", "stress", "synthetic"} & set(steps):
+    if {"grouping", "ablation", "stress", "synthetic", "methods"} & set(steps):
         thresholds = thresholds_for(model)
         if "grouping" in steps:
             save("grouping", grouping.run(embedder, test, thresholds, SEED))
@@ -291,6 +306,13 @@ def evaluate_nusax(
             log(f"{model}: grouping the synthetic Wikithon")
             loaded = engine.load(model, cache_dir, threads=ENCODE_THREADS)
             save("synthetic", synthetic_step.run(loaded, thresholds["centred"]))
+            del loaded
+            gc.collect()
+        if "methods" in steps:
+            log(f"{model}: comparing grouping methods")
+            loaded = engine.load(model, cache_dir, threads=ENCODE_THREADS)
+            found = methods.run(embedder, test, valid, loaded, thresholds["centred"], SEED)
+            save("methods", found)
             del loaded
             gc.collect()
     if "neighbours" in steps:
