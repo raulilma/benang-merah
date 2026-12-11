@@ -15,6 +15,7 @@ The public demo at https://raulilma.github.io/benang-merah/, in Indonesian ([`in
 | `assets/lib.js` | Small helpers the scripts share. |
 | `assets/style.css` | Styles, light and dark. |
 | `data/` | The data the pages read, below. |
+| `share/` | The link preview cards of the /next/ pages, kept outside `next/` (see [Link previews](#link-previews)). |
 
 ## Where the data comes from
 
@@ -98,6 +99,29 @@ The site workflow runs it with `--check` as well.
 ### What may be quoted
 
 One function, `mayQuote` in [`next/assets/quoting.js`](next/assets/quoting.js), decides whether a proposal's words may be shown, and everything on the /next/ pages that shows them asks it: the loom's and the lens's cards in the page, and the proposal reader, the design sketches and the loom's data file that the tools below write. A proposal may be quoted when the engine's result places it, in a group or among the unique voices, and holds nothing back: no flag that waits for a person to read the proposal first (`personal_data`, `link`, `needs_care` or `unscreened_script`, see [docs/data-format.md](../docs/data-format.md#flags)) and no masked quote. Otherwise none of its words are shown, not even masked ones: a short note and the proposal's id stand in. The rule reads only the result, so it holds for any result the pages are pointed at. On the cards, the words come only from the proposals' own data, never from the result's quotes, so a proposal whose author opted out after the result was made shows its id and a note that its words are not in the page's data; the reader's tool refuses such a pair of files.
+
+### Link previews
+
+A link to either /next/ page, shared in a chat app, an email or a social post, shows a card: a picture of 1200 by 630 pixels, the page's title and its description. The picture is drawn from the loom: every thread of the engine's synthetic result, dyed and patterned by its original language, the red thread with the knot of each suggested group, and the unique voices with their small knots, under the project's name and one line about what it does. A "Synthetic data" label sits beside the name, and the counts of synthetic proposals, groups and unique voices run along the foot. Each page has its own card, in its own language.
+
+| Path | What |
+|---|---|
+| `share/benang-merah-id.png`, `share/benang-merah-en.png` | The cards: indexed PNGs of at most 256 colours, about 55 KB each. |
+
+[`tools/site_share.mjs`](../tools/site_share.mjs) draws each card as an HTML page, with the loom's own layout code, from `data/synthetic.clusters.json` and `next/data/synthetic.proposals.json`, the colours of `next/assets/tokens.css`, the woven picture's rules in `next/assets/site.css` and the knot of `next/assets/icons.svg`. It renders that page in Google Chrome headless, one pixel per CSS pixel and in sRGB, and stores it as an indexed PNG that carries the SHA-256 of the HTML in a text chunk. It also writes the Open Graph and Twitter card tags between the `share:start` and `share:end` markers in the head of both pages: the title and description repeat the page's own, and the picture's alternative text describes the loom with the same counts as the page. After a change to any of these files, to a page's title or description, or to `weave.js` or `strings.js`, run it from the repository root and commit what it writes. It needs Google Chrome or Chromium, and looks in the usual places unless `CHROME_PATH` names one:
+
+```sh
+node tools/site_share.mjs
+```
+
+The site workflow runs it with `--check`, which needs no browser. The check fails when the tags are out of date; when a card was drawn from other data than its page shows now, which the digest in the card tells; when a tag points to a file that does not exist, that is not the 1200 by 630 pixels the tags say, or that is larger than 100 KB; when `og:url` is not the page's address after the move below; or when a card's address is under `next/`. The browser never reads these tags, only the apps that show link previews do, so the pages still request nothing outside the site.
+
+**Why these addresses.** A link preview needs absolute addresses, and a chat app keeps showing a card for a link long after it was shared. The /next/ pages will replace the current ones by moving from /next/ to /, so every address in the tags is already the one that holds after that move:
+
+- The cards live in `share/`, outside `next/`, so the move leaves them where they are: https://raulilma.github.io/benang-merah/share/benang-merah-id.png and https://raulilma.github.io/benang-merah/share/benang-merah-en.png are right before it and after it.
+- `og:url` names the address each page will have after the move: https://raulilma.github.io/benang-merah/ and https://raulilma.github.io/benang-merah/en/. Until then, an app that follows `og:url`, as Facebook does, shows a link to /next/ as the current page at that address, which has no card; apps that read the tags of the page they fetched show the new card at once.
+
+When the pages move, the paths in the tool change like those in the other tools, and no address in the tags or the cards changes. The titles and descriptions follow whatever the pages say then.
 
 ## Preview it
 
