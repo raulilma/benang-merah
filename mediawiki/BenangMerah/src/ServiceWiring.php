@@ -72,6 +72,10 @@ return [
 		);
 	},
 
+	'BenangMerah.MovedPages' => static function ( MediaWikiServices $services ): MovedPages {
+		return new MovedPages( $services->getConnectionProvider(), $services->getTitleFactory() );
+	},
+
 	'BenangMerah.ProposalLookup' => static function ( MediaWikiServices $services ): ProposalLookup {
 		$logger = LoggerFactory::getInstance( 'BenangMerah' );
 		// Views read the words of proposals where exportResponses.php does: through
@@ -91,7 +95,7 @@ return [
 		}
 		return new ProposalLookup(
 			$services->get( 'BenangMerah.ProposalPolicy' ),
-			new MovedPages( $services->getConnectionProvider(), $services->getTitleFactory() ),
+			$services->get( 'BenangMerah.MovedPages' ),
 			$services->getLinkBatchFactory(),
 			$services->getConnectionProvider(),
 			$services->getTitleFactory(),

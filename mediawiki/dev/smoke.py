@@ -75,6 +75,15 @@ result page and the embed mark exactly those groups and say what to check,
 in English and Indonesian, and the groups keep their order; a schema 1.0
 result, without the field, shows no mark.
 
+Then the reading box: off by default; turned on, a proposal's page lists the
+close proposal in another language that may be shown, linked, with its title
+(its page name without Semantic MediaWiki) and language, in English and
+Indonesian, and none that the result flags for personal data, that waits for
+a reviewer or that has no page; it follows a moved page, tells browsers and
+caches not to keep the page, and drops a proposal at once when its author
+says no; and with the engine's own neighbours, a synthetic proposal's page
+lists some of them.
+
 Then it measures the result views at scale: make_scale.py writes 3,000
 synthetic proposal pages and results for 72, 1,000 and 3,000 of them, which
 are imported; the reader and curator views of each, the page that merges a
@@ -84,8 +93,9 @@ the table is printed, kept as bench.md in the work folder and added to the
 summary of a GitHub Actions run. With those results it checks that the
 groups, the unique voices and the flagged proposals of a result, the table of
 groups on its result page, the proposals of a long group and the list of
-results come a page at a time, each page saying what it shows, and that a result larger than a page of the
-wiki may be is refused, by importClusters.php and by a curator action.
+results come a page at a time, each page saying what it shows, and that a
+result larger than a page of the wiki may be is refused, by importClusters.php
+and by a curator action.
 
 Last, that neither these checks nor setup.sh made the extension raise a PHP
 warning or a deprecation notice, since what one release deprecates, a later
@@ -200,6 +210,19 @@ BORDERLINE_ISSUE_PAGE = "Smoke_test_borderline_issue"
 SCHEMA_10_WIKITHON = "Wikithon:Smoke_test_schema_1_0"
 SCHEMA_10_RESULT_PAGE = f"BenangMerah:{SCHEMA_10_WIKITHON}"
 BORDERLINE_CHIP = "ext-benangmerah-chip--borderline"
+# The reading box: a proposal whose page shows it, a close one in Javanese, one
+# the result flags for personal data, one that waits for a reviewer (Approved
+# Revs reviews only titles that start with Smoke_test_reviewed), and one without
+# a page, in a result that names them as each other's neighbours.
+READING_WIKITHON = "Wikithon:Smoke_test_reading"
+READING_RESULT_PAGE = f"BenangMerah:{READING_WIKITHON}"
+READING_PAGE = "WikithonResponse:Smoke_test_reading_box"
+READING_MOVED_PAGE = "WikithonResponse:Smoke_test_reading_box_moved"
+READING_CLOSE = "WikithonResponse:Smoke_test_reading_close"
+READING_SCREENED = "WikithonResponse:Smoke_test_reading_screened"
+READING_UNREVIEWED = "WikithonResponse:Smoke_test_reviewed_reading"
+READING_MISSING = "WikithonResponse:Smoke_test_reading_missing"
+READING_CLOSE_TITLE = "Usulan sintetis kanggo nguji kothak wacan"
 BORDERLINE_SAYS = {
     "split": "this group would split",
     "join": "more proposals would join",
@@ -2344,6 +2367,248 @@ def check_borderline(
             pass  # A failure above is the one to report.
 
 
+def reading_box(html: str) -> str:
+    """The reading box of a proposal page, or "" without one."""
+    start = html.find('<aside class="ext-benangmerah ext-benangmerah-reading"')
+    return "" if start < 0 else html[start : html.find("</aside>", start) + len("</aside>")]
+
+
+def linked_pages(html: str) -> list[str]:
+    """The pages a part of a page links to, as titles with underscores."""
+    pages = []
+    for href in re.findall(r'<a href="([^"]*)"', html):
+        path = urllib.parse.unquote(unescape(href))
+        found = re.search(r"title=([^&]+)", path) or re.search(r"/index\.php/([^?]+)", path)
+        if found:
+            pages.append(found.group(1))
+    return pages
+
+
+def check_reading_box(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
+    """The reading box is off by default. Turned on, a proposal's page lists the
+    close proposals in other languages that may be shown now, linked, with
+    their titles (their page names without Semantic MediaWiki) and languages,
+    and none that the result flags for personal data, that waits for a
+    reviewer or that has no page; it follows a page that moved, tells browsers
+    and caches not to keep the page, and drops a proposal at once when its
+    author says no."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    anon = Session(base)
+    pages = (READING_PAGE, READING_MOVED_PAGE, READING_CLOSE, READING_SCREENED, READING_UNREVIEWED)
+
+    def clean_up() -> None:
+        other_settings(work, None)
+        for title in (*pages, READING_RESULT_PAGE):
+            admin.api(
+                action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
+            )
+
+    def write(title: str, lang: str, heading: str, words: str, consent: str) -> None:
+        params = {
+            "wikithon": READING_WIKITHON,
+            f"title_{lang}": heading,
+            f"text_{lang}": words,
+            "consent": consent,
+            "synthetic": "yes",
+        }
+        text = "{{WikithonResponse\n" + "".join(f"|{k}={v}\n" for k, v in params.items()) + "}}"
+        answer = writer.api(
+            action="edit",
+            title=title,
+            text=text,
+            summary=f"Smoke test: a synthetic proposal for the reading box, consent {consent}",
+            token=writer.token(),
+        )
+        if "newrevid" not in answer.get("edit", {}):
+            raise SystemExit(f"FAILED: could not write {title}: {answer}")
+
+    def box(title: str, lang: str = "en") -> str:
+        status, _, html = anon.get("index.php", title=title, uselang=lang)
+        if status != 200:
+            raise SystemExit(f"FAILED: {title} answered {status}")
+        return reading_box(html)
+
+    def cache_control(title: str) -> str:
+        url = f"{base}/index.php?" + urllib.parse.urlencode({"title": title, "uselang": "en"})
+        with anon.opener.open(urllib.request.Request(url), timeout=anon.timeout) as response:
+            return response.headers.get("Cache-Control", "")
+
+    clean_up()
+    try:
+        write(
+            READING_PAGE,
+            "id",
+            "Usulan sintetis untuk kotak bacaan",
+            "Ini usulan sintetis untuk menguji kotak bacaan.",
+            "yes",
+        )
+        write(
+            READING_CLOSE,
+            "jv",
+            READING_CLOSE_TITLE,
+            "Iki usulan sintetis kanggo nguji kothak wacan.",
+            "yes",
+        )
+        write(
+            READING_SCREENED,
+            "en",
+            "Synthetic proposal the result flags",
+            "A synthetic proposal that the result flags for personal data.",
+            "yes",
+        )
+        write(
+            READING_UNREVIEWED,
+            "en",
+            "Synthetic proposal that waits for a review",
+            "A synthetic proposal that no reviewer has accepted.",
+            "yes",
+        )
+        example = (root / "docs/examples/clusters.json").read_text(encoding="utf-8")
+        for old, new in (
+            ("WikithonResponse:Contoh_ruang_curhat", READING_PAGE),
+            ("WikithonResponse:Contoh_konselor_teman", READING_CLOSE),
+            ("WikithonResponse:Contoh_judul_templat", "WikithonResponse:Smoke_test_reading_empty"),
+        ):
+            example = example.replace(old, new)
+        result = json.loads(example)
+        result["wikithon"]["id"] = READING_WIKITHON
+        others = (READING_SCREENED, READING_UNREVIEWED, READING_MISSING)
+        result["unique"] += [{"response_id": other, "lang": "en"} for other in others]
+        result["summary"]["responses_unique"] += len(others)
+        result["summary"]["responses_total"] += len(others)
+        languages = result["summary"]["languages"]
+        languages["en"] = languages.get("en", 0) + len(others)
+        result["flags"].append({"response_id": READING_SCREENED, "reasons": ["personal_data"]})
+        result["summary"]["responses_flagged"] += 1
+        result["neighbours"] = {
+            READING_PAGE: [
+                {"response_id": READING_CLOSE, "lang": "jv", "similarity": 0.62},
+                {"response_id": READING_SCREENED, "lang": "en", "similarity": 0.6},
+                {"response_id": READING_UNREVIEWED, "lang": "en", "similarity": 0.58},
+            ],
+            READING_CLOSE: [
+                {"response_id": READING_PAGE, "lang": "id", "similarity": 0.62},
+                {"response_id": READING_MISSING, "lang": "en", "similarity": 0.57},
+            ],
+        }
+        path = work / "reading.clusters.json"
+        path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+        run_maintenance(mw, "BenangMerah:importClusters", str(path))
+        path.unlink()
+        run_maintenance(mw, "runJobs")
+
+        check(box(READING_PAGE) == "", "the reading box is off by default")
+        other_settings(work, {"BenangMerahReadingBox": True})
+
+        shown = box(READING_PAGE)
+        named = READING_CLOSE_TITLE if smw else READING_CLOSE.replace("_", " ")
+        check(
+            'aria-labelledby="ext-benangmerah-reading-heading"' in shown
+            and '<h2 id="ext-benangmerah-reading-heading">Close proposals in other languages</h2>'
+            in shown
+            and linked_pages(shown) == [READING_CLOSE]
+            and f">{named}</a>, in Javanese" in shown
+            and (not smw or 'lang="jv"' in shown)
+            and "not a judgement of anyone" in shown,
+            "turned on, a proposal's page lists its close proposal in a labelled box, linked, with"
+            + (" its title" if smw else " its page name")
+            + " and language, and a note on what close means",
+            shown[:800],
+        )
+        check(
+            not any(
+                other.split(":", 1)[1] in shown
+                for other in (READING_SCREENED, READING_UNREVIEWED, READING_MISSING)
+            ),
+            "it lists no proposal that the result flags for personal data, that waits for a"
+            " reviewer or that has no page",
+        )
+        indonesian = box(READING_PAGE, "id")
+        check(
+            "Usulan serupa dalam bahasa lain" in indonesian and ", dalam bahasa Jawa" in indonesian,
+            "the reading box speaks Indonesian with uselang=id",
+        )
+        check(
+            "no-store" in cache_control(READING_PAGE),
+            "a page with the reading box tells browsers and caches not to keep it",
+        )
+        check(
+            linked_pages(box(READING_CLOSE)) == [READING_PAGE],
+            "the close proposal's page lists the first one, and not the one without a page",
+        )
+
+        answer = admin.api(
+            action="move",
+            **{"from": READING_PAGE},
+            to=READING_MOVED_PAGE,
+            reason="Smoke test: move a proposal",
+            noredirect="1",
+            token=admin.token(),
+        )
+        if "move" not in answer:
+            raise SystemExit(f"FAILED: could not move {READING_PAGE}: {answer}")
+        if smw:
+            run_maintenance(mw, "SemanticMediaWiki:rebuildData", f"--page={READING_MOVED_PAGE}")
+        run_maintenance(mw, "runJobs")
+        check(
+            linked_pages(box(READING_MOVED_PAGE)) == [READING_CLOSE]
+            and linked_pages(box(READING_CLOSE)) == [READING_MOVED_PAGE],
+            "after a move, the proposal's new page keeps its box, and the close one links there",
+        )
+
+        write(
+            READING_CLOSE,
+            "jv",
+            READING_CLOSE_TITLE,
+            "Iki usulan sintetis kanggo nguji kothak wacan.",
+            "no",
+        )
+        run_maintenance(mw, "runJobs")
+        check(
+            box(READING_MOVED_PAGE) == "" and box(READING_CLOSE) == "",
+            "when the close proposal's author says no, it leaves the box at once, and its own"
+            " page shows none",
+        )
+
+        # The engine's own neighbours for the synthetic Wikithon, if it kept any.
+        engine = latest_revision(anon, SYNTHETIC_RESULT_PAGE)["data"]
+        screened = {
+            flag["response_id"]
+            for flag in engine["flags"]
+            if {"personal_data", "link", "needs_care", "unscreened_script"} & set(flag["reasons"])
+        }
+        mine = next(
+            (
+                (proposal, [p["response_id"] for p in pointers][:3])
+                for proposal, pointers in engine.get("neighbours", {}).items()
+                if proposal not in screened
+                and pointers
+                and not {p["response_id"] for p in pointers[:3]} & screened
+            ),
+            None,
+        )
+        if mine is None:
+            print("[smoke] The engine kept no neighbours for the synthetic Wikithon here.")
+        else:
+            listed = linked_pages(box(mine[0]))
+            check(
+                bool(listed) and all(page in mine[1] for page in listed),
+                f"with the engine's own result, the page of {mine[0]} lists"
+                f" {len(listed)} of its close proposals",
+                ", ".join(listed),
+            )
+    finally:
+        try:
+            clean_up()
+        except SystemExit:
+            pass  # A failure above is the one to report.
+
+
 def check_extensions(anon: Session, smw: bool) -> None:
     """The wiki runs Benang Merah and Approved Revs, with or without Semantic
     MediaWiki as expected."""
@@ -2947,6 +3212,7 @@ def main() -> None:
     check_reviewed(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_direction_controls(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_borderline(args.base, args.mw, args.root, args.work, credentials)
+    check_reading_box(args.base, args.mw, args.root, args.work, credentials, args.smw)
     bench_scale(args.mw, args.work, credentials, args.smw)
     check_notices(args.mw, args.work)
     print(f"All {checks} checks passed.")

@@ -296,6 +296,42 @@ class ClustersDocumentTest extends TestCase {
 		], ( new ClustersDocument( $data ) )->getNeighbours() );
 	}
 
+	public function testReadingList() {
+		$data = self::fixture()->getData();
+		$pointer = static fn ( string $id, string $lang, float $similarity ): object => (object)[
+			'response_id' => "WikithonResponse:$id", 'lang' => $lang, 'similarity' => $similarity,
+		];
+		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_05', 'reasons' => [ 'personal_data' ] ];
+		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_06', 'reasons' => [ 'too_short' ] ];
+		$data->neighbours = (object)[
+			'WikithonResponse:Uji_01' => [
+				$pointer( 'Uji_05', 'en', 0.61 ),
+				$pointer( 'Uji_02', 'jv', 0.58 ),
+				$pointer( 'Uji_01', 'en', 0.57 ),
+				(object)[ 'response_id' => 'WikithonResponse:Uji_07', 'similarity' => 0.56 ],
+				$pointer( 'Uji_02', 'jv', 0.55 ),
+				$pointer( 'Uji_06', 'en', 0.54 ),
+				'not a pointer',
+				$pointer( 'Uji_03', 'jv', 0.53 ),
+				$pointer( 'Uji_04', 'en', 0.52 ),
+			],
+			'WikithonResponse:Uji_08' => [],
+		];
+		$doc = new ClustersDocument( $data );
+
+		$list = $doc->getReadingList( 'WikithonResponse:Uji_01' );
+		$this->assertSame(
+			[ 'WikithonResponse:Uji_02', 'WikithonResponse:Uji_06', 'WikithonResponse:Uji_03' ],
+			array_map( static fn ( object $p ): string => $p->response_id, $list ),
+			'closest first, at most three, without the one flagged personal_data, the proposal itself,'
+				. ' a pointer without a language or a repeat; a flag that does not hold back words keeps it'
+		);
+		$this->assertSame( 'jv', $list[0]->lang );
+		$this->assertSame( [], $doc->getReadingList( 'WikithonResponse:Uji_08' ), 'compared, but none close' );
+		$this->assertNull( $doc->getReadingList( 'WikithonResponse:Uji_09' ), 'not in the result' );
+		$this->assertNull( self::fixture()->getReadingList( 'WikithonResponse:Uji_01' ), 'a result without them' );
+	}
+
 	public function testWithoutWordsKeepsNeighboursAsPointers() {
 		$data = self::fixture()->getData();
 		$data->neighbours = (object)[

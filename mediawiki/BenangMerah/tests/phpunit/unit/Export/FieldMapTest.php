@@ -72,6 +72,9 @@ class FieldMapTest extends TestCase {
 			'empty property name' => [ [ 'wikithon' => ' ', 'text' => [ 'id' => 'T' ] ], 'wikithon' ],
 			'no text at all' => [ [ 'wikithon' => 'W', 'text' => [ 'id' => null ] ], 'text' ],
 			'language code with capitals' => [ [ 'wikithon' => 'W', 'text' => [ 'JV' => 'T' ] ], 'JV' ],
+			'language code with a line feed after it' => [
+				[ 'wikithon' => 'W', 'text' => [ "jv\n" => 'T' ] ], "\"jv\n\"",
+			],
 			'language name instead of code' => [ [ 'wikithon' => 'W', 'text' => [ 'javanese' => 'T' ] ], 'javanese' ],
 			'map that is not an array' => [ [ 'wikithon' => 'W', 'text' => 'T' ], 'text' ],
 			'question in a language name' => [

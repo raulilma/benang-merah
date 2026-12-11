@@ -84,4 +84,34 @@ class MovedPages {
 		}
 		return $current;
 	}
+
+	/**
+	 * The titles a page had before it was moved, so that a result made before
+	 * the move still finds it: the move log keeps the old title and the id of
+	 * the moved page.
+	 *
+	 * @param Title $page A page that exists
+	 * @return string[] Prefixed DB keys of its former titles, oldest first
+	 */
+	public function formerTitles( Title $page ): array {
+		if ( !$page->getArticleID() ) {
+			return [];
+		}
+		$rows = $this->dbProvider->getReplicaDatabase()->newSelectQueryBuilder()
+			->select( [ 'log_namespace', 'log_title' ] )
+			->from( 'logging' )
+			->where( [ 'log_type' => 'move', 'log_page' => $page->getArticleID() ] )
+			->orderBy( [ 'log_timestamp', 'log_id' ] )
+			->caller( __METHOD__ )
+			->fetchResultSet();
+		$titles = [];
+		foreach ( $rows as $row ) {
+			$title = $this->titleFactory->makeTitleSafe( (int)$row->log_namespace, $row->log_title );
+			if ( $title ) {
+				$titles[$title->getPrefixedDBkey()] = true;
+			}
+		}
+		unset( $titles[$page->getPrefixedDBkey()] );
+		return array_map( 'strval', array_keys( $titles ) );
+	}
 }
