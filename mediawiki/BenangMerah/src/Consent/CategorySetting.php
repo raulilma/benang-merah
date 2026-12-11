@@ -3,10 +3,12 @@
 
 namespace MediaWiki\Extension\BenangMerah\Consent;
 
-use MediaWiki\Category\Category;
+use InvalidArgumentException;
+use MediaWiki\Linker\LinksMigration;
 use MediaWiki\Title\Title;
 use MediaWiki\Title\TitleFactory;
 use Wikimedia\Message\MessageValue;
+use Wikimedia\Rdbms\IConnectionProvider;
 
 /**
  * A setting that names a category a proposal page joins to say yes or no,
@@ -24,23 +26,34 @@ class CategorySetting {
 
 	private TitleFactory $titleFactory;
 
+	private IConnectionProvider $dbProvider;
+
+	private LinksMigration $linksMigration;
+
 	private ?Title $title = null;
 
 	private bool $resolved = false;
-
-	/** @var array<int,true>|null Page ids of the members, once loaded */
-	private ?array $pageIds = null;
 
 	/**
 	 * @param string $setting The setting, as an administrator writes it, such as
 	 *  "$wgBenangMerahConsentCategory"
 	 * @param mixed $value Its value
 	 * @param TitleFactory $titleFactory
+	 * @param IConnectionProvider $dbProvider
+	 * @param LinksMigration $linksMigration
 	 */
-	public function __construct( string $setting, $value, TitleFactory $titleFactory ) {
+	public function __construct(
+		string $setting,
+		$value,
+		TitleFactory $titleFactory,
+		IConnectionProvider $dbProvider,
+		LinksMigration $linksMigration
+	) {
 		$this->setting = $setting;
 		$this->value = $value;
 		$this->titleFactory = $titleFactory;
+		$this->dbProvider = $dbProvider;
+		$this->linksMigration = $linksMigration;
 	}
 
 	/**
@@ -76,19 +89,39 @@ class CategorySetting {
 	}
 
 	/**
-	 * @return array<int,true> Page ids of the pages in the category, as its
-	 *  category links say now
+	 * Reads only the pages asked about, so a view costs the same however many
+	 * proposals a wiki holds.
+	 *
+	 * @param int[] $pageIds
+	 * @return array<int,true> Those of the pages that are in the category, as
+	 *  its category links say now
 	 */
-	public function getPageIds(): array {
-		if ( $this->pageIds === null ) {
-			$this->pageIds = [];
-			$title = $this->getTitle();
-			if ( $title ) {
-				foreach ( Category::newFromTitle( $title )->getMembers() as $member ) {
-					$this->pageIds[$member->getArticleID()] = true;
-				}
+	public function getMembersAmong( array $pageIds ): array {
+		$title = $this->getTitle();
+		$pageIds = array_values( array_unique( array_filter( array_map( 'intval', $pageIds ) ) ) );
+		if ( !$title || !$pageIds ) {
+			return [];
+		}
+		try {
+			// MediaWiki 1.45 and later link categories through the linktarget table.
+			$target = $this->linksMigration->getLinksConditions( 'categorylinks', $title );
+		} catch ( InvalidArgumentException $e ) {
+			$target = [ 'cl_to' => $title->getDBkey() ];
+		}
+		$dbr = $this->dbProvider->getReplicaDatabase();
+		$members = [];
+		foreach ( array_chunk( $pageIds, 500 ) as $chunk ) {
+			$ids = $dbr->newSelectQueryBuilder()
+				->select( 'cl_from' )
+				->from( 'categorylinks' )
+				->where( $target )
+				->andWhere( [ 'cl_from' => $chunk ] )
+				->caller( __METHOD__ )
+				->fetchFieldValues();
+			foreach ( $ids as $id ) {
+				$members[(int)$id] = true;
 			}
 		}
-		return $this->pageIds;
+		return $members;
 	}
 }

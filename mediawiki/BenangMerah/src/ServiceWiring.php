@@ -36,12 +36,16 @@ return [
 			new CategorySetting(
 				'$wgBenangMerahConsentCategory',
 				$config->get( 'BenangMerahConsentCategory' ),
-				$services->getTitleFactory()
+				$services->getTitleFactory(),
+				$services->getConnectionProvider(),
+				$services->getLinksMigration()
 			),
 			new CategorySetting(
 				'$wgBenangMerahOptOutCategory',
 				$config->get( 'BenangMerahOptOutCategory' ),
-				$services->getTitleFactory()
+				$services->getTitleFactory(),
+				$services->getConnectionProvider(),
+				$services->getLinksMigration()
 			),
 			$services->get( 'BenangMerah.ConsentLog' ),
 			new ConsentHistory(

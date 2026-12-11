@@ -135,8 +135,8 @@ class ConsentPolicy {
 			return $decisions;
 		}
 		$mode = (string)$this->mode;
-		$optedOut = $this->optOutCategory->getPageIds();
-		$saysYes = $mode === ConsentRule::OPT_IN ? $this->consentCategory->getPageIds() : [];
+		$optedOut = $this->optOutCategory->getMembersAmong( $ids );
+		$saysYes = $mode === ConsentRule::OPT_IN ? $this->consentCategory->getMembersAmong( $ids ) : [];
 		$records = $this->log->getLatest( $ids );
 
 		// A page's history matters only when its own yes decides.
