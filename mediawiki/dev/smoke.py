@@ -900,6 +900,7 @@ def check_withdrawal(base: str, mw: Path, credentials: dict[str, str], smw: bool
         )
         _, _, raw = anon.get("index.php", title=RESULT_PAGE, action="raw")
         parsed = anon.api(action="parse", page=RESULT_PAGE, prop="text")
+        _, _, issue = anon.get("index.php", title=ISSUE_PAGE, uselang="en")
         texts = {
             "the new revision": after["slots"]["main"]["content"],
             "action=benangmerah": json.dumps(answer, ensure_ascii=False),
@@ -907,6 +908,7 @@ def check_withdrawal(base: str, mw: Path, credentials: dict[str, str], smw: bool
             "the diff page": diff,
             "the raw page": raw,
             "action=parse": json.dumps(parsed, ensure_ascii=False),
+            "the issue page with {{#benangmerah:}}": issue,
         }
         carried = [what for what, text in texts.items() if quotes(text)]
         check(
@@ -914,7 +916,7 @@ def check_withdrawal(base: str, mw: Path, credentials: dict[str, str], smw: bool
             and after["revid"] > before["revid"]
             and not words_in(after["data"])
             and not carried,
-            f"{when}, no new revision, diff, raw view or API answer carries the words",
+            f"{when}, no new revision, diff, raw view, embed or API answer carries the words",
             ", ".join(carried),
         )
         undone = curator.api(
