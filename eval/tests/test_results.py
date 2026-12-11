@@ -47,6 +47,24 @@ def test_each_neighbour_floor_is_the_99th_percentile_that_experiment_b_measured(
         )
 
 
+def test_each_group_floor_follows_the_rule_of_the_neighbour_floor() -> None:
+    # The 99th percentile of different sentences in different languages, on
+    # centred and on raw vectors. A model gets a floor once its grouping has
+    # been measured with it, and the grouping results say which floor they used.
+    found = read_json(RESULTS_DIR / "threshold.json")["models"]
+    grouped = read_json(RESULTS_DIR / "grouping.json")["models"]
+    assert registry.get_model(engine.default_model()).group_floor is not None
+    for name in engine.evaluated_models():
+        spec = registry.get_model(name)
+        for variant, floor in (("centred", spec.group_floor), ("raw", spec.raw_group_floor)):
+            if floor is not None:
+                pairs = found[name]["result"]["settings"]["focus"][variant]["pairs"]
+                assert floor == round(pairs["other_cross_language"]["p99"], 2), (name, variant)
+            for setting in grouped[name]["result"]["settings"].values():
+                for run in setting[variant]["auto"]["runs"]:
+                    assert run.get("floor") == floor, (name, variant)
+
+
 def test_the_method_comparison_starts_from_the_engines_own_results() -> None:
     # methods.json groups the same vectors as grouping.json and synthetic.json,
     # so its engine rows must give their numbers again, to the last digit.
@@ -57,6 +75,9 @@ def test_the_method_comparison_starts_from_the_engines_own_results() -> None:
     found = entry["result"]
     threshold = read_json(RESULTS_DIR / "threshold.json")["models"][model]["result"]
     assert found["translation_threshold"] == threshold["translation_threshold"]["centred"]
+    # The engine as it ships keeps to its floor here too.
+    floor = registry.get_model(model).group_floor
+    assert found["nusax"]["floor"] == found["synthetic"]["floor"] == floor
     grouping = read_json(RESULTS_DIR / "grouping.json")["models"][model]["result"]
     focus = grouping["settings"]["focus"]["centred"]
     nusax = found["nusax"]["methods"]

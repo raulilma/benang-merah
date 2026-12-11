@@ -11,7 +11,9 @@ scripts/benchmark.py. The benchmark workflow runs ``save`` on every runner.
 the threshold the engine chooses, the grouping at every step of the grid
 around it, and then which machines end up with the same groups. Grouping
 saved vectors gives exactly what the engine would give on the machine that
-made them: everything after the model runs in double precision.
+made them: everything after the model runs in double precision. Both inputs
+have enough responses to be centred, so the model's floor for centred
+vectors applies, as in the engine.
 
 Usage, from engine/ (the model must be downloaded already)::
 
@@ -34,6 +36,7 @@ import numpy as np
 
 from benang_merah import grouping, pipeline
 from benang_merah.machine import cpu_features, cpu_name
+from benang_merah.models import MODELS
 
 ENGINE = Path(__file__).resolve().parents[1]
 SYNTHETIC = ENGINE.parent / "data" / "synthetic"
@@ -106,6 +109,12 @@ def load(path: Path) -> dict[str, Any]:
         return {key: data[key] for key in data.files}
 
 
+def regroup(data: dict[str, Any], rows: np.ndarray | None = None) -> grouping.Grouping:
+    """The engine's grouping of saved vectors, or of some of their rows, at its own floor."""
+    vectors = data["vectors"] if rows is None else data["vectors"][rows]
+    return grouping.group(vectors, "auto", None, floor=MODELS[str(data["model"])].group_floor)
+
+
 def placements(ids: list[str], found: grouping.Grouping) -> dict[str, frozenset[str]]:
     """Each response's group as a set of ids (itself alone for a unique voice)."""
     by_label: dict[int, set[str]] = {}
@@ -146,7 +155,7 @@ def compare(args: argparse.Namespace) -> int:
     ids = [str(i) for i in next(iter(saved.values()))["ids"]]
     if any([str(i) for i in data["ids"]] != ids for data in saved.values()):
         raise SystemExit("the files hold different responses")
-    found = {name: grouping.group(data["vectors"], "auto", None) for name, data in saved.items()}
+    found = {name: regroup(data) for name, data in saved.items()}
     where = {name: placements(ids, result) for name, result in found.items()}
     for name, data in saved.items():
         result = found[name]
@@ -199,7 +208,7 @@ def subsets(saved: dict[str, dict[str, Any]], ids: list[str], count: int) -> Non
         size = int(rng.integers(max(2, (2 * len(ids)) // 3), len(ids) + 1))
         rows = np.sort(rng.choice(len(ids), size=size, replace=False))
         chosen = [ids[row] for row in rows]
-        found = {n: grouping.group(saved[n]["vectors"][rows], "auto", None) for n in names}
+        found = {n: regroup(saved[n], rows) for n in names}
         where = {n: placements(chosen, result) for n, result in found.items()}
         marked = {n: borderline_ids(chosen, result) for n, result in found.items()}
         same_value += len({found[n].threshold.value for n in names}) == 1

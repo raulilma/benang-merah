@@ -35,7 +35,7 @@ The rules are deliberately simple, so a curator can predict them:
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from difflib import SequenceMatcher
 
@@ -220,6 +220,30 @@ def find_duplicates(responses: Sequence[Response], rules: FlagRules) -> dict[str
                 found[response.id] = earlier.id
                 break
     return found
+
+
+def copy_sets(ids: Sequence[str], flags: Mapping[str, Flag]) -> list[list[int]]:
+    """Positions in ``ids`` of proposals that repeat one another, one list per set, in order.
+
+    A duplicate and the proposal it repeats are copies, and so is a copy of a
+    copy, even when the proposal they all repeat is not in ``ids``."""
+    parent: dict[str, str] = {}
+
+    def root(key: str) -> str:
+        while parent.get(key, key) != key:
+            key = parent[key]
+        return key
+
+    for key in ids:
+        flag = flags.get(key)
+        if flag is not None and flag.duplicate_of is not None:
+            first, second = root(key), root(flag.duplicate_of)
+            if first != second:
+                parent[first] = second
+    sets: dict[str, list[int]] = {}
+    for position, key in enumerate(ids):
+        sets.setdefault(root(key), []).append(position)
+    return [positions for positions in sets.values() if len(positions) > 1]
 
 
 def flag_responses(responses: Sequence[Response], rules: FlagRules) -> dict[str, Flag]:

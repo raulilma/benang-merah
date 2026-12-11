@@ -46,8 +46,8 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-11T16:58:16+00:00",
-        "repository_commit": "3bf107cc71d244fa29ac723613caa9e30cc3ca7c",
+        "measured_at": "2026-12-11T18:29:37+00:00",
+        "repository_commit": "a2e77c402d67bfdd94480c0cd4f80b64ccc73e07",
         "code_changed_since_commit": false,
         "machine": {
           "cpu": "Apple M3 Pro",

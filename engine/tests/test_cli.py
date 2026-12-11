@@ -10,6 +10,7 @@ from conftest import FIXTURES, SYNTHETIC
 
 from benang_merah import cli
 from benang_merah.cli import main
+from benang_merah.models import MODELS
 
 RESPONSES = str(SYNTHETIC / "responses.jsonl")
 WIKITHON = str(SYNTHETIC / "wikithon.json")
@@ -47,9 +48,22 @@ def test_options_are_recorded(tmp_path):
     assert code == 0
     settings = json.loads(out.read_text(encoding="utf-8"))["generator"]["settings"]
     assert settings["centre"] is False
-    assert settings["threshold"] == {"mode": "fixed", "value": 0.5}
+    floor = MODELS["hash"].raw_group_floor
+    assert settings["threshold"] == {"mode": "fixed", "value": 0.5, "floor": floor}
     assert settings["flags"]["min_words"] == 3
     assert settings["batch_size"] == 8
+
+
+def test_a_threshold_below_the_floor_is_raised_and_said(tmp_path, caplog):
+    floor = MODELS["hash"].group_floor
+    code, out = group(tmp_path, "--threshold", "0.05")
+    assert code == 0
+    settings = json.loads(out.read_text(encoding="utf-8"))["generator"]["settings"]
+    assert settings["threshold"] == {"mode": "fixed", "value": floor, "floor": floor}
+    assert f"threshold 0.05 is below the floor of hash, {floor}" in caplog.text
+    caplog.clear()
+    assert group(tmp_path, "--threshold", "0.5")[0] == 0
+    assert "floor" not in caplog.text
 
 
 def test_each_text_is_encoded_on_its_own_by_default(tmp_path):

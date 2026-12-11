@@ -77,7 +77,7 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 | Field | Meaning |
 |---|---|
 | `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline` to groups, five flag reasons (`personal_data`, `link`, `needs_care`, `unscreened_script`, `unreadable_script`), the `masked` and `truncated` marks on excerpts, `neighbours` and `glosses`. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
-| `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. With an ONNX model, `settings.machine` records the CPU, the vector instructions it offers and the ONNX Runtime version: the 8-bit models round a little differently on different CPUs, so two results can only be compared knowing where each was made. |
+| `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. `settings.threshold` records how the threshold was chosen and the model's `floor`, below which no two proposals share a group (`null` when the model has none). With an ONNX model, `settings.machine` records the CPU, the vector instructions it offers and the ONNX Runtime version: the 8-bit models round a little differently on different CPUs, so two results can only be compared knowing where each was made. |
 | `wikithon` | The question, in the languages it was asked in, and `source`: `synthetic`, `nusax` or `wiki`. |
 | `summary` | Counts: total, grouped, unique, flagged, and proposals per original language. |
 | `groups` | Proposals that share an idea (see below). |

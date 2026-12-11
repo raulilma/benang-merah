@@ -121,7 +121,7 @@ def test_left_out_runs_keep_nine_tenths_in_order_and_repeat_with_the_seed() -> N
 
 def test_evaluate_compares_every_method_on_the_same_runs() -> None:
     sets = [toy(seed) for seed in (1, 2)]
-    found = methods.evaluate(sets, 0.5, methods.Setting(3, 2), runs=3, seed=5)
+    found = methods.evaluate(sets, 0.5, methods.Setting(3, 2), runs=3, seed=5, floor=0.3)
     sweeps = found["sweeps"]
     assert sweeps["engine"]["threshold"] == [float(t) for t in GRID]
     assert sweeps["engine"]["best"] in sweeps["engine"]["threshold"]
@@ -156,6 +156,23 @@ def test_evaluate_compares_every_method_on_the_same_runs() -> None:
     assert shown["engine"]["left_out"]["stability"] == pytest.approx(1.0)
 
 
+def test_the_engine_as_shipped_never_groups_below_its_floor() -> None:
+    # Unrelated vectors: from the data alone the search settles low.
+    rng = np.random.default_rng(3)
+    vectors = rng.normal(size=(30, 8))
+    vectors = (vectors / np.linalg.norm(vectors, axis=1, keepdims=True)).astype(np.float32)
+    distances = methods.distances_of(vectors)
+    _, free = methods.engine_auto(None)(vectors, distances)
+    labels, floored = methods.engine_auto(0.7)(vectors, distances)
+    assert free["threshold"] < 0.7 <= floored["threshold"]
+    similarity = vectors @ vectors.T
+    for label in np.unique(labels):
+        members = np.flatnonzero(labels == label)
+        if len(members) > 1:
+            pairs = similarity[np.ix_(members, members)][np.triu_indices(len(members), 1)]
+            assert pairs.mean() >= 0.7 - 1e-6
+
+
 def test_nusax_sets_are_the_samples_of_experiment_c(hashing: Embedder) -> None:
     test = load_split("test")
     samples = partition(len(test), 4)[:2]
@@ -184,6 +201,7 @@ def test_the_synthetic_set_holds_the_vectors_the_engine_groups(hashing: Embedder
         "left_out": 3,
         "scored": 63,
         "ideas": 14,
+        "floor": hashing.spec.group_floor,
     }
     assert len(proposals.vectors) == len(proposals.answers) == 67
     # The engine's own grouping step is back in place afterwards.

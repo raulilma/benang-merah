@@ -5,6 +5,7 @@ namespace MediaWiki\Extension\BenangMerah\View;
 
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\Curation;
+use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
 use MediaWiki\Html\Html;
 use MediaWiki\Message\Message;
 use MediaWiki\Title\Title;
@@ -134,7 +135,8 @@ class CurationForms {
 	 */
 	private function labelForm( stdClass $group ): string {
 		$id = (string)$group->id;
-		$labels = ClustersDocument::getLabels( $group );
+		// Shown as the view shows them; Curation leaves direction controls out of a saved label too.
+		$labels = DirectionControls::stripAll( ClustersDocument::getLabels( $group ) );
 		$languages = array_values( array_unique( array_merge( self::LABEL_LANGUAGES, array_keys( $labels ) ) ) );
 		$fields = '';
 		foreach ( $languages as $lang ) {
@@ -177,7 +179,7 @@ class CurationForms {
 				$inputId,
 				$this->msg( 'benangmerah-note-field' )->text(),
 				Html::rawElement( 'div', [ 'class' => 'cdx-text-area' ],
-					Html::textarea( 'bm-note', ClustersDocument::getNote( $group ), [
+					Html::textarea( 'bm-note', DirectionControls::strip( ClustersDocument::getNote( $group ) ), [
 						'id' => $inputId,
 						'class' => 'cdx-text-area__textarea',
 						'rows' => 3,
@@ -231,9 +233,12 @@ class CurationForms {
 			$message = $label === null
 				? $this->msg( 'benangmerah-merge-option-unlabelled', (string)$target->id )
 				: $this->msg( 'benangmerah-merge-option', (string)$target->id )->plaintextParams( $label );
-			$options .= Html::element( 'option', [ 'value' => (string)$target->id ],
-				$message->numParams( $doc->getCombinedSize( $target ) )->text()
-			);
+			$text = $message->numParams( $doc->getCombinedSize( $target ) )->text();
+			if ( ClustersDocument::getBorderline( $target ) ) {
+				// A menu option holds text only, so the borderline mark is in words.
+				$text = $this->msg( 'benangmerah-merge-option-borderline' )->plaintextParams( $text )->text();
+			}
+			$options .= Html::element( 'option', [ 'value' => (string)$target->id ], $text );
 		}
 		$inputId = 'bm-into';
 		return $this->form( 'merge', $id,

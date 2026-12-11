@@ -6,6 +6,7 @@ namespace MediaWiki\Extension\BenangMerah;
 use MediaWiki\ChangeTags\Hook\ChangeTagsListActiveHook;
 use MediaWiki\ChangeTags\Hook\ListDefinedTagsHook;
 use MediaWiki\Content\Hook\ContentModelCanBeUsedOnHook;
+use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Extension\BenangMerah\View\LanguageLocalizer;
 use MediaWiki\Hook\ParserFirstCallInitHook;
@@ -74,7 +75,9 @@ class Hooks implements
 			$html = Html::rawElement( 'div', [ 'class' => 'ext-benangmerah ext-benangmerah-embed' ],
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
 					$localizer->msg( 'benangmerah-embed-noresult' )
-						->plaintextParams( strtr( $this->pages->getWikithonId( $title ), '_', ' ' ) )->text()
+						->plaintextParams( DirectionControls::strip(
+							strtr( $this->pages->getWikithonId( $title ), '_', ' ' )
+						) )->text()
 				)
 			);
 			return [ $html, 'isHTML' => true, 'noparse' => true ];

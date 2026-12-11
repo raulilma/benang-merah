@@ -59,6 +59,22 @@ with its new words once the change is approved and Semantic MediaWiki has
 rebuilt the page's data. Other settings go in a file that LocalSettings.dev.php
 reads, removed again whether the checks pass or not.
 
+Then direction controls, on a proposal whose words, Indonesian version and
+title hold them, and a result whose question, label, keyword, note and flag
+detail do: every one of the twelve is somewhere, and none shows on the result
+view, the curator view, the page of a group's proposals, the result page, the
+page that embeds it or the list of results. Each text shows as stored without
+them, in an element of its own with dir="auto" or in bdi, and a curator's
+label and note are saved without them, as is the edit summary.
+
+Then the borderline mark: on the engine's own result, each group shows the
+marks this CPU gave it; on a copy with marks chosen by the test (split, join
+and both, the last on a priority group), the result view, the page of a
+group's proposals, its merge page, the merge menu, the table of groups on the
+result page and the embed mark exactly those groups and say what to check,
+in English and Indonesian, and the groups keep their order; a schema 1.0
+result, without the field, shows no mark.
+
 Then it measures the result views at scale: make_scale.py writes 3,000
 synthetic proposal pages and results for 72, 1,000 and 3,000 of them, which
 are imported; the reader and curator views of each, the page that merges a
@@ -163,6 +179,35 @@ REVIEW_RESULT_PAGE = f"BenangMerah:{REVIEW_WIKITHON}"
 REVIEWED_PAGE = "WikithonResponse:Smoke_test_reviewed_proposal"
 FIRST_WORDS = "Versi pertama usulan sintetis yang ditinjau"
 SECOND_WORDS = "Versi kedua usulan sintetis yang ditinjau"
+# A Wikithon whose result, and a proposal whose page and title, hold the
+# direction controls, which no view shows; and a page that embeds the result.
+# A title can hold only the isolates and U+061C: MediaWiki leaves the others out.
+DIRECTION_CONTROLS = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+DIRECTION_WIKITHON = "Wikithon:Smoke_test_direction"
+DIRECTION_RESULT_PAGE = f"BenangMerah:{DIRECTION_WIKITHON}"
+DIRECTION_PAGE = "WikithonResponse:Smoke_test_direction_\u2067kanan\u2069_\u061ckiri"
+DIRECTION_ISSUE_PAGE = "Smoke_test_direction_issue"
+# The proposal's synthetic words in Javanese, and its author's own Indonesian version.
+DIRECTION_WORDS = "Usulan sintetis kanggo nguji arah tulisan, kelas 12"
+DIRECTION_GLOSS = "Usulan sintetis untuk menguji arah tulisan, kelas 12"
+# A copy of the engine's synthetic result with borderline marks chosen by the
+# test, a page that embeds it, and the example result as schema 1.0, which
+# has no marks. What the views say for each kind of mark.
+BORDERLINE_WIKITHON = "Wikithon:Smoke_test_borderline"
+BORDERLINE_RESULT_PAGE = f"BenangMerah:{BORDERLINE_WIKITHON}"
+BORDERLINE_ISSUE_PAGE = "Smoke_test_borderline_issue"
+SCHEMA_10_WIKITHON = "Wikithon:Smoke_test_schema_1_0"
+SCHEMA_10_RESULT_PAGE = f"BenangMerah:{SCHEMA_10_WIKITHON}"
+BORDERLINE_CHIP = "ext-benangmerah-chip--borderline"
+BORDERLINE_SAYS = {
+    "split": "this group would split",
+    "join": "more proposals would join",
+    "hint": "The mark is a hint about the grouping",
+    "embed": "may draw this group differently",
+    "legend": "sit at the edge of the engine's threshold",
+    "option": ", borderline</option>",
+    "id": "Di ambang batas",
+}
 # The tables with too many columns for a narrow screen, which scroll in a box.
 WIDE_TABLES = ("ext-benangmerah-list", "ext-benangmerah-grouptable")
 SCROLL_BOX = re.compile(r"<div\b[^>]*\bclass=[\"']?ext-benangmerah-scroll\b[^>]*>")
@@ -1885,6 +1930,419 @@ def check_reviewed(
             pass  # A failure above is the one to report.
 
 
+def with_controls(text: str, first: str, last: str = "") -> str:
+    """The text with a direction control inside its first word, and another
+    inside its last word or number."""
+    words = list(re.finditer(r"\w{2,}", text))
+    head, tail = words[0].start() + 1, words[-1].start() + 1
+    if not last:
+        return text[:head] + first + text[head:]
+    return text[:head] + first + text[head:tail] + last + text[tail:]
+
+
+def content_of(html: str) -> str:
+    """The part of a page that MediaWiki fills with the page's content."""
+    start = max(html.find('id="mw-content-text"'), 0)
+    end = html.find('class="printfooter"', start)
+    return html[start : end if end > 0 else len(html)]
+
+
+def check_direction_controls(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
+    """No view shows a direction control from a proposal's page or a result, so a
+    right to left override cannot show a word or a number backwards; each such
+    text is isolated from the words around it; and a curator's label or note is
+    saved without them, as is the edit summary."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    anon = Session(base)
+    controls = list(DIRECTION_CONTROLS)
+    shown_title = "".join(ch for ch in DIRECTION_PAGE if ch not in DIRECTION_CONTROLS)
+    shown_title = shown_title.replace("_", " ")
+
+    def clean_up() -> None:
+        for title in (DIRECTION_PAGE, DIRECTION_RESULT_PAGE, DIRECTION_ISSUE_PAGE):
+            admin.api(
+                action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
+            )
+
+    def view(session: Session, title: str, **params: str) -> str:
+        status, _, html = session.get("index.php", title=title, uselang="en", **params)
+        if status != 200:
+            raise SystemExit(f"FAILED: {title} answered {status}")
+        return content_of(html)
+
+    clean_up()
+    try:
+        # The author's own words and Indonesian version, each with controls inside a
+        # word and a number, on a page whose title holds controls too.
+        params = {
+            "wikithon": DIRECTION_WIKITHON,
+            "title_jv": "Usulan sintetis",
+            "text_jv": with_controls(DIRECTION_WORDS, "\u202e", "\u2066"),
+            "title_id": "Usulan sintetis",
+            "text_id": with_controls(DIRECTION_GLOSS, "\u200f", "\u2068"),
+            "consent": "yes",
+            "synthetic": "yes",
+        }
+        text = "{{WikithonResponse\n" + "".join(f"|{k}={v}\n" for k, v in params.items()) + "}}"
+        answer = writer.api(
+            action="edit",
+            title=DIRECTION_PAGE,
+            text=text,
+            summary="Smoke test: a proposal with direction controls",
+            token=writer.token(),
+        )
+        if "newrevid" not in answer.get("edit", {}):
+            raise SystemExit(f"FAILED: could not write {DIRECTION_PAGE}: {answer}")
+
+        # A result edited by hand, with controls in its question, a label, a keyword,
+        # a note and a flag's detail. Every one of the twelve is somewhere.
+        example = json.loads((root / "docs/examples/clusters.json").read_text(encoding="utf-8"))
+        result = json.loads(json.dumps(example).replace(QUOTED_RESPONSE, DIRECTION_PAGE))
+        result["wikithon"]["id"] = DIRECTION_WIKITHON
+        question = dict(result["wikithon"]["question"])
+        result["wikithon"]["question"] = {
+            "en": with_controls(question["en"], "\u202b", "\u202c"),
+            "id": with_controls(question["id"], "\u202d", "\u2067"),
+        }
+        entry = result["groups"][0]
+        label = entry["label"]["text"]["id"]
+        entry["label"]["text"]["id"] = with_controls(label, "\u202a", "\u2069")
+        keyword = entry["keywords"][0]
+        entry["keywords"][0] = with_controls(keyword, "\u200e")
+        note = "Catatan sintetis untuk kelas 24"
+        entry["curation"] = {
+            "status": "auto",
+            "priority": True,
+            "note": with_controls(note, "\u061c"),
+        }
+        detail = result["flags"][0]["detail"]
+        result["flags"][0]["detail"] = with_controls(detail, "\u202e")
+        stored = json.dumps(result, ensure_ascii=False)
+        check(
+            all(control in stored + text + DIRECTION_PAGE for control in controls),
+            "the proposal and the result hold each of the twelve direction controls",
+        )
+        result_file = work / "direction.clusters.json"
+        result_file.write_text(stored, encoding="utf-8")
+        run_maintenance(mw, "BenangMerah:importClusters", str(result_file))
+        result_file.unlink()
+        answer = admin.api(
+            action="edit",
+            title=DIRECTION_ISSUE_PAGE,
+            text=f"{{{{#benangmerah:{DIRECTION_WIKITHON}}}}}\n\nEverything here is synthetic.",
+            summary="Smoke test: embed a result with direction controls",
+            token=admin.token(),
+        )
+        if "newrevid" not in answer.get("edit", {}):
+            raise SystemExit(f"FAILED: could not write {DIRECTION_ISSUE_PAGE}: {answer}")
+        run_maintenance(mw, "runJobs")
+
+        path = f"Special:BenangMerah/{DIRECTION_WIKITHON}"
+        pages = {
+            "the result view": view(anon, path),
+            "the curator view": view(curator, path),
+            "the page of the group's proposals": view(anon, path, **{"bm-members": "g1"}),
+            "the result page": view(anon, DIRECTION_RESULT_PAGE),
+            "the page that embeds the result": view(anon, DIRECTION_ISSUE_PAGE),
+            "the list of results": view(anon, "Special:BenangMerah"),
+        }
+        for what, html in pages.items():
+            found = sorted({f"U+{ord(ch):04X}" for ch in html if ch in DIRECTION_CONTROLS})
+            check(not found, f"{what} shows no direction control", ", ".join(found))
+
+        reader = unescape(pages["the result view"])
+        texts = {
+            "the question": question["en"],
+            "its other language": question["id"],
+            "the label": label,
+            "the keyword": keyword,
+            "the note": note,
+            "the flag's detail": detail,
+            "the proposal's title": shown_title,
+        }
+        missing = [what for what, value in texts.items() if value not in reader]
+        check(
+            not missing,
+            "the result view shows the question, label, keyword, note, flag detail and"
+            " proposal title as stored, in the same order, without the controls",
+            ", ".join(missing),
+        )
+        isolated = {
+            "the question": f'<q lang="en" dir="auto">{question["en"]}</q>',
+            "the label": f'<span lang="id" dir="auto">{label}</span>',
+            "the keyword": f"<bdi>{keyword}</bdi>",
+            "the note": f'<span class="ext-benangmerah-note-text" dir="auto">{note}</span>',
+            "the flag's detail": f"<bdi>{detail}</bdi>",
+        }
+        missing = [what for what, value in isolated.items() if value not in reader]
+        if not re.search(rf'<a [^>]*dir="auto"[^>]*>{re.escape(shown_title)}</a>', reader):
+            missing.append("the proposal's title")
+        check(
+            not missing,
+            "each text from the result or a page is isolated, in an element of its own with"
+            ' dir="auto" or in bdi',
+            ", ".join(missing),
+        )
+        if smw:
+            check(
+                DIRECTION_WORDS in reader and DIRECTION_GLOSS in reader,
+                "the proposal is quoted, with its author's Indonesian version, in the order its"
+                " page stores them, without the controls",
+            )
+        else:
+            check(
+                ELSEWHERE in reader and DIRECTION_WORDS not in reader,
+                "without Semantic MediaWiki, the view links to the proposal instead",
+            )
+        check(
+            label in unescape(pages["the result page"])
+            and label in unescape(pages["the page that embeds the result"])
+            and note in unescape(pages["the page that embeds the result"])
+            and question["en"] in unescape(pages["the list of results"])
+            and shown_title in unescape(pages["the page of the group's proposals"]),
+            "the result page, the embed, the list of results and the page of a group's"
+            " proposals show the same texts without the controls",
+        )
+        forms = unescape(pages["the curator view"])
+        check(
+            f'value="{label}"' in forms and f">{note}</textarea>" in forms,
+            "the curator's form shows the label and the note as the view does",
+        )
+
+        # A curator's label and note are saved without the controls.
+        before = latest_revision(curator, DIRECTION_RESULT_PAGE)
+        renamed = with_controls("arah tulisan sintetis", "\u202e", "\u2067")
+        curator.api(
+            action="benangmerah",
+            wikithon=DIRECTION_WIKITHON,
+            op="rename",
+            group="g1",
+            lang="id",
+            label=renamed,
+            baserevid=str(before["revid"]),
+            token=curator.token(),
+        )
+        after = latest_revision(curator, DIRECTION_RESULT_PAGE)
+        check(
+            after["revid"] > before["revid"]
+            and group(after, "g1")["label"]["text"] == {"id": "arah tulisan sintetis"}
+            and "arah tulisan sintetis" in after["comment"]
+            and not any(ch in DIRECTION_CONTROLS for ch in after["comment"]),
+            "a curator's label is saved without the controls, and so is the edit summary",
+            json.dumps(group(after, "g1").get("label"), ensure_ascii=False),
+        )
+        curator.api(
+            action="benangmerah",
+            wikithon=DIRECTION_WIKITHON,
+            op="note",
+            group="g1",
+            note=with_controls("Baca lagi kelas 24", "\u2067", "\u202e"),
+            baserevid=str(after["revid"]),
+            token=curator.token(),
+        )
+        noted = latest_revision(curator, DIRECTION_RESULT_PAGE)
+        check(
+            group(noted, "g1").get("curation", {}).get("note") == "Baca lagi kelas 24",
+            "a curator's note is saved without the controls",
+            json.dumps(group(noted, "g1").get("curation"), ensure_ascii=False),
+        )
+    finally:
+        try:
+            clean_up()
+        except SystemExit:
+            pass  # A failure above is the one to report.
+
+
+def marks(entry: dict) -> set[str]:
+    """The borderline marks of a group in a result: split, join, both or none."""
+    found = entry.get("borderline", {})
+    return {kind for kind in ("split", "join") if found.get(kind) is True}
+
+
+def said_marks(html: str) -> set[str]:
+    """The borderline marks that a part of a view explains."""
+    return {kind for kind in ("split", "join") if BORDERLINE_SAYS[kind] in html}
+
+
+def check_borderline(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str]
+) -> None:
+    """Every view that lists or shows a group shows the engine's borderline mark,
+    in words, with what to check, and hides, moves or changes no group because
+    of it. A result without the field (schema 1.0) shows no mark."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    anon = Session(base)
+
+    def clean_up() -> None:
+        for title in (BORDERLINE_RESULT_PAGE, SCHEMA_10_RESULT_PAGE, BORDERLINE_ISSUE_PAGE):
+            admin.api(
+                action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
+            )
+
+    def view(session: Session, title: str, lang: str = "en", **params: str) -> str:
+        status, _, html = session.get("index.php", title=title, uselang=lang, **params)
+        if status != 200:
+            raise SystemExit(f"FAILED: {title} answered {status}")
+        return html
+
+    def rows(html: str) -> dict[str, str]:
+        """Each row of the table of groups on a result page, by group id."""
+        return dict(re.findall(r"<tr><td>(g\d+)</td>(.*?)</tr>", html, re.DOTALL))
+
+    def head(html: str, gid: str) -> str:
+        """The head of a group's card: its label and its status chips, without
+        the groups merged into it, which carry marks of their own."""
+        card = section(html, gid)
+        return card[: card.find("</ul>")]
+
+    def options(html: str) -> dict[str, str]:
+        """Each choice of the merge menu, by group id, with its end tag."""
+        return {
+            gid: text + "</option>"
+            for gid, text in re.findall(r'<option value="(g\d+)">(.*?)</option>', html)
+        }
+
+    # The engine's own result: whatever this CPU marked, each group shows its marks.
+    engine = latest_revision(anon, SYNTHETIC_RESULT_PAGE)["data"]
+    top = [entry for entry in engine["groups"] if status_of(entry) != "merged"]
+    html = view(anon, f"Special:BenangMerah/{SYNTHETIC}")
+    wrong = [
+        entry["id"]
+        for entry in top[:50]
+        if said_marks(section(html, entry["id"])) != marks(entry)
+        or (BORDERLINE_CHIP in head(html, entry["id"])) != bool(marks(entry))
+    ]
+    check(
+        not wrong,
+        f"each group of the engine's result shows the borderline marks this CPU gave it"
+        f" ({sum(1 for entry in top if marks(entry))} of {len(top)} marked)",
+        ", ".join(wrong),
+    )
+
+    clean_up()
+    try:
+        # A copy of it with chosen marks and no curator decisions: none on the
+        # first group, then split, join, and both on the only priority group,
+        # which the embed shows.
+        data = json.loads(json.dumps(engine))
+        data["wikithon"]["id"] = BORDERLINE_WIKITHON
+        top = data["groups"]
+        chosen = {1: {"split"}, 2: {"join"}, 3: {"split", "join"}}
+        for index, entry in enumerate(top):
+            kinds = chosen.get(index, set())
+            entry["borderline"] = {"split": "split" in kinds, "join": "join" in kinds}
+            entry["curation"] = {"status": "auto", "priority": index == 3}
+        path = work / "borderline.clusters.json"
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        run_maintenance(mw, "BenangMerah:importClusters", str(path))
+        path.unlink()
+        answer = admin.api(
+            action="edit",
+            title=BORDERLINE_ISSUE_PAGE,
+            text=f"{{{{#benangmerah:{BORDERLINE_WIKITHON}}}}}\n\nEverything here is synthetic.",
+            summary="Smoke test: embed a result with borderline groups",
+            token=admin.token(),
+        )
+        if "newrevid" not in answer.get("edit", {}):
+            raise SystemExit(f"FAILED: could not write {BORDERLINE_ISSUE_PAGE}: {answer}")
+        run_maintenance(mw, "runJobs")
+        ids = [entry["id"] for entry in top]
+        marked = {entry["id"]: marks(entry) for entry in top}
+        special = f"Special:BenangMerah/{BORDERLINE_WIKITHON}"
+
+        html = view(anon, special)
+        wrong = [
+            gid
+            for gid in ids[:50]
+            if said_marks(section(html, gid)) != marked[gid]
+            or (BORDERLINE_CHIP in head(html, gid)) != bool(marked[gid])
+            or (BORDERLINE_SAYS["hint"] in section(html, gid)) != bool(marked[gid])
+        ]
+        check(
+            not wrong,
+            "the result view marks exactly the borderline groups, says for each whether it"
+            " would split or take in more proposals and what to check, and that it is a hint",
+            ", ".join(wrong),
+        )
+        check(
+            shown_groups(html) == ids[:50],
+            "the marks hide and move no group: the view shows the groups in the result's order",
+        )
+        check(
+            BORDERLINE_SAYS["id"] in view(anon, special, lang="id"),
+            "the mark speaks Indonesian with uselang=id",
+        )
+
+        page = view(anon, BORDERLINE_RESULT_PAGE)
+        table = rows(page)
+        check(
+            list(table) == ids
+            and all((BORDERLINE_CHIP in table[gid]) == bool(marked[gid]) for gid in ids)
+            and BORDERLINE_SAYS["legend"] in page,
+            "the table of groups on the result page keeps every group in order, marks the"
+            " borderline ones and says what the mark means",
+        )
+
+        both = ids[3]
+        members = view(anon, special, **{"bm-members": both})
+        merge = view(curator, special, **{"bm-merge": ids[0]})
+        menu = options(merge)
+        check(
+            said_marks(members) == {"split", "join"}
+            and all(
+                (BORDERLINE_SAYS["option"] in menu.get(gid, "")) == bool(marked[gid])
+                for gid in ids[1:]
+            ),
+            "the page of a group's proposals explains its mark, and the merge menu marks the"
+            " borderline groups in words",
+            json.dumps({gid: menu.get(gid) for gid in ids[1:5]}, ensure_ascii=False),
+        )
+        merge = view(curator, special, **{"bm-merge": both})
+        check(
+            said_marks(merge) == {"split", "join"},
+            "the merge page of a borderline group explains its mark",
+        )
+        embed = view(anon, BORDERLINE_ISSUE_PAGE)
+        check(
+            embed.count(BORDERLINE_SAYS["embed"]) == 1,
+            "the embed says that its borderline priority group may be drawn differently",
+        )
+
+        # The example result as schema 1.0, without the field: no group is marked.
+        example = json.loads((root / "docs/examples/clusters.json").read_text(encoding="utf-8"))
+        example["schema_version"] = "1.0"
+        example["wikithon"]["id"] = SCHEMA_10_WIKITHON
+        for entry in example["groups"]:
+            entry.pop("borderline", None)
+        path = work / "schema-1.0.clusters.json"
+        path.write_text(json.dumps(example, ensure_ascii=False), encoding="utf-8")
+        run_maintenance(mw, "BenangMerah:importClusters", str(path))
+        path.unlink()
+        shown = view(anon, f"Special:BenangMerah/{SCHEMA_10_WIKITHON}")
+        page = view(anon, SCHEMA_10_RESULT_PAGE)
+        check(
+            'id="ext-benangmerah-g1"' in shown
+            and "ext-benangmerah-borderline" not in shown + page
+            and BORDERLINE_CHIP not in shown + page,
+            "a schema 1.0 result, which has no borderline field, shows its groups without a mark",
+        )
+    finally:
+        try:
+            clean_up()
+        except SystemExit:
+            pass  # A failure above is the one to report.
+
+
 def check_extensions(anon: Session, smw: bool) -> None:
     """The wiki runs Benang Merah and Approved Revs, with or without Semantic
     MediaWiki as expected."""
@@ -2441,6 +2899,8 @@ def main() -> None:
     check_consent(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_proposal_pages(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_reviewed(args.base, args.mw, args.root, args.work, credentials, args.smw)
+    check_direction_controls(args.base, args.mw, args.root, args.work, credentials, args.smw)
+    check_borderline(args.base, args.mw, args.root, args.work, credentials)
     bench_scale(args.mw, args.work, credentials, args.smw)
     check_notices(args.mw, args.work)
     print(f"All {checks} checks passed.")

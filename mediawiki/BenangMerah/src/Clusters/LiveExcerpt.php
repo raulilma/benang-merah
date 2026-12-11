@@ -14,6 +14,12 @@ namespace MediaWiki\Extension\BenangMerah\Clusters;
  * local language with text, then Indonesian, then English, as the engine picks.
  * A long text stops after MAX_CHARS characters, as the engine's quotes do.
  *
+ * Direction controls (see DirectionControls) are left out of the original and
+ * the reading aid before they are cut, as the engine leaves them out of its
+ * quotes, so that a quote shows its characters in the order the page stores
+ * them: a right to left override cannot show a word or a number backwards. A
+ * text of nothing but such controls counts as no text.
+ *
  * This class has no MediaWiki dependencies, so it can be unit tested on its own.
  */
 class LiveExcerpt {
@@ -54,7 +60,7 @@ class LiveExcerpt {
 	public static function fromTexts( string $lang, array $texts ): ?self {
 		$present = [];
 		foreach ( $texts as $code => $text ) {
-			$text = trim( $text );
+			$text = trim( DirectionControls::strip( $text ) );
 			if ( $text !== '' ) {
 				$present[(string)$code] = $text;
 			}

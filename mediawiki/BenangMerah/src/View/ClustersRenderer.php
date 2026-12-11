@@ -7,6 +7,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
+use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
 use MediaWiki\Extension\BenangMerah\Clusters\LiveExcerpt;
 use MediaWiki\Extension\BenangMerah\ProposalSet;
 use MediaWiki\Html\Html;
@@ -27,6 +28,12 @@ use stdClass;
  * A reading aid follows, introduced by a label that says what it is, so it is
  * never mistaken for the author's words. The words come from the proposal's
  * page, through ProposalSet, never from the result.
+ *
+ * Every text from a proposal's page or from a result (words, the question,
+ * labels, keywords, notes, flag details and page titles) is shown without
+ * direction controls (see DirectionControls), so that it shows in the order
+ * it is stored, and in an element of its own with dir="auto", so that a word
+ * in a right to left script cannot move the interface's words around it.
  */
 class ClustersRenderer {
 
@@ -100,13 +107,13 @@ class ClustersRenderer {
 	 */
 	public function renderIntro( ClustersDocument $doc, Title $resultPage ): string {
 		$html = '';
-		$question = $doc->getQuestion();
+		$question = DirectionControls::stripAll( $doc->getQuestion() );
 		$picked = ClustersDocument::pick( $question, $this->preferredLanguages() );
 		if ( $picked ) {
 			$html .= Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-question' ],
 				Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
 					$this->msg( 'benangmerah-question' )->text() ) . ' ' .
-				Html::element( 'q', [ 'lang' => $picked[0] ], $picked[1] )
+				Html::element( 'q', [ 'lang' => $picked[0], 'dir' => 'auto' ], $picked[1] )
 			);
 			$others = array_diff_key( $question, [ $picked[0] => true ] );
 			$items = '';
@@ -117,7 +124,7 @@ class ClustersRenderer {
 				$items .= Html::rawElement( 'li', [],
 					Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
 						$this->msg( 'benangmerah-in-language', $this->languageName( $lang ) )->text() ) . ' ' .
-					Html::element( 'q', [ 'lang' => $lang ], $text )
+					Html::element( 'q', [ 'lang' => $lang, 'dir' => 'auto' ], $text )
 				);
 			}
 			if ( $items !== '' ) {
@@ -131,7 +138,7 @@ class ClustersRenderer {
 		$facts = [];
 		$wikithon = Title::newFromText( $doc->getWikithonId() );
 		$facts[] = $this->msg( 'benangmerah-wikithon' )->rawParams(
-			$wikithon ? $this->link( $wikithon ) : htmlspecialchars( $doc->getWikithonId() )
+			$wikithon ? $this->link( $wikithon ) : self::isolate( $doc->getWikithonId() )
 		)->escaped();
 		$facts[] = $this->msg( 'benangmerah-result-page' )->rawParams(
 			$this->link( $resultPage ),
@@ -142,8 +149,8 @@ class ClustersRenderer {
 		$generator = $doc->getGenerator();
 		$facts[] = $this->msg( 'benangmerah-generated' )->params(
 			$this->formatDate( $doc->getGeneratedAt() ),
-			(string)( $generator->version ?? '' ),
-			(string)( $generator->embedding ?? '' )
+			DirectionControls::strip( (string)( $generator->version ?? '' ) ),
+			DirectionControls::strip( (string)( $generator->embedding ?? '' ) )
 		)->escaped();
 		$items = '';
 		foreach ( $facts as $fact ) {
@@ -253,23 +260,17 @@ class ClustersRenderer {
 		}
 		$body = $this->factList( $facts );
 		$body .= $this->languageChips( $doc->getCombinedLanguages( $group ) );
+		$body .= $this->renderBorderline( $group );
 
 		$keywords = $doc->getCombinedKeywords( $group );
 		if ( $keywords ) {
 			$body .= Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-keywords' ],
 				Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
 					$this->msg( 'benangmerah-keywords' )->text() ) . ' ' .
-				$this->language->commaList( array_map( 'htmlspecialchars', $keywords ) )
+				$this->language->commaList( array_map( [ self::class, 'isolate' ], $keywords ) )
 			);
 		}
-		$note = ClustersDocument::getNote( $group );
-		if ( $note !== '' ) {
-			$body .= Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-note' ],
-				Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
-					$this->msg( 'benangmerah-note' )->text() ) . ' ' .
-				Html::element( 'span', [ 'class' => 'ext-benangmerah-note-text' ], $note )
-			);
-		}
+		$body .= $this->renderNote( $group );
 
 		$body .= Html::element( 'h4', [], $this->msg( 'benangmerah-representatives' )->text() );
 		$body .= $this->renderExcerpts( $doc->getCombinedRepresentatives( $group ), $doc->getScreened() );
@@ -287,7 +288,7 @@ class ClustersRenderer {
 						$this->renderLabel( $child, 'span' )
 					)->numParams( $size )->escaped();
 				$items .= Html::rawElement( 'li', [],
-					$text . ( $forms ? ' ' . $forms->forMergedGroup( $child ) : '' )
+					$text . $this->borderlineMark( $child ) . ( $forms ? ' ' . $forms->forMergedGroup( $child ) : '' )
 				);
 			}
 			$body .= Html::element( 'h4', [], $this->msg( 'benangmerah-merged-heading' )->text() ) .
@@ -424,7 +425,7 @@ class ClustersRenderer {
 					->rawParams( $this->responseLink( $flag->duplicate_of ) )->escaped();
 			}
 			if ( isset( $flag->detail ) && is_string( $flag->detail ) && $flag->detail !== '' ) {
-				$details[] = htmlspecialchars( $flag->detail );
+				$details[] = self::isolate( $flag->detail );
 			}
 			$rows .= Html::rawElement( 'tr', [],
 				Html::rawElement( 'td', [], $this->responseLink( (string)$flag->response_id ) ) .
@@ -464,7 +465,9 @@ class ClustersRenderer {
 		$html .= $this->heading( 'h2', 'benangmerah-heading-summary' ) . $this->renderSummary( $doc );
 		$html .= $this->heading( 'h2', 'benangmerah-heading-groups' );
 		$rows = '';
+		$borderline = false;
 		foreach ( $doc->getTopLevelGroups() as $group ) {
+			$borderline = $borderline || ClustersDocument::getBorderline( $group );
 			$rows .= Html::rawElement( 'tr', [],
 				Html::element( 'td', [], (string)$group->id ) .
 				Html::rawElement( 'td', [], $this->renderLabel( $group, 'span' ) ) .
@@ -489,7 +492,10 @@ class ClustersRenderer {
 				Html::rawElement( 'tbody', [], $rows )
 			),
 			[ 'aria-label' => $this->msg( 'benangmerah-heading-groups' )->text() ]
-		);
+		) . ( $borderline ? Html::element( 'p', [ 'class' => 'ext-benangmerah-borderline-legend' ],
+			$this->msg( 'benangmerah-borderline-legend' )
+				->params( $this->msg( 'benangmerah-status-borderline' )->text() )->text()
+		) : '' );
 	}
 
 	/**
@@ -501,14 +507,13 @@ class ClustersRenderer {
 	 */
 	public function renderEmbed( ClustersDocument $doc ): string {
 		$special = SpecialPage::getTitleFor( 'BenangMerah', $doc->getWikithonId() );
-		$question = ClustersDocument::pick( $doc->getQuestion(), $this->preferredLanguages() );
+		$question = $this->pickText( $doc->getQuestion() );
 		$wikithon = Title::newFromText( $doc->getWikithonId() );
 		$questionHtml = $question
-			? Html::element( 'q', [ 'lang' => $question[0] ], $question[1] )
-			: htmlspecialchars( $doc->getWikithonId() );
+			? Html::element( 'q', [ 'lang' => $question[0], 'dir' => 'auto' ], $question[1] )
+			: self::isolate( $doc->getWikithonId() );
 		if ( $wikithon ) {
-			$questionHtml = $this->linkRenderer->makeLink( $wikithon, null ) . ': ' . $questionHtml;
-			$this->linkedTitles[$wikithon->getPrefixedDBkey()] = $wikithon;
+			$questionHtml = $this->link( $wikithon ) . ': ' . $questionHtml;
 		}
 		$html = Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-embed-intro' ],
 			$this->msg( 'benangmerah-embed-intro' )->rawParams( $questionHtml )->escaped() );
@@ -530,14 +535,14 @@ class ClustersRenderer {
 						->rawParams( $this->language->commaList( $languages ) )
 						->escaped()
 				);
-			$note = ClustersDocument::getNote( $group );
-			if ( $note !== '' ) {
-				$item .= Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-note' ],
+			if ( ClustersDocument::getBorderline( $group ) ) {
+				$item .= Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-borderline' ],
 					Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
-						$this->msg( 'benangmerah-note' )->text() ) . ' ' .
-					Html::element( 'span', [ 'class' => 'ext-benangmerah-note-text' ], $note )
+						$this->msg( 'benangmerah-borderline' )->text() ) . ' ' .
+					$this->msg( 'benangmerah-embed-borderline' )->escaped()
 				);
 			}
+			$item .= $this->renderNote( $group );
 			$items .= Html::rawElement( 'li', [], $item );
 		}
 		$html .= $items === ''
@@ -582,7 +587,54 @@ class ClustersRenderer {
 				$this->msg( 'benangmerah-status-priority' )->text(), 'ext-benangmerah-chip--priority'
 			);
 		}
+		if ( ClustersDocument::getBorderline( $group ) ) {
+			$chips .= $this->chip(
+				$this->msg( 'benangmerah-status-borderline' )->text(), 'ext-benangmerah-chip--borderline'
+			);
+		}
 		return $chips;
+	}
+
+	/**
+	 * What the borderline mark means for this group and what to check. The
+	 * mark is a hint for curators: it hides, moves or changes no group, and
+	 * says nothing about the proposals or the people who wrote them.
+	 *
+	 * @param stdClass $group
+	 * @return string HTML, empty when the engine did not mark the group, as in schema 1.0
+	 */
+	public function renderBorderline( stdClass $group ): string {
+		$kinds = ClustersDocument::getBorderline( $group );
+		if ( !$kinds ) {
+			return '';
+		}
+		$kind = count( $kinds ) > 1 ? 'both' : $kinds[0];
+		return Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-borderline' ],
+			Html::rawElement( 'p', [],
+				Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
+					$this->msg( 'benangmerah-borderline' )->text() ) . ' ' .
+				// Messages: benangmerah-borderline-split, benangmerah-borderline-join,
+				// benangmerah-borderline-both
+				$this->msg( "benangmerah-borderline-$kind" )->escaped()
+			) .
+			Html::element( 'p', [ 'class' => 'ext-benangmerah-borderline-hint' ],
+				$this->msg( 'benangmerah-borderline-hint' )->text() )
+		);
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return string HTML: a space and the borderline chip, inside a line of
+	 *  text, or an empty string when the group is not marked
+	 */
+	private function borderlineMark( stdClass $group ): string {
+		if ( !ClustersDocument::getBorderline( $group ) ) {
+			return '';
+		}
+		return ' ' . Html::rawElement( 'span', [
+			'class' => 'cdx-info-chip ext-benangmerah-chip ext-benangmerah-chip--borderline',
+		], Html::element( 'span', [ 'class' => 'cdx-info-chip--text' ],
+			$this->msg( 'benangmerah-status-borderline' )->text() ) );
 	}
 
 	/**
@@ -594,12 +646,13 @@ class ClustersRenderer {
 	 * @return string HTML
 	 */
 	public function renderLabel( stdClass $group, string $element, array $attribs = [] ): string {
-		$picked = ClustersDocument::pick( ClustersDocument::getLabels( $group ), $this->preferredLanguages() );
+		$picked = $this->pickText( ClustersDocument::getLabels( $group ) );
 		if ( !$picked ) {
 			return Html::element( $element, $attribs,
 				$this->msg( 'benangmerah-label-missing', (string)$group->id )->text() );
 		}
-		return Html::rawElement( $element, $attribs, Html::element( 'span', [ 'lang' => $picked[0] ], $picked[1] ) );
+		return Html::rawElement( $element, $attribs,
+			Html::element( 'span', [ 'lang' => $picked[0], 'dir' => 'auto' ], $picked[1] ) );
 	}
 
 	/**
@@ -618,8 +671,35 @@ class ClustersRenderer {
 	 * @return string|null The label in the best available language, or null when the group has none
 	 */
 	public function labelOrNull( stdClass $group ): ?string {
-		$picked = ClustersDocument::pick( ClustersDocument::getLabels( $group ), $this->preferredLanguages() );
+		$picked = $this->pickText( ClustersDocument::getLabels( $group ) );
 		return $picked ? $picked[1] : null;
+	}
+
+	/**
+	 * @param array<string,string> $texts One text, such as a label or the question, per language
+	 * @return array{0:string,1:string}|null The language and the text to show, without
+	 *  direction controls, in the best available language, or null when there is none
+	 */
+	public function pickText( array $texts ): ?array {
+		return ClustersDocument::pick( DirectionControls::stripAll( $texts ), $this->preferredLanguages() );
+	}
+
+	/**
+	 * A curator's note on a group, as readers see it.
+	 *
+	 * @param stdClass $group
+	 * @return string HTML, empty when the group has no note
+	 */
+	private function renderNote( stdClass $group ): string {
+		$note = trim( DirectionControls::strip( ClustersDocument::getNote( $group ) ) );
+		if ( $note === '' ) {
+			return '';
+		}
+		return Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-note' ],
+			Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
+				$this->msg( 'benangmerah-note' )->text() ) . ' ' .
+			Html::element( 'span', [ 'class' => 'ext-benangmerah-note-text', 'dir' => 'auto' ], $note )
+		);
 	}
 
 	/**
@@ -680,15 +760,21 @@ class ClustersRenderer {
 		if ( !$words ) {
 			return $this->withdrawn();
 		}
-		$html = Html::rawElement( 'blockquote', [ 'class' => 'ext-benangmerah-original', 'lang' => $words->lang ],
-			Html::element( 'p', [], $words->text ) );
+		$html = Html::rawElement( 'blockquote', [
+			'class' => 'ext-benangmerah-original',
+			'lang' => $words->lang,
+			'dir' => 'auto',
+		], Html::element( 'p', [], $words->text ) );
 		if ( $words->gloss !== null ) {
 			$html .= Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-gloss ext-benangmerah-gloss--author' ],
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-gloss-label' ],
 					$this->msg( 'benangmerah-gloss-author', $this->languageName( LiveExcerpt::GLOSS_LANGUAGE ) )
 						->text() ) .
-				Html::element( 'p', [ 'class' => 'ext-benangmerah-gloss-text', 'lang' => LiveExcerpt::GLOSS_LANGUAGE ],
-					$words->gloss )
+				Html::element( 'p', [
+					'class' => 'ext-benangmerah-gloss-text',
+					'lang' => LiveExcerpt::GLOSS_LANGUAGE,
+					'dir' => 'auto',
+				], $words->gloss )
 			);
 		}
 		if ( $words->truncated ) {
@@ -776,7 +862,30 @@ class ClustersRenderer {
 	 */
 	private function link( Title $title ): string {
 		$this->linkedTitles[$title->getPrefixedDBkey()] = $title;
-		return $this->linkRenderer->makeLink( $title );
+		return self::pageLink( $this->linkRenderer, $title );
+	}
+
+	/**
+	 * A link to a page, named by its title without direction controls.
+	 * MediaWiki leaves U+200E, U+200F and U+202A to U+202E out of titles, but
+	 * a title can hold the isolates U+2066 to U+2069 and U+061C.
+	 *
+	 * @param LinkRenderer $linkRenderer
+	 * @param Title $title
+	 * @return string HTML
+	 */
+	public static function pageLink( LinkRenderer $linkRenderer, Title $title ): string {
+		$name = DirectionControls::strip( $title->getPrefixedText() );
+		return $linkRenderer->makeLink( $title, $name,
+			( $name === $title->getPrefixedText() ? [] : [ 'title' => $name ] ) + [ 'dir' => 'auto' ] );
+	}
+
+	/**
+	 * @param string $text A text from a proposal's page or from a result
+	 * @return string HTML: the text without direction controls, isolated from the words around it
+	 */
+	public static function isolate( string $text ): string {
+		return Html::element( 'bdi', [], DirectionControls::strip( $text ) );
 	}
 
 	/**
