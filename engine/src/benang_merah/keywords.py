@@ -9,10 +9,15 @@ it is frequent in its group and rare in the others:
 where ``A`` is the mean number of terms per document and ``f(t)`` the number
 of times ``t`` appears anywhere. Terms are single words and pairs of adjacent
 words, after dropping short function words in Indonesian, Javanese and
-English. Terms used by at least two members of a group rank first, so one
-long answer cannot fill a group's keywords alone. On equal scores a pair of
-words ranks before single words, so words that always come together are
-shown as one phrase ("ruang BK" rather than "ruang" and "BK").
+English. Only terms used by at least two members of a group count, so one
+person's words, such as a name or a place, cannot become a keyword. On
+equal scores a pair of words ranks before single words, so words that
+always come together are shown as one phrase ("ruang BK" rather than
+"ruang" and "BK").
+
+Words that look like names of people or places are left out as well (see
+``name_like``): two classmates who both name a third should not see that
+name become the label of their group.
 
 Two small clean-ups make keywords easier to read: a word with a possessive
 ending (Indonesian "-nya", Javanese "-ne" or "-e") counts as its stem when
@@ -23,10 +28,12 @@ shown in lower case unless it has capitals after its first letter ("BK").
 from __future__ import annotations
 
 import math
+import re
+import unicodedata
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
-from .textutil import ALL_STOPWORDS, words
+from .textutil import ALL_STOPWORDS, WORD_PATTERN, normalise, words
 
 _ENDINGS = ("nya", "ne", "e")
 _MIN_STEM = 4
@@ -55,14 +62,50 @@ def display(surface: str) -> str:
     )
 
 
-def terms(text: str, mapping: dict[str, str] | None = None) -> list[tuple[str, str]]:
-    """(term, display form) for every word and adjacent pair that carries meaning."""
+# Characters after which a capital letter says nothing: the start of a
+# sentence, a line or a quote.
+_BREAK = re.compile(r"[.!?:;\u2026\n\"\u201c\u201d\u2018\u2019'(\[]")
+
+
+def name_like(texts: Iterable[str]) -> frozenset[str]:
+    """Case folded words that look like names of people or places.
+
+    A word looks like a name when the authors write it with a capital first
+    letter in the middle of a sentence ("sama Andi Pratama dari kelas") and
+    never in lower case. Acronyms such as "BK" and words at the start of a
+    sentence say nothing either way. A name written in lower case is not
+    caught.
+    """
+    titled: set[str] = set()
+    lower: set[str] = set()
+    for raw in texts:
+        text = unicodedata.normalize("NFKC", raw)
+        end = 0
+        for number, match in enumerate(WORD_PATTERN.finditer(text)):
+            surface = match.group()
+            initial = number == 0 or bool(_BREAK.search(text, end, match.start()))
+            end = match.end()
+            if surface[0].isupper() and not any(c.isupper() for c in surface[1:]):
+                if not initial:
+                    titled.add(normalise(surface))
+            elif not any(c.isupper() for c in surface):
+                lower.add(normalise(surface))
+    return frozenset(titled - lower)
+
+
+def terms(
+    text: str, mapping: dict[str, str] | None = None, exclude: frozenset[str] = frozenset()
+) -> list[tuple[str, str]]:
+    """(term, display form) for every word and adjacent pair that carries meaning.
+
+    Words in ``exclude`` are skipped like function words, and no pair spans them.
+    """
     mapping = mapping or {}
     found: list[tuple[str, str]] = []
     previous: tuple[str, str] | None = None
     for surface in words(text, lower=False):
         term = surface.casefold()
-        if not _keep(term):
+        if not _keep(term) or term in exclude:
             previous = None
             continue
         if term in mapping:
@@ -100,8 +143,18 @@ def _select(ranked: Sequence[str], top: int) -> list[str]:
     return chosen
 
 
-def class_keywords(documents: Sequence[Sequence[str]], top: int = 5) -> list[list[str]]:
-    """Keywords per document, where each document is a list of member texts."""
+def class_keywords(
+    documents: Sequence[Sequence[str]],
+    top: int = 5,
+    *,
+    min_members: int = 2,
+    exclude: frozenset[str] = frozenset(),
+) -> list[list[str]]:
+    """Keywords per document, where each document is a list of member texts.
+
+    A term counts only when at least ``min_members`` member texts use it.
+    Words in ``exclude`` (case folded) never appear in a keyword.
+    """
     vocabulary = {
         word for members in documents for text in members for word in words(text) if _keep(word)
     }
@@ -113,7 +166,7 @@ def class_keywords(documents: Sequence[Sequence[str]], top: int = 5) -> list[lis
         counts: Counter[str] = Counter()
         spread: Counter[str] = Counter()
         for text in members:
-            found = terms(text, mapping)
+            found = terms(text, mapping, exclude)
             counts.update(term for term, _ in found)
             spread.update({term for term, _ in found})
             for term, form in found:
@@ -133,8 +186,9 @@ def class_keywords(documents: Sequence[Sequence[str]], top: int = 5) -> list[lis
         scores = {
             term: count / size * math.log(1 + average / overall[term])
             for term, count in counts.items()
+            if spread[term] >= min_members
         }
-        ranked = sorted(scores, key=lambda t: (spread[t] < 2, -scores[t], -t.count(" "), t))
+        ranked = sorted(scores, key=lambda t: (-scores[t], -t.count(" "), t))
         result.append(
             [min(shown[t], key=lambda f: (-shown[t][f], f)) for t in _select(ranked, top)]
         )

@@ -15,6 +15,7 @@ import unicodedata
 # Letters, optionally joined by hyphens (Indonesian and Javanese write
 # reduplication as "teman-teman", "kanca-kanca"), or by an apostrophe.
 _WORD = re.compile(r"[^\W\d_]+(?:['\-][^\W\d_]+)*")
+WORD_PATTERN = _WORD
 
 
 def normalise(text: str) -> str:
