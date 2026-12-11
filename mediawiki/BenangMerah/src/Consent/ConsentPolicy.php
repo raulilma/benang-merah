@@ -7,10 +7,11 @@ use MediaWiki\Title\Title;
 use Wikimedia\Message\MessageValue;
 
 /**
- * Decides which proposals may be used: exported for grouping, named and
- * quoted. It reads the settings, the consent and opt-out categories, the
- * curators' records and, only where the answer depends on it, a page's
- * history, then applies ConsentRule.
+ * Decides whether the consent of a proposal counts, for ProposalPolicy, which
+ * decides whether it may be used: exported for grouping, named and quoted. It
+ * reads the settings, the consent and opt-out categories, the curators'
+ * records and, only where the answer depends on it, a page's history, then
+ * applies ConsentRule.
  *
  * Everything is keyed by page id, so a proposal keeps its answer when its page
  * is moved. Nothing is remembered between requests except whether an older

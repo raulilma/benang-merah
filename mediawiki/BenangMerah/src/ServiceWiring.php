@@ -12,6 +12,9 @@ use MediaWiki\Extension\BenangMerah\Export\FieldMap;
 use MediaWiki\Extension\BenangMerah\Export\ResponseExporter;
 use MediaWiki\Extension\BenangMerah\MovedPages;
 use MediaWiki\Extension\BenangMerah\ProposalLookup;
+use MediaWiki\Extension\BenangMerah\ProposalPages;
+use MediaWiki\Extension\BenangMerah\ProposalPolicy;
+use MediaWiki\Extension\BenangMerah\ReviewedRevisions;
 use MediaWiki\Extension\BenangMerah\WikithonPages;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MainConfigNames;
@@ -78,7 +81,7 @@ return [
 			try {
 				$source = new ResponseExporter(
 					new FieldMap( (array)$services->getMainConfig()->get( 'BenangMerahFieldMap' ) ),
-					$services->get( 'BenangMerah.ConsentPolicy' ),
+					$services->get( 'BenangMerah.ProposalPolicy' ),
 					StoreFactory::getStore(),
 					(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 )
 				);
@@ -87,13 +90,40 @@ return [
 			}
 		}
 		return new ProposalLookup(
-			$services->get( 'BenangMerah.ConsentPolicy' ),
+			$services->get( 'BenangMerah.ProposalPolicy' ),
 			new MovedPages( $services->getConnectionProvider(), $services->getTitleFactory() ),
 			$services->getLinkBatchFactory(),
 			$services->getConnectionProvider(),
 			$services->getTitleFactory(),
 			$source,
 			$logger
+		);
+	},
+
+	'BenangMerah.ProposalPolicy' => static function ( MediaWikiServices $services ): ProposalPolicy {
+		$config = $services->getMainConfig();
+		$category = $config->get( 'BenangMerahProposalCategory' );
+		$registry = ExtensionRegistry::getInstance();
+		return new ProposalPolicy(
+			new ProposalPages(
+				$config->get( 'BenangMerahProposalNamespaces' ),
+				// No category, the default, leaves the namespaces to say which pages are proposals.
+				$category === null || $category === false || $category === '' ? null : new CategorySetting(
+					'$wgBenangMerahProposalCategory',
+					$category,
+					$services->getTitleFactory(),
+					$services->getConnectionProvider(),
+					$services->getLinksMigration()
+				),
+				$services->getNamespaceInfo(),
+				$services->getContentLanguage()
+			),
+			$services->get( 'BenangMerah.ConsentPolicy' ),
+			new ReviewedRevisions(
+				array_filter( array_keys( ReviewedRevisions::EXTENSIONS ), [ $registry, 'isLoaded' ] ),
+				$services->getRevisionLookup(),
+				LoggerFactory::getInstance( 'BenangMerah' )
+			)
 		);
 	},
 

@@ -4,8 +4,8 @@
 namespace MediaWiki\Extension\BenangMerah\Export;
 
 use Exception;
-use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
+use MediaWiki\Extension\BenangMerah\ProposalPolicy;
 use MediaWiki\Json\FormatJson;
 use MediaWiki\Title\Title;
 use SMW\DataValueFactory;
@@ -30,9 +30,10 @@ use stdClass;
  * record of the responses format (schema/responses.schema.json).
  *
  * The pages are found with the query [[<wikithon property>::<Wikithon id>]],
- * or [[<wikithon property>::+]] for every Wikithon. A page that ConsentPolicy
+ * or [[<wikithon property>::+]] for every Wikithon. A page that ProposalPolicy
  * does not let the export use is skipped before any of its data is read, and
- * only counted, by the reason it was left out.
+ * only counted, by the reason it was left out: one that is not a proposal page,
+ * such as a user page that carries the property, the same way.
  *
  * Only class names that Semantic MediaWiki 5, 6 and 7 all provide are used.
  */
@@ -40,7 +41,7 @@ class ResponseExporter {
 
 	private FieldMap $fieldMap;
 
-	private ConsentPolicy $consent;
+	private ProposalPolicy $policy;
 
 	private Store $store;
 
@@ -51,13 +52,13 @@ class ResponseExporter {
 
 	/**
 	 * @param FieldMap $fieldMap
-	 * @param ConsentPolicy $consent
+	 * @param ProposalPolicy $policy
 	 * @param Store $store
 	 * @param int $maxResults The most pages one query may return ($smwgQMaxLimit)
 	 */
-	public function __construct( FieldMap $fieldMap, ConsentPolicy $consent, Store $store, int $maxResults ) {
+	public function __construct( FieldMap $fieldMap, ProposalPolicy $policy, Store $store, int $maxResults ) {
 		$this->fieldMap = $fieldMap;
-		$this->consent = $consent;
+		$this->policy = $policy;
 		$this->store = $store;
 		$this->maxResults = $maxResults;
 	}
@@ -68,9 +69,9 @@ class ResponseExporter {
 	 * @throws ExportException
 	 */
 	public function export( ?string $wikithon ): ExportResult {
-		if ( $this->consent->getProblems() ) {
+		if ( $this->policy->getProblems() ) {
 			// exportResponses.php says what is wrong before it gets here.
-			throw new ExportException( 'The consent settings are not usable, so no response is exported.' );
+			throw new ExportException( 'A setting is not usable, so no response is exported.' );
 		}
 		$wikithonProperty = $this->property( $this->fieldMap->getWikithonProperty() );
 		$wikithonId = null;
@@ -108,7 +109,7 @@ class ResponseExporter {
 				$pages[] = [ $page, $title ];
 			}
 		}
-		$decisions = $this->consent->decide( array_column( $pages, 1 ) );
+		$decisions = $this->policy->decide( array_column( $pages, 1 ) );
 
 		$records = [];
 		$leftOut = [];
@@ -145,8 +146,8 @@ class ResponseExporter {
 	/**
 	 * The words of one response page, read as an export reads them. This is
 	 * where Special:BenangMerah takes the words it quotes, each time it shows
-	 * them, so a result never needs a copy. It does not look at consent or at
-	 * who may read the page; the caller does.
+	 * them, so a result never needs a copy. It does not look at whether the page
+	 * may be used or who may read it; the caller does.
 	 *
 	 * @param Title $page A response page, or a subobject of one as "Page#name"
 	 * @return array<string,string> Language code => text, in the order of the

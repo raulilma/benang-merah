@@ -5,7 +5,6 @@ namespace MediaWiki\Extension\BenangMerah;
 
 use MediaWiki\Cache\LinkBatchFactory;
 use MediaWiki\Extension\BenangMerah\Clusters\LiveExcerpt;
-use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
 use MediaWiki\Extension\BenangMerah\Export\ExportException;
 use MediaWiki\Extension\BenangMerah\Export\ResponseExporter;
 use MediaWiki\Permissions\Authority;
@@ -22,8 +21,9 @@ use Wikimedia\Rdbms\IConnectionProvider;
  *
  * A proposal whose page was moved is followed to where it is now (see
  * MovedPages). It is shown only while its page exists, the text of its
- * current revision is not hidden, ConsentPolicy says it may be used, and the
- * reader may read it. Otherwise it is withdrawn: not linked, not named and
+ * current revision is not hidden, ProposalPolicy says it may be used (it is a
+ * proposal page, its consent counts and, where the wiki reviews pages, what it
+ * says now was accepted), and the reader may read it. Otherwise it is withdrawn: not linked, not named and
  * not quoted. A quoted proposal whose page no longer has words in any
  * language is withdrawn too.
  *
@@ -33,7 +33,7 @@ use Wikimedia\Rdbms\IConnectionProvider;
  */
 class ProposalLookup {
 
-	private ConsentPolicy $consent;
+	private ProposalPolicy $policy;
 
 	private MovedPages $movedPages;
 
@@ -48,7 +48,7 @@ class ProposalLookup {
 	private LoggerInterface $logger;
 
 	/**
-	 * @param ConsentPolicy $consent
+	 * @param ProposalPolicy $policy
 	 * @param MovedPages $movedPages
 	 * @param LinkBatchFactory $linkBatchFactory
 	 * @param IConnectionProvider $dbProvider
@@ -57,7 +57,7 @@ class ProposalLookup {
 	 * @param LoggerInterface $logger
 	 */
 	public function __construct(
-		ConsentPolicy $consent,
+		ProposalPolicy $policy,
 		MovedPages $movedPages,
 		LinkBatchFactory $linkBatchFactory,
 		IConnectionProvider $dbProvider,
@@ -65,7 +65,7 @@ class ProposalLookup {
 		?ResponseExporter $source,
 		LoggerInterface $logger
 	) {
-		$this->consent = $consent;
+		$this->policy = $policy;
 		$this->movedPages = $movedPages;
 		$this->linkBatchFactory = $linkBatchFactory;
 		$this->dbProvider = $dbProvider;
@@ -95,7 +95,7 @@ class ProposalLookup {
 		}
 		$pages = $this->movedPages->resolve( $titles );
 		$hidden = $this->revisionsWithHiddenText( $pages );
-		$decisions = $this->consent->decide( $pages );
+		$decisions = $this->policy->decide( $pages );
 
 		$shown = [];
 		foreach ( $pages as $id => $page ) {
