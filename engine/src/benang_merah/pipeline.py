@@ -144,7 +144,7 @@ def build_document(
     wrong = sorted({r.wikithon for r in responses} - {wikithon["id"]})
     if wrong:
         raise InputError(
-            f"responses answer {', '.join(wrong)}, but the question is {wikithon['id']}"
+            f"responses belong to {', '.join(wrong)}, but the question is {wikithon['id']}"
         )
     flags: dict[str, Flag] = flag_responses(responses, options.rules)
     reasons = {rid: set(flag.reasons) for rid, flag in flags.items()}

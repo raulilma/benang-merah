@@ -1,6 +1,6 @@
 # Benang Merah engine
 
-The Python package behind Benang Merah. It groups the responses to one Wikithon question by idea, across local languages, keeps every voice visible, and flags entries that need a human look. It runs on an ordinary CPU, with no GPU and no third-party AI service.
+The Python package behind Benang Merah. It groups the policy proposals written for one Wikithon by idea, across local languages, keeps every voice visible, and flags entries that need a human look. It runs on an ordinary CPU, with no GPU and no third-party AI service.
 
 It has two parts: a registry of small multilingual embedding models with one interface to run them ([#10](https://github.com/raulilma/benang-merah/issues/10)), and the grouping engine with its command line ([#1](https://github.com/raulilma/benang-merah/issues/1)). The evaluation ([#2](https://github.com/raulilma/benang-merah/issues/2)) uses the same code, so it measures exactly what the engine ships.
 
@@ -28,7 +28,7 @@ The first run downloads the default model (135 MB, see [Model files](#model-file
 
 `group` reads:
 
-- `responses.jsonl`: one response per line, as described in [docs/data-format.md](../docs/data-format.md) and [schema/responses.schema.json](../schema/responses.schema.json). All responses must answer the same question. Errors name the file and line.
+- `responses.jsonl`: one response per line, as described in [docs/data-format.md](../docs/data-format.md) and [schema/responses.schema.json](../schema/responses.schema.json). Each response comes from one response page on the wiki and holds one proposal. All responses must be for the same Wikithon. Errors name the file and line.
 - `--wikithon`: a JSON file with the question, written like the `wikithon` object of the clusters format: `id`, `question` per language, and optionally `source` and `url`. It is copied into the output.
 - `--dictionary` (optional): a word list, tab separated, with the header `headword`, `lang`, `gloss_id`. Lines that start with `#` are comments. A headword can be several words; the longest match wins. Cells in double quotes, as spreadsheets export them, are read without the quotes.
 
@@ -39,12 +39,12 @@ It writes a `clusters.json` that follows [schema/clusters.schema.json](../schema
 | Option | Default | What it does |
 |---|---|---|
 | `--model NAME` | `e5-small` | Embedding model from the [registry](#embedding-models). |
-| `--threshold auto` or a number | `auto` | How similar two answers must be, as a cosine similarity above 0 and at most 1, to share a group. See [Groups and the threshold](#groups-and-the-threshold). |
+| `--threshold auto` or a number | `auto` | How similar two proposals must be, as a cosine similarity above 0 and at most 1, to share a group. See [Groups and the threshold](#groups-and-the-threshold). |
 | `--centre`, `--no-centre` | on | Centre the vectors of each language. See [Centring by language](#centring-by-language). |
 | `--dictionary FILE` | none | Word list for reading aids and keywords. |
-| `--dictionary-signal` | off | Also embed the dictionary rendering of local language answers that have no Indonesian version. Needs `--dictionary`. |
+| `--dictionary-signal` | off | Also embed the dictionary rendering of local language proposals that have no Indonesian version. Needs `--dictionary`. |
 | `--min-words N` | 4 | Fewer words than this in the longest text is `too_short`. |
-| `--duplicate-similarity R` | 0.9 | Word sequence similarity, above 0 and at most 1, from which an answer is a `duplicate` of an earlier one. |
+| `--duplicate-similarity R` | 0.9 | Word sequence similarity, above 0 and at most 1, from which a proposal is a `duplicate` of an earlier one. |
 | `--placeholder TEXT` | none | One more form default or filler text. Repeat it for more. |
 | `--threads N` | automatic | ONNX Runtime threads. |
 | `--batch-size N` | 1 | Texts per model call. The default encodes each text on its own. Larger batches can be faster, but every text in a batch is padded to the longest one, so one long answer slows its whole batch, and each vector depends slightly on its batch mates. |
@@ -56,7 +56,7 @@ It writes a `clusters.json` that follows [schema/clusters.schema.json](../schema
 
 Every setting that shapes the result is recorded in `generator.settings` of the output, including the threshold that was chosen and why.
 
-Every problem ends the run with one line on standard error that says what went wrong and what to do; `--debug` adds the traceback. The exit code is 0 when all went well, 2 for a problem with the input, the output path or a setting (a missing file, an invalid line, proposals that answer another question, a folder that cannot be written), and also for anything unexpected, 3 when the model files are missing, damaged or could not be downloaded, and 1 when the program reading standard output stopped early, as `head` does.
+Every problem ends the run with one line on standard error that says what went wrong and what to do; `--debug` adds the traceback. The exit code is 0 when all went well, 2 for a problem with the input, the output path or a setting (a missing file, an invalid line, proposals for another Wikithon, a folder that cannot be written), and also for anything unexpected, 3 when the model files are missing, damaged or could not be downloaded, and 1 when the program reading standard output stopped early, as `head` does.
 
 From Python:
 
@@ -86,27 +86,27 @@ Ids are compared the way a wiki compares page titles: in Unicode NFC and without
 
 ### One vector per response
 
-Each non-empty text field is embedded on its own. A Javanese answer with the author's own Indonesian version gives two vectors, both the author's words, with equal weight. The vectors are centred (next section), averaged and scaled to length 1. Responses that are empty, too short or only filler are not embedded (see [Flags](#flags)).
+Each non-empty text field is embedded on its own. A Javanese proposal with the author's own Indonesian version gives two vectors, both the author's words, with equal weight. The vectors are centred (next section), averaged and scaled to length 1. Proposals that are empty, too short or only filler are not embedded (see [Flags](#flags)).
 
-Each text is also encoded on its own, one per model call, so adding or removing an answer, for example when someone opts out, never changes another answer's vector. The 8-bit model files quantise their activations with one scale for everything in a call, so in a batch a text's vector depends slightly on the other texts in it: in batches of 32, as the engine used to run, a sentence's vector had a cosine of 0.997 to 0.998 with the same sentence encoded alone, enough to move answers that sit near the threshold ([#28](https://github.com/raulilma/benang-merah/issues/28)). A test checks that a vector is byte for byte the same alone or among other texts. `--batch-size` can still run several texts per call, which is faster, at the cost of that independence. Centring and the threshold search do look at all the answers together, by design, so an opt out can still move an answer that sits near the threshold; it just no longer changes what the model makes of anyone else's words.
+Each text is also encoded on its own, one per model call, so adding or removing a proposal, for example when someone opts out, never changes another proposal's vector. The 8-bit model files quantise their activations with one scale for everything in a call, so in a batch a text's vector depends slightly on the other texts in it: in batches of 32, as the engine used to run, a sentence's vector had a cosine of 0.997 to 0.998 with the same sentence encoded alone, enough to move proposals that sit near the threshold ([#28](https://github.com/raulilma/benang-merah/issues/28)). A test checks that a vector is byte for byte the same alone or among other texts. `--batch-size` can still run several texts per call, which is faster, at the cost of that independence. Centring and the threshold search do look at all the proposals together, by design, so an opt out can still move a proposal that sits near the threshold; it just no longer changes what the model makes of anyone else's words.
 
 ### Centring by language
 
-Multilingual models place texts of one language near each other, whatever they say. Without a correction, answers tend to group by language rather than by idea. The engine therefore subtracts each language's mean vector before averaging, which removes much of that language signal. The method follows Jindřich Libovický, Rudolf Rosa and Alexander Fraser (2020), "On the Language Neutrality of Pre-trained Multilingual Representations", in *Findings of the Association for Computational Linguistics: EMNLP 2020*, pages 1663 to 1674, [doi:10.18653/v1/2020.findings-emnlp.150](https://doi.org/10.18653/v1/2020.findings-emnlp.150).
+Multilingual models place texts of one language near each other, whatever they say. Without a correction, proposals tend to group by language rather than by idea. The engine therefore subtracts each language's mean vector before averaging, which removes much of that language signal. The method follows Jindřich Libovický, Rudolf Rosa and Alexander Fraser (2020), "On the Language Neutrality of Pre-trained Multilingual Representations", in *Findings of the Association for Computational Linguistics: EMNLP 2020*, pages 1663 to 1674, [doi:10.18653/v1/2020.findings-emnlp.150](https://doi.org/10.18653/v1/2020.findings-emnlp.150).
 
-The means come from the responses themselves. A language with few answers has an unreliable mean, so each language mean is pulled towards the mean of all texts, as if five average texts were added to it (`CENTRE_PRIOR` in [`grouping.py`](src/benang_merah/grouping.py)).
+The means come from the proposals themselves. A language with few proposals has an unreliable mean, so each language mean is pulled towards the mean of all texts, as if five average texts were added to it (`CENTRE_PRIOR` in [`grouping.py`](src/benang_merah/grouping.py)).
 
-Centring has a cost. When most answers in one language are about one topic, or a language has very few answers, that language's mean is partly the topic itself, and subtracting it can remove topic signal: those answers move away from answers on the same topic in other languages. The pull towards the overall mean limits this for small languages but does not remove it. If a group of answers in one language looks split from the same idea in other languages, compare with `--no-centre`.
+Centring has a cost. When most proposals in one language are about one topic, or a language has very few proposals, that language's mean is partly the topic itself, and subtracting it can remove topic signal: those proposals move away from proposals on the same topic in other languages. The pull towards the overall mean limits this for small languages but does not remove it. If a group of proposals in one language looks split from the same idea in other languages, compare with `--no-centre`.
 
 Three more rules:
 
-- Fewer than 20 responses to group are not centred. The means of a handful of texts are mostly the content of those texts: centring two answers makes them exact opposites. The output records this as `generator.settings.centre.applied`.
-- With `--dictionary-signal`, the dictionary renderings are centred as a language of their own, under an internal key (`id-x-dict`) that never reaches the output. Nobody wrote them, and there is one for every local language answer without an Indonesian version, so counted as Indonesian they outnumbered the real Indonesian texts and dragged that mean. The evaluation in #2 found that this made the dictionary signal hurt grouping.
-- A threshold in the registry applies to centred vectors only, so with `--no-centre`, or below 20 responses, the automatic threshold starts from the data as described below. No model has one yet.
+- Fewer than 20 proposals to group are not centred. The means of a handful of texts are mostly the content of those texts: centring two proposals makes them exact opposites. The output records this as `generator.settings.centre.applied`.
+- With `--dictionary-signal`, the dictionary renderings are centred as a language of their own, under an internal key (`id-x-dict`) that never reaches the output. Nobody wrote them, and there is one for every local language proposal without an Indonesian version, so counted as Indonesian they outnumbered the real Indonesian texts and dragged that mean. The evaluation in #2 found that this made the dictionary signal hurt grouping.
+- A threshold in the registry applies to centred vectors only, so with `--no-centre`, or below 20 proposals, the automatic threshold starts from the data as described below. No model has one yet.
 
 `--no-centre` turns centring off, and the output records the choice in `generator.settings.centre`. `centre_by_language` in `benang_merah.grouping` is public, so the evaluation can use the same function.
 
-As a sanity check, [`scripts/centring_check.py`](scripts/centring_check.py) compares response vectors without and with centring on the synthetic Wikithon, using the idea each invented answer was written to express (`meta.intended_idea`, which only this script reads). Its output is in [`benchmarks/centring.json`](benchmarks/centring.json).
+As a sanity check, [`scripts/centring_check.py`](scripts/centring_check.py) compares proposal vectors without and with centring on the synthetic Wikithon, using the idea each invented proposal was written to express (`meta.intended_idea`, which only this script reads). Its output is in [`benchmarks/centring.json`](benchmarks/centring.json).
 
 | Model | Vectors | Pair AUC | Nearest neighbour | Same idea, other language | Other idea, same language |
 |---|---|---:|---:|---:|---:|
@@ -115,18 +115,18 @@ As a sanity check, [`scripts/centring_check.py`](scripts/centring_check.py) comp
 | `hash` | raw | 0.538 | 0.298 | 0.144 | 0.206 |
 | `hash` | centred | 0.617 | 0.421 | 0.023 | -0.027 |
 
-Pair AUC is the chance that a random pair of answers with the same intended idea is more similar than a random pair with different ideas (0.5 is chance). Nearest neighbour is the share of answers whose most similar other answer has the same idea, counting answers whose idea has at least two answers. The last two columns are mean cosine similarities. Without centring, `e5-small` rates another idea in the same language as closer than the same idea in another language (0.872 against 0.865); after centring the order is the right way round.
+Pair AUC is the chance that a random pair of proposals with the same intended idea is more similar than a random pair with different ideas (0.5 is chance). Nearest neighbour is the share of proposals whose most similar other proposal has the same idea, counting proposals whose idea has at least two proposals. The last two columns are mean cosine similarities. Without centring, `e5-small` rates another idea in the same language as closer than the same idea in another language (0.872 against 0.865); after centring the order is the right way round.
 
-These are 63 invented answers with 14 intended ideas, not real Wikithon answers. They show that centring does what it should on this set; they are not evidence that it works on real answers. The [evaluation](../docs/evaluation.md) measures it on NusaX, whose translations are not real answers either.
+These are 63 invented proposals with 14 intended ideas, not real Wikithon proposals. They show that centring does what it should on this set; they are not evidence that it works on real proposals. The [evaluation](../docs/evaluation.md) measures it on NusaX, whose translations are not real proposals either.
 
 ### Groups and the threshold
 
-Responses are grouped by average linkage clustering on cosine distance: two groups merge while the mean similarity between their members is at least the threshold. A response that joins no group is a unique voice and is listed under `unique`. Nothing is dropped.
+Proposals are grouped by average linkage clustering on cosine distance: two groups merge while the mean similarity between their members is at least the threshold. A proposal that joins no group is a unique voice and is listed under `unique`. Nothing is dropped.
 
 With `--threshold auto` the engine starts from a prior:
 
-- the model's `threshold` in the registry, when one is set and the vectors are centred. None is set yet. The NusaX evaluation gives each model a translation threshold, the similarity that best puts the translations of one sentence together, but answers that share an idea in different words are less alike than translations, so that value is a ceiling for grouping by idea rather than a start ([why](../docs/evaluation.md#why-the-engine-does-not-start-from-it));
-- otherwise the similarity that only 5% of the pairs of responses in this Wikithon reach. This adapts to the model's similarity scale, but not to how many ideas the answers really contain. A prior from answers that speakers have labelled by idea is on the roadmap.
+- the model's `threshold` in the registry, when one is set and the vectors are centred. None is set yet. The NusaX evaluation gives each model a translation threshold, the similarity that best puts the translations of one sentence together, but proposals that share an idea in different words are less alike than translations, so that value is a ceiling for grouping by idea rather than a start ([why](../docs/evaluation.md#why-the-engine-does-not-start-from-it));
+- otherwise the similarity that only 5% of the pairs of proposals in this Wikithon reach. This adapts to the model's similarity scale, but not to how many ideas the proposals really contain. A prior from proposals that speakers have labelled by idea is on the roadmap.
 
 It then tries every threshold within 0.05 of the prior, in steps of 0.01, and keeps the one whose grouping has the highest mean silhouette (on cosine distance, with unique voices counting 0). A tie goes to the stricter threshold: a wrong merge hides what people said, while a wrong split only leaves a curator one more merge to make. The output records the mode, the value, the prior and where it came from, the silhouette and the range searched.
 
@@ -140,13 +140,13 @@ Each group shows up to three representatives, in their original words. The first
 
 ### Keywords and labels
 
-Keywords come from class-based TF-IDF: each group is one document, and all unique voices together form one more, so words that every answer uses score low. The text used for an answer is the author's Indonesian where there is one, otherwise the dictionary rendering of a local language answer (each known word replaced by its gloss, other words kept), otherwise the original text.
+Keywords come from class-based TF-IDF: each group is one document, and all unique voices together form one more, so words that every proposal uses score low. The text used for a proposal is the author's Indonesian where there is one, otherwise the dictionary rendering of a local language proposal (each known word replaced by its gloss, other words kept), otherwise the original text.
 
-Terms are single words and pairs of adjacent words, after removing short lists of function words for Indonesian, Javanese and English (in [`textutil.py`](src/benang_merah/textutil.py)). Terms used by at least two members rank first, so one long answer cannot fill a group's keywords alone. On equal scores a pair of words ranks before its single words ("ruang BK" rather than "ruang" and "BK"), and a word with the ending "-nya", "-ne" or "-e" counts as its stem when the stem is also used.
+Terms are single words and pairs of adjacent words, after removing short lists of function words for Indonesian, Javanese and English (in [`textutil.py`](src/benang_merah/textutil.py)). Terms used by at least two members rank first, so one long proposal cannot fill a group's keywords alone. On equal scores a pair of words ranks before its single words ("ruang BK" rather than "ruang" and "BK"), and a word with the ending "-nya", "-ne" or "-e" counts as its stem when the stem is also used.
 
 The label is the top three keywords, in the language that most members' keyword text is in, marked `"source": "auto"` so a curator can replace it.
 
-Other local languages have no list of function words yet, so for an answer without an Indonesian version or dictionary words, its keywords can include words like "and" or "the" in that language.
+Other local languages have no list of function words yet, so for a proposal without an Indonesian version or dictionary words, its keywords can include words like "and" or "the" in that language.
 
 ### Reading aids
 
@@ -156,26 +156,26 @@ Every excerpt shows the author's original words first. A reading aid is added on
 
 Flags are suggestions for a human look. Nothing is deleted.
 
-| Reason | Rule | What happens to the response |
+| Reason | Rule | What happens to the proposal |
 |---|---|---|
 | `empty` | No text in any field. | Listed only under `flags`. |
-| `too_short` | The longest text has fewer words than `--min-words` (4). | Listed under `unique`, not grouped: a few words give the model too little to place an answer. |
-| `placeholder` | The title or a text is a form default or filler: a known default such as "Judul Jawaban" or "Write your answer here", a word typed to try the form such as "tes" or "asdf", no letters at all, or one character repeated. | When every text is filler, listed under `unique` and not grouped. A real answer under a default title is grouped as usual. |
-| `duplicate` | Same original language and a word sequence similarity of at least 0.9 with an earlier answer, named in `duplicate_of`. | Grouped, but shown as a representative only when nothing else is left. |
+| `too_short` | The longest text has fewer words than `--min-words` (4). | Listed under `unique`, not grouped: a few words give the model too little to place a proposal. |
+| `placeholder` | The title or a text is a form default or filler: a known default such as "Judul Jawaban" or "Write your answer here", a word typed to try the form such as "tes" or "asdf", no letters at all, or one character repeated. | When every text is filler, listed under `unique` and not grouped. A real proposal under a default title is grouped as usual. |
+| `duplicate` | Same original language and a word sequence similarity of at least 0.9 with an earlier proposal, named in `duplicate_of`. | Grouped, but shown as a representative only when nothing else is left. |
 | `field_mismatch` | An `id`, `jv` or `en` field clearly reads as one of the other two: at least 3 function words of that language, and at least 3 times as many as of its own. | As for `duplicate`. |
 
 On the synthetic Wikithon these rules flag exactly the nine entries that [data/synthetic/README.md](../data/synthetic/README.md) lists, with the expected reasons, and nothing else; a test checks this.
 
 What simple rules cannot catch:
 
-- The language check knows only Indonesian, Javanese and English, through short lists of function words. A Sundanese answer in the Javanese field, or a Balinese field written in Indonesian, is not caught, and a text with only a few function words cannot be judged.
-- Duplicates are found by their words, so an answer repeated in another language, or reworded, is not flagged; it usually joins the same group instead.
+- The language check knows only Indonesian, Javanese and English, through short lists of function words. A Sundanese proposal in the Javanese field, or a Balinese field written in Indonesian, is not caught, and a text with only a few function words cannot be judged.
+- Duplicates are found by their words, so a proposal repeated in another language, or reworded, is not flagged; it usually joins the same group instead.
 - The filler list knows the defaults in [`flags.py`](src/benang_merah/flags.py) and the texts given with `--placeholder`. A wiki with its own form defaults should add them.
-- `too_short` counts words. A short but clear answer, such as "Hapus ranking kelas", is listed as a unique voice rather than grouped. Lower `--min-words` for a question that invites short answers.
+- `too_short` counts words. A short but clear proposal, such as "Hapus ranking kelas", is listed as a unique voice rather than grouped. Lower `--min-words` for a Wikithon that invites short proposals.
 
 ## Speed and memory
 
-[`scripts/benchmark.py`](scripts/benchmark.py) times one whole grouping run in a fresh Python process, from start to the written file: imports, reading the input, loading the model, embedding, grouping, keywords and writing the JSON. Each input ran three times and the table shows the median. Peak memory is the largest resident set size of the process. The 1,000 responses are sentences of the synthetic answers recombined with a fixed seed: they read as nonsense and only serve to time a larger input. Every run is in [`benchmarks/cpu.json`](benchmarks/cpu.json).
+[`scripts/benchmark.py`](scripts/benchmark.py) times one whole grouping run in a fresh Python process, from start to the written file: imports, reading the input, loading the model, embedding, grouping, keywords and writing the JSON. Each input ran three times and the table shows the median. Peak memory is the largest resident set size of the process. The 1,000 responses are sentences of the synthetic proposals recombined with a fixed seed: they read as nonsense and only serve to time a larger input. Every run is in [`benchmarks/cpu.json`](benchmarks/cpu.json).
 
 | Input | Responses | Texts embedded | Wall time | CPU time | Peak memory |
 |---|---:|---:|---:|---:|---:|
@@ -214,7 +214,7 @@ Each runner repeats its own result byte for byte, and the six x86 runs fell into
 | AMD EPYC 7763, and the third 9V74 runner | automatic, chose 0.1781 | 20 | 14 | 59 | 47 |
 | AMD EPYC 9V74, both kinds of runner | fixed at 0.2076 | 19 | 20 | 47 | 45 |
 
-At their own automatic thresholds the runners keep every pair the Mac puts in one group, and add more answers to groups. Two things add up, as before [#28](https://github.com/raulilma/benang-merah/issues/28). The 8-bit kernels round differently on each machine, so even at the Mac's threshold two answers trade places: one joins a group and another leaves it. And on this Wikithon the silhouette is nearly flat: on the Mac it stays between 0.122 and 0.133 for every threshold the search tries from 0.148 to 0.228, so a tiny shift in the similarities moves the choice from one end of that range to the other. Encoding each answer on its own removed the dependence on other answers, not this. A wiki gets the same result every time from its own server, but a rerun on another machine can move answers that sit near the threshold. The results are in [`benchmarks/cross-cpu/`](benchmarks/cross-cpu/), [`scripts/compare_groupings.py`](scripts/compare_groupings.py) compares two of them, and [#24](https://github.com/raulilma/benang-merah/issues/24) tracks the fix.
+At their own automatic thresholds the runners keep every pair the Mac puts in one group, and add more proposals to groups. Two things add up, as before [#28](https://github.com/raulilma/benang-merah/issues/28). The 8-bit kernels round differently on each machine, so even at the Mac's threshold two proposals trade places: one joins a group and another leaves it. And on this Wikithon the silhouette is nearly flat: on the Mac it stays between 0.122 and 0.133 for every threshold the search tries from 0.148 to 0.228, so a tiny shift in the similarities moves the choice from one end of that range to the other. Encoding each proposal on its own removed the dependence on other proposals, not this. A wiki gets the same result every time from its own server, but a rerun on another machine can move proposals that sit near the threshold. The results are in [`benchmarks/cross-cpu/`](benchmarks/cross-cpu/), [`scripts/compare_groupings.py`](scripts/compare_groupings.py) compares two of them, and [#24](https://github.com/raulilma/benang-merah/issues/24) tracks the fix.
 
 ## Embedding models
 
@@ -237,11 +237,11 @@ Each model uses the smallest export whose output still matches the upstream mode
 
 In our test with the x86_64 build of ONNX Runtime 1.23.2, run under Rosetta 2 on Apple silicon, LaBSE's 16-bit file failed to load with the layer fusions turned on, so the engine runs LaBSE with basic graph optimisations only.
 
-`bge-m3` accepts inputs of up to 8192 tokens. The engine truncates at 512 tokens to keep memory bounded on a small server; Wikithon answers are far shorter than that.
+`bge-m3` accepts inputs of up to 8192 tokens. The engine truncates at 512 tokens to keep memory bounded on a small server; Wikithon proposals are usually far shorter than that.
 
 ### The `hash` backend
 
-`hash` is not a language model. It hashes words and character n-grams into a fixed-length vector, so it needs no download and gives the same result on every machine. The tests and CI use it. It only sees shared spelling: it cannot tell that answers in two languages mean the same thing, so never use it for real grouping.
+`hash` is not a language model. It hashes words and character n-grams into a fixed-length vector, so it needs no download and gives the same result on every machine. The tests and CI use it. It only sees shared spelling: it cannot tell that proposals in two languages mean the same thing, so never use it for real grouping.
 
 ### Embedding text directly
 
@@ -294,7 +294,7 @@ The tests check the output against the clusters schema and the accounting rule i
 BENANG_MERAH_UPDATE_GOLDEN=1 uv run pytest tests/test_pipeline.py
 ```
 
-The ONNX parity test is opt in. It downloads each model, embeds four test sentences and compares the vectors with reference vectors made by sentence-transformers from the upstream weights. `--remove-models` deletes each model again after its test. With the default model, a second test checks that each of those sentences gets the same vector, byte for byte, alone and among the synthetic answers.
+The ONNX parity test is opt in. It downloads each model, embeds four test sentences and compares the vectors with reference vectors made by sentence-transformers from the upstream weights. `--remove-models` deletes each model again after its test. With the default model, a second test checks that each of those sentences gets the same vector, byte for byte, alone and among the synthetic proposals.
 
 ```sh
 uv run pytest -m onnx --remove-models

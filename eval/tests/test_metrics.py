@@ -6,6 +6,8 @@ import pytest
 from benang_merah_eval.metrics import (
     adjusted_rand_index,
     best_index,
+    bootstrap_counts,
+    bootstrap_interval,
     describe,
     histogram,
     normalised_mutual_information,
@@ -33,6 +35,30 @@ def test_retrieval_ties_count_against_the_query() -> None:
     candidates = unit_rows(np.array([[1, 0], [1, 0]], dtype=np.float32))
     queries = unit_rows(np.array([[1, 0], [1, 0]], dtype=np.float32))
     assert retrieval_ranks(queries, candidates).tolist() == [2, 2]
+
+
+def test_bootstrap_counts_draw_every_item_set_once_per_resample() -> None:
+    counts = bootstrap_counts(7, 500, seed=3)
+    assert counts.shape == (500, 7)
+    assert (counts.sum(axis=1) == 7).all()
+    np.testing.assert_array_equal(counts, bootstrap_counts(7, 500, seed=3))
+    assert not np.array_equal(counts, bootstrap_counts(7, 500, seed=4))
+    # Each item is drawn n / n = 1 time per resample on average.
+    assert counts.mean() == pytest.approx(1.0)
+
+
+def test_bootstrap_interval_brackets_the_mean() -> None:
+    values = np.array([1.0] * 180 + [0.0] * 70)
+    counts = bootstrap_counts(values.size, 2000, seed=20261203)
+    low, high = bootstrap_interval(values, counts)
+    assert low < values.mean() < high
+    # Close to the normal approximation for a proportion of 0.72 out of 250.
+    half = 1.96 * np.sqrt(0.72 * 0.28 / 250)
+    assert low == pytest.approx(0.72 - half, abs=0.01)
+    assert high == pytest.approx(0.72 + half, abs=0.01)
+    assert bootstrap_interval(np.ones(250), counts) == (1.0, 1.0)
+    with pytest.raises(ValueError):
+        bootstrap_interval(np.ones(10), counts)
 
 
 def test_adjusted_rand_index_reference_values() -> None:

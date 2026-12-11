@@ -18,6 +18,7 @@ from benang_merah_eval import (
     engine,
     explorer,
     grouping,
+    loraxbench,
     retrieval,
     stress,
     summary,
@@ -126,6 +127,24 @@ def test_retrieval_reports_raw_and_centred(test_split: Split, hashing: Embedder)
             macro = found["macro"][group]
             assert 0.0 <= macro["to_id"]["top1"] <= macro["to_id"]["top5"] <= 1.0
     assert result["raw"]["macro"]["focus"] != result["centred"]["macro"]["focus"]
+
+
+def test_loraxbench_retrieval_has_an_interval_for_every_score(hashing: Embedder) -> None:
+    split = loraxbench.load()
+    result = loraxbench.run(hashing, split, seed=1)
+    assert result["sentences"] == 250
+    for variant in ("raw", "centred"):
+        languages = result[variant]["languages"]
+        assert tuple(languages) == loraxbench.LOCAL
+        for ways in languages.values():
+            for way in ("to_id", "from_id", "mean"):
+                for metric in ("top1", "top5", "mrr"):
+                    low, high = ways[way][f"{metric}_interval"]
+                    assert 0.0 <= low <= ways[way][metric] <= high <= 1.0
+            both = (ways["to_id"]["top1"] + ways["from_id"]["top1"]) / 2
+            assert ways["mean"]["top1"] == pytest.approx(both)
+    assert result["raw"] != result["centred"]
+    assert loraxbench.run(hashing, split, seed=1) == result
 
 
 def test_scores_of_a_perfect_grouping_and_of_no_grouping() -> None:

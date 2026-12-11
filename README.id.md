@@ -6,36 +6,36 @@
 
 [English](README.md)
 
-> **Status: prototipe awal, dimulai Desember 2026.** Ini proyek open source independen, tidak berafiliasi dengan dan tidak didukung oleh wiki, organisasi, atau penyandang dana mana pun yang disebut di sini. Repositori ini tidak memuat jawaban asli dari anak muda: pengujian dan demo memakai dataset sintetis yang ditulis khusus untuk proyek ini, dan evaluasinya memakai korpus riset berlisensi terbuka.
+> **Status: prototipe awal, dimulai Desember 2026.** Ini proyek open source independen, tidak berafiliasi dengan dan tidak didukung oleh wiki, organisasi, atau penyandang dana mana pun yang disebut di sini. Repositori ini tidak memuat usulan kebijakan asli dari anak muda: pengujian dan demo memakai dataset sintetis yang ditulis khusus untuk proyek ini, dan evaluasinya memakai korpus riset berlisensi terbuka.
 
-**Coba sendiri.** [Situs demo](https://raulilma.github.io/benang-merah/) menunjukkan apa yang dilihat kurator untuk Wikithon sintetis: 72 jawaban rekaan dalam bahasa Indonesia, Jawa, dan Inggris, dikelompokkan menurut gagasan. Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, dan berapa biayanya di CPU biasa, ada di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris). [Ekstensi MediaWiki](mediawiki/), yang diuji di rilis dukungan jangka panjang 1.43 dan 1.47, menyimpan hasil yang sama di wiki, tempat kurator mengonfirmasi, mengganti nama, dan menggabungkan kelompok sebagai suntingan biasa.
+**Coba sendiri.** [Situs demo](https://raulilma.github.io/benang-merah/) menunjukkan apa yang dilihat kurator untuk Wikithon sintetis: 72 usulan rekaan dalam bahasa Indonesia, Jawa, dan Inggris, dikelompokkan menurut gagasan. Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, juga dalam bahasa Sasak, dan berapa biayanya di CPU biasa, ada di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris). [Ekstensi MediaWiki](mediawiki/), yang diuji di rilis dukungan jangka panjang 1.43 dan 1.47, menyimpan hasil yang sama di wiki, tempat kurator mengonfirmasi, mengganti nama, dan menggabungkan kelompok sebagai suntingan biasa.
 
-![Situs demo dengan Wikithon sintetis: pertanyaannya, berapa jawaban yang masuk kelompok atau berdiri sendiri, dan kelompok terbesar dengan bahasa, kata kunci, dan kata-kata penulisnya sendiri](docs/img/site-id.png)
+![Situs demo dengan Wikithon sintetis: pertanyaannya, berapa usulan yang masuk kelompok atau berdiri sendiri, dan kelompok terbesar dengan bahasa, kata kunci, dan kata-kata penulisnya sendiri](docs/img/site-id.png)
 
 ## Kenapa
 
-Beberapa wiki komunitas di Indonesia mengadakan *Wikithon*: satu pertanyaan tentang isu publik diajukan, lalu anak muda menjawabnya secara tertulis dalam bahasa daerah seperti bahasa Bali, Banjar, Bugis, Jawa, atau Sasak, sering kali berdampingan dengan bahasa Indonesia dan Inggris. Satu pertanyaan bisa mendapat ratusan jawaban.
+Beberapa wiki komunitas di Indonesia mengadakan *Wikithon*: satu pertanyaan atau topik tentang isu publik diajukan, lalu anak muda menanggapinya dengan usulan kebijakan tertulis dalam bahasa daerah seperti bahasa Bali, Banjar, Bugis, Jawa, atau Sasak, sering kali berdampingan dengan bahasa Indonesia dan Inggris. Satu Wikithon bisa mendapat ratusan usulan.
 
-Membaca semuanya satu per satu butuh waktu lama, jadi biasanya dipilih sejumlah kecil jawaban terbaik, lalu poin pentingnya dirangkum menjadi policy brief. Cara ini berjalan, tetapi ada dua hal yang mudah hilang:
+Membaca semuanya satu per satu butuh waktu lama, jadi biasanya dipilih sejumlah kecil usulan terbaik, lalu poin pentingnya dirangkum menjadi policy brief. Cara ini berjalan, tetapi ada dua hal yang mudah hilang:
 
-1. **Kepedulian bersama.** Gagasan yang diangkat empat puluh anak muda dengan kata dan bahasa yang berbeda bisa terlihat lebih kecil daripada satu jawaban pemenang yang ditulis dengan baik.
-2. **Suara berbahasa daerah.** Jawaban yang hanya ditulis dalam bahasa daerah dibaca lebih sedikit orang daripada jawaban berbahasa Indonesia, sehingga lebih mudah terlewat.
+1. **Kepedulian bersama.** Gagasan yang diangkat empat puluh anak muda dengan kata dan bahasa yang berbeda bisa terlihat lebih kecil daripada satu usulan pemenang yang ditulis dengan baik.
+2. **Suara berbahasa daerah.** Usulan yang hanya ditulis dalam bahasa daerah dibaca lebih sedikit orang daripada usulan berbahasa Indonesia, sehingga lebih mudah terlewat.
 
-Benang Merah membantu orang yang membaca jawaban-jawaban ini melihat gambaran utuhnya: gagasan mana yang muncul berulang kali, berapa banyak orang yang mengangkatnya, dalam bahasa apa saja, dan suara mana yang berdiri sendiri.
+Benang Merah membantu orang yang membaca usulan-usulan ini (sesama kontributor, staf, dan juri) melihat gambaran utuhnya: gagasan mana yang muncul berulang kali, berapa banyak orang yang mengangkatnya, dalam bahasa apa saja, dan suara mana yang berdiri sendiri.
 
 ## Yang dilakukan
 
-- **Mengelompokkan jawaban berdasarkan gagasan, lintas bahasa.** Model multibahasa yang kecil, berjalan di server CPU biasa, menempatkan jawaban yang bermakna sama secara berdekatan walaupun ditulis dalam bahasa berbeda.
-- **Menjaga setiap suara.** Jawaban yang tidak masuk kelompok mana pun ditampilkan sebagai suara unik. Tidak ada yang dibuang.
+- **Mengelompokkan usulan berdasarkan gagasan, lintas bahasa.** Model multibahasa yang kecil, berjalan di server CPU biasa, menempatkan usulan yang bermakna sama secara berdekatan walaupun ditulis dalam bahasa berbeda.
+- **Menjaga setiap suara.** Usulan yang tidak masuk kelompok mana pun ditampilkan sebagai suara unik. Tidak ada yang dibuang.
 - **Kata-kata asli lebih dulu.** Alat bantu baca, entah teks penulis sendiri dalam bahasa lain atau glosa per kata dari kamus komunitas, selalu diberi label dan tidak pernah disajikan sebagai kata-kata penulis.
-- **Menandai entri yang perlu dicek manusia.** Jawaban kosong, terlalu pendek, judul templat, duplikat, dan teks yang masuk ke kolom bahasa yang salah diberi tanda, bukan dihapus.
+- **Menandai entri yang perlu dicek manusia.** Usulan kosong, terlalu pendek, judul templat, duplikat, dan teks yang masuk ke kolom bahasa yang salah diberi tanda, bukan dihapus.
 - **Keputusan tetap di tangan manusia, di dalam wiki.** Kurator mengganti nama kelompok, mengonfirmasi atau menggabungkan kelompok, menandai prioritas, dan menambah catatan. Setiap tindakan adalah suntingan wiki biasa, jadi punya riwayat dan bisa dibatalkan.
 
 ## Cara kerja
 
 ```mermaid
 flowchart LR
-    A["Jawaban Wikithon<br/>(Semantic MediaWiki)"] -->|exportResponses.php| B["responses.jsonl"]
+    A["Usulan Wikithon<br/>(Semantic MediaWiki)"] -->|exportResponses.php| B["responses.jsonl"]
     B --> C["Mesin<br/>(Python, ONNX di CPU)"]
     C --> D["clusters.json"]
     D -->|importClusters.php| E["Halaman BenangMerah:<br/>(JSON, dengan riwayat)"]
@@ -43,8 +43,8 @@ flowchart LR
     E --> G["{{#benangmerah:}}<br/>(di halaman isu)"]
 ```
 
-1. Skrip pemeliharaan membaca jawaban untuk satu Wikithon lewat Semantic MediaWiki dan menuliskannya sebagai JSON Lines ([format](docs/data-format.md)).
-2. Mesin mengubah setiap jawaban menjadi vektor dengan model multibahasa terkuantisasi, mengelompokkan jawaban berdasarkan makna, memilih jawaban yang mewakili tiap kelompok, mengusulkan label dari kata-kata penulis sendiri, dan menandai entri yang perlu dicek.
+1. Skrip pemeliharaan membaca usulan untuk satu Wikithon lewat Semantic MediaWiki dan menuliskannya sebagai JSON Lines ([format](docs/data-format.md)). Di wiki, setiap halaman respons memuat satu usulan.
+2. Mesin mengubah setiap usulan menjadi vektor dengan model multibahasa terkuantisasi, mengelompokkan usulan berdasarkan makna, memilih usulan yang mewakili tiap kelompok, menyarankan label dari kata-kata penulis sendiri, dan menandai entri yang perlu dicek.
 3. Hasilnya disimpan di wiki sebagai halaman JSON, sehingga setiap perubahan punya riwayat.
 4. Kurator meninjau kelompok di `Special:BenangMerah`. Kelompok prioritas bisa disematkan di halaman yang memantau isu tersebut.
 
@@ -52,11 +52,11 @@ Perbandingan dengan Pol.is, Talk to the City, sensemaking tools dari Jigsaw, dan
 
 ## Prinsip
 
-- **Lokal dan privat.** Pemrosesan berjalan di server milik organisasi sendiri. Tidak ada layanan AI pihak ketiga yang melihat jawaban.
+- **Lokal dan privat.** Pemrosesan berjalan di server milik organisasi sendiri. Tidak ada layanan AI pihak ketiga yang melihat usulan.
 - **Kata-kata asli lebih dulu.** Terjemahan dan glosa adalah alat bantu baca, selalu diberi label.
-- **Manusia yang memutuskan.** Alat ini mengusulkan, kurator yang memutuskan. Setiap tindakan bisa dibatalkan.
+- **Manusia yang memutuskan.** Alat ini menyarankan, kurator yang memutuskan. Setiap tindakan bisa dibatalkan.
 - **Gagasan, bukan orang.** Alat ini mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, atau memprofilkan siapa pun. Rentang usia dan sekolah tidak pernah masuk ke hasil.
-- **Kecil dan murah.** Tanpa GPU. Mengelompokkan 1.000 jawaban pendek butuh 4,3 sampai 12,1 detik di runner cloud x86 dengan dua thread, tergantung CPU yang didapat, dengan memori puncak sekitar 600 MB ([pengukuran, dalam bahasa Inggris](engine/README.md#on-x86)).
+- **Kecil dan murah.** Tanpa GPU. Mengelompokkan 1.000 usulan pendek butuh 4,3 sampai 12,1 detik di runner cloud x86 dengan dua thread, tergantung CPU yang didapat, dengan memori puncak sekitar 600 MB ([pengukuran, dalam bahasa Inggris](engine/README.md#on-x86)).
 
 Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md).
 
@@ -65,7 +65,7 @@ Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md).
 | Lokasi | Isi |
 |---|---|
 | [`engine/`](engine/) | Mesin pengelompokan dan alat baris perintah (Python, ONNX Runtime di CPU) |
-| [`eval/`](eval/) | Evaluasi lintas bahasa dengan NusaX, dan waktu proses di CPU ([temuan, dalam bahasa Inggris](docs/evaluation.md)) |
+| [`eval/`](eval/) | Evaluasi lintas bahasa dengan NusaX dan LoraxBench, dan waktu proses di CPU ([temuan, dalam bahasa Inggris](docs/evaluation.md)) |
 | [`mediawiki/`](mediawiki/) | Ekstensi MediaWiki dan wiki pengembangan |
 | [`site/`](site/) | Situs demo publik |
 | [`data/synthetic/`](data/synthetic/) | Wikithon sintetis untuk pengujian dan demo |
@@ -75,13 +75,14 @@ Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md).
 
 ## Data
 
-- **Tidak ada jawaban asli di sini.** Tulisan anak muda tidak diterbitkan ulang di repositori ini, di pengujian, maupun di demo.
-- **Wikithon sintetis.** Pengujian dan demo memakai jawaban rekaan yang ditandai sintetis di setiap berkas.
+- **Tidak ada usulan asli di sini.** Tulisan anak muda tidak diterbitkan ulang di repositori ini, di pengujian, maupun di demo.
+- **Wikithon sintetis.** Pengujian dan demo memakai usulan rekaan yang ditandai sintetis di setiap berkas.
 - **NusaX** ([Winata dkk., 2023](https://aclanthology.org/2023.eacl-main.57/)) menyediakan kalimat yang sama dalam bahasa Indonesia, Inggris, dan sepuluh bahasa daerah. Korpus ini dipakai untuk mengukur apakah kalimat yang sama, ditulis dalam bahasa berbeda, berada berdekatan, dan seberapa sering terjemahan dari satu kalimat masuk ke satu kelompok ([temuan](docs/evaluation.md)).
+- **LoraxBench** ([Aji dan Cohn, 2025](https://aclanthology.org/2025.emnlp-main.881/)) menyediakan 251 kalimat bahasa Indonesia dari Wikipedia, berita, dan artikel web, yang berasal dari IndoNLI ([Mahendra dkk., 2021](https://aclanthology.org/2021.emnlp-main.821/)), diterjemahkan oleh penutur asli ke 19 bahasa di Indonesia. Korpus ini dipakai untuk mengukur bahasa Sasak, yang tidak ada di NusaX, dan empat bahasa NusaX sekali lagi: kalimat bahasa Sasak berada di dekat terjemahan bahasa Indonesianya (top 1 `e5-small` 0,988, selang kepercayaan 95% 0,974 sampai 0,998), tetapi pembanding yang hanya melihat ejaan pun sama baiknya. Kalimat yang diberi label bahasa Makassar di sana sebagian besar berbahasa Bugis, jadi bahasa Makassar belum diukur ([temuan](docs/evaluation.md#loraxbench-sasak-and-four-languages-again)).
 
 ## Langkah berikutnya
 
-Rencana dua belas bulan ke depan, termasuk siapa yang memutuskan apa, ada di [docs/roadmap.id.md](docs/roadmap.id.md). Langkah pertamanya adalah membawa prototipe ini ke hadapan kontributor muda, fasilitator, dan juri, lalu membiarkan mereka membentuknya ulang.
+Rencana dua belas bulan ke depan, termasuk siapa yang memutuskan apa, ada di [docs/roadmap.id.md](docs/roadmap.id.md). Langkah pertamanya adalah membawa prototipe ini ke hadapan kontributor muda, staf, dan juri, lalu membiarkan mereka membentuknya ulang.
 
 ## Lisensi
 
@@ -89,9 +90,10 @@ Rencana dua belas bulan ke depan, termasuk siapa yang memutuskan apa, ada di [do
 - Ekstensi MediaWiki di `mediawiki/`: [GPL 2.0 atau lebih baru](LICENSES/GPL-2.0-or-later.txt), seperti MediaWiki sendiri.
 - Dokumentasi dan dataset sintetis: [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt).
 - Data turunan NusaX mengikuti lisensi NusaX, dengan atribusi.
+- Berkas LoraxBench di `eval/data/loraxbench/` tetap berlisensi CC BY 4.0; hasil yang diturunkan darinya, dan dari kalimat IndoNLI di dalamnya, dibagikan dengan CC BY-SA 4.0, dengan atribusi.
 
 ## Ucapan terima kasih
 
-Benang Merah dibangun di atas [MediaWiki](https://www.mediawiki.org/), [Semantic MediaWiki](https://www.semantic-mediawiki.org/), [Page Forms](https://www.mediawiki.org/wiki/Extension:Page_Forms), [ONNX Runtime](https://onnxruntime.ai/), serta korpus NusaX karya Genta Indra Winata, Alham Fikri Aji, Samuel Cahyawijaya, dan rekan-rekan.
+Benang Merah dibangun di atas [MediaWiki](https://www.mediawiki.org/), [Semantic MediaWiki](https://www.semantic-mediawiki.org/), [Page Forms](https://www.mediawiki.org/wiki/Extension:Page_Forms), [ONNX Runtime](https://onnxruntime.ai/), korpus NusaX karya Genta Indra Winata, Alham Fikri Aji, Samuel Cahyawijaya, dan rekan-rekan, serta LoraxBench karya Alham Fikri Aji dan Trevor Cohn, yang dibangun di atas IndoNLI karya Rahmad Mahendra dan rekan-rekan.
 
 Dikelola oleh Raul Ilma Rajasa ([@raulilma](https://github.com/raulilma)).

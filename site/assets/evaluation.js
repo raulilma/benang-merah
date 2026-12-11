@@ -8,7 +8,7 @@
   has a table with the same numbers.
 */
 
-import { LANG, LOCALE, REPO, h, s, num, pct, fixed, threshold, isNumber, langName, tableScroll, responsive, dateFormat, message } from "./lib.js";
+import { LANG, LOCALE, REPO, h, s, num, pct, pctFine, fixed, threshold, isNumber, langName, tableScroll, responsive, dateFormat, message } from "./lib.js";
 import { T } from "./strings.js";
 
 const get = (obj, ...path) => path.reduce((x, key) => (x === null || x === undefined ? undefined : x[key]), obj);
@@ -122,6 +122,42 @@ export function createEvaluation(data, root) {
       h("tr", null, h("th", { scope: "col" }, T.language), ordered.map((m) => h("th", { scope: "col", class: "num" }, m.name))),
       rows.map((r) => h("tr", null, h("th", { scope: "row" }, r.name), r.values.map((v) => cell(v.value, pct)))))));
   responsive(chartBox, (width) => chartBox.replaceChildren(dotPlot(rows, width, spoken)));
+
+  /* LoraxBench: Sasak, and four NusaX languages again, on the same sentences, with intervals.
+     A set whose label the data check contradicts comes last, named as labelled, and a note says why. */
+  const lorax = data.loraxbench;
+  if (lorax && Array.isArray(lorax.languages) && chosen.loraxbench) {
+    const doubted = lorax.languages.filter((l) => l.matches_label === false);
+    const shown = [...lorax.languages.filter((l) => l.matches_label !== false), ...doubted];
+    const rival = ordered.filter((m) => m !== chosen && m.loraxbench);
+    const kids = [note(T.loraxNote(lorax.sentences, chosen.name))];
+    kids.push(table(T.loraxTitle,
+      h("tr", null,
+        h("th", { scope: "col" }, T.language),
+        h("th", { scope: "col", class: "num" }, chosen.name),
+        h("th", { scope: "col", class: "num" }, T.colInterval),
+        rival.map((m) => h("th", { scope: "col", class: "num" }, m.name))),
+      shown.map((l) => {
+        const mine = get(chosen, "loraxbench", l.code) || {};
+        const [low, high] = Array.isArray(mine.interval) ? mine.interval : [];
+        return h("tr", null,
+          h("th", { scope: "row" }, doubted.includes(l) ? T.asLabelled(langName(l.code)) : langName(l.code)),
+          cell(mine.top1, pctFine),
+          h("td", { class: "num" }, isNumber(low) && isNumber(high) ? T.range(pctFine(low), pctFine(high)) : ""),
+          rival.map((m) => cell(get(m, "loraxbench", l.code, "top1"), pctFine)));
+      }),
+      "models"));
+    const spelling = baselines.filter((b) => b.loraxbench).map((b) => b.name);
+    if (spelling.length) kids.push(note(T.loraxHonest(spelling.join(", "))));
+    for (const l of doubted) {
+      const found = get(lorax, "checks", "function_words", l.code, "sentences_with") || {};
+      const same = (get(lorax, "checks", "identical") || []).find((pair) => pair.languages.includes(l.code));
+      if (isNumber(found.bug)) kids.push(note(T.loraxMakassar(lorax.sentences, found.bug, found.mak, same ? same.sentences : 0)));
+    }
+    const machine = lorax.machine || {};
+    if (machine.cpu && lorax.measured_at) kids.push(note(T.loraxMachine(machine.cpu, dateFormat.format(new Date(lorax.measured_at)))));
+    parts.push(block(T.loraxTitle, kids));
+  }
 
   /* Table: the models side by side */
   const threadCols = Object.keys(chosen.encode_1000_seconds || {}).sort((a, b) => Number(a) - Number(b));
@@ -306,11 +342,12 @@ export function createEvaluation(data, root) {
   source.push(h("p", null, T.sourcesText, " ",
     h("a", { href: `${REPO}/tree/main/eval/results` }, T.evalResults), ", ",
     h("a", { href: data.details || `${REPO}/blob/main/docs/evaluation.md` }, T.evalDoc), "."));
-  const a = data.attribution;
-  if (a) {
+  for (const a of [data.attribution, lorax && lorax.attribution]) {
+    if (!a) continue;
     source.push(h("p", null, T.derived(a.dataset, a.licence), " ",
       a.paper ? [h("a", { href: a.paper }, T.paper), ". "] : null,
-      a.citation ? h("span", { lang: "en" }, a.citation) : null));
+      a.citation ? h("span", { lang: "en" }, a.citation) : null,
+      a.indonesian_sentences ? [" ", T.loraxIndonesian, " ", h("span", { lang: "en" }, a.indonesian_sentences)] : null));
   }
   parts.push(block(T.sources, h("div", { class: "small run" }, source)));
 

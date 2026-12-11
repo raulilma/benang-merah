@@ -56,7 +56,7 @@ TEXT: dict[str, dict[str, Any]] = {
         "title": "Laporan Benang Merah",
         "question": "Pertanyaan",
         "summary": "Ringkasan",
-        "total": "Jawaban",
+        "total": "Usulan",
         "grouped": "Masuk kelompok",
         "unique": "Suara unik",
         "flagged": "Perlu dilihat",
@@ -66,20 +66,20 @@ TEXT: dict[str, dict[str, Any]] = {
         "fixed": "tetap",
         "groups": "Kelompok",
         "no_groups": "Tidak ada kelompok.",
-        "label_auto": "label usulan mesin",
+        "label_auto": "label yang disarankan mesin",
         "label_curator": "label kurator",
-        "members": "{size} jawaban ({langs}), kekompakan {cohesion}",
+        "members": "{size} usulan ({langs}), kekompakan {cohesion}",
         "keywords": "Kata kunci",
-        "examples": "Contoh jawaban",
+        "examples": "Contoh usulan",
         "all_members": "Semua anggota",
         "author": "Versi penulis sendiri dalam bahasa {lang}",
         "dictionary": "Glosa kata dari kamus, bukan terjemahan",
         "unique_note": (
-            "Jawaban yang tidak masuk kelompok mana pun. "
+            "Usulan yang tidak masuk kelompok mana pun. "
             "Tetap dicatat, karena satu suara pun bisa penting."
         ),
         "none": "Tidak ada.",
-        "flags_note": "Tanda hanya saran untuk dilihat manusia. Tidak ada jawaban yang dihapus.",
+        "flags_note": "Tanda hanya saran untuk dilihat manusia. Tidak ada usulan yang dihapus.",
         "duplicate_of": "mirip dengan {other}",
         "status": {
             "auto": "belum ditinjau",
@@ -99,7 +99,7 @@ TEXT: dict[str, dict[str, Any]] = {
         "title": "Benang Merah report",
         "question": "Question",
         "summary": "Summary",
-        "total": "Responses",
+        "total": "Proposals",
         "grouped": "In a group",
         "unique": "Unique voices",
         "flagged": "Need a look",
@@ -111,14 +111,14 @@ TEXT: dict[str, dict[str, Any]] = {
         "no_groups": "No groups.",
         "label_auto": "label suggested by the engine",
         "label_curator": "curator's label",
-        "members": "{size} responses ({langs}), cohesion {cohesion}",
+        "members": "{size} proposals ({langs}), cohesion {cohesion}",
         "keywords": "Keywords",
-        "examples": "Example answers",
+        "examples": "Example proposals",
         "all_members": "All members",
         "author": "The author's own version in {lang}",
         "dictionary": "Word glosses from a dictionary, not a translation",
         "unique_note": (
-            "Responses that joined no group. They are kept on purpose: a single voice can matter."
+            "Proposals that joined no group. They are kept on purpose: a single voice can matter."
         ),
         "none": "None.",
         "flags_note": "Flags are suggestions for a human look. Nothing has been deleted.",
