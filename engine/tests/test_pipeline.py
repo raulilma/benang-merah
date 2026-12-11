@@ -367,8 +367,15 @@ def test_screened_proposals_get_no_glosses(words, hash_embedder):
     ]
     responses = [Response(f"r{n}", "W", {"jv": text}, index=n) for n, text in enumerate(texts)]
     responses.append(Response("r4", "W", {"jv": ""}, index=4))
-    out = build_document(responses, W, hash_embedder, Options(dictionary=words))
-    assert {f["response_id"] for f in out["flags"]} == {"r1", "r2", "r3", "r4"}
+    # Lontara is never screened word by word, so it is not glossed even when
+    # the dictionary knows its words.
+    lontara = write("Ruang BK harus nyaman dan tenang supaya siswa berani bercerita.", "lontara")
+    responses.append(Response("r5", "W", {"bug": lontara}, index=5))
+    knows = replace(words, entries=dict(words.entries))
+    knows.add("bug", write("nyaman", "lontara"), "nyaman")
+    assert dictionary_gloss(responses[-1], knows) is not None
+    out = build_document(responses, W, hash_embedder, Options(dictionary=knows))
+    assert {f["response_id"] for f in out["flags"]} == {"r1", "r2", "r3", "r4", "r5"}
     assert out["glosses"] == {
         "r0": {
             "lang": "id",
