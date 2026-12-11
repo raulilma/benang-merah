@@ -12,6 +12,7 @@ from benang_merah_eval.metrics import (
     histogram,
     normalised_mutual_information,
     pair_scores,
+    per_query,
     retrieval_ranks,
     roc_auc,
     top_k,
@@ -35,6 +36,15 @@ def test_retrieval_ties_count_against_the_query() -> None:
     candidates = unit_rows(np.array([[1, 0], [1, 0]], dtype=np.float32))
     queries = unit_rows(np.array([[1, 0], [1, 0]], dtype=np.float32))
     assert retrieval_ranks(queries, candidates).tolist() == [2, 2]
+
+
+def test_per_query_values_average_to_the_retrieval_scores() -> None:
+    ranks = np.array([1, 3, 7, 1, 2])
+    found = per_query(ranks)
+    assert found["top1"].tolist() == [1.0, 0.0, 0.0, 1.0, 0.0]
+    assert found["top1"].mean() == top_k(ranks, 1)
+    assert found["top5"].mean() == top_k(ranks, 5)
+    assert found["mrr"].mean() == pytest.approx(np.mean(1.0 / ranks))
 
 
 def test_bootstrap_counts_draw_every_item_set_once_per_resample() -> None:

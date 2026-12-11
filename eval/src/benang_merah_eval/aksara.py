@@ -47,7 +47,13 @@ from benang_merah.grouping import centre_by_language
 from benang_merah.matching import matching_text
 
 from benang_merah_eval import loraxbench
-from benang_merah_eval.metrics import bootstrap_counts, bootstrap_interval, retrieval_ranks
+from benang_merah_eval.metrics import (
+    CONFIDENCE,
+    RESAMPLES,
+    bootstrap_counts,
+    bootstrap_interval,
+    retrieval_ranks,
+)
 from benang_merah_eval.nusax import PIVOT
 
 # LoraxBench variety and the script it is written in, in the order shown.
@@ -59,8 +65,6 @@ IN_SCRIPT: dict[str, str] = {
     "mak": "makasar",
 }
 FORMS = ("latin", "read", "read_unspaced", "unread")
-RESAMPLES = loraxbench.RESAMPLES
-CONFIDENCE = loraxbench.CONFIDENCE
 _WORDS = re.compile(r"[^\W\d_]+")
 
 

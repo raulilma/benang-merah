@@ -28,7 +28,14 @@ from benang_merah_eval import (
 )
 from benang_merah_eval.embeddings import cached_vectors, encode_split
 from benang_merah_eval.jsonio import dumps, rounded
-from benang_merah_eval.metrics import retrieval_ranks
+from benang_merah_eval.metrics import (
+    CONFIDENCE,
+    RESAMPLES,
+    bootstrap_counts,
+    bootstrap_interval,
+    per_query,
+    retrieval_ranks,
+)
 from benang_merah_eval.nusax import LANGUAGES, PIVOT, SETTINGS, Split, load_sentiment, load_split
 from benang_merah_eval.texts import Item, by_language, item_vectors, items, rendering_transform
 
@@ -120,7 +127,7 @@ def test_centred_vectors_are_the_engines(test_split: Split, hashing: Embedder) -
 
 
 def test_retrieval_reports_raw_and_centred(test_split: Split, hashing: Embedder) -> None:
-    result = retrieval.run(hashing, test_split)
+    result = retrieval.run(hashing, test_split, seed=1)
     for variant in ("raw", "centred"):
         found = result[variant]
         assert set(found["languages"]) == set(LANGUAGES) - {"id"}
@@ -128,6 +135,38 @@ def test_retrieval_reports_raw_and_centred(test_split: Split, hashing: Embedder)
             macro = found["macro"][group]
             assert 0.0 <= macro["to_id"]["top1"] <= macro["to_id"]["top5"] <= 1.0
     assert result["raw"]["macro"]["focus"] != result["centred"]["macro"]["focus"]
+
+
+def test_nusax_retrieval_has_an_interval_for_every_score_by_language(
+    test_split: Split, hashing: Embedder
+) -> None:
+    result = retrieval.run(hashing, test_split, seed=1)
+    counts = bootstrap_counts(len(test_split), RESAMPLES, seed=1)
+    for variant in ("raw", "centred"):
+        vectors = by_language(hashing, test_split, test_split.languages, variant)
+        plain = retrieval.evaluate(vectors, test_split.languages)
+        found = result[variant]
+        for lang, ways in found["languages"].items():
+            assert "top1_interval" not in plain["languages"][lang]["mean"]
+            for way in ("to_id", "from_id", "mean"):
+                for metric in ("top1", "top5", "mrr"):
+                    low, high = ways[way][f"{metric}_interval"]
+                    assert 0.0 <= low <= ways[way][metric] <= high <= 1.0
+                    # The interval sits next to the score, which stays exactly as before.
+                    assert ways[way][metric] == plain["languages"][lang][way][metric]
+        assert found["macro"] == plain["macro"]
+        # Each resample draws the same sentences for every direction and variant, and
+        # the mean of both directions is resampled sentence by sentence.
+        to_id = per_query(retrieval_ranks(vectors["bug"], vectors["id"]))
+        from_id = per_query(retrieval_ranks(vectors["id"], vectors["bug"]))
+        both = (to_id["mrr"] + from_id["mrr"]) / 2
+        bug = found["languages"]["bug"]
+        assert bug["to_id"]["top1_interval"] == list(
+            bootstrap_interval(to_id["top1"], counts, CONFIDENCE)
+        )
+        assert bug["mean"]["mrr_interval"] == list(bootstrap_interval(both, counts, CONFIDENCE))
+    assert retrieval.run(hashing, test_split, seed=1) == result
+    assert retrieval.run(hashing, test_split, seed=2) != result
 
 
 def test_loraxbench_retrieval_has_an_interval_for_every_score(hashing: Embedder) -> None:

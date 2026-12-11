@@ -29,7 +29,14 @@ import pyarrow.parquet as pq
 from benang_merah.embed import Embedder
 
 from benang_merah_eval.lexicon import words
-from benang_merah_eval.metrics import bootstrap_counts, bootstrap_interval, retrieval_ranks
+from benang_merah_eval.metrics import (
+    CONFIDENCE,
+    RESAMPLES,
+    bootstrap_counts,
+    bootstrap_interval,
+    per_query,
+    retrieval_ranks,
+)
 from benang_merah_eval.nusax import LANGUAGE_NAMES as NUSAX_NAMES
 from benang_merah_eval.nusax import PIVOT, Split, recorded_checksums, verify
 from benang_merah_eval.paths import LORAXBENCH_DIR
@@ -102,8 +109,6 @@ FUNCTION_WORDS: dict[str, frozenset[str]] = {
 # Right single quotation mark and modifier letter apostrophe, written as plain apostrophes.
 APOSTROPHES = str.maketrans({chr(0x2019): "'", chr(0x02BC): "'"})
 
-RESAMPLES = 10_000
-CONFIDENCE = 0.95
 METRICS = ("top1", "top5", "mrr")
 DIRECTIONS = ("to_id", "from_id", "mean")
 
@@ -211,14 +216,6 @@ def checks(split: Translation) -> dict[str, Any]:
     return {"same_as_indonesian": same, "identical": identical, "function_words": found}
 
 
-def _per_sentence(ranks: np.ndarray) -> dict[str, np.ndarray]:
-    return {
-        "top1": (ranks <= 1).astype(np.float64),
-        "top5": (ranks <= 5).astype(np.float64),
-        "mrr": 1.0 / ranks,
-    }
-
-
 def _scores(values: Mapping[str, np.ndarray], counts: np.ndarray) -> dict[str, Any]:
     found: dict[str, Any] = {}
     for metric in METRICS:
@@ -233,8 +230,8 @@ def evaluate(vectors: Mapping[str, np.ndarray], counts: np.ndarray) -> dict[str,
     languages: dict[str, dict[str, Any]] = {}
     for lang in LOCAL:
         ways = {
-            "to_id": _per_sentence(retrieval_ranks(vectors[lang], pivot)),
-            "from_id": _per_sentence(retrieval_ranks(pivot, vectors[lang])),
+            "to_id": per_query(retrieval_ranks(vectors[lang], pivot)),
+            "from_id": per_query(retrieval_ranks(pivot, vectors[lang])),
         }
         ways["mean"] = {m: (ways["to_id"][m] + ways["from_id"][m]) / 2 for m in METRICS}
         languages[lang] = {way: _scores(ways[way], counts) for way in DIRECTIONS}

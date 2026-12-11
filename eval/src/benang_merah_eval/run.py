@@ -51,6 +51,7 @@ from benang_merah_eval import synthetic as synthetic_step
 from benang_merah_eval import threshold as threshold_step
 from benang_merah_eval.embeddings import Transform, Vectors, cached_vectors, encode_split, texts_for
 from benang_merah_eval.jsonio import read_json, update_model, write_json
+from benang_merah_eval.metrics import CONFIDENCE, RESAMPLES
 from benang_merah_eval.nusax import (
     LOCAL,
     NUSAX_COMMIT,
@@ -86,18 +87,23 @@ def log(message: str) -> None:
     print(message, flush=True)
 
 
-def header(experiment: str, split: str, description: str) -> dict[str, Any]:
+def header(
+    experiment: str, split: str, description: str, *, bootstrap: bool = False
+) -> dict[str, Any]:
     sums = recorded_checksums()
-    return {
+    found: dict[str, Any] = {
         "experiment": experiment,
         "description": description,
         "split": split,
         "seed": SEED,
-        "data": {
-            "nusax_commit": NUSAX_COMMIT,
-            "sha256": {name: digest for name, digest in sums.items() if name.endswith(".csv")},
-        },
     }
+    if bootstrap:
+        found["bootstrap"] = {"resamples": RESAMPLES, "confidence": CONFIDENCE}
+    found["data"] = {
+        "nusax_commit": NUSAX_COMMIT,
+        "sha256": {name: digest for name, digest in sums.items() if name.endswith(".csv")},
+    }
+    return found
 
 
 HEADERS = {
@@ -106,7 +112,10 @@ HEADERS = {
         "test",
         "For each language and Indonesian, the share of sentences whose translation is the nearest "
         "(top1) or among the five nearest (top5) of the 400 test sentences, in both directions, "
-        "with raw vectors and with vectors centred by language.",
+        "with raw vectors and with vectors centred by language. Where an entry has them, each "
+        f"score by language has a percentile bootstrap interval ({CONFIDENCE:.0%}) over the "
+        "sentences.",
+        bootstrap=True,
     ),
     "threshold": header(
         "b. Translation threshold",
@@ -246,7 +255,7 @@ def evaluate_nusax(
     dictionary = ablation.nusax_dictionary()
     embedder = engine.CachedEmbedder(model, text_vectors(model, cache_dir, dictionary))
     if "retrieval" in steps:
-        save("retrieval", retrieval.run(embedder, test))
+        save("retrieval", retrieval.run(embedder, test, SEED))
     if "threshold" in steps:
         save("threshold", threshold_step.run(embedder, valid))
     if {"grouping", "ablation", "stress", "synthetic"} & set(steps):
