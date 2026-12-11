@@ -1,7 +1,7 @@
 Responses whose authors chose to leave their words out of Benang Merah.
 
 * <code>exportResponses.php</code> skips every page in this category and only reports how many it skipped.
-* [[Special:BenangMerah]] does not show the words of these responses, even in results made before the author opted out.
+* [[Special:BenangMerah]] neither quotes nor names these responses, even in results made before the author opted out. Results keep no copy of their words.
 * The response itself stays on the wiki, as the author wrote it.
 
 A response joins this category when its author ticks the opt out box in [[Form:WikithonResponse]]. The category name is set with <code>$wgBenangMerahOptOutCategory</code>.
