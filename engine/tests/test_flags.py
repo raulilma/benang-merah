@@ -5,6 +5,7 @@ from conftest import SYNTHETIC
 
 from benang_merah.flags import FlagRules, flag_responses, is_filler, placeholder_key
 from benang_merah.responses import Response, load_responses
+from benang_merah.screen import parse_word_list
 
 EXPECTED = {
     "064": (["empty", "placeholder"], None),
@@ -114,3 +115,64 @@ def test_detail_and_order_of_reasons():
     data = flag.to_json()
     assert data["reasons"] == ["empty", "placeholder"]
     assert data["detail"] == "No text in any language. The title matches a form default or filler."
+
+
+def test_screening_flags_name_what_they_found_without_repeating_it():
+    flags = flag_responses(
+        [
+            r("phone", {"id": "Kalau mau curhat WA aku di 0812-0000-1234 ya, aku siap dengerin."}),
+            r("nik", {"id": "Data diri: NIK 9999011203070001, nomor HP +62 857 0000 5678."}),
+            r("home", {"id": "Rumahku di Jl. Melati No. 7 RT 02 RW 05, aku susah tidur."}),
+            r("spam", {"id": "Slot gacor maxwin, daftar di https://example.com/gacor88 sekarang."}),
+            r("care", {"id": "Guru BK itu tolol dan bangsat, nggak pantas jadi guru."}),
+            r("fine", {"id": "Sekolah perlu ruang BK yang nyaman dan tenang."}),
+        ],
+        FlagRules(),
+    )
+    found = {rid: flag.to_json() for rid, flag in flags.items()}
+    assert {rid: data["reasons"] for rid, data in found.items()} == {
+        "phone": ["personal_data"],
+        "nik": ["personal_data"],
+        "home": ["personal_data"],
+        "spam": ["link"],
+        "care": ["needs_care"],
+    }
+    assert found["phone"]["detail"] == "Has what looks like a phone number, masked in quotes."
+    assert found["nik"]["detail"] == (
+        "Has what looks like a phone number and an ID number, masked in quotes."
+    )
+    assert found["home"]["detail"] == "Has what looks like a home address, masked in quotes."
+    assert found["spam"]["detail"] == "Has 1 link, masked in quotes."
+    assert found["care"]["detail"] == (
+        "Has 2 words or phrases from the needs_care list, masked in quotes."
+    )
+    details = " ".join(data["detail"] for data in found.values())
+    for secret in ("0812", "9999", "Melati", "example", "tolol", "bangsat"):
+        assert secret not in details
+
+
+def test_only_text_fields_are_screened():
+    answer = r("a", {"id": "Sekolah perlu ruang BK yang nyaman."}, title={"id": "WA 081200001234"})
+    assert reasons([answer]) == {}
+
+
+def test_screening_reasons_come_after_the_others():
+    answer = r("a", {"id": "tes"}, title={"id": "Judul Usulan"})
+    spam = r("b", {"id": "Info lengkap di bit.ly/xxxx, goblok."})
+    assert reasons([answer, spam]) == {
+        "a": ["too_short", "placeholder"],
+        "b": ["link", "needs_care"],
+    }
+
+
+def test_a_community_word_list_replaces_the_starting_list():
+    text = {"id": "Anak dari kampung sebelah itu bodoh, guru BK juga goblok."}
+    assert reasons([r("a", text)]) == {"a": ["needs_care"]}  # goblok is in the starting list
+    ours = FlagRules().with_needs_care(parse_word_list("kampung sebelah\n", "ours"))
+    assert reasons([r("a", text)], ours) == {"a": ["needs_care"]}
+    assert flag_responses([r("a", text)], ours)["a"].to_json()["detail"] == (
+        "Has 1 word or phrase from the needs_care list, masked in quotes."
+    )
+    empty = FlagRules().with_needs_care(parse_word_list("", "none"))
+    assert reasons([r("a", text)], empty) == {}
+    assert ours.settings()["needs_care"] == {"entries": 1, "sha256": "ours"}

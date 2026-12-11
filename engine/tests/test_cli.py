@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 import pytest
@@ -90,3 +91,32 @@ def test_models_lists_the_registry(tmp_path, capsys):
     listing = capsys.readouterr().out
     assert "hash" in listing and "built in" in listing
     assert "not downloaded" in listing
+
+
+def test_a_community_word_list_for_needs_care(tmp_path):
+    words = tmp_path / "kata-kami.txt"
+    words.write_text("# Daftar kata komunitas\nbodoh\nkampung sebelah\n", encoding="utf-8")
+    code, out = group(tmp_path, "--needs-care", str(words))
+    assert code == 0
+    recorded = json.loads(out.read_text(encoding="utf-8"))["generator"]["settings"]["flags"]
+    assert recorded["needs_care"] == {
+        "entries": 2,
+        "sha256": hashlib.sha256(words.read_bytes()).hexdigest(),
+    }
+    assert (
+        main(
+            [
+                "group",
+                RESPONSES,
+                "--wikithon",
+                WIKITHON,
+                "--model",
+                "hash",
+                "--needs-care",
+                str(tmp_path / "missing.txt"),
+                "-o",
+                str(out),
+            ]
+        )
+        == 2
+    )

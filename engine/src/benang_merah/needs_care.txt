@@ -1,0 +1,60 @@
+# Starting list for the needs_care flag of Benang Merah.
+#
+# This is a starting point, meant to be replaced. A community that runs a
+# Wikithon should write its own list, in its own languages and with the words
+# its young people use, and give it to the engine with --needs-care FILE.
+# Daftar ini hanya titik awal dan memang untuk diganti: komunitas sebaiknya
+# menyusun daftarnya sendiri, dalam bahasanya sendiri.
+#
+# The flag does not judge or score anyone and says nothing about the writer.
+# It keeps the words of a proposal from being quoted before a person has read
+# it: a proposal with a word from this list is never chosen to represent a
+# group while another member can, and the word is masked in every quote. The
+# proposal is still counted and listed, and its full text stays on its page.
+#
+# One word or phrase per line, in any case. Lines that start with # are
+# comments. A word that ends in * matches every word that starts with it.
+# Punctuation and hyphens between words are ignored, so "self harm" also
+# matches "self-harm". The list is short on purpose: a few common insults,
+# threats and words about self harm in Indonesian and English, and no slurs.
+
+# Insults. "anjing" also means dog; take it out if dogs come up in your Wikithon.
+anjing
+bajingan
+bangsat
+brengsek
+goblok
+kampret
+tolol
+idiot
+moron
+
+# Threats
+aku bunuh
+gue bunuh
+gw bunuh
+kubunuh
+aku hajar
+gue hajar
+gw hajar
+kuhajar
+kill you
+beat you up
+
+# Self harm
+bunuh diri
+ingin mati
+pengin mati
+pengen mati
+mau mati aja
+mau mati saja
+mengakhiri hidup
+menyakiti diri
+melukai diri
+nyakitin diri
+self harm
+kill myself
+want to die
+end my life
+hurt myself
+suicid*

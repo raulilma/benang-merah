@@ -20,6 +20,7 @@ from .models import DEFAULT_MODEL, MODELS, get_model
 from .pipeline import Options, build_document
 from .report import render
 from .responses import InputError, load_responses, load_wikithon
+from .screen import load_word_list
 
 log = logging.getLogger("benang_merah")
 
@@ -78,6 +79,8 @@ def cmd_group(args: argparse.Namespace) -> int:
     rules = FlagRules(
         min_words=args.min_words, duplicate_similarity=args.duplicate_similarity
     ).with_placeholders(args.placeholder)
+    if args.needs_care:
+        rules = rules.with_needs_care(load_word_list(args.needs_care))
     options = Options(
         threshold=args.threshold,
         centre=args.centre,
@@ -181,6 +184,15 @@ def parser() -> argparse.ArgumentParser:
     g.add_argument("--duplicate-similarity", type=float, default=FlagRules.duplicate_similarity)
     g.add_argument(
         "--placeholder", action="append", default=[], metavar="TEXT", help="extra filler text"
+    )
+    g.add_argument(
+        "--needs-care",
+        action="append",
+        default=[],
+        type=Path,
+        metavar="FILE",
+        help="the community's word list for the needs_care flag, one word or phrase per line; "
+        "it replaces the starting list that ships with the engine (repeat to combine lists)",
     )
     g.add_argument(
         "--generated-at",
