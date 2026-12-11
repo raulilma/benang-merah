@@ -622,7 +622,7 @@ class ClustersRenderer {
 	 * @return string The language's name in the output language, or the code when unknown
 	 */
 	public function languageName( string $code ): string {
-		if ( preg_match( '/^[a-z]{2,3}$/', $code ) ) {
+		if ( preg_match( '/^[a-z]{2,3}$/D', $code ) ) {
 			// Messages: benangmerah-lang-id, benangmerah-lang-en, benangmerah-lang-jv and so on
 			$message = $this->msg( "benangmerah-lang-$code" );
 			if ( $message->exists() ) {
