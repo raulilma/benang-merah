@@ -59,6 +59,14 @@ with its new words once the change is approved and Semantic MediaWiki has
 rebuilt the page's data. Other settings go in a file that LocalSettings.dev.php
 reads, removed again whether the checks pass or not.
 
+Then direction controls, on a proposal whose words, Indonesian version and
+title hold them, and a result whose question, label, keyword, note and flag
+detail do: every one of the twelve is somewhere, and none shows on the result
+view, the curator view, the page of a group's proposals, the result page, the
+page that embeds it or the list of results. Each text shows as stored without
+them, in an element of its own with dir="auto" or in bdi, and a curator's
+label and note are saved without them, as is the edit summary.
+
 Then it measures the result views at scale: make_scale.py writes 3,000
 synthetic proposal pages and results for 72, 1,000 and 3,000 of them, which
 are imported; the reader and curator views of each, the page that merges a
