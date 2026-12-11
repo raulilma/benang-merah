@@ -2,6 +2,7 @@
 
     uv run benang-merah-eval all                      every step, every model in the registry
     uv run benang-merah-eval retrieval --models e5-small
+    uv run benang-merah-eval loraxbench --models e5-small,hash
     uv run benang-merah-eval summary                  rebuild summary.json and explorer.json
     uv run benang-merah-eval report                   Markdown tables for docs/evaluation.md
 
@@ -14,7 +15,8 @@ cache after its run, to keep disk use small.
 The grouping, ablation, stress and synthetic steps use the translation
 thresholds that the threshold step found for the same model, so run threshold
 first. The synthetic step runs the engine on the model itself, so the model
-must be in the cache or downloadable.
+must be in the cache or downloadable. The loraxbench step needs only the
+LoraxBench sentences, so it can run on its own.
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ from __future__ import annotations
 import argparse
 import gc
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import numpy as np
@@ -36,6 +38,7 @@ from benang_merah_eval import (
     environment,
     explorer,
     grouping,
+    loraxbench,
     report,
     retrieval,
 )
@@ -57,7 +60,18 @@ from benang_merah_eval.paths import RESULTS_DIR
 from benang_merah_eval.texts import by_language, rendering_transform
 
 SEED = 20261203
-MODEL_STEPS = ("retrieval", "threshold", "grouping", "ablation", "stress", "synthetic", "cost")
+MODEL_STEPS = (
+    "retrieval",
+    "threshold",
+    "grouping",
+    "ablation",
+    "stress",
+    "synthetic",
+    "loraxbench",
+    "cost",
+)
+# The steps that read NusaX, through the vector of every NusaX text.
+NUSAX_STEPS = ("retrieval", "threshold", "grouping", "ablation", "stress", "synthetic")
 # Threads for encoding the accuracy vectors. The count does not change what is
 # measured; a fixed one keeps the run polite on a shared machine. The cost step
 # sets its own thread counts.
@@ -197,6 +211,20 @@ def text_vectors(
     return memo
 
 
+def loraxbench_vectors(
+    model: str, cache_dir: str | None, split: loraxbench.Translation
+) -> dict[str, np.ndarray]:
+    """The vector of every LoraxBench sentence the loraxbench step reads."""
+    vectorizer = Vectorizer(model, cache_dir)
+    found = vectorizer.vectors(split, split.languages)
+    vectorizer.close()
+    return {
+        text: vector
+        for lang in split.languages
+        for text, vector in zip(split.texts[lang], found[lang], strict=True)
+    }
+
+
 def thresholds_for(model: str) -> dict[str, float]:
     """The translation thresholds the threshold step found for ``model``: raw and centred."""
     path = RESULTS_DIR / "threshold.json"
@@ -207,15 +235,9 @@ def thresholds_for(model: str) -> dict[str, float]:
     return {variant: float(found[variant]) for variant in ("raw", "centred")}
 
 
-def evaluate_model(model: str, steps: Sequence[str], cache_dir: str | None) -> None:
-    card = engine.model_card(model)
-    env = environment.describe()
-
-    def save(step: str, result: dict[str, Any]) -> None:
-        entry = {"model": card, "environment": env, "result": result}
-        update_model(RESULTS_DIR / f"{step}.json", HEADERS[step], model, entry)
-        log(f"{model}: {step} written")
-
+def evaluate_nusax(
+    model: str, steps: Sequence[str], cache_dir: str | None, save: Callable[[str, Any], None]
+) -> None:
     test, valid = load_split("test"), load_split("valid")
     dictionary = ablation.nusax_dictionary()
     embedder = engine.CachedEmbedder(model, text_vectors(model, cache_dir, dictionary))
@@ -238,6 +260,23 @@ def evaluate_model(model: str, steps: Sequence[str], cache_dir: str | None) -> N
             save("synthetic", synthetic_step.run(loaded, thresholds["centred"]))
             del loaded
             gc.collect()
+
+
+def evaluate_model(model: str, steps: Sequence[str], cache_dir: str | None) -> None:
+    card = engine.model_card(model)
+    env = environment.describe()
+
+    def save(step: str, result: dict[str, Any], head: dict[str, Any] | None = None) -> None:
+        entry = {"model": card, "environment": env, "result": result}
+        update_model(RESULTS_DIR / f"{step}.json", head or HEADERS[step], model, entry)
+        log(f"{model}: {step} written")
+
+    if set(NUSAX_STEPS) & set(steps):
+        evaluate_nusax(model, steps, cache_dir, save)
+    if "loraxbench" in steps:
+        split = loraxbench.load()
+        embedder = engine.CachedEmbedder(model, loraxbench_vectors(model, cache_dir, split))
+        save("loraxbench", loraxbench.run(embedder, split, SEED), loraxbench.header(split, SEED))
     if "cost" in steps:
         log(f"{model}: measuring cost")
         save("cost", cost.run(model, cache_dir, SEED))
