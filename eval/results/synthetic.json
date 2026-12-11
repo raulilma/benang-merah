@@ -116,9 +116,9 @@
         "registry_threshold": null
       },
       "environment": {
-        "measured_at": "2026-12-11T15:53:23+00:00",
-        "repository_commit": "895eaa0e801fd1083d8c806e7aa4f16bf0416ba6",
-        "code_changed_since_commit": true,
+        "measured_at": "2026-12-11T18:29:34+00:00",
+        "repository_commit": "a2e77c402d67bfdd94480c0cd4f80b64ccc73e07",
+        "code_changed_since_commit": false,
         "machine": {
           "cpu": "Apple M3 Pro",
           "logical_cpus": 12,
@@ -141,17 +141,17 @@
         "ideas": 14,
         "starts": {
           "data_driven": {
-            "threshold": 0.1,
+            "threshold": 0.17,
             "prior": 0.1014,
             "prior_source": "quantile",
             "centred": true,
-            "groups": 23,
-            "grouped_responses": 56,
-            "unique": 14,
-            "ari": 0.1279,
-            "nmi": 0.6833,
-            "pair_recall": 0.0944,
-            "pair_precision": 0.4474
+            "groups": 13,
+            "grouped_responses": 27,
+            "unique": 43,
+            "ari": 0.0726,
+            "nmi": 0.7255,
+            "pair_recall": 0.0444,
+            "pair_precision": 0.6667
           },
           "translation_threshold": {
             "threshold": 0.19,
@@ -193,9 +193,9 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-11T15:53:14+00:00",
-        "repository_commit": "895eaa0e801fd1083d8c806e7aa4f16bf0416ba6",
-        "code_changed_since_commit": true,
+        "measured_at": "2026-12-11T18:29:28+00:00",
+        "repository_commit": "a2e77c402d67bfdd94480c0cd4f80b64ccc73e07",
+        "code_changed_since_commit": false,
         "machine": {
           "cpu": "Apple M3 Pro",
           "logical_cpus": 12,
@@ -218,17 +218,17 @@
         "ideas": 14,
         "starts": {
           "data_driven": {
-            "threshold": 0.18,
+            "threshold": 0.28,
             "prior": 0.1776,
             "prior_source": "quantile",
             "centred": true,
-            "groups": 19,
-            "grouped_responses": 54,
-            "unique": 16,
-            "ari": 0.2863,
+            "groups": 15,
+            "grouped_responses": 36,
+            "unique": 34,
+            "ari": 0.163,
             "nmi": 0.7531,
-            "pair_recall": 0.2,
-            "pair_precision": 0.7347
+            "pair_recall": 0.1,
+            "pair_precision": 0.8571
           },
           "translation_threshold": {
             "threshold": 0.33,
