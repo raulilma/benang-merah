@@ -1,4 +1,5 @@
 import codecs
+import hashlib
 import io
 import json
 import os
@@ -236,3 +237,32 @@ def test_report_reads_a_file_saved_with_a_byte_order_mark(tmp_path, capsys):
     saved.write_bytes(codecs.BOM_UTF8 + golden)
     assert main(["report", str(saved)]) == 0
     assert capsys.readouterr().out.startswith("# Laporan Benang Merah\n")
+
+
+def test_a_community_word_list_for_needs_care(tmp_path):
+    words = tmp_path / "kata-kami.txt"
+    words.write_text("# Daftar kata komunitas\nbodoh\nkampung sebelah\n", encoding="utf-8")
+    code, out = group(tmp_path, "--needs-care", str(words))
+    assert code == 0
+    recorded = json.loads(out.read_text(encoding="utf-8"))["generator"]["settings"]["flags"]
+    assert recorded["needs_care"] == {
+        "entries": 2,
+        "sha256": hashlib.sha256(words.read_bytes()).hexdigest(),
+    }
+    assert (
+        main(
+            [
+                "group",
+                RESPONSES,
+                "--wikithon",
+                WIKITHON,
+                "--model",
+                "hash",
+                "--needs-care",
+                str(tmp_path / "missing.txt"),
+                "-o",
+                str(out),
+            ]
+        )
+        == 2
+    )

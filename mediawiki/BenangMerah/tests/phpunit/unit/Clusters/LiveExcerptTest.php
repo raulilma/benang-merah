@@ -56,6 +56,41 @@ class LiveExcerptTest extends TestCase {
 		$this->assertSame( $expected, [ $excerpt->lang, $excerpt->text, $excerpt->gloss ] );
 	}
 
+	public function testLongWordsAreCutLikeTheEnginesQuotes() {
+		$topic = str_repeat( 'Sekolah perlu ruang konseling yang nyaman dan guru yang mau mendengarkan. ', 20 );
+		$excerpt = LiveExcerpt::fromTexts( 'jv', [ 'jv' => 'Aku pengin ruang BK sing kepenak.', 'id' => $topic ] );
+		$this->assertNotNull( $excerpt );
+		$this->assertSame( 'Aku pengin ruang BK sing kepenak.', $excerpt->text );
+		$this->assertTrue( $excerpt->truncated, 'a cut reading aid counts too' );
+		$this->assertLessThanOrEqual( LiveExcerpt::MAX_CHARS + 1, mb_strlen( $excerpt->gloss ) );
+		$this->assertStringEndsWith( " konseling yang\u{2026}", $excerpt->gloss, 'cut at a space' );
+		$this->assertStringStartsWith( mb_substr( $excerpt->gloss, 0, -1 ), $topic );
+
+		$short = LiveExcerpt::fromTexts( 'id', [ 'id' => mb_substr( $topic, 0, LiveExcerpt::MAX_CHARS ) ] );
+		$this->assertFalse( $short->truncated );
+	}
+
+	public static function provideCaps(): array {
+		$words = str_repeat( 'kata ', 300 );
+		return [
+			'short text stays' => [ 'Ruang BK.', [ 'Ruang BK.', false ] ],
+			'cut at the last space' => [ $words, [ rtrim( mb_substr( $words, 0, 999 ) ) . "\u{2026}", true ] ],
+			'one long word is cut where it is' => [
+				str_repeat( 'a', 1200 ), [ str_repeat( 'a', 1000 ) . "\u{2026}", true ],
+			],
+			'characters, not bytes' => [
+				str_repeat( 'é', 1000 ), [ str_repeat( 'é', 1000 ), false ],
+			],
+		];
+	}
+
+	/**
+	 * @dataProvider provideCaps
+	 */
+	public function testCap( string $text, array $expected ) {
+		$this->assertSame( $expected, LiveExcerpt::cap( $text ) );
+	}
+
 	public function testNoWordsLeft() {
 		$this->assertNull( LiveExcerpt::fromTexts( 'jv', [] ) );
 		$this->assertNull( LiveExcerpt::fromTexts( 'jv', [ 'jv' => " \n ", 'id' => '' ] ),

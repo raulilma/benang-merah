@@ -216,8 +216,8 @@
           <li><strong>Gagasan, bukan bahasa.</strong> Model multibahasa cenderung mendekatkan teks yang bahasanya sama, apa pun isinya. Karena itu vektor tiap bahasa dipusatkan lebih dulu, supaya usulan berkumpul menurut gagasannya.</li>
           <li><strong>Kelompok dengan ambang otomatis.</strong> Usulan dikelompokkan berdasarkan kemiripan kosinus. Ambangnya dipilih untuk setiap Wikithon: mulai dari kemiripan yang hanya dicapai 5% pasangan usulan, lalu mesin mencoba kelipatan 0,01 di sekitarnya dan memilih nilai di tengah rentang yang kelompoknya tetap sama, kecuali rentang lain jelas mendapat skor silhouette lebih tinggi. Usulan yang tidak cukup dekat dengan usulan lain menjadi suara unik.</li>
           <li><strong>Usulan yang mewakili.</strong> Tiap kelompok menampilkan usulan yang paling di tengah, ditambah beberapa yang berbeda, supaya ragam cara menulisnya ikut terlihat.</li>
-          <li><strong>Label dari kata-kata penulis.</strong> Label disarankan dari kata yang sering muncul di satu kelompok dan jarang di kelompok lain. Kurator bisa menggantinya.</li>
-          <li><strong>Penanda untuk dicek.</strong> Usulan kosong, terlalu pendek, berisi templat, hampir sama, atau salah kolom bahasa diberi tanda. Tidak ada yang dihapus.</li>
+          <li><strong>Label dari kata-kata penulis.</strong> Label disarankan dari kata yang sering muncul di satu kelompok dan jarang di kelompok lain, dan hanya dari kata yang ditulis sedikitnya dua orang. Kelompok berisi dua usulan menunggu nama dari kurator. Kurator bisa mengganti label mana pun.</li>
+          <li><strong>Penanda untuk dicek.</strong> Usulan kosong, terlalu pendek, berisi templat, hampir sama, atau salah kolom bahasa diberi tanda. Begitu juga usulan yang tampak memuat data pribadi, tautan, atau kata dari daftar needs_care milik komunitas: kata-kata itu disembunyikan dalam kutipan sampai ada orang yang membacanya. Tidak ada yang dihapus.</li>
           <li><strong>Konteks pribadi tidak ikut.</strong> Rentang usia, sekolah, dan isi kolom <code>meta</code> lainnya tidak pernah masuk ke hasil.</li>
         </ul>
       </div>
@@ -300,7 +300,7 @@
         </li>
         <li>
           <h3>Penanda hanya dugaan</h3>
-          <p>Penanda dibuat dengan aturan sederhana. Teks yang mencampur bahasa, misalnya, bisa ditandai salah kolom padahal tidak.</p>
+          <p>Penanda dibuat dengan aturan sederhana. Teks yang mencampur bahasa, misalnya, bisa ditandai salah kolom padahal tidak. Daftar kata needs_care hanya mengenali kata yang ada di dalamnya dan tidak membaca konteks, jadi setiap usulan tetap perlu dibaca manusia.</p>
         </li>
         <li>
           <h3>Waktu proses bergantung pada mesin</h3>

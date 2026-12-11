@@ -28,7 +28,7 @@ Benang Merah membantu orang yang membaca usulan-usulan ini (sesama kontributor, 
 - **Mengelompokkan usulan berdasarkan gagasan, lintas bahasa.** Model multibahasa yang kecil, berjalan di server CPU biasa, menempatkan usulan yang bermakna sama secara berdekatan walaupun ditulis dalam bahasa berbeda.
 - **Menjaga setiap suara.** Usulan yang tidak masuk kelompok mana pun ditampilkan sebagai suara unik. Tidak ada yang dibuang.
 - **Kata-kata asli lebih dulu.** Alat bantu baca, entah teks penulis sendiri dalam bahasa lain atau glosa per kata dari kamus komunitas, selalu diberi label dan tidak pernah disajikan sebagai kata-kata penulis.
-- **Menandai entri yang perlu dicek manusia.** Usulan kosong, terlalu pendek, judul templat, duplikat, dan teks yang masuk ke kolom bahasa yang salah diberi tanda, bukan dihapus.
+- **Menandai entri yang perlu dicek manusia.** Usulan kosong, terlalu pendek, judul templat, duplikat, dan teks yang masuk ke kolom bahasa yang salah diberi tanda, bukan dihapus. Begitu juga usulan yang memuat sesuatu yang tampak seperti data pribadi, tautan, atau kata dari daftar needs_care milik komunitas; kata-kata itu disembunyikan dalam kutipan sampai ada orang yang membaca usulannya.
 - **Keputusan tetap di tangan manusia, di dalam wiki.** Kurator mengganti nama kelompok, mengonfirmasi atau menggabungkan kelompok, menandai prioritas, dan menambah catatan. Setiap tindakan adalah suntingan wiki biasa, jadi punya riwayat dan bisa dibatalkan.
 
 ## Cara kerja
@@ -55,7 +55,7 @@ Perbandingan dengan Pol.is, Talk to the City, sensemaking tools dari Jigsaw, dan
 - **Lokal dan privat.** Pemrosesan berjalan di server milik organisasi sendiri. Tidak ada layanan AI pihak ketiga yang melihat usulan.
 - **Kata-kata asli lebih dulu.** Terjemahan dan glosa adalah alat bantu baca, selalu diberi label.
 - **Manusia yang memutuskan.** Alat ini menyarankan, kurator yang memutuskan. Setiap tindakan bisa dibatalkan.
-- **Gagasan, bukan orang.** Alat ini mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, atau memprofilkan siapa pun. Rentang usia dan sekolah tidak pernah masuk ke hasil.
+- **Gagasan, bukan orang.** Alat ini mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, atau memprofilkan siapa pun. Rentang usia dan sekolah tidak pernah masuk ke hasil. Kata kunci dan label hanya memakai kata yang ditulis sedikitnya dua orang dalam satu kelompok, dan tidak memakai kata yang ditulis seperti nama orang.
 - **Kecil dan murah.** Tanpa GPU. Mengelompokkan 1.000 usulan pendek butuh 4,3 sampai 12,1 detik di runner cloud x86 dengan dua thread, tergantung CPU yang didapat, dengan memori puncak sekitar 600 MB ([pengukuran, dalam bahasa Inggris](engine/README.md#on-x86)).
 
 Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md).

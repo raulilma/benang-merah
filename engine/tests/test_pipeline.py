@@ -11,9 +11,12 @@ from conftest import FIXED_TIME, FIXTURES, SYNTHETIC
 
 from benang_merah.dictionary import Dictionary, load_dictionary
 from benang_merah.embed import load_embedder
+from benang_merah.flags import SCREENING
+from benang_merah.keywords import stems, terms
 from benang_merah.machine import cpu_features, cpu_name
 from benang_merah.models import MODELS
 from benang_merah.pipeline import (
+    EXCERPT_CHARS,
     Options,
     build_document,
     excerpt,
@@ -21,6 +24,8 @@ from benang_merah.pipeline import (
     pick_representatives,
 )
 from benang_merah.responses import InputError, Response, load_responses, load_wikithon
+from benang_merah.screen import MASK, starting_list
+from benang_merah.textutil import words as word_list
 
 GOLDEN = FIXTURES / "synthetic.hash.clusters.json"
 UPDATE = os.environ.get("BENANG_MERAH_UPDATE_GOLDEN") == "1"
@@ -106,15 +111,22 @@ def test_groups_are_numbered_by_size_then_earliest_member(doc, synthetic):
         assert sum(g["languages"].values()) == g["size"]
 
 
+def representative_pool(doc, group):
+    """Members that may represent a group: those with no flag that holds a member
+    back, else those without a screening flag, else all of them."""
+    reasons = {f["response_id"]: set(f["reasons"]) for f in doc["flags"]}
+    held = {"duplicate", "field_mismatch", *SCREENING}
+    for allowed in (held, set(SCREENING)):
+        pool = [m for m in group["members"] if not reasons.get(m, set()) & allowed]
+        if pool:
+            return pool
+    return group["members"]
+
+
 def test_representatives_are_distinct_members(doc):
-    held_back = {
-        f["response_id"]
-        for f in doc["flags"]
-        if {"duplicate", "field_mismatch"} & set(f["reasons"])
-    }
     for g in doc["groups"]:
         ids = [rep["response_id"] for rep in g["representatives"]]
-        pool = [m for m in g["members"] if m not in held_back] or g["members"]
+        pool = representative_pool(doc, g)
         assert len(ids) == min(3, len(pool))
         assert len(set(ids)) == len(ids)
         assert set(ids) <= set(pool)
@@ -358,3 +370,227 @@ def test_golden_output_for_the_synthetic_set(doc):
     if UPDATE:
         GOLDEN.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     close(doc, json.loads(GOLDEN.read_text(encoding="utf-8")))
+
+
+# Screening: what the probe of unusual input found, as small fixtures. All of
+# it is invented: phone numbers use 0000 blocks, ID numbers start with the
+# unused region 9999, web addresses use example domains.
+
+W = {"id": "W", "question": {"id": "Apa usulmu?"}, "source": "synthetic"}
+BK = [
+    "Menurutku ruang BK harus nyaman dan tenang supaya siswa berani bercerita tentang masalahnya.",
+    "Ruang BK harus nyaman dan tenang supaya siswa berani bercerita, kalau perlu WA aku di "
+    "0812-0000-1234.",
+    "Guru BK goblok, padahal ruang BK harus nyaman dan tenang supaya siswa berani bercerita.",
+]
+SPAM = [
+    "Slot gacor maxwin hari ini, daftar sekarang di https://example.com/gacor88 bonus member baru.",
+    "Info slot gacor maxwin hari ini, daftar sekarang lewat https://example.net/slot777 bonus "
+    "member.",
+    "Slot gacor maxwin hari ini juga, daftar sekarang di bit.ly/xxxx dapat bonus member baru.",
+]
+NAME = [
+    "Aku pernah dirundung sama Andi Pratama di kelas, sekolah harus berani menindak perundung dan "
+    "melindungi korban.",
+    "Andi Pratama sering malak adik kelas di kantin, sekolah harus berani menindak perundung dan "
+    "melindungi korban.",
+    "Pelaku seperti Andi Pratama harus diberi sanksi, sekolah harus berani menindak perundung dan "
+    "melindungi korban.",
+]
+PAIR = [
+    "Jadwal ujian sebaiknya tidak menumpuk dalam satu minggu supaya siswa bisa tidur cukup.",
+    "Tolong jadwal ujian jangan menumpuk di minggu yang sama, siswa jadi kurang tidur.",
+]
+COPY = [
+    "Sekolah perlu jadwal konseling yang jelas dan formulir daring untuk memesan waktu bertemu "
+    "guru BK.",
+    "Sekolah perlu jadwal konseling yang jelas dan formulir daring untuk memesan waktu bertemu "
+    "guru BK!",
+    "Jadwal konseling harus jelas supaya siswa tahu kapan guru BK ada di ruangannya.",
+]
+
+
+def proposals(*texts):
+    return [Response(f"r{n}", "W", {"id": text}, index=n) for n, text in enumerate(texts)]
+
+
+@pytest.fixture(scope="module")
+def probe(hash_embedder):
+    responses = proposals(*BK, *SPAM, *NAME, *PAIR, *COPY)
+    options = Options(threshold=0.3)
+    return build_document(responses, W, hash_embedder, options, generated_at=FIXED_TIME)
+
+
+def members(doc, first):
+    """The group whose first member is ``first``."""
+    (found,) = [g for g in doc["groups"] if g["members"][0] == first]
+    return found
+
+
+def test_the_probe_groups_as_written(probe, clusters_validator, accounting):
+    assert [error.message for error in clusters_validator.iter_errors(probe)] == []
+    assert accounting(probe) == []
+    assert [g["members"] for g in probe["groups"]] == [
+        ["r0", "r1", "r2"],
+        ["r6", "r7", "r8"],
+        ["r11", "r12", "r13"],
+        ["r9", "r10"],
+        ["r3", "r4", "r5"],
+    ]
+    assert {f["response_id"]: f["reasons"] for f in probe["flags"]} == {
+        "r1": ["personal_data"],
+        "r2": ["needs_care"],
+        "r3": ["link"],
+        "r4": ["link"],
+        "r5": ["link"],
+        "r12": ["duplicate"],
+    }
+    # Nothing is dropped: every proposal is still counted and listed.
+    assert probe["summary"]["responses_grouped"] == 14
+    assert probe["summary"]["responses_flagged"] == 6
+
+
+def test_screened_proposals_represent_a_group_only_when_no_other_member_can(probe):
+    bk = members(probe, "r0")
+    assert [rep["response_id"] for rep in bk["representatives"]] == ["r0"]
+    assert "masked" not in bk["representatives"][0]
+    spam = members(probe, "r3")
+    assert sorted(rep["response_id"] for rep in spam["representatives"]) == ["r3", "r4", "r5"]
+    for rep in spam["representatives"]:
+        assert rep["masked"] is True and MASK in rep["text"]
+    text = json.dumps(probe, ensure_ascii=False)
+    for secret in ("0812", "goblok", "example.com", "example.net", "gacor88", "bit.ly"):
+        assert secret not in text
+
+
+def test_a_group_whose_every_member_is_screened_comes_after_the_others(probe):
+    """Six spam posts were g1 in the probe. Now they come last, after a pair."""
+    assert probe["groups"][-1]["members"] == ["r3", "r4", "r5"]
+    assert probe["groups"][-1]["id"] == f"g{len(probe['groups'])}"
+    assert probe["groups"][-2]["size"] == 2
+
+
+def test_screened_proposals_give_no_words_to_keywords_or_labels(probe):
+    # Only one member of the BK group is not screened, so no word has two members.
+    assert members(probe, "r0")["keywords"] == []
+    assert members(probe, "r0")["label"]["text"] == {}
+    assert members(probe, "r3")["keywords"] == []
+    assert members(probe, "r3")["label"]["text"] == {}
+
+
+def test_a_classmates_name_never_labels_a_group(probe):
+    """In the probe, three proposals that named the same classmate got the
+    label "andi pratama, berani bicara, kelas"."""
+    group = members(probe, "r6")
+    assert group["label"]["text"] == {
+        "id": "berani menindak, melindungi korban, menindak perundung"
+    }
+    shown = " ".join([*group["keywords"], *group["label"]["text"].values()]).casefold()
+    assert "andi" not in shown and "pratama" not in shown
+
+
+def test_groups_of_two_get_no_label_from_their_words(probe):
+    pair = members(probe, "r9")
+    assert pair["label"] == {"text": {}, "source": "auto"}
+    assert pair["keywords"] == ["jadwal ujian", "menumpuk", "minggu", "tidur", "siswa"]
+
+
+def test_a_duplicate_adds_no_words_of_its_own(probe):
+    group = members(probe, "r11")
+    assert group["keywords"] == ["guru BK", "jadwal konseling", "jelas"]  # shared with r13
+
+
+def supporters(term, texts, mapping):
+    """How many texts use ``term``, counting words the way keywords do."""
+    return sum(term.casefold() in {t for t, _ in terms(text, mapping)} for text in texts)
+
+
+@pytest.mark.parametrize("which", ["doc", "probe"])
+def test_every_keyword_is_used_by_two_members_that_may_give_words(which, request):
+    """One person's words, such as a name or a place, never become a keyword."""
+    out = request.getfixturevalue(which)
+    responses = (
+        {r.id: r for r in request.getfixturevalue("synthetic")[0]}
+        if which == "doc"
+        else {r.id: r for r in proposals(*BK, *SPAM, *NAME, *PAIR, *COPY)}
+    )
+    dictionary = request.getfixturevalue("synthetic")[2] if which == "doc" else None
+    silent = {
+        f["response_id"] for f in out["flags"] if {"duplicate", *SCREENING} & set(f["reasons"])
+    }
+    speaking = [r for r in responses.values() if r.id not in silent and not r.is_empty]
+    mapping = stems({w for r in speaking for w in word_list(keyword_text(r, dictionary)[0])})
+    for group in out["groups"]:
+        texts = [
+            keyword_text(responses[m], dictionary)[0] for m in group["members"] if m not in silent
+        ]
+        for term in group["keywords"]:
+            assert supporters(term, texts, mapping) >= 2, (group["id"], term)
+        if group["size"] < 3:
+            assert group["label"]["text"] == {}
+
+
+def test_quotes_mask_what_the_screen_found_and_say_so():
+    response = Response(
+        "a",
+        "W",
+        {
+            "jv": "Omahku ing Jl. Melati No. 7 RT 02 RW 05, ojo dicritakke. "
+            "Kadang aku pengin mati.",
+            "id": "Rumahku di Jl. Melati No. 7 RT 02 RW 05, jangan diceritakan. Kadang aku pengin "
+            "mati. Email aku di rina.kelas11@example.com.",
+        },
+        url="https://wiki.example.org/wiki/WikithonResponse:A",
+    )
+    item = excerpt(response, None)
+    assert item["text"] == f"Omahku ing {MASK}, ojo dicritakke. Kadang aku {MASK}."
+    assert item["gloss"]["text"] == (
+        f"Rumahku di {MASK}, jangan diceritakan. Kadang aku {MASK}. Email aku di {MASK}."
+    )
+    assert item["masked"] is True
+    assert item["url"] == "https://wiki.example.org/wiki/WikithonResponse:A"
+    assert "truncated" not in item
+    clean = excerpt(Response("b", "W", {"id": "Sekolah perlu ruang BK yang nyaman."}), None)
+    assert "masked" not in clean
+
+
+def test_link_only_and_number_only_proposals_are_screened(hash_embedder):
+    """The probe quoted a bare short link, a phone number and a 16 digit NIK."""
+    texts = ["https://bit.ly/3xYzAbC", "0812 0000 1234", "9999011203070001", *PAIR]
+    out = build_document(proposals(*texts), W, hash_embedder, Options(threshold=0.3))
+    flagged = {f["response_id"]: f["reasons"] for f in out["flags"]}
+    assert flagged == {
+        "r0": ["link"],
+        "r1": ["too_short", "placeholder", "personal_data"],
+        "r2": ["too_short", "placeholder", "personal_data"],
+    }
+    assert [(u["response_id"], u["text"], u["masked"]) for u in out["unique"]] == [
+        ("r0", MASK, True),
+        ("r1", MASK, True),
+        ("r2", MASK, True),
+    ]
+
+
+def test_excerpts_are_capped_so_unread_text_cannot_ride_into_a_quote(hash_embedder):
+    """A proposal of 2,500 characters on the topic and 17,500 of gambling spam
+    was quoted in full: the model reads only the start."""
+    topic = "Sekolah perlu ruang konseling yang nyaman dan guru BK yang mau mendengarkan. " * 33
+    spam = "Slot gacor maxwin hari ini, daftar sekarang juga dan dapatkan bonus. " * 260
+    long = Response("long", "W", {"id": topic + spam})
+    item = excerpt(long, None)
+    assert len(item["text"]) <= EXCERPT_CHARS + 1
+    assert item["text"].endswith("\u2026") and item["truncated"] is True
+    assert "gacor" not in item["text"]
+    assert item["text"][:-1] == item["text"][:-1].rstrip()
+    out = build_document([long], W, hash_embedder)
+    assert out["unique"][0]["truncated"] is True
+    assert "gacor" not in json.dumps(out)
+    short = excerpt(Response("s", "W", {"id": topic[:EXCERPT_CHARS]}), None)
+    assert "truncated" not in short
+
+
+def test_the_needs_care_list_is_recorded(doc):
+    assert doc["generator"]["settings"]["flags"]["needs_care"] == {
+        "entries": len(starting_list().entries),
+        "sha256": starting_list().sha256,
+    }

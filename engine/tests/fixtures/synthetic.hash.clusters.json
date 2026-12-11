@@ -35,7 +35,11 @@
         "duplicate_similarity": 0.9,
         "mismatch_min_words": 3,
         "mismatch_ratio": 3.0,
-        "placeholders": 29
+        "placeholders": 42,
+        "needs_care": {
+          "entries": 35,
+          "sha256": "265c634828d70411f64557167f5d6b35edf8e4c2abc3f6517dea379c87023ab8"
+        }
       },
       "dictionary_signal": false,
       "batch_size": 1,
@@ -137,9 +141,7 @@
       "keywords": [
         "sekolah",
         "medsos",
-        "masuk",
-        "target",
-        "berarti gila"
+        "masuk"
       ],
       "size": 4,
       "languages": {
@@ -249,16 +251,16 @@
       "id": "g4",
       "label": {
         "text": {
-          "id": "kotak, dibaca guru, takut ketahuan"
+          "id": "dibaca guru, takut ketahuan, nama"
         },
         "source": "auto"
       },
       "keywords": [
-        "kotak",
         "dibaca guru",
         "takut ketahuan",
         "nama",
-        "curhat anonim"
+        "BK",
+        "cerita"
       ],
       "size": 3,
       "languages": {
@@ -302,16 +304,13 @@
       "id": "g5",
       "label": {
         "text": {
-          "id": "teman, cerita, bareng ortu"
+          "id": "teman, cerita"
         },
         "source": "auto"
       },
       "keywords": [
         "teman",
-        "cerita",
-        "bareng ortu",
-        "bantu menjembatani",
-        "cara melapor"
+        "cerita"
       ],
       "size": 3,
       "languages": {
@@ -362,9 +361,7 @@
       "keywords": [
         "tugas",
         "hati",
-        "guru",
-        "capek",
-        "murid"
+        "guru"
       ],
       "size": 3,
       "languages": {
@@ -480,8 +477,7 @@
         "kesehatan mental",
         "mengenalkan",
         "hati",
-        "sekolah",
-        "puskesmas"
+        "sekolah"
       ],
       "size": 3,
       "languages": {
@@ -535,17 +531,11 @@
     {
       "id": "g9",
       "label": {
-        "text": {
-          "id": "butuh waktu, day school, didengarkan dulu"
-        },
+        "text": {},
         "source": "auto"
       },
       "keywords": [
-        "butuh waktu",
-        "day school",
-        "didengarkan dulu",
-        "dilatih cara",
-        "dinasihati panjang"
+        "waktu"
       ],
       "size": 2,
       "languages": {
@@ -581,17 +571,11 @@
     {
       "id": "g10",
       "label": {
-        "text": {
-          "id": "guru, anak diejek, diam"
-        },
+        "text": {},
         "source": "auto"
       },
       "keywords": [
-        "guru",
-        "anak diejek",
-        "diam",
-        "diejek merasa",
-        "dimarahi"
+        "guru"
       ],
       "size": 2,
       "languages": {
@@ -637,17 +621,12 @@
     {
       "id": "g11",
       "label": {
-        "text": {
-          "id": "berani curhat, kelas, anak-anak masuk"
-        },
+        "text": {},
         "source": "auto"
       },
       "keywords": [
-        "berani curhat",
-        "kelas",
-        "anak-anak masuk",
-        "BK harusnya",
-        "butuh ngetik"
+        "curhat",
+        "kelas"
       ],
       "size": 2,
       "languages": {
@@ -689,18 +668,10 @@
     {
       "id": "g12",
       "label": {
-        "text": {
-          "id": "art studio, bahan omongan, bingung guru"
-        },
+        "text": {},
         "source": "auto"
       },
-      "keywords": [
-        "art studio",
-        "bahan omongan",
-        "bingung guru",
-        "corner gives",
-        "gives quieter"
-      ],
+      "keywords": [],
       "size": 2,
       "languages": {
         "en": 1,
@@ -736,18 +707,10 @@
     {
       "id": "g13",
       "label": {
-        "text": {
-          "id": "activities between, between exams, BK sebaiknya"
-        },
+        "text": {},
         "source": "auto"
       },
-      "keywords": [
-        "activities between",
-        "between exams",
-        "BK sebaiknya",
-        "fun activities",
-        "ikut kegiatan"
-      ],
+      "keywords": [],
       "size": 2,
       "languages": {
         "id": 2
@@ -776,18 +739,10 @@
     {
       "id": "g14",
       "label": {
-        "text": {
-          "id": "peer, students, formulir anonim"
-        },
+        "text": {},
         "source": "auto"
       },
-      "keywords": [
-        "peer",
-        "students",
-        "formulir anonim",
-        "friend goes",
-        "goes quiet"
-      ],
+      "keywords": [],
       "size": 2,
       "languages": {
         "en": 1,
@@ -823,17 +778,11 @@
     {
       "id": "g15",
       "label": {
-        "text": {
-          "id": "curhat pertama, duta kesehatan, melihat siswa"
-        },
+        "text": {},
         "source": "auto"
       },
       "keywords": [
-        "curhat pertama",
-        "duta kesehatan",
-        "melihat siswa",
-        "mengadakan pelatihan",
-        "menyebarkan info"
+        "pertama"
       ],
       "size": 2,
       "languages": {
@@ -869,17 +818,13 @@
     {
       "id": "g16",
       "label": {
-        "text": {
-          "id": "kakak kelas, dilatih, cerita"
-        },
+        "text": {},
         "source": "auto"
       },
       "keywords": [
         "kakak kelas",
         "dilatih",
-        "cerita",
-        "adik kelas",
-        "anak kelas"
+        "cerita"
       ],
       "size": 2,
       "languages": {
@@ -921,17 +866,12 @@
     {
       "id": "g17",
       "label": {
-        "text": {
-          "id": "chat pribadi, depan kelas, baik nilai"
-        },
+        "text": {},
         "source": "auto"
       },
       "keywords": [
-        "chat pribadi",
-        "depan kelas",
-        "baik nilai",
-        "BK tempat",
-        "dikelola tim"
+        "pribadi",
+        "depan kelas"
       ],
       "size": 2,
       "languages": {
@@ -967,17 +907,13 @@
     {
       "id": "g18",
       "label": {
-        "text": {
-          "id": "kesehatan mental, siswa, BK klasikal"
-        },
+        "text": {},
         "source": "auto"
       },
       "keywords": [
         "kesehatan mental",
         "siswa",
-        "BK klasikal",
-        "cemas berlebihan",
-        "masukkan materi"
+        "BK"
       ],
       "size": 2,
       "languages": {
@@ -1013,17 +949,12 @@
     {
       "id": "g19",
       "label": {
-        "text": {
-          "id": "masalah, wali kelas, anak diam"
-        },
+        "text": {},
         "source": "auto"
       },
       "keywords": [
         "masalah",
-        "wali kelas",
-        "anak diam",
-        "empat mata",
-        "kelas paling"
+        "kelas"
       ],
       "size": 2,
       "languages": {
@@ -1065,18 +996,10 @@
     {
       "id": "g20",
       "label": {
-        "text": {
-          "en": "announcing class, bottom half, class rankings"
-        },
+        "text": {},
         "source": "auto"
       },
-      "keywords": [
-        "announcing class",
-        "bottom half",
-        "class rankings",
-        "everyone makes",
-        "feel worthless"
-      ],
+      "keywords": [],
       "size": 2,
       "languages": {
         "en": 2
@@ -1105,17 +1028,11 @@
     {
       "id": "g21",
       "label": {
-        "text": {
-          "id": "tidur, ulangan, cukup burnout"
-        },
+        "text": {},
         "source": "auto"
       },
       "keywords": [
-        "tidur",
-        "ulangan",
-        "cukup burnout",
-        "istirahat main",
-        "kalangan pelajar"
+        "tidur"
       ],
       "size": 2,
       "languages": {
@@ -1157,17 +1074,12 @@
     {
       "id": "g22",
       "label": {
-        "text": {
-          "id": "orang tua, anak bermasalah, anak keduanya"
-        },
+        "text": {},
         "source": "auto"
       },
       "keywords": [
         "orang tua",
-        "anak bermasalah",
-        "anak keduanya",
-        "mengajak orang",
-        "nilai sekolah"
+        "anak"
       ],
       "size": 2,
       "languages": {
@@ -1209,17 +1121,11 @@
     {
       "id": "g23",
       "label": {
-        "text": {
-          "id": "teman, badan segar, bersama-sama menanam"
-        },
+        "text": {},
         "source": "auto"
       },
       "keywords": [
-        "teman",
-        "badan segar",
-        "bersama-sama menanam",
-        "dinilai badan",
-        "dirawat bersama-sama"
+        "teman"
       ],
       "size": 2,
       "languages": {

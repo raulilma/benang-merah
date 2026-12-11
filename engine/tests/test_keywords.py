@@ -1,4 +1,4 @@
-from benang_merah.keywords import class_keywords, display, stems, terms
+from benang_merah.keywords import class_keywords, display, name_like, stems, terms
 
 
 def test_distinctive_words_beat_words_every_group_uses():
@@ -16,7 +16,8 @@ def test_function_words_are_never_keywords():
     documents = [
         ["Aku pengin sing luwih apik lan kepenak", "The room is not as quiet as it should be"]
     ]
-    found = class_keywords(documents, top=10)[0]
+    found = class_keywords(documents, top=10, min_members=1)[0]
+    assert found
     for word in ("sing", "lan", "the", "is", "not", "as", "aku", "pengin"):
         assert word not in " ".join(found).split()
 
@@ -37,17 +38,48 @@ def test_a_pair_replaces_a_single_word_it_contains():
     assert "ruang" not in found
 
 
-def test_words_used_by_two_members_rank_before_one_long_answer():
+def test_words_of_one_member_never_become_keywords():
     documents = [
         [
             "Jadwal piket kebersihan kelas ditempel jelas",
-            "Kantin kantin kantin kantin kantin kantin",
+            "Kantin kantin kantin kantin kantin kantin, rumahku dekat pasar",
             "Jadwal piket kebersihan kelas",
         ],
         ["Tugas rumah"],
     ]
-    found = class_keywords(documents, top=2)[0]
-    assert "kantin" not in found
+    found = class_keywords(documents, top=10)[0]
+    assert found == ["jadwal piket", "kebersihan kelas"]
+    alone = class_keywords(documents, top=10, min_members=1)[0]
+    assert any("kantin" in term for term in alone)  # what the rule keeps out
+
+
+def test_name_like_words():
+    texts = [
+        "Aku pernah dirundung sama Andi Pratama dari kelas XI IPA 2.",
+        "Andi Pratama dan gengnya sering malak di kantin Sekolah.",
+        "Sekolah harus tegas. Guru BK harus berani, kata Bu Ratna.",
+        "Semua guru di sekolah harus berani.",
+    ]
+    # Names written with a capital in mid sentence and never in lower case.
+    # "Sekolah" and "guru" are also written in lower case, "BK" and "IPA" are
+    # acronyms, and "Guru" and "Aku" start a sentence.
+    assert name_like(texts) == {"andi", "pratama", "bu", "ratna"}
+    assert name_like(["sama andi pratama dari kelas"]) == set()  # lower case is not caught
+
+
+def test_names_are_left_out_even_when_several_members_use_them():
+    documents = [
+        [
+            "Aku dirundung sama Andi Pratama, sekolah harus menindak perundung.",
+            "Pelaku seperti Andi Pratama harus diberi sanksi, sekolah harus menindak perundung.",
+            "Sekolah harus menindak perundung seperti Andi Pratama dan melindungi korban.",
+        ],
+        ["Tugas rumah terlalu banyak"],
+    ]
+    names = name_like(text for members in documents for text in members)
+    found = class_keywords(documents, top=10, exclude=names)[0]
+    assert found and not {"andi", "pratama"} & {w for term in found for w in term.split()}
+    assert "andi pratama" in class_keywords(documents, top=10)[0]
 
 
 def test_possessive_endings_merge_with_their_stem():
@@ -73,5 +105,6 @@ def test_display_keeps_acronyms_and_lowers_the_rest():
 
 
 def test_empty_documents_get_no_keywords():
-    assert class_keywords([[], ["Tugas rumah"]]) == [[], ["tugas rumah"]]
+    assert class_keywords([[], ["Tugas rumah"]]) == [[], []]
+    assert class_keywords([[], ["Tugas rumah"]], min_members=1) == [[], ["tugas rumah"]]
     assert class_keywords([]) == []

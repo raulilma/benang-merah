@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1",
-  "generated_at": "2026-12-11T15:16:45Z",
+  "generated_at": "2026-12-11T16:12:34Z",
   "generator": {
     "name": "benang-merah",
     "version": "0.1.0",
@@ -35,7 +35,11 @@
         "duplicate_similarity": 0.9,
         "mismatch_min_words": 3,
         "mismatch_ratio": 3.0,
-        "placeholders": 29
+        "placeholders": 42,
+        "needs_care": {
+          "entries": 35,
+          "sha256": "265c634828d70411f64557167f5d6b35edf8e4c2abc3f6517dea379c87023ab8"
+        }
       },
       "dictionary_signal": false,
       "batch_size": 1,
@@ -146,16 +150,16 @@
       "id": "g2",
       "label": {
         "text": {
-          "id": "kotak, nama, BK"
+          "id": "kotak, nama, dibaca guru"
         },
         "source": "auto"
       },
       "keywords": [
         "kotak",
         "nama",
-        "BK",
         "dibaca guru",
-        "papan pengumuman"
+        "papan pengumuman",
+        "takut ketahuan"
       ],
       "size": 5,
       "languages": {
@@ -338,9 +342,7 @@
       "keywords": [
         "minta",
         "psikolog",
-        "mental",
-        "adults talk",
-        "berarti gila"
+        "mental"
       ],
       "size": 3,
       "languages": {
@@ -385,16 +387,12 @@
       "id": "g6",
       "label": {
         "text": {
-          "id": "formulir anonim, anonymous online, can't say"
+          "id": "anonim"
         },
         "source": "auto"
       },
       "keywords": [
-        "formulir anonim",
-        "anonymous online",
-        "can't say",
-        "cara melapor",
-        "lama dibalas"
+        "anonim"
       ],
       "size": 3,
       "languages": {
@@ -439,16 +437,13 @@
       "id": "g7",
       "label": {
         "text": {
-          "id": "sekolah, siswa, puskesmas"
+          "id": "sekolah, siswa"
         },
         "source": "auto"
       },
       "keywords": [
         "sekolah",
-        "siswa",
-        "puskesmas",
-        "beban belajar",
-        "diakses gratis"
+        "siswa"
       ],
       "size": 3,
       "languages": {
@@ -487,16 +482,13 @@
       "id": "g8",
       "label": {
         "text": {
-          "id": "tugas, malam, badan capek"
+          "id": "tugas, malam"
         },
         "source": "auto"
       },
       "keywords": [
         "tugas",
-        "malam",
-        "badan capek",
-        "hari",
-        "butuh waktu"
+        "malam"
       ],
       "size": 3,
       "languages": {
@@ -545,18 +537,10 @@
     {
       "id": "g9",
       "label": {
-        "text": {
-          "en": "announcing class, bottom half, class rankings"
-        },
+        "text": {},
         "source": "auto"
       },
-      "keywords": [
-        "announcing class",
-        "bottom half",
-        "class rankings",
-        "everyone makes",
-        "feel worthless"
-      ],
+      "keywords": [],
       "size": 3,
       "languages": {
         "en": 2,
@@ -594,16 +578,13 @@
       "id": "g10",
       "label": {
         "text": {
-          "id": "tidur, teman, ulangan"
+          "id": "tidur, teman"
         },
         "source": "auto"
       },
       "keywords": [
         "tidur",
-        "teman",
-        "ulangan",
-        "badan segar",
-        "cukup burnout"
+        "teman"
       ],
       "size": 3,
       "languages": {
@@ -665,9 +646,7 @@
       "keywords": [
         "orang tua",
         "anak",
-        "sekolah",
-        "fees schools",
-        "kelas parenting"
+        "sekolah"
       ],
       "size": 3,
       "languages": {
@@ -717,17 +696,13 @@
     {
       "id": "g12",
       "label": {
-        "text": {
-          "id": "mendengarkan, cerita, guru"
-        },
+        "text": {},
         "source": "auto"
       },
       "keywords": [
         "mendengarkan",
         "cerita",
-        "guru",
-        "didengarkan dulu",
-        "dilatih cara"
+        "guru"
       ],
       "size": 2,
       "languages": {
@@ -769,18 +744,10 @@
     {
       "id": "g13",
       "label": {
-        "text": {
-          "id": "activities between, between exams, BK sebaiknya"
-        },
+        "text": {},
         "source": "auto"
       },
-      "keywords": [
-        "activities between",
-        "between exams",
-        "BK sebaiknya",
-        "fun activities",
-        "ikut kegiatan"
-      ],
+      "keywords": [],
       "size": 2,
       "languages": {
         "id": 2
@@ -809,17 +776,11 @@
     {
       "id": "g14",
       "label": {
-        "text": {
-          "id": "peer, students, asal tunjuk"
-        },
+        "text": {},
         "source": "auto"
       },
       "keywords": [
-        "peer",
-        "students",
-        "asal tunjuk",
-        "beneran dilatih",
-        "friend goes"
+        "peer"
       ],
       "size": 2,
       "languages": {
@@ -856,18 +817,10 @@
     {
       "id": "g15",
       "label": {
-        "text": {
-          "id": "art studio, corner gives, dilatih tempat"
-        },
+        "text": {},
         "source": "auto"
       },
-      "keywords": [
-        "art studio",
-        "corner gives",
-        "dilatih tempat",
-        "dipandu kakak",
-        "gives quieter"
-      ],
+      "keywords": [],
       "size": 2,
       "languages": {
         "en": 1,
@@ -903,17 +856,11 @@
     {
       "id": "g16",
       "label": {
-        "text": {
-          "id": "wali kelas, anak bermasalah, anak keduanya"
-        },
+        "text": {},
         "source": "auto"
       },
       "keywords": [
-        "wali kelas",
-        "anak bermasalah",
-        "anak keduanya",
-        "empat mata",
-        "kelas paling"
+        "wali kelas"
       ],
       "size": 2,
       "languages": {
@@ -949,17 +896,13 @@
     {
       "id": "g17",
       "label": {
-        "text": {
-          "id": "diam, guru, anak"
-        },
+        "text": {},
         "source": "auto"
       },
       "keywords": [
         "diam",
         "guru",
-        "anak",
-        "diejek merasa",
-        "punya masalah"
+        "anak"
       ],
       "size": 2,
       "languages": {
@@ -1005,18 +948,10 @@
     {
       "id": "g18",
       "label": {
-        "text": {
-          "id": "bullying now, corridor schools, group chats"
-        },
+        "text": {},
         "source": "auto"
       },
-      "keywords": [
-        "bullying now",
-        "corridor schools",
-        "group chats",
-        "grup WA",
-        "ikut turun"
-      ],
+      "keywords": [],
       "size": 2,
       "languages": {
         "en": 1,
@@ -1052,17 +987,13 @@
     {
       "id": "g19",
       "label": {
-        "text": {
-          "id": "kesehatan mental, hati, sekolah"
-        },
+        "text": {},
         "source": "auto"
       },
       "keywords": [
         "kesehatan mental",
         "hati",
-        "sekolah",
-        "belajar bersama",
-        "bercerita masalah"
+        "sekolah"
       ],
       "size": 2,
       "languages": {

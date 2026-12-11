@@ -74,6 +74,11 @@ TEXT: dict[str, dict[str, Any]] = {
         "all_members": "Semua anggota",
         "author": "Versi penulis sendiri dalam bahasa {lang}",
         "dictionary": "Glosa kata dari kamus, bukan terjemahan",
+        "masked": (
+            "Sebagian kata disembunyikan di sini sampai ada orang yang membaca usulan ini "
+            "di halamannya."
+        ),
+        "truncated": "Dipendekkan di sini; usulan lengkapnya ada di halamannya.",
         "unique_note": (
             "Usulan yang tidak masuk kelompok mana pun. "
             "Tetap dicatat, karena satu suara pun bisa penting."
@@ -93,6 +98,9 @@ TEXT: dict[str, dict[str, Any]] = {
             "placeholder": "isian bawaan",
             "duplicate": "duplikat",
             "field_mismatch": "bahasa tidak sesuai kolom",
+            "personal_data": "tampak seperti data pribadi",
+            "link": "ada tautan",
+            "needs_care": "ada kata yang perlu dibaca dulu",
         },
     },
     "en": {
@@ -117,6 +125,8 @@ TEXT: dict[str, dict[str, Any]] = {
         "all_members": "All members",
         "author": "The author's own version in {lang}",
         "dictionary": "Word glosses from a dictionary, not a translation",
+        "masked": "Some words are hidden here until a person has read this proposal on its page.",
+        "truncated": "Shortened here; the whole proposal is on its page.",
         "unique_note": (
             "Proposals that joined no group. They are kept on purpose: a single voice can matter."
         ),
@@ -135,6 +145,9 @@ TEXT: dict[str, dict[str, Any]] = {
             "placeholder": "form default",
             "duplicate": "duplicate",
             "field_mismatch": "language does not match the field",
+            "personal_data": "looks like personal data",
+            "link": "has a link",
+            "needs_care": "has words to read first",
         },
     },
 }
@@ -203,6 +216,10 @@ def _excerpt(item: dict[str, Any], ui: str) -> list[str]:
             label = t["dictionary"]
         lines.append(">")
         lines.append(_quote(f"*{label}:* {_md(gloss['text'], inline=False)}"))
+    notes = [t[key] for key in ("masked", "truncated") if item.get(key) is True]
+    if notes:
+        lines.append(">")
+        lines.append(_quote(f"*{' '.join(notes)}*"))
     rid = item.get("response_id", "?")
     source = _link(rid, item.get("url")) or _code(rid)
     lines.append(f"\n{source}\n")

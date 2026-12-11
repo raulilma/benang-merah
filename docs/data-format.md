@@ -57,7 +57,7 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 
 | Field | Meaning |
 |---|---|
-| `schema_version` | `"1.1"` for this version of the schema. Files written as `"1.0"`, before groups had `borderline`, are still valid. |
+| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline` to groups, three flag reasons (`personal_data`, `link`, `needs_care`) and the `masked` and `truncated` marks on excerpts. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
 | `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. With an ONNX model, `settings.machine` records the CPU, the vector instructions it offers and the ONNX Runtime version: the 8-bit models round a little differently on different CPUs, so two results can only be compared knowing where each was made. |
 | `wikithon` | The question, in the languages it was asked in, and `source`: `synthetic`, `nusax` or `wiki`. |
 | `summary` | Counts: total, grouped, unique, flagged, and proposals per original language. |
@@ -79,12 +79,12 @@ So `responses_total` equals `responses_grouped + responses_unique` plus the numb
 | Field | Meaning |
 |---|---|
 | `id` | `g1`, `g2`, and so on. Stable once written, so curator edits can refer to it. |
-| `label` | A short label per language. `source` is `auto` when the engine suggested it from the authors' words, `curator` once a person has changed it. |
-| `keywords` | Words and phrases that are frequent in this group and rare in others. |
+| `label` | A short label per language. `source` is `auto` when the engine suggested it from the authors' words, `curator` once a person has changed it. The engine suggests a label only for a group of three or more whose members share words; otherwise `text` is empty until a curator names the group. |
+| `keywords` | Words and phrases that are frequent in this group and rare in others. Each is used by at least two members. Proposals flagged `duplicate`, `personal_data`, `link` or `needs_care` give no words, and words written like names are left out. |
 | `size`, `languages` | Number of members, and members per original language. |
 | `cohesion` | Mean cosine similarity of members to the group centre: a hint for curators, never a score for any person. |
 | `borderline` | Whether the group sits at the edge of the threshold. `split` is true when a threshold 0.01 higher would split it, `join` when a threshold 0.01 lower would put more proposals in it, from another group or from the unique voices. Either one means the group is less certain than it looks: another CPU, or a small change in the proposals, can draw it differently. Written by the engine since schema 1.1. |
-| `representatives` | A few proposals that show the group well, each in its original language first. |
+| `representatives` | A few proposals that show the group well, each in its original language first. A proposal flagged `duplicate`, `field_mismatch`, `personal_data`, `link` or `needs_care` is picked only when no other member can be. |
 | `members` | Response ids. |
 | `curation` | `status` (`auto`, `confirmed`, `merged`, `rejected`), `priority`, `note`, and `merged_into` when merged. |
 
@@ -99,6 +99,11 @@ A gloss is never presented as the author's words, and machine translation is not
 
 `text` and `gloss` are optional in the schema, because a wiki keeps the pointer only. `importClusters.php` leaves them out when it saves a result, and the wiki refuses a result page that carries them. `Special:BenangMerah` reads the words from the response page each time it shows them, so a proposal whose author opts out, or whose page is deleted, is no longer quoted anywhere. The engine's report and the demo site read the words from the file, as before.
 
+Two marks say when the engine's quote differs from the proposal's page:
+
+- `"masked": true`: words that look like personal data or a link, or that are on the needs_care list, are replaced by `[…]`, in the original and in the gloss. A wiki keeps the mark but not the words, and `Special:BenangMerah` quotes no proposal flagged `personal_data`, `link` or `needs_care`;
+- `"truncated": true`: the quote was cut after about 1,000 characters and ends with `…`. The model reads only the start of a long proposal, so a quote never shows text it did not read. `Special:BenangMerah` cuts the words it reads from a page the same way.
+
 ### Flags
 
 | Reason | When |
@@ -108,8 +113,11 @@ A gloss is never presented as the author's words, and machine translation is not
 | `placeholder` | The title or text is a form default or filler. |
 | `duplicate` | Nearly identical to an earlier proposal; `duplicate_of` names it. |
 | `field_mismatch` | Text appears to be in a different language from the field it was typed into. |
+| `personal_data` | Something looks like a phone number, an email address, a social media handle, a long ID number or a home address (since 1.1). |
+| `link` | A web address, a bare domain or a short link (since 1.1). |
+| `needs_care` | A word or phrase from the community's needs_care list (since 1.1). |
 
-Flags are suggestions for a human, not judgements, and nothing is deleted because of them.
+Flags are suggestions for a human, not judgements, and nothing is deleted because of them. The last three do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` says what kind of thing was found and never repeats it.
 
 ## Licence
 
