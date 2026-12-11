@@ -216,45 +216,70 @@ function build(root, data) {
     hit.setAttribute("cy", round(y));
   }
 
-  /* Labels where they fit: outward first, then round the dot, clear of the dots, the centre, the ring values and each other. */
+  /*
+    Labels where they fit: outward first, then round the dot, clear of the
+    dots, the centre, the ring values and each other. Each spot is judged where
+    the label would really sit, pushed inside the picture. Covering a dot counts
+    far worse than covering another label, and that worse than covering a ring
+    value. Each is measured bold, as it is when chosen, so choosing one never
+    makes it cover anything.
+  */
   function label() {
-    const taken = [[geo.c - 10, geo.c - 10, geo.c + 10, geo.c + 10]];
+    const marks = [[geo.c - 10, geo.c - 10, geo.c + 10, geo.c + 10]];
+    const values = [];
+    const texts = [];
     for (const text of art.querySelectorAll(".across-ring__label")) {
       const b = text.getBBox();
-      taken.push([b.x - 2, b.y - 1, b.x + b.width + 2, b.y + b.height + 1]);
+      values.push([b.x - 2, b.y - 1, b.x + b.width + 2, b.y + b.height + 1]);
     }
     const shown = present();
-    const dots = shown.map((r) => geo.at(codes.indexOf(r.code), radii.get(r.code)));
-    for (const [x, y] of dots) taken.push([x - DOT - 3, y - DOT - 3, x + DOT + 3, y + DOT + 3]);
+    for (const r of shown) {
+      const [x, y] = geo.at(codes.indexOf(r.code), radii.get(r.code));
+      marks.push([x - DOT - 3, y - DOT - 3, x + DOT + 3, y + DOT + 3]);
+    }
     const overlap = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+    const cover = (box, boxes) => boxes.reduce((sum, t) => sum + overlap(box, t), 0);
+    const clashOf = (box) => cover(box, marks) * 100 + cover(box, texts) * 10 + cover(box, values);
     const order = [...shown].sort((a, b) => radii.get(a.code) - radii.get(b.code));
     for (const r of order) {
       const i = codes.indexOf(r.code);
       const text = nodes.get(r.code).querySelector(".across-label");
       text.setAttribute("x", 0);
       text.setAttribute("y", 0);
+      text.style.fontWeight = "700";
       const b = text.getBBox();
+      text.style.fontWeight = "";
       const [x, y] = geo.at(i, radii.get(r.code));
       const out = [Math.cos(geo.angle(i)), Math.sin(geo.angle(i))];
-      const w = b.width;
+      const w = Math.min(b.width, geo.size);
       const h = b.height;
       const gap = DOT + 5;
-      const spots = [
+      const judge = ([x0, y0]) => {
+        const left = Math.min(Math.max(x0, 0), geo.size - w);
+        const top = Math.min(Math.max(y0, 0), geo.size - h);
+        const box = [left, top, left + w, top + h];
+        const outward = (left + w / 2 - x) * out[0] + (top + h / 2 - y) * out[1];
+        return { box, clash: clashOf(box), outward, moved: Math.hypot(left - x0, top - y0) };
+      };
+      const byFit = (a, b) => a.clash - b.clash || b.outward - a.outward;
+      let best = [
         [x + gap, y - h / 2], [x - gap - w, y - h / 2], [x - w / 2, y - gap - h], [x - w / 2, y + gap],
         [x + DOT, y - DOT - h], [x + DOT, y + DOT], [x - DOT - w, y - DOT - h], [x - DOT - w, y + DOT],
-      ].map(([x0, y0]) => {
-        const box = [x0, y0, x0 + w, y0 + h];
-        const outward = (x0 + w / 2 - x) * out[0] + (y0 + h / 2 - y) * out[1];
-        const outside = Math.max(0, -x0) + Math.max(0, x0 + w - geo.size) + Math.max(0, -y0) + Math.max(0, y0 + h - geo.size);
-        const clash = taken.reduce((sum, t) => sum + overlap(box, t), 0) + outside * h * 4;
-        return { box, outward, clash };
-      }).sort((a, b) => a.clash - b.clash || b.outward - a.outward);
-      const best = spots[0].box;
-      const x0 = Math.min(Math.max(best[0], 0), geo.size - w);
-      const y0 = Math.min(Math.max(best[1], 0), geo.size - h);
+      ].map(judge).sort(byFit)[0];
+      if (best.clash > 0) {
+        /* Nothing fits close by: slide beside the dot, above it and below it, a little further each time. */
+        const more = [];
+        for (const k of [0.5, 1, 1.5, 2]) {
+          more.push([x + gap, y - h / 2 - k * h], [x + gap, y - h / 2 + k * h], [x - gap - w, y - h / 2 - k * h], [x - gap - w, y - h / 2 + k * h]);
+          more.push([x - w / 2 - (k * w) / 2, y - gap - h], [x - w / 2 + (k * w) / 2, y - gap - h], [x - w / 2 - (k * w) / 2, y + gap], [x - w / 2 + (k * w) / 2, y + gap]);
+        }
+        const next = more.map(judge).sort((a, b) => a.clash - b.clash || a.moved - b.moved)[0];
+        if (next.clash < best.clash) best = next;
+      }
+      const [x0, y0] = best.box;
       text.setAttribute("x", round(x0 - b.x));
       text.setAttribute("y", round(y0 - b.y));
-      taken.push([x0, y0, x0 + w, y0 + h]);
+      texts.push(best.box);
     }
   }
 
