@@ -208,3 +208,11 @@ def test_screen_names_each_flag_once():
     text = "Gue hajar kalian, daftar di bit.ly/xxxx atau WA 081200005678."
     assert sorted(screen(text, starting_list())) == ["link", "needs_care", "personal_data"]
     assert screen("Sekolah perlu ruang BK yang nyaman.", starting_list()) == {}
+
+
+def test_words_in_a_script_with_vowel_signs_stay_whole():
+    """Javanese vowel signs are combining marks, not letters: a word in that
+    script is still one word, so a list entry matches it and nothing less."""
+    care = parse_word_list("ꦧꦺꦴꦝꦺꦴ\n", "x")
+    text = "ꦲꦏꦸ ꦧꦺꦴꦝꦺꦴ, ꦧꦢꦺ ꦧꦺꦴꦝꦺꦴꦤꦺ"
+    assert [text[s.start : s.end] for s in care.find(text)] == ["ꦧꦺꦴꦝꦺꦴ"]

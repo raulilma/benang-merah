@@ -30,6 +30,9 @@ use stdClass;
  */
 class ClustersRenderer {
 
+	/** A group lists at most this many of its proposals; the rest are a link away. */
+	public const GROUP_MEMBERS = 50;
+
 	private MessageLocalizer $localizer;
 
 	private Language $language;
@@ -291,7 +294,7 @@ class ClustersRenderer {
 				Html::rawElement( 'ul', [ 'class' => 'ext-benangmerah-merged' ], $items );
 		}
 
-		$body .= $this->renderMembers( $doc->getCombinedMembers( $group ) );
+		$body .= $this->renderMembers( $doc, $group );
 		if ( $forms ) {
 			$body .= $forms->forGroup( $doc, $group, $open );
 		}
@@ -305,15 +308,94 @@ class ClustersRenderer {
 
 	/**
 	 * @param ClustersDocument $doc
+	 * @param Slice|null $slice The unique voices to show, or null for all of them
 	 * @return string HTML for the unique voices
 	 */
-	public function renderUnique( ClustersDocument $doc ): string {
+	public function renderUnique( ClustersDocument $doc, ?Slice $slice = null ): string {
 		$unique = $doc->getUnique();
 		if ( !$unique ) {
 			return Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
 				$this->msg( 'benangmerah-unique-none' )->text() );
 		}
+		if ( $slice ) {
+			return $this->renderExcerpts( $slice->items( $unique ), $doc->getScreened(), $slice->first() );
+		}
 		return $this->renderExcerpts( $unique, $doc->getScreened() );
+	}
+
+	/**
+	 * Proposals of a group as a numbered list of links, for the page that lists them all.
+	 *
+	 * @param string[] $responseIds
+	 * @param int $start Position of the first, counted from 1
+	 * @return string HTML
+	 */
+	public function renderMemberList( array $responseIds, int $start = 1 ): string {
+		$items = '';
+		foreach ( $responseIds as $responseId ) {
+			$items .= Html::rawElement( 'li', [], $this->responseLink( $responseId ) );
+		}
+		return Html::rawElement( 'ol', [ 'class' => 'ext-benangmerah-member-list' ] +
+			( $start > 1 ? [ 'start' => (string)$start ] : [] ), $items );
+	}
+
+	/**
+	 * Where a long list stands: which items this page shows, and links to the
+	 * pages before and after it. The links name what they lead to, so they make
+	 * sense on their own, without a script.
+	 *
+	 * @param Slice $slice
+	 * @param string $kind What the list holds: groups, unique, members or results
+	 * @param Title $page Where the links go
+	 * @param array<string,string|int> $query Query of the links, besides the offset
+	 * @param string $param The query parameter that holds the offset
+	 * @param string $fragment Where on that page the links go, if anywhere
+	 * @return string HTML, empty when the list fits on one page
+	 */
+	public function pager(
+		Slice $slice, string $kind, Title $page, array $query, string $param, string $fragment = ''
+	): string {
+		if ( !$slice->isPaged() ) {
+			return '';
+		}
+		$target = $fragment === '' ? $page : $page->createFragmentTarget( $fragment );
+		$links = '';
+		foreach ( [
+			'previous' => [ $slice->previousOffset(), $slice->previousCount() ],
+			'next' => [ $slice->nextOffset(), $slice->nextCount() ],
+		] as $direction => [ $offset, $count ] ) {
+			if ( $offset === null ) {
+				continue;
+			}
+			// Messages: benangmerah-pager-groups-previous, benangmerah-pager-groups-next,
+			// benangmerah-pager-unique-previous, benangmerah-pager-unique-next,
+			// benangmerah-pager-members-previous, benangmerah-pager-members-next,
+			// benangmerah-pager-results-previous, benangmerah-pager-results-next
+			$links .= Html::rawElement( 'li', [], $this->linkRenderer->makeKnownLink(
+				$target,
+				$this->msg( "benangmerah-pager-$kind-$direction" )->numParams( $count )->text(),
+				[ 'rel' => $direction === 'previous' ? 'prev' : 'next' ],
+				( $offset > 0 ? [ $param => $offset ] : [] ) + $query
+			) );
+		}
+		return Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-pager' ],
+			$this->sliceCount( $slice, $kind ) .
+			Html::rawElement( 'ul', [ 'class' => 'ext-benangmerah-pager-links' ], $links )
+		);
+	}
+
+	/**
+	 * @param Slice $slice
+	 * @param string $kind What the list holds: groups, unique, members or results
+	 * @return string HTML that says which items are shown, of how many
+	 */
+	private function sliceCount( Slice $slice, string $kind ): string {
+		// Messages: benangmerah-pager-groups, benangmerah-pager-unique, benangmerah-pager-members,
+		// benangmerah-pager-results
+		return Html::element( 'p', [ 'class' => 'ext-benangmerah-pager-count' ],
+			$this->msg( "benangmerah-pager-$kind" )
+				->numParams( $slice->first(), $slice->last(), $slice->total )->text()
+		);
 	}
 
 	/**
@@ -332,7 +414,7 @@ class ClustersRenderer {
 			foreach ( $flag->reasons ?? [] as $reason ) {
 				// Messages: benangmerah-flag-empty, benangmerah-flag-too_short, benangmerah-flag-placeholder,
 				// benangmerah-flag-duplicate, benangmerah-flag-field_mismatch, benangmerah-flag-personal_data,
-				// benangmerah-flag-link, benangmerah-flag-needs_care
+				// benangmerah-flag-link, benangmerah-flag-needs_care, benangmerah-flag-unreadable_script
 				$reasons[] = Html::element( 'li', [], $this->msg( "benangmerah-flag-$reason" )->text() );
 			}
 			$details = [];
@@ -542,9 +624,10 @@ class ClustersRenderer {
 	/**
 	 * @param stdClass[] $excerpts
 	 * @param array<string,true> $screened Ids of the responses with a screening flag
+	 * @param int $start Position of the first excerpt in its list, counted from 1
 	 * @return string HTML ordered list of excerpts
 	 */
-	private function renderExcerpts( array $excerpts, array $screened ): string {
+	private function renderExcerpts( array $excerpts, array $screened, int $start = 1 ): string {
 		$items = '';
 		foreach ( $excerpts as $excerpt ) {
 			$responseId = (string)( $excerpt->response_id ?? '' );
@@ -553,7 +636,8 @@ class ClustersRenderer {
 					isset( $screened[$responseId] ) || ( $excerpt->masked ?? false ) === true )
 			);
 		}
-		return Html::rawElement( 'ol', [ 'class' => 'ext-benangmerah-excerpts' ], $items );
+		return Html::rawElement( 'ol', [ 'class' => 'ext-benangmerah-excerpts' ] +
+			( $start > 1 ? [ 'start' => (string)$start ] : [] ), $items );
 	}
 
 	/**
@@ -633,18 +717,38 @@ class ClustersRenderer {
 	}
 
 	/**
-	 * @param string[] $members Response ids
+	 * The proposals of a group and of the groups merged into it: up to
+	 * GROUP_MEMBERS of them, and for a larger group, a link to the page that
+	 * lists them all.
+	 *
+	 * @param ClustersDocument $doc
+	 * @param stdClass $group
 	 * @return string HTML
 	 */
-	private function renderMembers( array $members ): string {
+	private function renderMembers( ClustersDocument $doc, stdClass $group ): string {
+		$members = $doc->getCombinedMembers( $group );
+		$slice = new Slice( count( $members ), 0, self::GROUP_MEMBERS );
 		$items = '';
-		foreach ( $members as $responseId ) {
+		foreach ( $slice->items( $members ) as $responseId ) {
 			$items .= Html::rawElement( 'li', [], $this->responseLink( $responseId ) );
 		}
+		$html = Html::element( 'summary', [],
+			$this->msg( 'benangmerah-members' )->numParams( count( $members ) )->text() );
+		if ( !$slice->isPaged() ) {
+			return Html::rawElement( 'details', [ 'class' => 'ext-benangmerah-members' ],
+				$html . Html::rawElement( 'ul', [], $items ) );
+		}
+		$id = (string)$group->id;
 		return Html::rawElement( 'details', [ 'class' => 'ext-benangmerah-members' ],
-			Html::element( 'summary', [],
-				$this->msg( 'benangmerah-members' )->numParams( count( $members ) )->text() ) .
-			Html::rawElement( 'ul', [], $items )
+			$html . $this->sliceCount( $slice, 'members' ) . Html::rawElement( 'ul', [], $items ) .
+			Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-more' ],
+				$this->linkRenderer->makeKnownLink(
+					SpecialPage::getTitleFor( 'BenangMerah', $doc->getWikithonId() ),
+					$this->msg( 'benangmerah-members-all' )->numParams( count( $members ) )->params( $id )->text(),
+					[],
+					[ 'bm-members' => $id ]
+				)
+			)
 		);
 	}
 
@@ -717,10 +821,11 @@ class ClustersRenderer {
 	/**
 	 * @param string $element
 	 * @param string $key
+	 * @param array<string,string> $attribs
 	 * @return string HTML
 	 */
-	public function heading( string $element, string $key ): string {
-		return Html::element( $element, [], $this->msg( $key )->text() );
+	public function heading( string $element, string $key, array $attribs = [] ): string {
+		return Html::element( $element, $attribs, $this->msg( $key )->text() );
 	}
 
 	/**

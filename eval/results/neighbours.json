@@ -1,0 +1,622 @@
+{
+  "experiment": "Closest proposals in other languages",
+  "description": "How often the engine records a sentence's translation among its closest proposals in other languages (at most three, from the model's floor up, on centred vectors): each language with Indonesian, the focus languages and all twelve together, and with the translation taken out; the floor's source on the validation split; and the neighbours of the synthetic Wikithon against the intended ideas.",
+  "split": "test",
+  "seed": 20261203,
+  "data": {
+    "nusax_commit": "75b0be5d982348332509f296e10d9bf9cb66d60f",
+    "sha256": {
+      "test.csv": "0082161de28a0a17a85fc6e02fc07a2e2514d8dd7f344ead95a88aa86dc706cc",
+      "valid.csv": "fd148ce931676460bb89ce94205f5cea3fb0fbd1fc4b561a016dc25ceb8e049a",
+      "lexicon/acehnese.csv": "48ba2911df2a131bc2fb13d5cf6399b875e7bdb06fc5367867c73f02db7da55e",
+      "lexicon/balinese.csv": "843fea727186b4d58cfabec72bd40c9ad270e15272a1817f610fcd58d4cab629",
+      "lexicon/banjarese.csv": "7f2af3264e3601e2a5ea6089b5b03afab1c6c2c7332bf0dd205850dcf49535c0",
+      "lexicon/buginese.csv": "fc1e0de2e2ebae91705b6698ee51ccb9f9c3154d3a5455d746c8a2e065621ba8",
+      "lexicon/javanese.csv": "6a849835e3ed31ad69163ca54f32d13c3c6e2bb3c2150e7897ac972584fcc153",
+      "lexicon/madurese.csv": "409ddc815de53dc0c4966bd69a9e69e771c9f07e666515f4aeceeef03deebd20",
+      "lexicon/minangkabau.csv": "35329fe72757766f40458542c0e76d60a848a04dc2ecdfaa7c24120b85381aed",
+      "lexicon/ngaju.csv": "46fc3d86b3aca9c33869d36906249fa72b9d6c33b518e5227781a65bf45ca61a",
+      "lexicon/sundanese.csv": "43e86c4a28b1cf51712fb80018edd631ca44c17718751df8ff9a1e726c173f2f",
+      "lexicon/toba_batak.csv": "1939848cf0d69398e0f6b31aa6f26891bfca75583e26ecb76bc0ef9ffeccc20b",
+      "sentiment/indonesian/test.csv": "43b612ed6fde972c752ab9fa8b2ce290d9ffa06b176b732fcef2a947cb94a161"
+    }
+  },
+  "models": {
+    "e5-small": {
+      "model": {
+        "name": "e5-small",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Multilingual E5 small: 12 layers, 384 dimensions, mean pooling.",
+        "licence": "MIT",
+        "upstream": "intfloat/multilingual-e5-small",
+        "upstream_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        "dim": 384,
+        "pooling": "mean",
+        "prefix": "query: ",
+        "max_tokens": 512,
+        "download_bytes": 135390915,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "Xenova/multilingual-e5-small",
+          "revision": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
+          "path": "onnx/model_quantized.onnx",
+          "bytes": 118308185,
+          "sha256": "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-11T16:58:16+00:00",
+        "repository_commit": "3bf107cc71d244fa29ac723613caa9e30cc3ca7c",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "Apple M3 Pro",
+          "logical_cpus": 12,
+          "memory_bytes": 19327352832,
+          "system": "Darwin 25.5.0",
+          "python_architecture": "arm64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.13",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "most": 3,
+        "floor": {
+          "value": 0.28,
+          "rule": "99th percentile of the cosine similarity of different sentences in different languages, validation split, focus languages, centred, rounded to 0.01",
+          "other_cross_language_p99": 0.2804,
+          "other_cross_language_at_or_above": 0.0101,
+          "parallel_below": 0.1053
+        },
+        "with_id": {
+          "languages": {
+            "ban": {
+              "both": {
+                "texts": 800,
+                "found": 0.9625,
+                "first": 0.9363,
+                "none": 0.0112,
+                "precision": 0.4235,
+                "mean_neighbours": 2.2725,
+                "alone": 0.2725
+              },
+              "to_id": {
+                "texts": 400,
+                "found": 0.9575,
+                "first": 0.935,
+                "none": 0.005,
+                "precision": 0.4123,
+                "mean_neighbours": 2.3225,
+                "alone": 0.2475
+              },
+              "from_id": {
+                "texts": 400,
+                "found": 0.9675,
+                "first": 0.9375,
+                "none": 0.0175,
+                "precision": 0.4353,
+                "mean_neighbours": 2.2225,
+                "alone": 0.2975
+              }
+            },
+            "bjn": {
+              "both": {
+                "texts": 800,
+                "found": 0.9812,
+                "first": 0.9637,
+                "none": 0.0025,
+                "precision": 0.4173,
+                "mean_neighbours": 2.3512,
+                "alone": 0.2462
+              },
+              "to_id": {
+                "texts": 400,
+                "found": 0.975,
+                "first": 0.9575,
+                "none": 0.0,
+                "precision": 0.4075,
+                "mean_neighbours": 2.3925,
+                "alone": 0.225
+              },
+              "from_id": {
+                "texts": 400,
+                "found": 0.9875,
+                "first": 0.97,
+                "none": 0.005,
+                "precision": 0.4275,
+                "mean_neighbours": 2.31,
+                "alone": 0.2675
+              }
+            },
+            "bug": {
+              "both": {
+                "texts": 800,
+                "found": 0.7338,
+                "first": 0.685,
+                "none": 0.1575,
+                "precision": 0.4407,
+                "mean_neighbours": 1.665,
+                "alone": 0.4562
+              },
+              "to_id": {
+                "texts": 400,
+                "found": 0.7325,
+                "first": 0.68,
+                "none": 0.1625,
+                "precision": 0.4393,
+                "mean_neighbours": 1.6675,
+                "alone": 0.44
+              },
+              "from_id": {
+                "texts": 400,
+                "found": 0.735,
+                "first": 0.69,
+                "none": 0.1525,
+                "precision": 0.4421,
+                "mean_neighbours": 1.6625,
+                "alone": 0.4725
+              }
+            },
+            "jv": {
+              "both": {
+                "texts": 800,
+                "found": 0.9988,
+                "first": 0.995,
+                "none": 0.0,
+                "precision": 0.4074,
+                "mean_neighbours": 2.4512,
+                "alone": 0.2037
+              },
+              "to_id": {
+                "texts": 400,
+                "found": 0.9975,
+                "first": 0.99,
+                "none": 0.0,
+                "precision": 0.3943,
+                "mean_neighbours": 2.53,
+                "alone": 0.1575
+              },
+              "from_id": {
+                "texts": 400,
+                "found": 1.0,
+                "first": 1.0,
+                "none": 0.0,
+                "precision": 0.4215,
+                "mean_neighbours": 2.3725,
+                "alone": 0.25
+              }
+            },
+            "mad": {
+              "both": {
+                "texts": 800,
+                "found": 0.87,
+                "first": 0.8213,
+                "none": 0.0587,
+                "precision": 0.4353,
+                "mean_neighbours": 1.9988,
+                "alone": 0.38
+              },
+              "to_id": {
+                "texts": 400,
+                "found": 0.8725,
+                "first": 0.825,
+                "none": 0.055,
+                "precision": 0.4282,
+                "mean_neighbours": 2.0375,
+                "alone": 0.3725
+              },
+              "from_id": {
+                "texts": 400,
+                "found": 0.8675,
+                "first": 0.8175,
+                "none": 0.0625,
+                "precision": 0.4426,
+                "mean_neighbours": 1.96,
+                "alone": 0.3875
+              }
+            },
+            "ace": {
+              "both": {
+                "texts": 800,
+                "found": 0.92,
+                "first": 0.8875,
+                "none": 0.0213,
+                "precision": 0.4073,
+                "mean_neighbours": 2.2588,
+                "alone": 0.27
+              },
+              "to_id": {
+                "texts": 400,
+                "found": 0.92,
+                "first": 0.8875,
+                "none": 0.0175,
+                "precision": 0.4017,
+                "mean_neighbours": 2.29,
+                "alone": 0.25
+              },
+              "from_id": {
+                "texts": 400,
+                "found": 0.92,
+                "first": 0.8875,
+                "none": 0.025,
+                "precision": 0.413,
+                "mean_neighbours": 2.2275,
+                "alone": 0.29
+              }
+            },
+            "bbc": {
+              "both": {
+                "texts": 800,
+                "found": 0.7662,
+                "first": 0.7375,
+                "none": 0.1325,
+                "precision": 0.4715,
+                "mean_neighbours": 1.625,
+                "alone": 0.495
+              },
+              "to_id": {
+                "texts": 400,
+                "found": 0.7675,
+                "first": 0.73,
+                "none": 0.12,
+                "precision": 0.4623,
+                "mean_neighbours": 1.66,
+                "alone": 0.47
+              },
+              "from_id": {
+                "texts": 400,
+                "found": 0.765,
+                "first": 0.745,
+                "none": 0.145,
+                "precision": 0.4811,
+                "mean_neighbours": 1.59,
+                "alone": 0.52
+              }
+            },
+            "min": {
+              "both": {
+                "texts": 800,
+                "found": 0.99,
+                "first": 0.9812,
+                "none": 0.0037,
+                "precision": 0.419,
+                "mean_neighbours": 2.3625,
+                "alone": 0.235
+              },
+              "to_id": {
+                "texts": 400,
+                "found": 0.99,
+                "first": 0.9725,
+                "none": 0.0,
+                "precision": 0.4053,
+                "mean_neighbours": 2.4425,
+                "alone": 0.195
+              },
+              "from_id": {
+                "texts": 400,
+                "found": 0.99,
+                "first": 0.99,
+                "none": 0.0075,
+                "precision": 0.4337,
+                "mean_neighbours": 2.2825,
+                "alone": 0.275
+              }
+            },
+            "nij": {
+              "both": {
+                "texts": 800,
+                "found": 0.9125,
+                "first": 0.8838,
+                "none": 0.025,
+                "precision": 0.4069,
+                "mean_neighbours": 2.2425,
+                "alone": 0.275
+              },
+              "to_id": {
+                "texts": 400,
+                "found": 0.91,
+                "first": 0.8725,
+                "none": 0.0175,
+                "precision": 0.3893,
+                "mean_neighbours": 2.3375,
+                "alone": 0.24
+              },
+              "from_id": {
+                "texts": 400,
+                "found": 0.915,
+                "first": 0.895,
+                "none": 0.0325,
+                "precision": 0.4261,
+                "mean_neighbours": 2.1475,
+                "alone": 0.31
+              }
+            },
+            "su": {
+              "both": {
+                "texts": 800,
+                "found": 0.9812,
+                "first": 0.9738,
+                "none": 0.005,
+                "precision": 0.4108,
+                "mean_neighbours": 2.3887,
+                "alone": 0.2288
+              },
+              "to_id": {
+                "texts": 400,
+                "found": 0.975,
+                "first": 0.965,
+                "none": 0.0025,
+                "precision": 0.3967,
+                "mean_neighbours": 2.4575,
+                "alone": 0.1875
+              },
+              "from_id": {
+                "texts": 400,
+                "found": 0.9875,
+                "first": 0.9825,
+                "none": 0.0075,
+                "precision": 0.4256,
+                "mean_neighbours": 2.32,
+                "alone": 0.27
+              }
+            },
+            "en": {
+              "both": {
+                "texts": 800,
+                "found": 0.9738,
+                "first": 0.965,
+                "none": 0.01,
+                "precision": 0.4406,
+                "mean_neighbours": 2.21,
+                "alone": 0.2762
+              },
+              "to_id": {
+                "texts": 400,
+                "found": 0.975,
+                "first": 0.96,
+                "none": 0.01,
+                "precision": 0.4353,
+                "mean_neighbours": 2.24,
+                "alone": 0.255
+              },
+              "from_id": {
+                "texts": 400,
+                "found": 0.9725,
+                "first": 0.97,
+                "none": 0.01,
+                "precision": 0.4461,
+                "mean_neighbours": 2.18,
+                "alone": 0.2975
+              }
+            }
+          },
+          "macro": {
+            "focus": {
+              "found": 0.9093,
+              "first": 0.8802,
+              "none": 0.046,
+              "alone": 0.3117
+            },
+            "local": {
+              "found": 0.9116,
+              "first": 0.8865,
+              "none": 0.0418,
+              "alone": 0.3063
+            }
+          }
+        },
+        "together": {
+          "focus": {
+            "languages": ["id", "ban", "bjn", "bug", "jv", "mad"],
+            "all": {
+              "texts": 2400,
+              "found": 0.965,
+              "first": 0.9408,
+              "none": 0.0013,
+              "precision": 0.8988,
+              "mean_neighbours": 2.9863,
+              "alone": 0.0454
+            },
+            "by_language": {
+              "id": {
+                "texts": 400,
+                "found": 1.0,
+                "first": 1.0,
+                "none": 0.0,
+                "precision": 0.9783,
+                "mean_neighbours": 2.995,
+                "alone": 0.1175
+              },
+              "ban": {
+                "texts": 400,
+                "found": 0.9825,
+                "first": 0.9675,
+                "none": 0.0,
+                "precision": 0.9282,
+                "mean_neighbours": 2.995,
+                "alone": 0.035
+              },
+              "bjn": {
+                "texts": 400,
+                "found": 0.995,
+                "first": 0.9775,
+                "none": 0.0,
+                "precision": 0.9333,
+                "mean_neighbours": 3.0,
+                "alone": 0.0175
+              },
+              "bug": {
+                "texts": 400,
+                "found": 0.8825,
+                "first": 0.81,
+                "none": 0.0025,
+                "precision": 0.7458,
+                "mean_neighbours": 2.97,
+                "alone": 0.035
+              },
+              "jv": {
+                "texts": 400,
+                "found": 0.9975,
+                "first": 0.995,
+                "none": 0.0,
+                "precision": 0.9592,
+                "mean_neighbours": 3.0,
+                "alone": 0.01
+              },
+              "mad": {
+                "texts": 400,
+                "found": 0.9325,
+                "first": 0.895,
+                "none": 0.005,
+                "precision": 0.8462,
+                "mean_neighbours": 2.9575,
+                "alone": 0.0575
+              }
+            }
+          },
+          "all": {
+            "languages": ["id", "ban", "bjn", "bug", "jv", "mad", "ace", "bbc", "min", "nij", "su", "en"],
+            "all": {
+              "texts": 4800,
+              "found": 0.9665,
+              "first": 0.9487,
+              "none": 0.0017,
+              "precision": 0.9312,
+              "mean_neighbours": 2.9906,
+              "alone": 0.0196
+            },
+            "by_language": {
+              "id": {
+                "texts": 400,
+                "found": 1.0,
+                "first": 1.0,
+                "none": 0.0,
+                "precision": 0.9983,
+                "mean_neighbours": 3.0,
+                "alone": 0.03
+              },
+              "ban": {
+                "texts": 400,
+                "found": 0.9875,
+                "first": 0.9825,
+                "none": 0.0,
+                "precision": 0.9617,
+                "mean_neighbours": 3.0,
+                "alone": 0.015
+              },
+              "bjn": {
+                "texts": 400,
+                "found": 0.9925,
+                "first": 0.9825,
+                "none": 0.0,
+                "precision": 0.98,
+                "mean_neighbours": 3.0,
+                "alone": 0.0075
+              },
+              "bug": {
+                "texts": 400,
+                "found": 0.9,
+                "first": 0.8425,
+                "none": 0.0,
+                "precision": 0.8003,
+                "mean_neighbours": 2.9925,
+                "alone": 0.0175
+              },
+              "jv": {
+                "texts": 400,
+                "found": 1.0,
+                "first": 0.9975,
+                "none": 0.0,
+                "precision": 0.9842,
+                "mean_neighbours": 3.0,
+                "alone": 0.005
+              },
+              "mad": {
+                "texts": 400,
+                "found": 0.9375,
+                "first": 0.905,
+                "none": 0.0025,
+                "precision": 0.886,
+                "mean_neighbours": 2.9825,
+                "alone": 0.025
+              },
+              "ace": {
+                "texts": 400,
+                "found": 0.9625,
+                "first": 0.9375,
+                "none": 0.0,
+                "precision": 0.9158,
+                "mean_neighbours": 3.0,
+                "alone": 0.0
+              },
+              "bbc": {
+                "texts": 400,
+                "found": 0.8825,
+                "first": 0.8475,
+                "none": 0.0125,
+                "precision": 0.8261,
+                "mean_neighbours": 2.9475,
+                "alone": 0.0275
+              },
+              "min": {
+                "texts": 400,
+                "found": 0.9975,
+                "first": 0.9925,
+                "none": 0.0,
+                "precision": 0.9825,
+                "mean_neighbours": 3.0,
+                "alone": 0.0075
+              },
+              "nij": {
+                "texts": 400,
+                "found": 0.95,
+                "first": 0.9375,
+                "none": 0.005,
+                "precision": 0.9146,
+                "mean_neighbours": 2.985,
+                "alone": 0.01
+              },
+              "su": {
+                "texts": 400,
+                "found": 0.9975,
+                "first": 0.99,
+                "none": 0.0,
+                "precision": 0.9775,
+                "mean_neighbours": 3.0,
+                "alone": 0.0025
+              },
+              "en": {
+                "texts": 400,
+                "found": 0.99,
+                "first": 0.97,
+                "none": 0.0,
+                "precision": 0.9455,
+                "mean_neighbours": 2.98,
+                "alone": 0.0875
+              }
+            }
+          }
+        },
+        "synthetic": {
+          "floor": 0.28,
+          "compared": 67,
+          "scored": 63,
+          "with_neighbours": 30,
+          "neighbours": 36,
+          "same_idea": 30,
+          "noise_neighbours": 2,
+          "idea_in_another_language": 57,
+          "found": 26,
+          "idea_nowhere_else": 6,
+          "nowhere_else_with_neighbours": 0
+        }
+      }
+    }
+  }
+}

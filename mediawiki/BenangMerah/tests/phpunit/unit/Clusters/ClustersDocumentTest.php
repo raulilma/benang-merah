@@ -44,6 +44,92 @@ class ClustersDocumentTest extends TestCase {
 		], ( new ClustersDocument( $data ) )->getScreened() );
 	}
 
+	public function testMergeIndex() {
+		$data = self::fixture()->getData();
+		$data->groups[1]->curation = (object)[ 'status' => 'merged', 'merged_into' => 'g1' ];
+		$data->groups[2]->curation = (object)[ 'status' => 'rejected' ];
+		$doc = new ClustersDocument( $data );
+		[ $g1, $g2, $g3 ] = $doc->getGroups();
+		$ids = static fn ( array $groups ) => array_map( static fn ( $group ) => $group->id, $groups );
+
+		$this->assertSame( [ 'g1', 'g3' ], $ids( $doc->getTopLevelGroups() ) );
+		$this->assertSame( [ 'g2' ], $ids( $doc->getMergedInto( 'g1' ) ) );
+		$this->assertSame( [], $doc->getMergedInto( 'g3' ) );
+		$this->assertSame( [], $doc->getMergedInto( 'g9' ) );
+		$this->assertSame( 5, $doc->getCombinedSize( $g1 ) );
+		$this->assertCount( 5, $doc->getCombinedMembers( $g1 ) );
+
+		$this->assertFalse( $doc->hasMergeTarget( $g1 ), 'the only other group is rejected' );
+		$this->assertSame( [], $doc->getMergeTargets( $g1 ) );
+		$this->assertTrue( $doc->hasMergeTarget( $g3 ), 'a rejected group can still be merged into another' );
+		$this->assertSame( [ 'g1' ], $ids( $doc->getMergeTargets( $g3 ) ) );
+
+		$this->assertSame( $g1, $doc->getShownGroup( 'g1' ) );
+		$this->assertSame( $g1, $doc->getShownGroup( 'g2' ), 'a merged group is shown in the group it joined' );
+		$this->assertSame( $g3, $doc->getShownGroup( 'g3' ) );
+		$this->assertNull( $doc->getShownGroup( 'g9' ) );
+	}
+
+	/**
+	 * The index gives what a scan of every group gives, on a result with many
+	 * groups merged into others.
+	 */
+	public function testMergeIndexMatchesAScan() {
+		$groups = [];
+		for ( $i = 1; $i <= 400; $i++ ) {
+			$curation = [ 'status' => 'auto' ];
+			if ( $i % 3 === 0 ) {
+				$curation = [ 'status' => 'merged', 'merged_into' => 'g' . ( ( $i * 7 ) % 100 + 1 ) ];
+			} elseif ( $i % 10 === 1 ) {
+				$curation = [ 'status' => 'rejected' ];
+			}
+			$groups[] = (object)[
+				'id' => "g$i",
+				'size' => 2 + $i % 4,
+				'members' => [ "R:$i-a", "R:$i-b" ],
+				'curation' => (object)$curation,
+			];
+		}
+		$doc = new ClustersDocument( (object)[ 'groups' => $groups ] );
+		$open = 0;
+		foreach ( $groups as $group ) {
+			$open += in_array( $group->curation->status, [ 'merged', 'rejected' ], true ) ? 0 : 1;
+		}
+		foreach ( $groups as $group ) {
+			$merged = array_values( array_filter( $groups, static fn ( $other ) => $other->curation->status === 'merged'
+				&& $other->curation->merged_into === $group->id ) );
+			$this->assertSame( $merged, $doc->getMergedInto( $group->id ) );
+			$this->assertSame(
+				$group->size + array_sum( array_map( static fn ( $other ) => $other->size, $merged ) ),
+				$doc->getCombinedSize( $group )
+			);
+			$targets = array_values( array_filter( $groups, static fn ( $other ) => $other !== $group
+				&& !in_array( $other->curation->status, [ 'merged', 'rejected' ], true ) ) );
+			$this->assertSame( $targets, $doc->getMergeTargets( $group ) );
+			$this->assertSame( $targets !== [], $doc->hasMergeTarget( $group ) );
+		}
+		$this->assertSame(
+			array_values( array_filter( $groups, static fn ( $group ) => $group->curation->status !== 'merged' ) ),
+			$doc->getTopLevelGroups()
+		);
+	}
+
+	public function testFlaggedIds() {
+		$data = self::fixture()->getData();
+		$data->flags[] = (object)[
+			'response_id' => 'WikithonResponse:Uji_08',
+			'reasons' => [ 'duplicate' ],
+			'duplicate_of' => 'WikithonResponse:Uji_01',
+		];
+		$ids = ( new ClustersDocument( $data ) )->getFlaggedIds();
+		$this->assertSame( array_values( array_unique( $ids ) ), $ids, 'each once' );
+		$this->assertContains( 'WikithonResponse:Uji_08', $ids );
+		$this->assertContains( 'WikithonResponse:Uji_01', $ids );
+		foreach ( $data->flags as $flag ) {
+			$this->assertContains( $flag->response_id, $ids );
+		}
+	}
+
 	public function testStatusAndPriority() {
 		$doc = self::fixture();
 		$g1 = $doc->getGroup( 'g1' );
@@ -119,6 +205,51 @@ class ClustersDocumentTest extends TestCase {
 		}
 		unset( $data->unique[0]->text );
 		$this->assertSame( json_encode( $data ), json_encode( $kept ) );
+	}
+
+	public function testNeighbours() {
+		$this->assertSame( [], self::fixture()->getNeighbours(), 'a result without them has none' );
+		$data = self::fixture()->getData();
+		$close = (object)[ 'response_id' => 'WikithonResponse:Uji_04', 'lang' => 'id', 'similarity' => 0.412 ];
+		$data->neighbours = (object)[
+			'WikithonResponse:Uji_01' => [ $close, 'not a pointer' ],
+			'WikithonResponse:Uji_08' => [],
+			'WikithonResponse:Uji_06' => 'not a list',
+		];
+		$this->assertSame( [
+			'WikithonResponse:Uji_01' => [ $close ],
+			'WikithonResponse:Uji_08' => [],
+			'WikithonResponse:Uji_06' => [],
+		], ( new ClustersDocument( $data ) )->getNeighbours() );
+	}
+
+	public function testWithoutWordsKeepsNeighboursAsPointers() {
+		$data = self::fixture()->getData();
+		$data->neighbours = (object)[
+			'WikithonResponse:Uji_01' => [
+				(object)[ 'response_id' => 'WikithonResponse:Uji_04', 'lang' => 'id', 'similarity' => 0.412 ],
+			],
+			'WikithonResponse:Uji/04' => [
+				(object)[ 'response_id' => 'WikithonResponse:Uji_01', 'lang' => 'jv', 'similarity' => 0.412 ],
+			],
+		];
+		$kept = ClustersDocument::withoutWords( $data );
+		$this->assertSame( json_encode( $data->neighbours ), json_encode( $kept->neighbours ),
+			'pointers to neighbours carry no words, so they stay as they are' );
+
+		// The engine writes no words there and the schema refuses them, but an
+		// XML import is not checked, so they are taken out there too.
+		$data->neighbours->{'WikithonResponse:Uji/04'}[0]->text = 'Aku pengin ruang BK sing kepenak';
+		$this->assertSame( [
+			'/groups/0/representatives/0', '/groups/1/representatives/0', '/groups/2/representatives/0',
+			'/unique/0', '/neighbours/WikithonResponse:Uji~104/0',
+		], ( new ClustersDocument( $data ) )->getWordPaths() );
+		$kept = ClustersDocument::withoutWords( $data );
+		$this->assertEquals(
+			(object)[ 'response_id' => 'WikithonResponse:Uji_01', 'lang' => 'jv', 'similarity' => 0.412 ],
+			$kept->neighbours->{'WikithonResponse:Uji/04'}[0]
+		);
+		$this->assertSame( [], ( new ClustersDocument( $kept ) )->getWordPaths() );
 	}
 
 	public function testWithoutWordsKeepsAUrl() {

@@ -4,9 +4,14 @@ Accounting follows docs/data-format.md: a response with text is a member of
 exactly one group or listed once under ``unique``; a response without text
 appears only in ``flags``, with the reason ``empty``. Flags never remove a
 response. Duplicates and answers in an unexpected field can still join a
-group; answers flagged too short or as filler carry no idea to group by, so
-they are listed under ``unique`` with their flags. ``meta`` is never read, so
-it cannot appear.
+group; answers flagged too short or as filler carry no idea to group by, and
+the model cannot read answers flagged ``unreadable_script``, so they are
+listed under ``unique`` with their flags. ``meta`` is never read, so it
+cannot appear.
+
+The model reads each text through ``matching.matching_text`` (Balinese,
+Javanese, Lontara and Makasar script in Latin letters), and only the fields
+it can read; excerpts always quote what the author wrote.
 
 Nothing is quoted before it is screened (``screen.py``). What looks like
 personal data, a link or a word from the needs_care list is masked in every
@@ -14,6 +19,13 @@ excerpt, a screened proposal represents its group only when no other member
 can, and it gives no words to keywords or labels. Excerpts are cut to
 ``EXCERPT_CHARS`` characters, well within what the model reads, so text the
 model never read cannot ride into a quote.
+
+For each proposal it compared, the result also points to its closest
+proposals in other languages (``neighbours.py``), by id, language and
+similarity, never with their words. A proposal it did not compare, because
+it is empty, too short, only filler or in a script the model cannot read,
+neither has nor is a neighbour, and a duplicate is not one when the proposal
+it repeats can be.
 """
 
 from __future__ import annotations
@@ -34,6 +46,9 @@ from .flags import SCREENING, Flag, FlagRules, flag_responses, is_filler
 from .grouping import CENTRE_PRIOR, MIN_CENTRE_RESPONSES, group, response_vectors
 from .keywords import class_keywords, name_like
 from .machine import cpu_features, cpu_name
+from .matching import readable_fields
+from .matching import settings as matching_settings
+from .neighbours import MOST, closest_in_other_languages
 from .responses import InputError, Response
 from .screen import MASK, mask, screen
 
@@ -202,15 +217,25 @@ def build_document(
             f"responses belong to {', '.join(wrong)}, but the question is {wikithon['id']}"
         )
     flags: dict[str, Flag] = flag_responses(responses, options.rules)
+    texted = sorted((r for r in responses if not r.is_empty), key=lambda r: r.order)
+    # A field the model cannot read would look like any other text of its
+    # length, so it is not used. With no field left, a person reads it.
+    readable = readable_fields(texted, embedder)
+    for response in texted:
+        if not readable[response.id]:
+            flags.setdefault(response.id, Flag(response.id)).add(
+                "unreadable_script",
+                "Written in a script the model cannot read, so it is listed on its own.",
+            )
     reasons = {rid: set(flag.reasons) for rid, flag in flags.items()}
     screened = {rid for rid, found in reasons.items() if found & _SCREENED}
-    texted = sorted((r for r in responses if not r.is_empty), key=lambda r: r.order)
 
-    # Very short text and filler carry no idea to group by: they are listed
-    # under unique, with their flags, and never shape a group. A real answer
-    # under a default title is grouped as usual.
+    # Very short text and filler carry no idea to group by, and unreadable
+    # text gives the model nothing to compare: they are listed under unique,
+    # with their flags, and never shape a group. A real answer under a
+    # default title is grouped as usual.
     def carries_idea(response: Response) -> bool:
-        if "too_short" in reasons.get(response.id, set()):
+        if reasons.get(response.id, set()) & {"too_short", "unreadable_script"}:
             return False
         return not all(is_filler(text, options.rules) for text in response.texts.values())
 
@@ -227,6 +252,7 @@ def build_document(
         dictionary=dictionary,
         dictionary_signal=options.dictionary_signal,
         batch_size=options.batch_size,
+        fields=readable,
     )
     # A registry threshold applies to centred vectors only.
     calibrated = embedder.spec.threshold if centred else None
@@ -295,13 +321,35 @@ def build_document(
             }
         )
 
+    # The closest proposals in other languages, on the vectors that were grouped.
+    # The floor is measured on centred vectors, so nothing is recorded without
+    # centring. A duplicate is no neighbour when the proposal it repeats can be.
+    floor = embedder.spec.neighbour_floor
+    neighbours: dict[str, list[dict[str, Any]]] | None = None
+    if floor is not None and centred:
+        rows_of = {response.id: row for row, response in enumerate(pool)}
+        repeats = {
+            row
+            for row, response in enumerate(pool)
+            if response.id in flags and flags[response.id].duplicate_of in rows_of
+        }
+        found = closest_in_other_languages(grouping.sims, langs, floor, hidden=repeats)
+        neighbours = {
+            pool[row].id: [
+                {"response_id": pool[other].id, "lang": langs[other], "similarity": round(sim, 3)}
+                for other, sim in picks
+            ]
+            for row, picks in enumerate(found)
+        }
+
     order = {r.id: r.order for r in responses}
     ordered_flags = sorted(flags.values(), key=lambda f: order[f.response_id])
     grouped = sum(len(rows) for rows in groups)
     stamp = (generated_at or datetime.now(UTC)).astimezone(UTC).replace(microsecond=0)
     settings: dict[str, Any] = {
         "backend": embedder.spec.backend,
-        "texts": "mean of every non-empty text field written by the author",
+        "texts": "mean of every non-empty text field written by the author that the model can read",
+        "matching": matching_settings(),
         "linkage": "average",
         "centre": {
             "by": "language",
@@ -315,6 +363,7 @@ def build_document(
         "flags": options.rules.settings(),
         "dictionary_signal": options.dictionary_signal,
         "batch_size": options.batch_size,
+        "neighbours": {"most": MOST, "floor": floor, "applied": neighbours is not None},
     }
     if embedder.spec.onnx is not None:
         settings["model"] = {
@@ -330,7 +379,7 @@ def build_document(
         }
     if dictionary is not None:
         settings["dictionary"] = {"entries": len(dictionary.entries), "sha256": dictionary.sha256}
-    return {
+    document: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "generated_at": stamp.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "generator": {
@@ -351,3 +400,6 @@ def build_document(
         "unique": [excerpt(r, dictionary, rules=options.rules) for r in unique],
         "flags": [flag.to_json() for flag in ordered_flags],
     }
+    if neighbours is not None:
+        document["neighbours"] = neighbours
+    return document

@@ -1,4 +1,5 @@
 from benang_merah.keywords import class_keywords, display, name_like, stems, terms
+from benang_merah.textutil import words
 
 
 def test_distinctive_words_beat_words_every_group_uses():
@@ -108,3 +109,16 @@ def test_empty_documents_get_no_keywords():
     assert class_keywords([[], ["Tugas rumah"]]) == [[], []]
     assert class_keywords([[], ["Tugas rumah"]], min_members=1) == [[], ["tugas rumah"]]
     assert class_keywords([]) == []
+
+
+def test_words_keep_combining_marks():
+    """Vowel signs in Balinese and Javanese script, and accents typed as a
+    separate mark, stay inside the word they belong to."""
+    assert words("ꦱꦼꦏꦺꦴꦭꦃ ꦏꦸꦢꦸ, teman-teman don't ᬲᭂᬓᭀᬮᬄ kepénak") == [
+        "ꦱꦼꦏꦺꦴꦭꦃ",
+        "ꦏꦸꦢꦸ",
+        "teman-teman",
+        "don't",
+        "ᬲᭂᬓᭀᬮᬄ",
+        "kepénak",
+    ]
