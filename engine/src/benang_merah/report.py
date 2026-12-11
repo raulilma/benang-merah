@@ -101,6 +101,7 @@ TEXT: dict[str, dict[str, Any]] = {
             "personal_data": "tampak seperti data pribadi",
             "link": "ada tautan",
             "needs_care": "ada kata yang perlu dibaca dulu",
+            "unreadable_script": "aksaranya tidak terbaca mesin",
         },
     },
     "en": {
@@ -148,6 +149,7 @@ TEXT: dict[str, dict[str, Any]] = {
             "personal_data": "looks like personal data",
             "link": "has a link",
             "needs_care": "has words to read first",
+            "unreadable_script": "in a script the model cannot read",
         },
     },
 }

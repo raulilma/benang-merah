@@ -36,7 +36,7 @@ from importlib import resources
 from pathlib import Path
 
 from .responses import read_lines
-from .textutil import ALL_STOPWORDS
+from .textutil import ALL_STOPWORDS, LETTERS
 
 MASK = "[…]"
 """Stands in for masked words in quotes. It is not the author's text, so
@@ -229,10 +229,11 @@ def find_links(text: str) -> list[Span]:
 
 # The needs_care word list ----------------------------------------------------
 
-# Letters, with an apostrophe inside a word ("don't"). Hyphens and other
-# punctuation separate words, so "self harm" also matches "self-harm".
-_WORD = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)*")
-_ENTRY_WORD = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)*\*?")
+# Letters and the marks inside them, with an apostrophe inside a word
+# ("don't"). Hyphens and other punctuation separate words, so "self harm"
+# also matches "self-harm".
+_WORD = re.compile(rf"{LETTERS}(?:['\u2019]{LETTERS})*")
+_ENTRY_WORD = re.compile(rf"{LETTERS}(?:['\u2019]{LETTERS})*\*?")
 
 
 def _fold(word: str) -> str:

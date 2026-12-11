@@ -156,6 +156,18 @@ class ClustersValidatorTest extends TestCase {
 		$this->assertSame( [], self::validate( $data ) );
 	}
 
+	public function testUnreadableScriptFromSchemaOnePointOne() {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->flags[] = (object)[
+			'response_id' => 'WikithonResponse:Uji_08',
+			'reasons' => [ 'unreadable_script' ],
+			'detail' => 'Written in a script the model cannot read, so it is listed on its own.',
+		];
+		$data->summary->responses_flagged = 3;
+		$this->assertSame( [], self::validate( $data ) );
+	}
+
 	public static function provideBrokenScreening(): array {
 		return [
 			'a reason the schema does not know' => [

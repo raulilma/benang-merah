@@ -7,7 +7,19 @@
     "embedding": "hash",
     "settings": {
       "backend": "hash",
-      "texts": "mean of every non-empty text field written by the author",
+      "texts": "mean of every non-empty text field written by the author that the model can read",
+      "matching": {
+        "steps": [
+          "transliterate"
+        ],
+        "transliterated": [
+          "bali",
+          "jawa",
+          "lontara",
+          "makasar"
+        ],
+        "unreadable_share": 0.5
+      },
       "linkage": "average",
       "centre": {
         "by": "language",
