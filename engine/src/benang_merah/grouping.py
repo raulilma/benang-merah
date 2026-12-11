@@ -19,14 +19,17 @@ a ceiling for grouping by idea, not a start (see docs/evaluation.md).
 The prior is rounded to a multiple of 0.01, the start, and every multiple of
 0.01 within 0.05 of the start is tried. Neighbouring thresholds that give
 the same groups form a stable range. The engine keeps the range that holds
-the start, unless another range has a mean silhouette (unique voices count
-0) higher by more than 0.02, and takes the middle of the range it keeps.
-The 8-bit models round a little differently on different CPUs: that moves
-the prior by a few ten thousandths and a silhouette by up to about 0.015,
-so a smaller gain is no reason to move. Between two equally good ranges,
-and between the two middle thresholds of a range, the stricter one wins: a
-wrong merge hides what people said, while a wrong split only leaves a
-curator one more merge to make.
+the start, unless another range has a higher mean silhouette (unique voices
+count 0): higher by more than 0.005 for a stricter range, or by more than
+0.02 for a looser one; when several do, the highest wins. It takes the
+middle of the range it keeps. The 8-bit models round a little differently
+on different CPUs: that moves the prior by a few ten thousandths and a
+silhouette by about 0.005 typically and up to about 0.015, so a smaller gain
+is no reason to move. A looser range has to beat nearly all of that noise,
+a stricter one only the typical part, because a wrong merge hides what
+people said, while a wrong split only leaves a curator one more merge to
+make. For the same reason the stricter one wins between two equally good
+ranges, and between the two middle thresholds of a range.
 
 Borderline groups. The groups are also cut one step (0.01) stricter and one
 step looser than the threshold, so each group can say whether it would
@@ -66,12 +69,16 @@ STEP = 0.01
 checked one step either side of the threshold."""
 WINDOW = 5
 """Steps tried on either side of the rounded prior."""
-SILHOUETTE_MARGIN = 0.02
-"""How much higher the silhouette of another stable range must be to move away
-from the range that holds the rounded prior. In 400 random subsets of the
-synthetic Wikithon, the CPU alone moved the silhouette of one threshold by
-less than 0.015 in 95% of cases (scripts/threshold_scan.py, on an Apple M3 Pro
-and on x86 CPUs with and without AVX-512 VNNI)."""
+STRICTER_MARGIN = 0.005
+"""How much higher the silhouette of a stricter stable range must be to move
+to it from the range that holds the rounded prior. In 400 random subsets of
+the synthetic Wikithon, the CPU alone moved the silhouette of one threshold by
+a median of 0.0048 (scripts/threshold_scan.py, on an Apple M3 Pro and on x86
+CPUs with and without AVX-512 VNNI)."""
+LOOSER_MARGIN = 0.02
+"""How much higher the silhouette of a looser stable range must be to move to
+it. In the same subsets the CPU moved the silhouette by less than 0.015 in 95%
+of cases."""
 
 
 def centre_by_language(
@@ -253,8 +260,13 @@ def choose_threshold(
     distances = distance_matrix(sims)
     scores = [silhouette(distances, labels[run[0]]) for run in ranges]
     home = next(r for r, run in enumerate(ranges) if steps.index(start) in run)
-    best = max(range(len(ranges)), key=lambda r: (scores[r], r))
-    kept = best if scores[best] > scores[home] + SILHOUETTE_MARGIN else home
+    kept = home
+    for r in sorted(range(len(ranges)), key=lambda r: (scores[r], r), reverse=True):
+        if r == home:
+            break
+        if scores[r] > scores[home] + (STRICTER_MARGIN if r > home else LOOSER_MARGIN):
+            kept = r
+            break
     run = ranges[kept]
     return ThresholdChoice(
         value=candidates[run[len(run) // 2]],

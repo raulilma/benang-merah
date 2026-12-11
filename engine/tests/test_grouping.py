@@ -207,8 +207,8 @@ def four_proposals():
     return sims, _linkage(distance_matrix(sims))
 
 
-@pytest.mark.parametrize(("gain", "expected"), [(0.015, 0.59), (0.03, 0.64)])
-def test_another_range_wins_only_by_more_than_the_margin(monkeypatch, gain, expected):
+@pytest.mark.parametrize(("gain", "expected"), [(0.004, 0.59), (0.006, 0.64)])
+def test_a_stricter_range_wins_by_more_than_its_margin(monkeypatch, gain, expected):
     sims, tree = four_proposals()
 
     def scores(distances, labels):  # c and d apart scores higher by ``gain``
@@ -223,11 +223,27 @@ def test_another_range_wins_only_by_more_than_the_margin(monkeypatch, gain, expe
     assert choice.value == expected
 
 
+@pytest.mark.parametrize(("gain", "expected"), [(0.015, 0.66), (0.03, 0.61)])
+def test_a_looser_range_needs_a_wider_margin(monkeypatch, gain, expected):
+    sims, tree = four_proposals()
+
+    def scores(distances, labels):  # c and d together scores higher by ``gain``
+        return 0.3 + (gain if labels[2] == labels[3] else 0.0)
+
+    monkeypatch.setattr(grouping, "silhouette", scores)
+    choice = choose_threshold(sims, tree, 0.64)
+    assert choice.candidates == (0.59, 0.69)
+    # The start, 0.64, lies where c and d are apart (0.63 to 0.69).
+    assert choice.stable == ((0.63, 0.69) if expected > 0.62 else (0.59, 0.62))
+    assert choice.value == expected
+
+
 def test_ties_between_ranges_go_to_the_stricter_one(monkeypatch):
     sims, tree = four_proposals()
     monkeypatch.setattr(grouping, "silhouette", lambda distances, labels: 0.3)
     assert choose_threshold(sims, tree, 0.6).value == 0.59  # the home range, untouched
-    monkeypatch.setattr(grouping, "SILHOUETTE_MARGIN", -0.01)
+    monkeypatch.setattr(grouping, "STRICTER_MARGIN", -0.01)
+    monkeypatch.setattr(grouping, "LOOSER_MARGIN", -0.01)
     assert choose_threshold(sims, tree, 0.6).value == 0.64
 
 
