@@ -1,13 +1,25 @@
 {
   "schema_version": "1.1",
-  "generated_at": "2026-12-11T16:12:34Z",
+  "generated_at": "2026-12-11T16:51:46Z",
   "generator": {
     "name": "benang-merah",
     "version": "0.1.0",
     "embedding": "e5-small",
     "settings": {
       "backend": "onnx",
-      "texts": "mean of every non-empty text field written by the author",
+      "texts": "mean of every non-empty text field written by the author that the model can read",
+      "matching": {
+        "steps": [
+          "transliterate"
+        ],
+        "transliterated": [
+          "bali",
+          "jawa",
+          "lontara",
+          "makasar"
+        ],
+        "unreadable_share": 0.5
+      },
       "linkage": "average",
       "centre": {
         "by": "language",
