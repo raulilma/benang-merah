@@ -48,6 +48,7 @@ import numpy as np
 
 from .download import ensure_model
 from .models import DEFAULT_MODEL, ModelSpec, get_model
+from .textutil import MARKS
 
 if TYPE_CHECKING:
     import onnxruntime
@@ -105,7 +106,7 @@ def _normalise(vectors: np.ndarray) -> np.ndarray:
 
 # Hash backend
 
-_WORD = re.compile(r"\w+")
+_WORD = re.compile(rf"(?:\w|[{MARKS}])+")
 _NGRAMS = (3, 4, 5)
 _EMPTY = "\x00empty"
 
