@@ -8,7 +8,8 @@
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "const": "1.0"
+      "enum": ["1.0", "1.1"],
+      "description": "1.1 adds borderline to groups. A reader of 1.1 also reads 1.0, where that field is missing."
     },
     "generated_at": {
       "type": "string",
@@ -205,6 +206,22 @@
           "minimum": -1,
           "maximum": 1,
           "description": "Mean cosine similarity of members to the group centre. A hint for curators, not a quality score for any person."
+        },
+        "borderline": {
+          "type": "object",
+          "description": "Whether the group sits at the edge of the threshold, so a curator can see that it is less certain. Written by the engine since schema 1.1. A group is borderline when either is true.",
+          "required": ["split", "join"],
+          "additionalProperties": false,
+          "properties": {
+            "split": {
+              "type": "boolean",
+              "description": "A threshold 0.01 higher would split the group."
+            },
+            "join": {
+              "type": "boolean",
+              "description": "A threshold 0.01 lower would put more answers in the group, from another group or from the unique voices."
+            }
+          }
         },
         "representatives": {
           "type": "array",

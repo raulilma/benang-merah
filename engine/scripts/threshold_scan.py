@@ -37,6 +37,7 @@ from benang_merah.machine import cpu_features, cpu_name
 
 ENGINE = Path(__file__).resolve().parents[1]
 SYNTHETIC = ENGINE.parent / "data" / "synthetic"
+SEED = 24
 
 
 def save(args: argparse.Namespace) -> int:
@@ -105,46 +106,127 @@ def load(path: Path) -> dict[str, Any]:
         return {key: data[key] for key in data.files}
 
 
-def partition(ids: list[str], labels: np.ndarray) -> frozenset[frozenset[str]]:
+def placements(ids: list[str], found: grouping.Grouping) -> dict[str, frozenset[str]]:
+    """Each response's group as a set of ids (itself alone for a unique voice)."""
     by_label: dict[int, set[str]] = {}
+    labels = [int(label) for label in found.labels]
     for response, label in zip(ids, labels, strict=True):
-        by_label.setdefault(int(label), set()).add(response)
-    return frozenset(frozenset(members) for members in by_label.values() if len(members) > 1)
+        by_label.setdefault(label, set()).add(response)
+    return {r: frozenset(by_label[label]) for r, label in zip(ids, labels, strict=True)}
 
 
-def pairs(groups: frozenset[frozenset[str]]) -> set[tuple[str, str]]:
-    return {pair for members in groups for pair in itertools.combinations(sorted(members), 2)}
+def borderline_ids(ids: list[str], found: grouping.Grouping) -> set[str]:
+    """Responses in a group that would split, or take in more answers, one step away."""
+    rows: dict[int, list[int]] = {}
+    for row, label in enumerate(found.labels):
+        rows.setdefault(int(label), []).append(row)
+    return {
+        ids[row]
+        for members in rows.values()
+        if len(members) > 1 and any(found.borderline(members).values())
+        for row in members
+    }
+
+
+def differing_pairs(first: dict[str, frozenset[str]], second: dict[str, frozenset[str]]) -> int:
+    """Pairs of responses that share a group in one grouping but not in the other."""
+    shared = [
+        {
+            pair
+            for members in set(where.values())
+            for pair in itertools.combinations(sorted(members), 2)
+        }
+        for where in (first, second)
+    ]
+    return len(shared[0] ^ shared[1])
 
 
 def compare(args: argparse.Namespace) -> int:
-    chosen: dict[str, frozenset[frozenset[str]]] = {}
-    for path in args.files:
-        data = load(path)
-        ids = [str(i) for i in data["ids"]]
-        found = grouping.group(data["vectors"], "auto", None)
-        sims = found.sims
-        tree = grouping._linkage(grouping.distance_matrix(sims))
-        name = f"{path.name} ({data['cpu']})"
-        print(f"{name}: {found.threshold.settings()}")
-        value = found.threshold.value
-        low, high = found.threshold.candidates or (value, value)
-        distances = grouping.distance_matrix(sims)
-        for step in np.arange(round(low, 2) - 0.02, high + 0.025, 0.01):
-            labels = grouping.cut(tree, float(step))
-            groups = partition(ids, labels)
-            alone = len(ids) - sum(len(g) for g in groups)
-            mark = " <" if abs(step - found.threshold.value) < 1e-9 else ""
+    saved = {path.name: load(path) for path in args.files}
+    ids = [str(i) for i in next(iter(saved.values()))["ids"]]
+    if any([str(i) for i in data["ids"]] != ids for data in saved.values()):
+        raise SystemExit("the files hold different responses")
+    found = {name: grouping.group(data["vectors"], "auto", None) for name, data in saved.items()}
+    where = {name: placements(ids, result) for name, result in found.items()}
+    for name, data in saved.items():
+        result = found[name]
+        settings = result.threshold.settings()
+        groups = {members for members in where[name].values() if len(members) > 1}
+        print(
+            f"{name}: {data['cpu']} ({data['features'] or 'no listed features'}), "
+            f"ONNX Runtime {data['onnxruntime']}, {len(ids)} responses grouped\n"
+            f"  threshold {settings['value']} (prior {settings['prior']}, same groups from "
+            f"{settings['stable'][0]} to {settings['stable'][1]}), {len(groups)} groups, "
+            f"{sum(len(m) == 1 for m in where[name].values())} unique, "
+            f"{len(borderline_ids(ids, result))} responses in borderline groups"
+        )
+    for first, second in itertools.combinations(saved, 2):
+        moved = sorted(r for r in ids if where[first][r] != where[second][r])
+        print(
+            f"{first} and {second}: {differing_pairs(where[first], where[second])} pairs "
+            f"differ, {len(moved)} responses placed differently"
+        )
+        for response in moved:
+            marked = [n for n in (first, second) if response in borderline_ids(ids, found[n])]
             print(
-                f"  {step:.2f}: {len(groups):3d} groups, {alone:3d} unique, "
-                f"silhouette {grouping.silhouette(distances, labels):.4f}{mark}"
+                f"  {response}: with {len(where[first][response]) - 1} in {first}, "
+                f"{len(where[second][response]) - 1} in {second}"
+                + (f"; borderline in {', '.join(marked)}" if marked else "")
             )
-        chosen[name] = partition(ids, found.labels)
-    names = list(chosen)
-    for first, second in itertools.combinations(names, 2):
-        a, b = pairs(chosen[first]), pairs(chosen[second])
-        verdict = "same groups" if chosen[first] == chosen[second] else "differ"
-        print(f"{first} / {second}: {verdict}, {len(a & b)} shared pairs of {len(a)} and {len(b)}")
+    if args.subsets:
+        subsets(saved, ids, args.subsets)
     return 0
+
+
+def subsets(saved: dict[str, dict[str, Any]], ids: list[str], count: int) -> None:
+    """Group random subsets on every machine's vectors (centred over the whole set)."""
+    rng = np.random.default_rng(SEED)
+    names = list(saved)
+    same_value = same_groups = moved = covered = 0
+    pairs: dict[tuple[str, str], list[int]] = {}
+    spread: list[float] = []
+    for _ in range(count):
+        size = int(rng.integers(max(2, (2 * len(ids)) // 3), len(ids) + 1))
+        rows = np.sort(rng.choice(len(ids), size=size, replace=False))
+        chosen = [ids[row] for row in rows]
+        found = {n: grouping.group(saved[n]["vectors"][rows], "auto", None) for n in names}
+        where = {n: placements(chosen, result) for n, result in found.items()}
+        marked = {n: borderline_ids(chosen, result) for n, result in found.items()}
+        same_value += len({found[n].threshold.value for n in names}) == 1
+        same_groups += all(where[n] == where[names[0]] for n in names)
+        for first, second in itertools.combinations(names, 2):
+            pairs.setdefault((first, second), []).append(
+                differing_pairs(where[first], where[second])
+            )
+            for response in chosen:
+                if where[first][response] != where[second][response]:
+                    moved += 1
+                    covered += response in marked[first] | marked[second]
+        trees = {n: grouping._linkage(grouping.distance_matrix(found[n].sims)) for n in names}
+        low, high = found[names[0]].threshold.candidates or (0.0, 0.0)
+        for step in range(round(low * 100), round(high * 100) + 1):
+            values = [
+                grouping.silhouette(
+                    grouping.distance_matrix(found[n].sims), grouping.cut(trees[n], step / 100)
+                )
+                for n in names
+            ]
+            spread.append(max(values) - min(values))
+    print(f"{count} random subsets of {max(2, (2 * len(ids)) // 3)} to {len(ids)} responses:")
+    print(f"  same threshold on every machine: {same_value / count:.0%}")
+    print(f"  same groups on every machine: {same_groups / count:.0%}")
+    for (first, second), found_pairs in pairs.items():
+        print(f"  {first} and {second}: {np.mean(found_pairs):.1f} pairs differ on average")
+    if moved:
+        print(
+            f"  responses placed differently that sit in a borderline group: {covered / moved:.0%}"
+        )
+    quantiles = np.quantile(spread, [0.5, 0.95, 0.99])
+    print(
+        "  silhouette of one threshold, highest minus lowest machine: median "
+        f"{quantiles[0]:.4f}, 95% below {quantiles[1]:.4f}, 99% below {quantiles[2]:.4f}, "
+        f"highest {max(spread):.4f}"
+    )
 
 
 def main() -> int:
@@ -156,6 +238,9 @@ def main() -> int:
     saving.add_argument("-o", "--output", type=Path, required=True)
     comparing = commands.add_parser("compare", help="compare saved vectors from several machines")
     comparing.add_argument("files", type=Path, nargs="+")
+    comparing.add_argument(
+        "--subsets", type=int, default=0, help="also group this many random subsets"
+    )
     args = parser.parse_args()
     return save(args) if args.command == "save" else compare(args)
 

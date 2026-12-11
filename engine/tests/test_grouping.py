@@ -16,6 +16,7 @@ from benang_merah.grouping import (
     distance_matrix,
     group,
     response_vectors,
+    same_grouping,
     silhouette,
     similarity_matrix,
 )
@@ -153,21 +154,23 @@ def two_tight_groups():
     )
 
 
-def test_auto_threshold_uses_the_registry_prior_and_breaks_ties_towards_strict():
+def test_auto_threshold_takes_the_middle_of_a_stable_range():
     result = group(two_tight_groups(), "auto", 0.5)
     choice = result.threshold
     assert choice.prior_source == "registry"
     assert choice.candidates == (0.45, 0.55)
-    # Every candidate gives the same two groups, so the strictest one wins.
-    assert choice.value == 0.55
+    # Every candidate gives the same two groups: one stable range, and its middle.
+    assert choice.stable == (0.45, 0.55)
+    assert choice.value == 0.5
     assert len(set(result.labels)) == 2
     assert choice.settings() == {
         "mode": "auto",
-        "value": 0.55,
+        "value": 0.5,
         "prior": 0.5,
         "prior_source": "registry",
         "silhouette": round(choice.silhouette, 4),
         "searched": [0.45, 0.55],
+        "stable": [0.45, 0.55],
     }
 
 
@@ -178,13 +181,77 @@ def test_auto_threshold_without_calibration_starts_from_a_quantile():
     choice = choose_threshold(sims, tree, None)
     assert choice.prior_source == "quantile"
     assert choice.prior == pytest.approx(np.quantile(sims[np.triu_indices(30, k=1)], 0.95))
-    low, high = choice.candidates
-    assert (low, high) == pytest.approx((choice.prior - 0.05, choice.prior + 0.05), abs=1e-6)
-    scores = [
-        silhouette(distances, cut(tree, round(choice.prior + k * 0.01, 6))) for k in range(-5, 6)
-    ]
-    assert choice.silhouette == max(scores)
-    assert low <= choice.value <= high
+    start = round(choice.prior, 2)
+    assert choice.candidates == pytest.approx((start - 0.05, start + 0.05), abs=1e-9)
+    low, high = choice.stable
+    assert choice.candidates[0] <= low <= choice.value <= high <= choice.candidates[1]
+    assert same_grouping(cut(tree, low), cut(tree, high))
+    assert choice.silhouette == silhouette(distances, cut(tree, choice.value))
+
+
+def test_the_prior_only_picks_which_multiples_of_the_step_are_tried():
+    # Before #24 the grid moved with the prior, so 0.179 and 0.1828 tried other thresholds.
+    vectors = random_units(30, 8, seed=3)
+    first, second = group(vectors, "auto", 0.179), group(vectors, "auto", 0.1828)
+    assert first.threshold.candidates == second.threshold.candidates == (0.13, 0.23)
+    assert first.threshold.value == second.threshold.value
+    assert list(first.labels) == list(second.labels)
+
+
+def four_answers():
+    """a and b always share a group; c and d share one up to a similarity of 0.62."""
+    sims = np.full((4, 4), 0.1)
+    np.fill_diagonal(sims, 1.0)
+    sims[0, 1] = sims[1, 0] = 0.9
+    sims[2, 3] = sims[3, 2] = 0.62
+    return sims, _linkage(distance_matrix(sims))
+
+
+@pytest.mark.parametrize(("gain", "expected"), [(0.015, 0.59), (0.03, 0.64)])
+def test_another_range_wins_only_by_more_than_the_margin(monkeypatch, gain, expected):
+    sims, tree = four_answers()
+
+    def scores(distances, labels):  # c and d apart scores higher by ``gain``
+        return 0.3 + (gain if labels[2] != labels[3] else 0.0)
+
+    monkeypatch.setattr(grouping, "silhouette", scores)
+    choice = choose_threshold(sims, tree, 0.6)
+    assert choice.candidates == (0.55, 0.65)
+    # From 0.55 to 0.62, c and d share a group; from 0.63 to 0.65 they do not.
+    # A range of eight steps has two middles, and the stricter one is kept.
+    assert choice.stable == ((0.55, 0.62) if expected < 0.62 else (0.63, 0.65))
+    assert choice.value == expected
+
+
+def test_ties_between_ranges_go_to_the_stricter_one(monkeypatch):
+    sims, tree = four_answers()
+    monkeypatch.setattr(grouping, "silhouette", lambda distances, labels: 0.3)
+    assert choose_threshold(sims, tree, 0.6).value == 0.59  # the home range, untouched
+    monkeypatch.setattr(grouping, "SILHOUETTE_MARGIN", -0.01)
+    assert choose_threshold(sims, tree, 0.6).value == 0.64
+
+
+def test_same_grouping_ignores_the_numbers_of_the_labels():
+    assert same_grouping(np.array([1, 1, 2]), np.array([5, 5, 3]))
+    assert not same_grouping(np.array([1, 1, 2]), np.array([1, 2, 2]))
+    assert not same_grouping(np.array([1, 2, 3]), np.array([1, 1, 2]))
+
+
+def three_answers(ab, c):
+    """a and b at similarity ``ab``; c at similarity ``c`` to both."""
+    b = [ab, np.sqrt(1 - ab**2), 0.0]
+    y = (c - ab * c) / b[1]
+    return unit([1, 0, 0], b, [c, y, np.sqrt(1 - c**2 - y**2)])
+
+
+def test_borderline_groups_say_whether_they_would_split_or_join():
+    found = group(three_answers(0.805, 0.0), 0.8, None)
+    assert found.borderline([0, 1]) == {"split": True, "join": False}
+    found = group(three_answers(0.9, 0.795), 0.8, None)
+    assert similarity_matrix(three_answers(0.9, 0.795))[0, 2] == pytest.approx(0.795)
+    assert found.borderline([0, 1]) == {"split": False, "join": True}
+    found = group(three_answers(0.9, 0.5), 0.8, None)
+    assert found.borderline([0, 1]) == {"split": False, "join": False}
 
 
 def test_fixed_threshold_and_small_inputs():
