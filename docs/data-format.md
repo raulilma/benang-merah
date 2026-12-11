@@ -19,11 +19,13 @@ Text is keyed by language. Keys are BCP 47 primary language subtags: the two-let
 | Sundanese | `su` | Makassarese | `mak` |
 | Madurese | `mad` | Sasak | `sas` |
 
-Corpora that use other codes are mapped on import (NusaX uses `jav`, `sun`, `ind` and `eng`).
+A key is two or three lower case letters, nothing more. Codes that some corpora and programs use are read as the usual key: `ind`, `eng`, `jav` and `sun` (as in NusaX) and `msa` as `id`, `en`, `jv`, `su` and `ms`, and the withdrawn `in` and `jw` as `id` and `jv`.
+
+Besides the table, the engine knows the other NusaX languages, Acehnese (`ace`), Minangkabau (`min`), Toba Batak (`bbc`) and Ngaju (`nij`), and the other languages that the [Unicode CLDR](https://cldr.unicode.org/) lists for Indonesia: `ms`, `bew`, `ljp`, `rej`, `gor`, `kge`, `aoz`, `kvr`, `lbw`, `gay`, `rob`, `mdr`, `sxn`, `sly`, `mwv`, `kaw` and `zh`. Any other code is kept, with a warning, but never outranks Indonesian or English as the original language (see below).
 
 ## Input: `responses.jsonl`
 
-One response per line, in [JSON Lines](https://jsonlines.org/). Example: [`examples/responses.jsonl`](examples/responses.jsonl).
+One response per line, in [JSON Lines](https://jsonlines.org/), saved as UTF-8 (a byte order mark at the start is fine, and so is UTF-16 that starts with one). A line ends with a line feed, optionally after a carriage return. Example: [`examples/responses.jsonl`](examples/responses.jsonl).
 
 ```json
 {"id":"WikithonResponse:Contoh_ruang_curhat","wikithon":"Wikithon:Contoh_Kesehatan_Mental_di_Sekolah","title":{"id":"Ruang curhat yang aman","en":"A safe place to talk"},"text":{"jv":"Aku pengin ruang BK sing kepenak lan ora medeni, dudu mung kanggo bocah sing nduwe masalah.","id":"Saya ingin ruang BK yang nyaman dan tidak menakutkan, bukan cuma untuk anak yang bermasalah."},"created":"2026-11-20T09:15:00+08:00","url":"https://wiki.example.org/wiki/WikithonResponse:Contoh_ruang_curhat","meta":{"age_band":"16-18"}}
@@ -31,17 +33,19 @@ One response per line, in [JSON Lines](https://jsonlines.org/). Example: [`examp
 
 | Field | Required | Meaning |
 |---|---|---|
-| `id` | yes | Stable identifier, normally the wiki page title. |
+| `id` | yes | Stable identifier, normally the wiki page title. Read in Unicode NFC without spaces around it, as a wiki reads titles, and unique after that. It must not be only spaces or hold control or invisible characters. |
 | `wikithon` | yes | The question this response answers. |
 | `text` | yes | The answer, per language. Empty strings are allowed: they are flagged, never dropped. |
 | `title` | no | The author's title, per language. It may be empty or a form default. |
 | `created` | no | RFC 3339 timestamp. |
-| `url` | no | Link back to the response on its wiki. |
+| `url` | no | Link back to the response on its wiki: a full `http` or `https` address, without spaces, quotes or the brackets `<>[]{}`. Anything else is left out, with a warning. |
 | `meta` | no | Context such as an age band. **Never copied into any output.** |
+
+Other fields are left out, with a warning.
 
 ### Original language
 
-A response can carry the same answer in several languages, for example the author's Javanese text and the author's own Indonesian version. The engine treats the first non-empty local language field as the original, then Indonesian, then English. The original is what curators see first; another language written by the same author becomes a reading aid with `"source": "author"`.
+A response can carry the same answer in several languages, for example the author's Javanese text and the author's own Indonesian version. The engine treats the first non-empty field in a local language it knows as the original, then Indonesian, then English, then any other field. The original is what curators see first; another language written by the same author becomes a reading aid with `"source": "author"`.
 
 This is an assumption about how wiki forms are used, not a fact about every answer. A curator can always open the response on its wiki.
 
