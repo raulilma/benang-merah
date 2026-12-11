@@ -49,6 +49,7 @@
 	"benangmerah-error-merge-self": "Group $1 cannot be merged into itself.",
 	"benangmerah-error-merge-target-merged": "Group $1 is itself merged into group $2. Merge into group $2 instead.",
 	"benangmerah-error-merge-target-rejected": "Group $1 is rejected, so no group can be merged into it.",
+	"benangmerah-error-toolarge": "This result would take up $1, more than the $2 that a page on this wiki may hold, so it was not saved. A wiki administrator can raise the limit, $wgMaxArticleSize.",
 	"benangmerah-nochange": "Nothing changed: the result already says that.",
 	"benangmerah-saved": "Saved, with the edit summary \"$1\".",
 	"benangmerah-saved-diff": "see the change",

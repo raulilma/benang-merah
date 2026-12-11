@@ -49,6 +49,7 @@
 	"benangmerah-error-merge-self": "Error when a curator merges a group into itself.\n\nParameters:\n* $1: the group id",
 	"benangmerah-error-merge-target-merged": "Error when the chosen target group is itself merged into another group.\n\nParameters:\n* $1: id of the chosen target group\n* $2: id of the group that target is merged into",
 	"benangmerah-error-merge-target-rejected": "Error when the chosen target group is rejected.\n\nParameters:\n* $1: id of the chosen target group",
+	"benangmerah-error-toolarge": "Error when an import or a curator action would save a grouping result larger than a page of the wiki may be. Nothing is saved. $wgMaxArticleSize is the name of the setting; keep it as it is.\n\nParameters:\n* $1: the size of the result, such as 2.1 MB\n* $2: the largest size a page may have on this wiki, such as 2 MB",
 	"benangmerah-nochange": "Notice after a curator action that would not change anything.",
 	"benangmerah-saved": "Notice after a curator action was saved. Followed by links to the change and to undo it.\n\nParameters:\n* $1: the edit summary of the new revision",
 	"benangmerah-saved-diff": "Link text after a saved curator action: shows the difference.",
