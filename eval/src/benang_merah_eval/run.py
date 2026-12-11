@@ -6,6 +6,7 @@
     uv run benang-merah-eval neighbours --models e5-small
     uv run benang-merah-eval aksara --models e5-small
     uv run benang-merah-eval methods --models e5-small
+    uv run benang-merah-eval rules --models e5-small
     uv run benang-merah-eval summary                  rebuild summary.json and explorer.json
     uv run benang-merah-eval report                   Markdown tables for docs/evaluation.md
 
@@ -17,11 +18,12 @@ cache after its run, to keep disk use small.
 
 The grouping, ablation, stress, synthetic and methods steps use the
 translation thresholds that the threshold step found for the same model, so
-run threshold first. The synthetic, methods and neighbours steps run the
-engine on the model itself, so the model must be in the cache or
-downloadable. The loraxbench step needs
-only the LoraxBench sentences, so it can run on its own; so does the aksara
-step, which writes some of them in script and reads them back.
+run threshold first. The synthetic, methods, rules and neighbours steps run
+the engine on the model itself, so the model must be in the cache or
+downloadable; the rules step runs only for a model with a floor. The
+loraxbench step needs only the LoraxBench sentences, so it can run on its
+own; so does the aksara step, which writes some of them in script and reads
+them back.
 """
 
 from __future__ import annotations
@@ -49,6 +51,7 @@ from benang_merah_eval import (
     neighbours,
     report,
     retrieval,
+    rules,
 )
 from benang_merah_eval import stress as stress_step
 from benang_merah_eval import summary as summary_step
@@ -77,6 +80,7 @@ MODEL_STEPS = (
     "stress",
     "synthetic",
     "methods",
+    "rules",
     "neighbours",
     "loraxbench",
     "aksara",
@@ -91,6 +95,7 @@ NUSAX_STEPS = (
     "stress",
     "synthetic",
     "methods",
+    "rules",
     "neighbours",
 )
 # Threads for encoding the accuracy vectors. The count does not change what is
@@ -177,6 +182,17 @@ HEADERS = {
         "intended ideas. Each method with its settings chosen without the answers, on the "
         "validation split, or with the answers of the set itself (an upper bound); ARI, groups, "
         "unique voices, and stability when a random tenth of the proposals is left out.",
+    ),
+    "rules": header(
+        "Choosing the grouping rule",
+        "test",
+        "Candidate rules for drawing the engine's groups, on the vectors it groups on, against "
+        "criteria fixed in issue #136 before the run: no group larger than 2 and at most 10% of "
+        "the proposals in pairs on 40 unrelated proposals and shuffled versions of them; copies "
+        "together; a NusaX grouping score (five test samples, focus languages, centred) no lower "
+        "than the shipped rule's; then pair precision, recall, F1 and ARI on the synthetic "
+        "Wikithon, with percentile bootstrap intervals over its proposals.",
+        bootstrap=True,
     ),
     "neighbours": header(
         "Closest proposals in other languages",
@@ -315,6 +331,15 @@ def evaluate_nusax(
             save("methods", found)
             del loaded
             gc.collect()
+    if "rules" in steps:
+        loaded = engine.load(model, cache_dir, threads=ENCODE_THREADS)
+        if loaded.spec.group_floor is None or loaded.spec.raw_group_floor is None:
+            log(f"{model}: no floor, so no rules to compare")
+        else:
+            log(f"{model}: comparing grouping rules")
+            save("rules", rules.run(embedder, test, valid, loaded, SEED))
+        del loaded
+        gc.collect()
     if "neighbours" in steps:
         log(f"{model}: recording the closest proposals in other languages")
         loaded = engine.load(model, cache_dir, threads=ENCODE_THREADS)
