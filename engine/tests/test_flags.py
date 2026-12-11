@@ -5,7 +5,15 @@ import pytest
 from conftest import REPO, SYNTHETIC
 
 from benang_merah.aksara import write
-from benang_merah.flags import REASONS, FlagRules, flag_responses, is_filler, placeholder_key
+from benang_merah.flags import (
+    REASONS,
+    Flag,
+    FlagRules,
+    copy_sets,
+    flag_responses,
+    is_filler,
+    placeholder_key,
+)
 from benang_merah.report import TEXT
 from benang_merah.responses import Response, load_responses
 from benang_merah.screen import parse_word_list
@@ -278,3 +286,15 @@ def test_a_community_word_list_replaces_the_starting_list():
     empty = FlagRules().with_needs_care(parse_word_list("", "none"))
     assert reasons([r("a", text)], empty) == {}
     assert ours.settings()["needs_care"] == {"entries": 1, "sha256": "ours"}
+
+
+def test_copies_are_a_duplicate_with_what_it_repeats_and_their_copies():
+    flags = {
+        "b": Flag("b", ["duplicate"], duplicate_of="a"),
+        "c": Flag("c", ["duplicate"], duplicate_of="b"),  # like b, not quite like a
+        "e": Flag("e", ["duplicate"], duplicate_of="x"),  # x is not among the ids
+        "f": Flag("f", ["duplicate"], duplicate_of="x"),
+        "g": Flag("g", ["too_short"]),
+    }
+    assert copy_sets(["a", "b", "c", "d", "e", "f", "g"], flags) == [[0, 1, 2], [4, 5]]
+    assert copy_sets(["d", "g"], flags) == []

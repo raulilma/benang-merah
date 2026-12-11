@@ -32,6 +32,16 @@ people said, while a wrong split only leaves a curator one more merge to
 make. For the same reason the stricter one wins between two equally good
 ranges, and between the two middle thresholds of a range.
 
+Floor. However the threshold is chosen, it is never below the model's
+floor (``group_floor`` in the registry for centred vectors,
+``raw_group_floor`` for raw ones): the similarity that only one pair in a
+hundred of different sentences in different languages reaches on NusaX, so
+below it two proposals are no closer than unrelated sentences. The auto
+search starts at the floor when the prior is lower, and tries no threshold
+below it; a fixed threshold below it is raised to it. Copies of one proposal
+(``duplicate`` flags) count as fully alike, so they share a group at every
+threshold.
+
 Borderline groups. The groups are also cut one step (0.01) stricter and one
 step looser than the threshold, so each group can say whether it would
 split, or take in more proposals, that close to it.
@@ -39,6 +49,7 @@ split, or take in more proposals, that close to it.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
@@ -236,9 +247,12 @@ class ThresholdChoice:
     """Lowest and highest threshold tried."""
     stable: tuple[float, float] | None = None
     """Lowest and highest threshold tried that give the chosen groups."""
+    floor: float | None = None
+    """No threshold is lower: below it two proposals are no closer than unrelated sentences."""
 
     def settings(self) -> dict[str, object]:
         out: dict[str, object] = {"mode": self.mode, "value": round(self.value, 4)}
+        out["floor"] = self.floor
         if self.mode == "auto":
             out["prior"] = round(self.prior, 4) if self.prior is not None else None
             out["prior_source"] = self.prior_source
@@ -251,7 +265,7 @@ class ThresholdChoice:
 
 
 def choose_threshold(
-    sims: np.ndarray, tree: np.ndarray, calibrated: float | None
+    sims: np.ndarray, tree: np.ndarray, calibrated: float | None, floor: float | None = None
 ) -> ThresholdChoice:
     """The automatic threshold, as the module docstring describes it."""
     n = len(sims)
@@ -261,8 +275,9 @@ def choose_threshold(
         upper = sims[np.triu_indices(n, k=1)] if n > 1 else np.array([1.0])
         prior, source = float(np.quantile(upper, FALLBACK_QUANTILE)), "quantile"
     top = round(1 / STEP) - 1  # thresholds stay strictly between -1 and 1
-    start = min(max(round(prior / STEP), -top), top)
-    steps = [k for k in range(start - WINDOW, start + WINDOW + 1) if -top <= k <= top]
+    lowest = -top if floor is None else min(max(math.ceil(floor / STEP - 1e-9), -top), top)
+    start = min(max(round(prior / STEP), lowest), top)
+    steps = [k for k in range(start - WINDOW, start + WINDOW + 1) if lowest <= k <= top]
     candidates = [round(k * STEP, 6) for k in steps]
     labels = [cut(tree, value) for value in candidates]
     ranges: list[list[int]] = []
@@ -290,6 +305,7 @@ def choose_threshold(
         silhouette=float(scores[kept]),
         candidates=(candidates[0], candidates[-1]),
         stable=(candidates[run[0]], candidates[run[-1]]),
+        floor=floor,
     )
 
 
@@ -311,25 +327,51 @@ class Grouping:
         return {"split": split, "join": join}
 
 
-def group(vectors: np.ndarray, threshold: float | str, calibrated: float | None) -> Grouping:
-    """Cluster unit ``vectors`` at a fixed similarity ``threshold`` or ``"auto"``."""
+def with_copies_together(sims: np.ndarray, copies: Sequence[Sequence[int]]) -> np.ndarray:
+    """``sims`` with every two rows of one set of ``copies`` at similarity 1.
+
+    Average linkage then joins copies before anything else, at distance 0, so
+    they share a group at every threshold."""
+    joined = sims.copy()
+    for rows in copies:
+        index = np.asarray(rows, dtype=int)
+        joined[np.ix_(index, index)] = 1.0
+    return joined
+
+
+def group(
+    vectors: np.ndarray,
+    threshold: float | str,
+    calibrated: float | None,
+    *,
+    floor: float | None = None,
+    copies: Sequence[Sequence[int]] = (),
+) -> Grouping:
+    """Cluster unit ``vectors`` at a fixed similarity ``threshold`` or ``"auto"``.
+
+    No threshold is lower than ``floor``, and the rows of each set of
+    ``copies`` always end up in one group."""
     n = len(vectors)
     sims = similarity_matrix(vectors)
     if n < 2:
         choice = ThresholdChoice(
             value=float(threshold) if threshold != "auto" else (calibrated or 1.0),
             mode="auto" if threshold == "auto" else "fixed",
+            floor=floor,
         )
         alone = np.arange(1, n + 1)
         return Grouping(alone, sims, choice, alone, alone)
-    tree = _linkage(distance_matrix(sims))
+    joined = with_copies_together(sims, copies) if copies else sims
+    tree = _linkage(distance_matrix(joined))
     if threshold == "auto":
-        choice = choose_threshold(sims, tree, calibrated)
+        choice = choose_threshold(joined, tree, calibrated, floor)
     else:
         value = float(threshold)
         if not -1.0 <= value <= 1.0:
             raise ValueError("a fixed threshold is a cosine similarity between -1 and 1")
-        choice = ThresholdChoice(value=value, mode="fixed")
+        choice = ThresholdChoice(
+            value=value if floor is None else max(value, floor), mode="fixed", floor=floor
+        )
     return Grouping(
         cut(tree, choice.value),
         sims,

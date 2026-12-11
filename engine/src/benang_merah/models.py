@@ -83,6 +83,18 @@ class ModelSpec:
     translations is a ceiling for grouping by idea, not a start (see
     docs/evaluation.md); a prior will come from answers that speakers have
     labelled by idea, which is on the roadmap."""
+    group_floor: float | None = None
+    """Least cosine similarity, on vectors centred by language, at which two
+    proposals can share a group, whatever the threshold (see ``grouping``).
+    Below it two proposals are no closer than unrelated sentences: it is the
+    similarity that only one pair in a hundred of different sentences in
+    different languages reaches, the rule of ``neighbour_floor``. None sets no
+    floor. A model gets one once its grouping results have been measured with
+    it (docs/evaluation.md)."""
+    raw_group_floor: float | None = None
+    """The same floor for vectors that are not centred (fewer than
+    ``MIN_CENTRE_RESPONSES`` proposals, or centring switched off), measured
+    the same way on them."""
     neighbour_floor: float | None = None
     """Least cosine similarity, on vectors centred by language, at which another
     proposal is recorded as one of a proposal's closest in other languages (see
@@ -146,6 +158,8 @@ MODELS: dict[str, ModelSpec] = {
             pooling="mean",
             prefix="query: ",
             max_tokens=512,
+            group_floor=0.28,
+            raw_group_floor=0.90,
             neighbour_floor=0.28,
         ),
         ModelSpec(
@@ -261,6 +275,8 @@ MODELS: dict[str, ModelSpec] = {
                 "For tests and CI: it sees shared spelling, not shared meaning."
             ),
             licence="Apache-2.0",
+            group_floor=0.13,
+            raw_group_floor=0.24,
             neighbour_floor=0.13,
         ),
     )
