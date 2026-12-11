@@ -21,7 +21,7 @@ Tidak seorang pun, termasuk pengelola, boleh melonggarkan [batas aman](docs/prin
 
 Raul Ilma Rajasa ([@raulilma](https://github.com/raulilma)) mengelola kodenya. Pengelola meninjau dan menggabungkan pull request, menjaga pemeriksaan otomatis tetap berjalan, menanggapi [laporan keamanan](SECURITY.md) dan [laporan pelanggaran kode etik](CODE_OF_CONDUCT.md) (keduanya dalam bahasa Inggris), dan menuliskan keputusan.
 
-Karena pengelolanya hanya satu, tidak ada orang lain yang meninjau perubahan buatan pengelola sendiri. Sampai ada pengelola kedua, pemeriksaan otomatis di setiap pull request, riwayat yang terbuka, dan tinjauan panel yang harus menggantikan peninjau kedua itu. Kuartal terakhir [peta jalan](docs/roadmap.id.md#kuartal-4-maret-sampai-mei-2028-serah-terima) melatih dua pengelola dari komunitas. Di mana repositori ini disimpan sesudahnya, misalnya di bawah akun yang dipegang komunitas, disepakati bersama wiki tuan rumah pada kuartal itu.
+Karena pengelolanya hanya satu, tidak ada orang lain yang meninjau perubahan buatan pengelola sendiri. Sampai ada pengelola kedua, pemeriksaan otomatis di setiap pull request, riwayat yang terbuka, dan tinjauan panel yang harus menggantikan peninjau kedua itu. Pada kuartal terakhir [peta jalan](docs/roadmap.id.md#kuartal-4-maret-sampai-mei-2028-serah-terima), dua pengelola dari komunitas dilatih. Di mana repositori ini disimpan sesudahnya, misalnya di bawah akun yang dipegang komunitas, disepakati bersama wiki tuan rumah pada kuartal itu.
 
 Pengelola tidak memutuskan gagasan mana yang penting, apakah alat ini dipasang di sebuah wiki, atau pertanyaan-pertanyaan yang menjadi hak panel.
 
@@ -32,7 +32,8 @@ Wiki tuan rumah adalah wiki komunitas yang mengadakan Wikithon dan memilih memas
 - apakah alat ini dijalankan, untuk Wikithon yang mana, dan kapan dihentikan;
 - siapa yang mendapat hak kurator (`benangmerah-curate`). Kurator adalah staf dan juri yang dipercaya wiki itu untuk meninjau kelompok;
 - proses persetujuan dan pilihan keluarnya, termasuk persetujuan orang tua atau wali ([prinsip 7](docs/principles.id.md#7-persetujuan-dan-hak-untuk-tidak-diikutkan)), dengan kalimat yang disepakati bersama panel anak muda;
-- sebelum Wikithon bertopik sensitif, kepada siapa kurator melapor kalau ada usulan yang mengkhawatirkan ([prinsip 8](docs/principles.id.md#8-peduli-saat-seseorang-sedang-tidak-baik-baik-saja));
+- daftar needs_care yang dipakainya, dalam bahasa-bahasa yang dipakai kontributornya, dan siapa yang mengelolanya, dengan panel anak muda ikut menentukan kata apa saja yang masuk ([prinsip 8](docs/principles.id.md#8-peduli-saat-seseorang-sedang-tidak-baik-baik-saja));
+- sebelum Wikithon bertopik sensitif, kepada siapa kurator melapor kalau ada usulan yang mengkhawatirkan (juga prinsip 8);
 - bersama pengelola, cara memilih dan membayar anggota panel anak muda, dan siapa narahubung perlindungannya (lihat di bawah).
 
 Bersama panel anak muda, wiki tuan rumah mengesahkan atau mengubah rancangan prinsip. Kalau ada lebih dari satu wiki yang memakai alat ini, masing-masing memutuskan untuk platformnya sendiri.

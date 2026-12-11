@@ -32,7 +32,8 @@ The host wiki is a community wiki that runs Wikithons and chooses to install Ben
 - whether the tool runs, for which Wikithons, and when it stops;
 - who gets the curator right (`benangmerah-curate`). Curators are the staff and jurors it trusts to review groups;
 - its consent and opt-out process, including consent from parents or guardians ([principle 7](docs/principles.md#7-consent-and-the-right-to-be-left-out)), with wording agreed with the youth panel;
-- before a Wikithon on a sensitive topic, who curators tell when a proposal worries them ([principle 8](docs/principles.md#8-care-when-someone-is-not-okay));
+- the needs_care list it uses, in the languages its contributors write in, and who keeps it, with the youth panel's say on which words belong on it ([principle 8](docs/principles.md#8-care-when-someone-is-not-okay));
+- before a Wikithon on a sensitive topic, who curators tell when a proposal worries them (also principle 8);
 - with the maintainer, how the youth panel is chosen and paid, and who its safeguarding contact is (see below).
 
 Together with the youth panel, it ratifies the draft principles or changes them. If more than one wiki uses the tool, each decides for its own platform.
