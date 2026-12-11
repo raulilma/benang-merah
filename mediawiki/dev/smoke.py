@@ -2545,6 +2545,14 @@ def shown_groups(html: str) -> list[str]:
     return re.findall(r'id="ext-benangmerah-(g\d+)"', html)
 
 
+def flag_rows(html: str) -> int:
+    """How many flagged proposals the table of flags on a result view lists."""
+    found = re.search(
+        r'<table class="wikitable ext-benangmerah-flags">(.*?)</table>', html, re.DOTALL
+    )
+    return found.group(1).count("<tr>") - 1 if found else 0
+
+
 def member_count(html: str) -> int:
     """How many proposals the page that lists a group's proposals shows."""
     found = re.search(r'<ol class="ext-benangmerah-member-list"[^>]*>(.*?)</ol>', html, re.DOTALL)
@@ -2738,10 +2746,11 @@ def report(
 
 def check_paging(mw: Path, scale: Path, base: str, anon: Session) -> None:
     """Long lists come a page at a time, and each page says what it shows: the
-    groups and the unique voices of a result, the proposals of a group, and the
-    list of results."""
+    groups, the unique voices and the flagged proposals of a result, the table
+    of groups on the result page, the proposals of a group, and the list of
+    results."""
     data = make_scale.result(1000)
-    groups, unique = len(data["groups"]), len(data["unique"])
+    groups, unique, flags = len(data["groups"]), len(data["unique"]), len(data["flags"])
     view = f"Special:BenangMerah/{data['wikithon']['id']}"
     _, _, html = anon.get("index.php", title=view, uselang="en")
     check(
@@ -2777,6 +2786,39 @@ def check_paging(mw: Path, scale: Path, base: str, anon: Session) -> None:
     check(
         "g120" in shown_groups(page) and f"Showing groups 101 to 150 of {groups}." in page,
         "a link to group g120 opens the page of groups that holds it",
+    )
+
+    # The flagged proposals, and the table of groups on the result page.
+    check(
+        flag_rows(html) == 50 and f"Showing flagged proposals 1 to 50 of {flags}." in html,
+        f"a result with {flags} flagged proposals lists 50 of them, and says so",
+    )
+    _, _, page = follow(anon, base, link(html, "Next 50 flagged proposals"))
+    check(
+        flag_rows(page) == 50
+        and f"Showing flagged proposals 51 to 100 of {flags}." in page
+        and f"Showing groups 1 to 50 of {groups}." in page
+        and f"Showing unique voices 1 to 50 of {unique}." in page
+        and link(page, "Previous 50 flagged proposals") is not None,
+        "Next 50 flagged proposals shows 51 to 100, and the groups and unique voices stay"
+        " where they were",
+    )
+    _, _, page = follow(anon, base, link(html, "Next 50 groups"))
+    _, _, page = follow(anon, base, link(page, "Next 50 flagged proposals"))
+    check(
+        f"Showing flagged proposals 51 to 100 of {flags}." in page
+        and shown_groups(page) == [f"g{n}" for n in range(51, 101)],
+        "the flagged proposals move on from the second page of groups, which stays",
+    )
+    _, _, page = anon.get("index.php", title=f"BenangMerah:{data['wikithon']['id']}", uselang="en")
+    _, _, more = follow(anon, base, link(page, "Next 50 groups"))
+    check(
+        re.findall(r"<tr><td>(g\d+)</td>", page) == [f"g{n}" for n in range(1, 51)]
+        and page.count(f"Showing groups 1 to 50 of {groups}.") == 2
+        and shown_groups(more) == [f"g{n}" for n in range(51, 101)]
+        and f"Showing groups 51 to 100 of {groups}." in more,
+        f"the table on the result page lists the first 50 of {groups} groups, says so above"
+        " and below it, and links to the next 50 on Special:BenangMerah",
     )
 
     # A group too long to list in full on the result view.
