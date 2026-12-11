@@ -1,0 +1,203 @@
+/*
+  Weave the parts of the /next/ pages that must be there before any script runs.
+
+  The loom on those pages draws every proposal of the engine's synthetic result
+  as a thread (site/next/assets/weave.js). This tool writes, from the same data
+  and with the same code:
+
+  - site/next/data/synthetic.proposals.json: the original language of each
+    proposal and about the first 160 characters of its words, taken from
+    data/synthetic/responses.jsonl, for the cards on the loom;
+  - site/next/assets/woven/{id,en}-{1,2,3}.svg: the woven end state in one, two
+    and three rows, the picture readers see without JavaScript;
+  - the question, that picture, the legend and the text summary between the
+    loom markers of site/next/index.html and site/next/en/index.html.
+
+  Colours come from site/next/assets/tokens.css and the picture's rules from
+  site/next/assets/site.css, so the static picture matches the live one.
+
+  Usage, from the repository root: node tools/site_loom.mjs
+  With --check it writes nothing and exits with status 1 when a file is out of
+  date, which is what CI runs.
+*/
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { FRAMES, buildModel, drawLoom, excerpt, layout, originalLanguage, toMarkup } from "../site/next/assets/weave.js";
+import { STRINGS } from "../site/next/assets/strings.js";
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const at = (...parts) => join(ROOT, ...parts);
+const CHECK = process.argv.includes("--check");
+
+/* The stage width each static picture is drawn for: the widest stage, a small tablet and a phone. */
+const WIDTHS = { 1: 1096, 2: 600, 3: 355 };
+/* When each picture applies, as media queries on the window, which is a little wider than the stage. */
+const MEDIA = { 1: "(min-width: 51em)", 2: "(min-width: 27.5em)" };
+const PAGES = [
+  { lang: "id", file: "site/next/index.html", base: "", groups: "../#wikithon", titleId: "tenun-judul" },
+  { lang: "en", file: "site/next/en/index.html", base: "../", groups: "../../en/#wikithon", titleId: "weave-title" },
+];
+
+const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ESCAPES[c]);
+const read = (path) => readFileSync(at(path), "utf8");
+
+/* The proposals as their authors wrote them: original language and the start of the words. */
+function proposalsFrom(jsonl, doc) {
+  const out = {};
+  for (const line of jsonl.split("\n")) {
+    if (!line.trim()) continue;
+    const record = JSON.parse(line);
+    const lang = originalLanguage(record.text);
+    if (!lang) continue;
+    const { words, cut } = excerpt(record.text[lang]);
+    out[record.id] = { lang, words, cut };
+  }
+  /* The result names the language of its representatives and unique voices; it must agree. */
+  const told = [...doc.groups.flatMap((g) => g.representatives || []), ...(doc.unique || [])];
+  for (const r of told) {
+    const mine = out[r.response_id];
+    if (!mine || mine.lang !== r.lang) {
+      throw new Error(`${r.response_id}: the result says ${r.lang}, responses.jsonl gives ${mine ? mine.lang : "no text"}`);
+    }
+  }
+  return out;
+}
+
+function proposalsFile(proposals) {
+  const lines = Object.entries(proposals).map(([id, p]) => `    ${JSON.stringify(id)}: ${JSON.stringify(p)}`);
+  return "{\n" +
+    '  "about": "Synthetic. The original language and about the first 160 characters of each proposal in the synthetic Wikithon, written for this project and not by real young people. Taken from data/synthetic/responses.jsonl by tools/site_loom.mjs.",\n' +
+    '  "synthetic": true,\n' +
+    '  "proposals": {\n' + lines.join(",\n") + "\n  }\n}\n";
+}
+
+/* Custom properties of tokens.css, for the light scheme and for the dark one. */
+function tokens(css) {
+  const cut = css.indexOf("@media (prefers-color-scheme: dark)");
+  if (cut < 0) throw new Error("tokens.css has no dark scheme");
+  const take = (text) => Object.fromEntries([...text.matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  const light = take(css.slice(0, cut));
+  return { light, dark: { ...light, ...take(css.slice(cut)) } };
+}
+
+/* The rules for the woven picture in site.css, with the tokens filled in. */
+function pictureStyle(css, values) {
+  const start = css.indexOf("/* The woven picture:");
+  const end = css.indexOf("/* End of the woven picture. */");
+  if (start < 0 || end < 0) throw new Error("site.css has no woven picture section");
+  const rules = css.slice(css.indexOf("*/", start) + 2, end).replace(/\.loom-art /g, "");
+  const fill = (scheme) => rules.replace(/var\(--([a-z0-9-]+)\)/g, (_, name) => {
+    if (!(name in values[scheme])) throw new Error(`site.css uses --${name}, which tokens.css does not set`);
+    return values[scheme][name];
+  });
+  const tidy = (text) => text.replace(/\s*\n\s*/g, " ").replace(/\s+/g, " ").replace(/ ?([{};]) ?/g, "$1").trim();
+  return `${tidy(fill("light"))}@media (prefers-color-scheme: dark){${tidy(fill("dark"))}}`;
+}
+
+function picture(model, geo, lang, style) {
+  const S = STRINGS[lang];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${geo.width} ${geo.height}" width="${geo.width}" height="${geo.height}" role="img" lang="${lang}">\n` +
+    `  <title>${esc(S.art(model.counts))}</title>\n` +
+    `  <style>${style}</style>\n` +
+    `${toMarkup(drawLoom(geo), 1)}\n</svg>\n`;
+}
+
+/* A label in its own language, marked when that is not the page's. */
+const inLang = (text, lang, page) => (lang && lang !== page ? `<span lang="${esc(lang)}">${esc(text)}</span>` : esc(text));
+
+function block(page, model, doc, pictures) {
+  const S = STRINGS[page.lang];
+  const c = model.counts;
+  const asked = (doc.wikithon && doc.wikithon.question) || {};
+  const qLang = asked[page.lang] ? page.lang : Object.keys(asked)[0];
+  const icon = (name, extra = "") =>
+    `<svg class="icon${extra ? ` ${extra}` : ""}" aria-hidden="true" focusable="false"><use href="${page.base}assets/icons.svg#${name}"/></svg>`;
+  const known = (lang) => (["id", "jv", "en"].includes(lang) ? lang : "und");
+  const smallest = pictures[pictures.length - 1];
+  const lines = [
+    "<!-- loom:start -->",
+    "<!-- Written by tools/site_loom.mjs from the engine's synthetic result: change the tool or assets/strings.js, then run it again. -->",
+  ];
+  if (qLang) lines.push(`<h2 class="loom__title" id="${page.titleId}"><span class="loom__kicker">${esc(S.question)}</span> <q${qLang !== page.lang ? ` lang="${esc(qLang)}"` : ""}>${esc(asked[qLang])}</q></h2>`);
+  lines.push(
+    `<figure class="loom" data-loom data-group-href="${esc(page.groups)}">`,
+    "  <div class=\"loom__stage\" data-loom-stage>",
+    "    <picture>",
+    ...pictures.slice(0, -1).map((p) => `      <source media="${MEDIA[p.rows]}" srcset="${page.base}assets/woven/${p.name}">`),
+    `      <img class="loom__static" src="${page.base}assets/woven/${smallest.name}" width="${smallest.width}" height="${smallest.height}" alt="${esc(S.art(c))}" aria-describedby="loom-received loom-grouped">`,
+    "    </picture>",
+    "  </div>",
+    "  <figcaption class=\"legend\">",
+    `    <p>${esc(S.legendLead)}</p>`,
+    "    <ul class=\"legend__langs\">",
+    ...c.byLang.map(([lang, n]) => `      <li>${icon(`swatch-${known(lang)}`, `icon--${known(lang)}`)}${esc(S.langName(lang))} <b>${esc(S.num(n))}</b></li>`),
+    "    </ul>",
+    "    <ul class=\"legend__marks\">",
+    `      <li>${icon("knot")}${esc(S.legendKnot)} <b>${esc(S.num(c.groups))}</b></li>`,
+    ...(c.unique ? [`      <li>${icon("single")}${esc(S.legendSingle)} <b>${esc(S.num(c.unique))}</b></li>`] : []),
+    "    </ul>",
+    "  </figcaption>",
+    "</figure>",
+    "<div class=\"summary\" id=\"loom-summary\">",
+    `  <p id="loom-received">${esc(S.received(c))}</p>`,
+    `  <p id="loom-grouped">${esc(S.grouped(c))}</p>`,
+    "  <details>",
+    `    <summary>${esc(S.groupsTitle(c))}</summary>`,
+    "    <ol>",
+    ...model.groups.map((g) => `      <li>${g.label ? inLang(g.label.text, g.label.lang, page.lang) : esc(S.noLabel)}: ${esc(S.groupSize(g))}</li>`),
+    "    </ol>",
+    ...(c.unique ? [`    <p>${esc(S.uniqueLine(c))}</p>`] : []),
+    "  </details>",
+    "</div>",
+    "<!-- loom:end -->");
+  return lines.map((line) => `      ${line}`).join("\n");
+}
+
+function main() {
+  const doc = JSON.parse(read("site/data/synthetic.clusters.json"));
+  const proposals = proposalsFrom(read("data/synthetic/responses.jsonl"), doc);
+  const values = tokens(read("site/next/assets/tokens.css"));
+  const style = pictureStyle(read("site/next/assets/site.css"), values);
+  const outputs = new Map([["site/next/data/synthetic.proposals.json", proposalsFile(proposals)]]);
+
+  for (const page of PAGES) {
+    const model = buildModel(doc, proposals, page.lang);
+    if (!model.threads.length) throw new Error("the result has no proposals to weave");
+    const pictures = FRAMES.map((frame) => {
+      const geo = layout(model, WIDTHS[frame.rows]);
+      const name = `${page.lang}-${frame.rows}.svg`;
+      outputs.set(`site/next/assets/woven/${name}`, picture(model, geo, page.lang, style));
+      return { name, rows: frame.rows, width: geo.width, height: geo.height };
+    });
+    const html = read(page.file);
+    const start = html.indexOf("      <!-- loom:start -->");
+    const endMark = "<!-- loom:end -->";
+    const end = html.indexOf(endMark, start);
+    if (start < 0 || end < 0) throw new Error(`${page.file} has no loom markers`);
+    outputs.set(page.file, html.slice(0, start) + block(page, model, doc, pictures) + html.slice(end + endMark.length));
+  }
+
+  const stale = [];
+  for (const [path, content] of outputs) {
+    const now = existsSync(at(path)) ? readFileSync(at(path), "utf8") : null;
+    if (now === content) continue;
+    if (CHECK) {
+      stale.push(path);
+    } else {
+      mkdirSync(dirname(at(path)), { recursive: true });
+      writeFileSync(at(path), content);
+      console.log(`wrote ${relative(ROOT, at(path))}`);
+    }
+  }
+  if (CHECK && stale.length) {
+    console.error(`Out of date: ${stale.join(", ")}.\nRun node tools/site_loom.mjs and commit what it writes.`);
+    return 1;
+  }
+  if (CHECK) console.log("The loom's static picture, summary and excerpts are up to date.");
+  return 0;
+}
+
+process.exitCode = main();
