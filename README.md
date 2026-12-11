@@ -52,7 +52,7 @@ flowchart LR
 3. The result is stored on the wiki as a JSON page, so every change to it has history.
 4. Curators review the groups on `Special:BenangMerah`. Priority groups can be embedded on the page that tracks the issue.
 
-How this compares with Pol.is, Talk to the City, Jigsaw's sensemaking tools and Decidim is in [docs/related-work.md](docs/related-work.md).
+How this compares with nearby tools, from Pol.is and Decidim to U-Report and Wikimedia's MinT, and with methods such as BERTopic, is in [docs/related-work.md](docs/related-work.md).
 
 ## Principles
 
