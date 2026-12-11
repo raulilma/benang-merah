@@ -382,6 +382,23 @@ class ClustersValidatorTest extends TestCase {
 		);
 	}
 
+	public function testDictionaryGlossesAreRefusedOnTheWiki() {
+		$data = ClustersDocument::withoutWords( self::fixture() );
+		$data->glosses = (object)[
+			'WikithonResponse:Uji_02' => (object)[
+				'lang' => 'id', 'text' => 'kepenak: nyaman', 'source' => 'dictionary',
+			],
+		];
+		$this->assertSame( [], self::validate( $data ), 'the engine writes them, and the schema allows them' );
+		$this->assertSame(
+			[ [ 'benangmerah-validation-words', [ 1, '/glosses' ] ] ],
+			ClustersValidator::wordErrors( new ClustersDocument( $data ) ),
+			'but the wiki does not keep them'
+		);
+		$data->glosses->{'WikithonResponse:Uji_02'}->source = 'author';
+		$this->assertNotEmpty( self::validate( $data ), 'they come from the dictionary only' );
+	}
+
 	public function testNotAnObject() {
 		$errors = self::validate( [ 1, 2 ] );
 		$this->assertNotEmpty( $errors );

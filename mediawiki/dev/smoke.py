@@ -408,7 +408,7 @@ def run_maintenance(mw: Path, *args: str) -> subprocess.CompletedProcess:
 
 def words_in(document: dict) -> list[str]:
     """Where a result carries proposals' words: each excerpt, or pointer to a
-    neighbour, with text or a reading aid."""
+    neighbour, with text or a reading aid, and the dictionary glosses."""
     excerpts = (
         [
             (f"/groups/{g}/representatives/{r}", excerpt)
@@ -422,7 +422,8 @@ def words_in(document: dict) -> list[str]:
             for n, pointer in enumerate(pointers)
         ]
     )
-    return [path for path, excerpt in excerpts if "text" in excerpt or "gloss" in excerpt]
+    found = [path for path, excerpt in excerpts if "text" in excerpt or "gloss" in excerpt]
+    return found + (["/glosses"] if "glosses" in document else [])
 
 
 def quotes(text: str) -> bool:
@@ -741,6 +742,10 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
             for pointer in pointers
         ),
         "the wiki keeps the closest proposals in other languages the engine found, as pointers",
+    )
+    check(
+        bool(engine.get("glosses")) and "glosses" not in data,
+        "the wiki leaves out the engine's dictionary glosses, which repeat proposals' words",
     )
     placed = (
         [member for g in data["groups"] for member in g["members"]]

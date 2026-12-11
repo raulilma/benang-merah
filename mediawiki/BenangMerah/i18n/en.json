@@ -233,7 +233,7 @@
 	"benangmerah-validation-neighbours-unknown": "The closest proposals of $1 name $2, which is not in a group or among the unique voices.",
 	"benangmerah-validation-neighbours-self": "Proposal $1 is listed as one of its own closest proposals.",
 	"benangmerah-validation-neighbours-repeated": "The closest proposals of $1 name $2 more than once.",
-	"benangmerah-validation-words": "A result on the wiki points to proposals and keeps none of their words, but {{PLURAL:$1|an excerpt carries|$1 excerpts carry}} \"text\" or \"gloss\", starting at $2. Take them out, or save the result with importClusters.php, which leaves them out.",
+	"benangmerah-validation-words": "A result on the wiki points to proposals and keeps none of their words, but {{PLURAL:$1|one place carries|$1 places carry}} them, starting at $2: the \"text\" or \"gloss\" of an excerpt, or the dictionary glosses in \"glosses\". Take them out, or save the result with importClusters.php, which leaves them out.",
 	"benangmerah-embed-intro": "Priority ideas for $1",
 	"benangmerah-embed-facts": "{{PLURAL:$1|$1 proposal|$1 proposals}}: $2",
 	"benangmerah-embed-none": "No group is marked as a priority yet.",

@@ -30,6 +30,11 @@ similarity, never with their words. A proposal it did not compare, because
 it is empty, too short, only filler or in a script the model cannot read,
 neither has nor is a neighbour, and a duplicate is not one when the proposal
 it repeats can be.
+
+With a dictionary, the result also carries ``glosses``: the dictionary's
+reading aid for every proposal that may be quoted, whether the result quotes
+it or not, so whoever shows a proposal can show its reading aid too. A
+proposal flagged by the screening rules gets none, as it gets no quote.
 """
 
 from __future__ import annotations
@@ -164,6 +169,25 @@ def excerpt(
     if shortened:
         out["truncated"] = True
     return out
+
+
+def dictionary_gloss(response: Response, dictionary: Dictionary | None) -> dict[str, str] | None:
+    """The dictionary's word glosses for a proposal, as its excerpt would carry them.
+
+    Only for a proposal that screening found nothing in, since nothing is
+    masked here. None when the original is Indonesian, when the author wrote
+    an Indonesian version (that is the reading aid then), and when the
+    dictionary knows none of its words. Cut like a quote.
+    """
+    lang = response.original_lang
+    if dictionary is None or lang is None or lang == "id" or "id" in response.texts:
+        return None
+    if lang not in dictionary.languages:
+        return None
+    glossed = dictionary.gloss(without_direction_controls(response.original_text), lang)
+    if not glossed:
+        return None
+    return {"lang": "id", "text": _cap(glossed)[0], "source": "dictionary"}
 
 
 def keyword_text(response: Response, dictionary: Dictionary | None) -> tuple[str, str]:
@@ -419,4 +443,13 @@ def build_document(
     }
     if neighbours is not None:
         document["neighbours"] = neighbours
+    if dictionary is not None:
+        # A reading aid for every proposal that may be quoted, not only for the
+        # ones quoted above. Its headwords repeat the proposal's words in order,
+        # so a wiki keeps none of them, as it keeps no excerpt's words.
+        document["glosses"] = {
+            response.id: aid
+            for response in texted
+            if response.id not in screened and (aid := dictionary_gloss(response, dictionary))
+        }
     return document

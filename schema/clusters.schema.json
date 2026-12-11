@@ -9,7 +9,7 @@
   "properties": {
     "schema_version": {
       "enum": ["1.0", "1.1"],
-      "description": "1.1 adds borderline to groups, the flag reasons personal_data, link, needs_care, unscreened_script and unreadable_script, masked and truncated to excerpts, and neighbours. A reader of 1.1 also reads 1.0, where none of them appear."
+      "description": "1.1 adds borderline to groups, the flag reasons personal_data, link, needs_care, unscreened_script and unreadable_script, masked and truncated to excerpts, neighbours, and glosses. A reader of 1.1 also reads 1.0, where none of them appear."
     },
     "generated_at": {
       "type": "string",
@@ -112,6 +112,26 @@
         "maxItems": 3,
         "items": {
           "$ref": "#/$defs/neighbour"
+        }
+      }
+    },
+    "glosses": {
+      "type": "object",
+      "description": "Word glosses from the dictionary for every proposal that may be quoted, keyed by its response id, whether or not an excerpt quotes it: a proposal with text and without the flags personal_data, link, needs_care and unscreened_script, whose original is not in Indonesian, whose author wrote no Indonesian version, and some of whose words the dictionary knows. Each is written as an excerpt's gloss would be, and cut the same way. Written only when the engine ran with a dictionary. Unlike neighbours these are words: each headword repeats the proposal's own words in order, so a wiki keeps none of them, and importClusters.php leaves the field out. Since schema 1.1.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["lang", "text", "source"],
+        "additionalProperties": false,
+        "properties": {
+          "lang": {
+            "$ref": "#/$defs/lang"
+          },
+          "text": {
+            "type": "string"
+          },
+          "source": {
+            "const": "dictionary"
+          }
         }
       }
     }

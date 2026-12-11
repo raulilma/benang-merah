@@ -209,6 +209,28 @@ class ClustersDocumentTest extends TestCase {
 		$this->assertSame( json_encode( $data ), json_encode( $kept ) );
 	}
 
+	public function testWithoutWordsLeavesOutTheDictionaryGlosses() {
+		$data = self::fixture()->getData();
+		$data->glosses = (object)[
+			'WikithonResponse:Uji_02' => (object)[
+				'lang' => 'id', 'text' => 'pengin: ingin; kepenak: nyaman', 'source' => 'dictionary',
+			],
+		];
+		$this->assertSame( [
+			'/groups/0/representatives/0', '/groups/1/representatives/0', '/groups/2/representatives/0',
+			'/unique/0', '/glosses',
+		], ( new ClustersDocument( $data ) )->getWordPaths(), 'each headword repeats a proposal\'s words' );
+		$kept = ClustersDocument::withoutWords( $data );
+		$this->assertObjectNotHasProperty( 'glosses', $kept );
+		$this->assertSame( [], ( new ClustersDocument( $kept ) )->getWordPaths() );
+		$this->assertObjectHasProperty( 'glosses', $data, 'the data given is not changed' );
+
+		// An XML import is not validated, so the field goes whatever it holds.
+		$odd = json_decode( '{"glosses": "pengin: ingin"}' );
+		$this->assertSame( [ '/glosses' ], ( new ClustersDocument( $odd ) )->getWordPaths() );
+		$this->assertSame( '{}', json_encode( ClustersDocument::withoutWords( $odd ) ) );
+	}
+
 	public function testNeighbours() {
 		$this->assertSame( [], self::fixture()->getNeighbours(), 'a result without them has none' );
 		$data = self::fixture()->getData();
