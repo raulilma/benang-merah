@@ -22,6 +22,8 @@ const thresholdFormat = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2
 export const num = (x) => numberFormat.format(x);
 /* Whole percentages, except that a share short of all is never shown as 100%. */
 export const pct = (x) => (x < 1 && x >= 0.995 ? percentFine.format(Math.floor(x * 1000) / 1000) : percentFormat.format(x));
+/* One decimal, for shares that differ by a few sentences near the top. Short of all is never 100%. */
+export const pctFine = (x) => (x >= 1 ? percentFormat.format(1) : percentFine.format(Math.min(Math.round(x * 1000) / 1000, 0.999)));
 export const fixed = (x, digits = 2) => decimals[digits].format(x);
 /* A threshold as precise as it was set: 0.32 stays 0.32, 0.159 stays 0.159. */
 export const threshold = (x) => thresholdFormat.format(x);
@@ -54,11 +56,13 @@ const LANGUAGE_NAMES = {
     id: "Indonesia", en: "Inggris", jv: "Jawa", su: "Sunda", ban: "Bali", bjn: "Banjar",
     bug: "Bugis", mad: "Madura", mak: "Makassar", sas: "Sasak", ace: "Aceh",
     min: "Minangkabau", bbc: "Batak Toba", nij: "Ngaju",
+    "jv-x-krama": "Jawa krama", "jv-x-ngoko": "Jawa ngoko",
   },
   en: {
     id: "Indonesian", en: "English", jv: "Javanese", su: "Sundanese", ban: "Balinese",
     bjn: "Banjar", bug: "Buginese", mad: "Madurese", mak: "Makassarese", sas: "Sasak",
     ace: "Acehnese", min: "Minangkabau", bbc: "Toba Batak", nij: "Ngaju",
+    "jv-x-krama": "Javanese, Krama", "jv-x-ngoko": "Javanese, Ngoko",
   },
 }[LANG];
 
