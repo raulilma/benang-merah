@@ -14,11 +14,26 @@ Threshold. ``auto`` starts from a prior: the model's threshold in the
 registry, when one is set and the vectors are centred, and otherwise the
 similarity that only 5% of all pairs of responses in this Wikithon reach. No
 registry model has a threshold yet: one calibrated on NusaX translations is
-a ceiling for grouping by idea, not a start (see docs/evaluation.md). Every
-threshold within 0.05 of the prior, in steps of 0.01, is tried, and each grouping is scored by its
-mean silhouette (unique voices count 0). The highest score wins, and a tie
-goes to the stricter threshold: a wrong merge hides what people said, while
-a wrong split only leaves a curator one more merge to make.
+a ceiling for grouping by idea, not a start (see docs/evaluation.md).
+
+The prior is rounded to a multiple of 0.01, the start, and every multiple of
+0.01 within 0.05 of the start is tried. Neighbouring thresholds that give
+the same groups form a stable range. The engine keeps the range that holds
+the start, unless another range has a higher mean silhouette (unique voices
+count 0): higher by more than 0.005 for a stricter range, or by more than
+0.02 for a looser one; when several do, the highest wins. It takes the
+middle of the range it keeps. The 8-bit models round a little differently
+on different CPUs: that moves the prior by a few ten thousandths and a
+silhouette by about 0.005 typically and up to about 0.015, so a smaller gain
+is no reason to move. A looser range has to beat nearly all of that noise,
+a stricter one only the typical part, because a wrong merge hides what
+people said, while a wrong split only leaves a curator one more merge to
+make. For the same reason the stricter one wins between two equally good
+ranges, and between the two middle thresholds of a range.
+
+Borderline groups. The groups are also cut one step (0.01) stricter and one
+step looser than the threshold, so each group can say whether it would
+split, or take in more proposals, that close to it.
 """
 
 from __future__ import annotations
@@ -49,8 +64,21 @@ Indonesian texts and drag that language's mean. The key never reaches the
 output."""
 FALLBACK_QUANTILE = 0.95
 """Without a registry threshold, the prior is this quantile of pairwise similarity."""
-WINDOW = 0.05
 STEP = 0.01
+"""Thresholds are tried at multiples of this step, and borderline groups are
+checked one step either side of the threshold."""
+WINDOW = 5
+"""Steps tried on either side of the rounded prior."""
+STRICTER_MARGIN = 0.005
+"""How much higher the silhouette of a stricter stable range must be to move
+to it from the range that holds the rounded prior. In 400 random subsets of
+the synthetic Wikithon, the CPU alone moved the silhouette of one threshold by
+a median of 0.0048 (scripts/threshold_scan.py, on an Apple M3 Pro and on x86
+CPUs with and without AVX-512 VNNI)."""
+LOOSER_MARGIN = 0.02
+"""How much higher the silhouette of a looser stable range must be to move to
+it. In the same subsets the CPU moved the silhouette by less than 0.015 in 95%
+of cases."""
 
 
 def centre_by_language(
@@ -175,6 +203,12 @@ def silhouette(distances: np.ndarray, labels: np.ndarray) -> float:
     return float(scores.mean())
 
 
+def same_grouping(first: np.ndarray, second: np.ndarray) -> bool:
+    """Whether two label arrays put the responses in the same groups, whatever the numbers."""
+    pairs = np.unique(np.stack([first, second]), axis=1)
+    return len(pairs[0]) == len(np.unique(pairs[0])) == len(np.unique(pairs[1]))
+
+
 @dataclass(frozen=True)
 class ThresholdChoice:
     value: float
@@ -185,6 +219,9 @@ class ThresholdChoice:
     """``registry`` for a calibrated threshold, ``quantile`` for the fallback."""
     silhouette: float | None = None
     candidates: tuple[float, float] | None = None
+    """Lowest and highest threshold tried."""
+    stable: tuple[float, float] | None = None
+    """Lowest and highest threshold tried that give the chosen groups."""
 
     def settings(self) -> dict[str, object]:
         out: dict[str, object] = {"mode": self.mode, "value": round(self.value, 4)}
@@ -194,35 +231,51 @@ class ThresholdChoice:
             out["silhouette"] = round(self.silhouette, 4) if self.silhouette is not None else None
             if self.candidates:
                 out["searched"] = [round(c, 4) for c in self.candidates]
+            if self.stable:
+                out["stable"] = [round(c, 4) for c in self.stable]
         return out
 
 
 def choose_threshold(
     sims: np.ndarray, tree: np.ndarray, calibrated: float | None
 ) -> ThresholdChoice:
+    """The automatic threshold, as the module docstring describes it."""
     n = len(sims)
     if calibrated is not None:
         prior, source = calibrated, "registry"
     else:
         upper = sims[np.triu_indices(n, k=1)] if n > 1 else np.array([1.0])
         prior, source = float(np.quantile(upper, FALLBACK_QUANTILE)), "quantile"
-    steps = round(WINDOW / STEP)
-    candidates = [
-        round(prior + k * STEP, 6)
-        for k in range(-steps, steps + 1)
-        if -1.0 < prior + k * STEP < 1.0
-    ]
+    top = round(1 / STEP) - 1  # thresholds stay strictly between -1 and 1
+    start = min(max(round(prior / STEP), -top), top)
+    steps = [k for k in range(start - WINDOW, start + WINDOW + 1) if -top <= k <= top]
+    candidates = [round(k * STEP, 6) for k in steps]
+    labels = [cut(tree, value) for value in candidates]
+    ranges: list[list[int]] = []
+    for index in range(len(candidates)):
+        if ranges and same_grouping(labels[ranges[-1][-1]], labels[index]):
+            ranges[-1].append(index)
+        else:
+            ranges.append([index])
     distances = distance_matrix(sims)
-    scores = {value: silhouette(distances, cut(tree, value)) for value in candidates}
-    best_score = max(scores.values())
-    best_value = max(value for value, score in scores.items() if score == best_score)
+    scores = [silhouette(distances, labels[run[0]]) for run in ranges]
+    home = next(r for r, run in enumerate(ranges) if steps.index(start) in run)
+    kept = home
+    for r in sorted(range(len(ranges)), key=lambda r: (scores[r], r), reverse=True):
+        if r == home:
+            break
+        if scores[r] > scores[home] + (STRICTER_MARGIN if r > home else LOOSER_MARGIN):
+            kept = r
+            break
+    run = ranges[kept]
     return ThresholdChoice(
-        value=best_value,
+        value=candidates[run[len(run) // 2]],
         mode="auto",
         prior=prior,
         prior_source=source,
-        silhouette=float(best_score),
+        silhouette=float(scores[kept]),
         candidates=(candidates[0], candidates[-1]),
+        stable=(candidates[run[0]], candidates[run[-1]]),
     )
 
 
@@ -232,6 +285,16 @@ class Grouping:
     """One cluster label per response; labels that occur once are unique voices."""
     sims: np.ndarray
     threshold: ThresholdChoice
+    stricter: np.ndarray
+    """Labels one step above the threshold, to see which groups would split."""
+    looser: np.ndarray
+    """Labels one step below the threshold, to see which groups would take in more proposals."""
+
+    def borderline(self, rows: Sequence[int]) -> dict[str, bool]:
+        """Whether the group of ``rows`` would split, or join other proposals, one step away."""
+        split = len({int(self.stricter[row]) for row in rows}) > 1
+        join = int(np.count_nonzero(self.looser == self.looser[rows[0]])) > len(rows)
+        return {"split": split, "join": join}
 
 
 def group(vectors: np.ndarray, threshold: float | str, calibrated: float | None) -> Grouping:
@@ -243,7 +306,8 @@ def group(vectors: np.ndarray, threshold: float | str, calibrated: float | None)
             value=float(threshold) if threshold != "auto" else (calibrated or 1.0),
             mode="auto" if threshold == "auto" else "fixed",
         )
-        return Grouping(np.arange(1, n + 1), sims, choice)
+        alone = np.arange(1, n + 1)
+        return Grouping(alone, sims, choice, alone, alone)
     tree = _linkage(distance_matrix(sims))
     if threshold == "auto":
         choice = choose_threshold(sims, tree, calibrated)
@@ -252,4 +316,10 @@ def group(vectors: np.ndarray, threshold: float | str, calibrated: float | None)
         if not -1.0 <= value <= 1.0:
             raise ValueError("a fixed threshold is a cosine similarity between -1 and 1")
         choice = ThresholdChoice(value=value, mode="fixed")
-    return Grouping(cut(tree, choice.value), sims, choice)
+    return Grouping(
+        cut(tree, choice.value),
+        sims,
+        choice,
+        cut(tree, min(choice.value + STEP, 1.0)),
+        cut(tree, max(choice.value - STEP, -1.0)),
+    )

@@ -51,7 +51,7 @@ The tool suggests; people decide. Curators rename groups, confirm or reject them
 
 ## 6. Open to inspection
 
-The code is open source. Every result records the engine version, the embedding model and the settings that produced it, so anyone can run it again. On a different CPU, proposals that sit right at the threshold can land in a different group; the [engine documentation](../engine/README.md#results-differ-a-little-between-cpus) shows by how much. The evaluation is published with its method, its numbers and its limits, including where the tool is weak.
+The code is open source. Every result records the engine version, the embedding model and the settings that produced it, so anyone can run it again. Results made on different CPUs can still differ a little near the threshold, so each result also records the CPU it ran on and marks the groups that sit at the edge; the [engine documentation](../engine/README.md#results-on-other-cpus) shows how often. The evaluation is published with its method, its numbers and its limits, including where the tool is weak.
 
 ## 7. Consent and the right to be left out
 
