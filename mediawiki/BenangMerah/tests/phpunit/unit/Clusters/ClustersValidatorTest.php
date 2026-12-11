@@ -3,6 +3,7 @@
 
 namespace MediaWiki\Extension\BenangMerah\Tests\Unit\Clusters;
 
+use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
 use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
 use PHPUnit\Framework\TestCase;
@@ -164,6 +165,28 @@ class ClustersValidatorTest extends TestCase {
 			$group->members = 'all';
 		}
 		$this->assertCount( ClustersValidator::MAX_SCHEMA_ERRORS, self::validate( $data ) );
+	}
+
+	public function testTheWordsAreOptional() {
+		$this->assertSame( [], self::validate( ClustersDocument::withoutWords( self::fixture() ) ),
+			'a result without the proposals\' words fits the schema and the rules' );
+	}
+
+	public function testWordsAreRefusedOnTheWiki() {
+		$this->assertSame(
+			[ [ 'benangmerah-validation-words', [ 4, '/groups/0/representatives/0' ] ] ],
+			ClustersValidator::wordErrors( new ClustersDocument( self::fixture() ) )
+		);
+		$data = ClustersDocument::withoutWords( self::fixture() );
+		$this->assertSame( [], ClustersValidator::wordErrors( new ClustersDocument( $data ) ) );
+
+		$data->unique[0]->gloss = (object)[ 'lang' => 'id', 'text' => 'Kata', 'source' => 'dictionary' ];
+		$this->assertSame( [], self::validate( $data ), 'the schema still allows a reading aid' );
+		$this->assertSame(
+			[ [ 'benangmerah-validation-words', [ 1, '/unique/0' ] ] ],
+			ClustersValidator::wordErrors( new ClustersDocument( $data ) ),
+			'but the wiki does not'
+		);
 	}
 
 	public function testNotAnObject() {

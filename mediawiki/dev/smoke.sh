@@ -4,13 +4,15 @@
 # Check the development wiki end to end: start PHP's built-in web server on a
 # free localhost port, run smoke.py against it (reader views, curator actions
 # with login and token, embed refresh, a merge and its undo on the engine's
-# result, opt-out, exportResponses.php, no PHP warnings or deprecation notices
-# from the extension), and stop the server again, whether the checks pass or
-# not.
+# result, result pages that keep no proposal's words, withdrawal after an
+# opt-out and after a deletion, exportResponses.php, no PHP warnings or
+# deprecation notices from the extension), and stop the server again, whether
+# the checks pass or not.
 #
 # Run setup.sh first, with the same BENANG_MERAH_MEDIAWIKI. On the MediaWiki
 # 1.47 wiki, which has no Semantic MediaWiki, the export checks are replaced
-# by a check that exportResponses.php says it needs Semantic MediaWiki.
+# by a check that exportResponses.php says it needs Semantic MediaWiki, and
+# Special:BenangMerah is checked to link to proposals instead of quoting them.
 # Needs uv, or python3 with the jsonschema and rfc3339-validator packages.
 #
 # Usage: [BENANG_MERAH_MEDIAWIKI=1.47] bash mediawiki/dev/smoke.sh

@@ -1,0 +1,19 @@
+Benang Merah
+Copyright 2026 Raul Ilma Rajasa
+
+This product includes software developed by Raul Ilma Rajasa
+(https://github.com/raulilma/benang-merah).
+
+The code is licensed under the Apache License 2.0 (LICENSE). Some parts of
+this repository are under other licences:
+
+* The MediaWiki extension in mediawiki/ is licensed under the GNU General
+  Public License, version 2 or later (LICENSES/GPL-2.0-or-later.txt).
+* The documentation and the synthetic dataset are licensed under Creative
+  Commons Attribution-ShareAlike 4.0 (LICENSES/CC-BY-SA-4.0.txt).
+* Data derived from NusaX (Winata et al., 2023) keeps the licence of NusaX,
+  with attribution.
+* The LoraxBench file in eval/data/loraxbench/ (Aji and Cohn, 2025) keeps
+  its licence, CC BY 4.0. Results derived from it, and from the IndoNLI
+  sentences in it (Mahendra et al., 2021), are shared under CC BY-SA 4.0,
+  with attribution.

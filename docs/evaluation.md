@@ -1,6 +1,6 @@
 # Evaluation: does the same idea land in the same group?
 
-Benang Merah groups the policy proposals written for a Wikithon by meaning, so that the same idea written in Balinese, Banjar, Buginese, Javanese, Madurese and Indonesian can be read together. This document reports how well the engine does that on a CPU, how its grouping threshold is set, whether a community word list helps, and what it costs. Every number comes from the code in [`eval/`](../eval/) and the JSON files in [`eval/results/`](../eval/results/), and one command reproduces them (see [Reproduce](#reproduce)).
+Benang Merah groups the policy proposals written for a Wikithon by meaning, so that the same idea written in Balinese, Banjar, Buginese, Javanese, Madurese and Indonesian can be read together. This document reports how well the engine does that on a CPU, how its grouping threshold is set, whether a community word list helps, and what it costs, and, on LoraxBench, how it handles Sasak. Every number comes from the code in [`eval/`](../eval/) and the JSON files in [`eval/results/`](../eval/results/), and one command reproduces them (see [Reproduce](#reproduce)).
 
 ## In short
 
@@ -11,7 +11,8 @@ Benang Merah groups the policy proposals written for a Wikithon by meaning, so t
 - **It runs on an ordinary CPU.** `e5-small` encodes 1,000 sentences in 7.3 s with 2 threads and a peak of 638 MB, on an Apple M3 Pro with native arm64 Python; the engine's own runs on x86 server CPUs are in the [engine README](../engine/README.md#on-x86). Encoding one text at a time keeps long proposals cheap: 100 paragraphs peak at 681 MB, against 1,613 MB in batches of 32.
 - **`e5-small` stays the default.** `labse` and `bge-m3` retrieve a little better (0.92) but need 1.5 to 2.6 GB of memory and about eight to ten times as long; `minilm-l12` and `e5-base` fit a small server but retrieve worse. `labse` and `e5-base` now group the synthetic Wikithon better (ARI 0.29 and 0.27, against 0.23), but no model meets all three conditions for replacing `e5-small`.
 - **Encoding each text on its own changed NusaX little and the synthetic Wikithon more.** Since [#28](https://github.com/raulilma/benang-merah/issues/28) the engine encodes one text at a time, so no proposal's vector depends on the others, and every number here was measured again that way ([earlier results](https://github.com/raulilma/benang-merah/tree/c5c0997c8a16852bf979dd5aaaedae3c34bd7dac/eval/results), in batches of 32). On NusaX, focus top 1 moved by less than 0.01 and the grouping as shipped by 0.02 or less for every model; only `e5-base` grouped clearly worse at its translation threshold (0.85 to 0.81), because that threshold moved from 0.32 to 0.27. On the synthetic Wikithon `e5-small`'s threshold moved from 0.16 to 0.21, leaving 20 unique voices instead of 9, and its ARI fell from 0.34 to 0.23. With 2 threads, 1,000 sentences now take 7.3 s instead of 5.8 s, at a lower peak (638 MB instead of 758 MB).
-- **Read it with its limits.** NusaX holds translated reviews, not civic proposals written in different words; Sasak and Makassarese are not in it; the synthetic Wikithon was written for this repository and is only a smoke check; and cost was measured on a shared laptop, not a server.
+- **Sasak lands next to its Indonesian translation, but so does spelling.** On 250 translated Wikipedia and news sentences from [LoraxBench](#loraxbench-sasak-and-four-languages-again), `e5-small` puts the right Indonesian sentence first for 0.988 of Sasak sentences (95% interval 0.974 to 0.998), and for 0.980 to 1.000 of Balinese, Buginese, Banjar and Javanese ones, in Krama and in Ngoko. The spelling baseline finds 0.960 to 1.000 in the same languages, so these long sentences full of names are easy to match, and say little about proposals in different words. The sentences LoraxBench labels Makassarese are mostly Buginese, so Makassarese is still not measured.
+- **Read it with its limits.** NusaX holds translated reviews, not civic proposals written in different words; Sasak is measured only on translated sentences that even spelling matches, and Makassarese not at all; the synthetic Wikithon was written for this repository and is only a smoke check; and cost was measured on a shared laptop, not a server.
 
 ## What was measured
 
@@ -28,7 +29,7 @@ The evaluation uses **NusaX** (Winata et al., 2023): 1,000 Indonesian sentences 
 
 The files are copied unchanged, with their licence (CC BY-SA 4.0) and checksums, in [`eval/data/nusax/`](../eval/data/nusax/README.md); the evaluation refuses a file whose checksum does not match.
 
-The **focus languages** are the ones the question names: Balinese (`ban`), Banjar (`bjn`), Buginese (`bug`), Javanese (`jv`) and Madurese (`mad`), each with Indonesian (`id`). The other NusaX languages (Acehnese, Toba Batak, Minangkabau, Ngaju, Sundanese and English) are reported too. Sasak and Makassarese, which matter for Wikithons in Lombok and South Sulawesi, are not in NusaX, so nothing here says how the engine handles them.
+The **focus languages** are the ones the question names: Balinese (`ban`), Banjar (`bjn`), Buginese (`bug`), Javanese (`jv`) and Madurese (`mad`), each with Indonesian (`id`). The other NusaX languages (Acehnese, Toba Batak, Minangkabau, Ngaju, Sundanese and English) are reported too. Sasak and Makassarese, which matter for Wikithons in Lombok and South Sulawesi, are not in NusaX. Sasak is measured on [LoraxBench](#loraxbench-sasak-and-four-languages-again) instead; Makassarese is not measured yet, because the LoraxBench sentences labelled Makassarese are mostly Buginese.
 
 ### Models
 
@@ -335,6 +336,83 @@ No model meets all three conditions, so `e5-small` stays the default.
 
 A bigger model would be worth another look on a server with more memory, if proposals labelled by idea showed it grouping better than `e5-small`.
 
+## LoraxBench: Sasak, and four languages again
+
+NusaX has no Sasak and no Makassarese. **LoraxBench** (Aji and Cohn, 2025), a benchmark for 20 languages of Indonesia, has both in its translation task: 251 Indonesian sentences, each translated by native speakers into 19 other languages of Indonesia, three of them (Javanese, Madurese and Sundanese) in two registers. According to the paper, another native speaker checked every translation. The Indonesian sentences are premises of IndoNLI (Mahendra et al., 2021), taken from Indonesian Wikipedia, news and web articles. This section measures Sasak on it, the sentences labelled Makassarese, and Balinese, Buginese, Banjar and Javanese again, to see how much the NusaX numbers depend on the kind of sentence. The other 13 languages, Madurese and Sundanese among them, are not measured here yet.
+
+### Data and licence
+
+The translation file is copied unchanged from a pinned revision of the dataset, with its checksum, in [`eval/data/loraxbench/`](../eval/data/loraxbench/README.md); the evaluation refuses a file whose checksum does not match. The dataset card gives the licence as CC BY 4.0. The Indonesian sentences come from IndoNLI, which is shared under CC BY-SA 4.0, so the results derived from LoraxBench are shared under CC BY-SA 4.0, with attribution to both.
+
+Two Indonesian sentences in the file are the same (premises 3409 and 3410), so 3410 is left out and 250 sentences remain in every language. The Javanese translations come in Krama, the formal register, and Ngoko, the everyday one; each is measured as a language of its own.
+
+### Method
+
+Retrieval as in [a. Retrieval](#a-retrieval), with the 250 Indonesian sentences as the candidates instead of 400: top 1 is the share of sentences whose own translation comes first, both directions averaged, with vectors centred by language over the 250 sentences of each language, as the engine ships. The same models run, with the same `hash` baseline, which sees only spelling.
+
+Every score has a **95% interval**: a percentile bootstrap over the sentences, with 10,000 resamples drawn once with the fixed seed and shared by every score and model; the candidates stay fixed. A sentence missed in one direction costs 0.004 there, and 0.002 in the mean of both. An interval that reads 1.000 to 1.000 means that no sentence was missed, not that the model never misses: with no miss in 250 sentences, a true share as low as about 0.988 is still plausible (the rule of three, 1 minus 3/250).
+
+All six models ran once on GitHub's Linux runner (an AMD EPYC 7763), started by hand in the [eval workflow](../.github/workflows/eval.yml), at the commit recorded in [`eval/results/loraxbench.json`](../eval/results/loraxbench.json). On the M3 Pro that measured NusaX, `e5-small` gave the same centred top 1 in every language, and raw top 1 within 0.006; `hash` gave the same results.
+
+### Results on LoraxBench
+
+Centred top 1, both directions averaged, with the 95% interval in brackets:
+
+<!-- table: loraxbench -->
+| Language | `e5-small` | `minilm-l12` | `labse` | `e5-base` | `bge-m3` | `hash` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sasak | 0.988 (0.974 to 0.998) | 0.966 (0.944 to 0.984) | 0.998 (0.994 to 1.000) | 0.990 (0.976 to 1.000) | 1.000 (1.000 to 1.000) | 0.994 (0.984 to 1.000) |
+| Balinese | 0.994 (0.984 to 1.000) | 0.914 (0.880 to 0.944) | 0.996 (0.988 to 1.000) | 0.996 (0.988 to 1.000) | 1.000 (1.000 to 1.000) | 0.970 (0.950 to 0.988) |
+| Buginese | 0.980 (0.962 to 0.994) | 0.868 (0.828 to 0.906) | 0.980 (0.962 to 0.994) | 0.980 (0.962 to 0.994) | 0.984 (0.968 to 0.996) | 0.960 (0.934 to 0.982) |
+| Banjar | 0.996 (0.990 to 1.000) | 0.986 (0.972 to 0.998) | 1.000 (1.000 to 1.000) | 0.990 (0.976 to 1.000) | 1.000 (1.000 to 1.000) | 1.000 (1.000 to 1.000) |
+| Javanese, Krama | 1.000 (1.000 to 1.000) | 0.878 (0.840 to 0.914) | 1.000 (1.000 to 1.000) | 1.000 (1.000 to 1.000) | 1.000 (1.000 to 1.000) | 0.992 (0.980 to 1.000) |
+| Javanese, Ngoko | 0.996 (0.988 to 1.000) | 0.920 (0.890 to 0.948) | 1.000 (1.000 to 1.000) | 1.000 (1.000 to 1.000) | 1.000 (1.000 to 1.000) | 0.998 (0.994 to 1.000) |
+| Makassarese, as labelled (see below) | 0.982 (0.966 to 0.994) | 0.872 (0.832 to 0.908) | 0.980 (0.964 to 0.994) | 0.972 (0.954 to 0.988) | 0.978 (0.960 to 0.992) | 0.952 (0.926 to 0.974) |
+
+- **Sasak lands next to its Indonesian translation.** `e5-small` puts the right sentence first for 0.988 of Sasak sentences (0.974 to 0.998), and every model except `minilm-l12` reaches 0.988 or more.
+- **So does spelling.** The `hash` baseline finds 0.952 to 1.000 in every set, and more than `e5-small` in Sasak, Banjar and Ngoko. These sentences are long (20 words for the median sentence); 103 of the 250 contain a number and 215 a capitalised word after the first, mostly names, and a careful translation keeps them all. Among 250 different sentences, that is enough to find the right one.
+- **The bigger models find a few more.** `labse` and `bge-m3` match every sentence in three and five sets, at most six lookups in 500 more than `e5-small` (Sasak with `bge-m3`). `minilm-l12` is below the spelling baseline in every set, as it is the weakest model on NusaX. LoraxBench takes no part in [choosing the default model](#choosing-the-default-model).
+- **Krama and Ngoko are matched alike.** `e5-small` finds 1.000 of the Krama sentences and 0.996 of the Ngoko ones; only `minilm-l12` shows a gap (0.878 against 0.920), and its intervals overlap.
+
+### Compared with NusaX
+
+Centred top 1 for the default model and the baseline. The NusaX numbers come from 400 test sentences ([Retrieval](#retrieval)); NusaX has one Javanese set, so it stands next to both registers.
+
+<!-- table: loraxbench_nusax -->
+| Language | `e5-small`, NusaX | `e5-small`, LoraxBench | `hash`, NusaX | `hash`, LoraxBench |
+| --- | ---: | ---: | ---: | ---: |
+| Balinese | 0.939 | 0.994 (0.984 to 1.000) | 0.944 | 0.970 (0.950 to 0.988) |
+| Buginese | 0.734 | 0.980 (0.962 to 0.994) | 0.590 | 0.960 (0.934 to 0.982) |
+| Banjar | 0.965 | 0.996 (0.990 to 1.000) | 0.988 | 1.000 (1.000 to 1.000) |
+| Javanese, Krama | 0.995 | 1.000 (1.000 to 1.000) | 0.948 | 0.992 (0.980 to 1.000) |
+| Javanese, Ngoko | 0.995 | 0.996 (0.988 to 1.000) | 0.948 | 0.998 (0.994 to 1.000) |
+
+The same languages score much higher on LoraxBench, for the model and for the baseline alike: Buginese goes from 0.734 on NusaX to 0.980 for `e5-small`, and from 0.590 to 0.960 for `hash`. The kind of sentence matters more than the language: NusaX reviews are short and informal, with few names, while LoraxBench sentences are long and full of names and numbers. Fewer candidates (250 against 400) make LoraxBench a little easier too. A high LoraxBench number therefore does not mean that a language is handled well in general, and NusaX stays the main measure for the five focus languages.
+
+### What the Makassarese sentences hold
+
+<!-- table: loraxbench_checks -->
+| Language, as labelled | Written as in Indonesian | With a Makassarese function word | With a Buginese function word |
+| --- | ---: | ---: | ---: |
+| Makassarese | 1 | 0 | 119 |
+| Sasak | 0 | 0 | 0 |
+| Balinese | 0 | 0 | 0 |
+| Buginese | 0 | 1 | 125 |
+| Banjar | 2 | 0 | 0 |
+| Javanese, Krama | 0 | 0 | 0 |
+| Javanese, Ngoko | 0 | 0 | 0 |
+
+The sentences labelled Makassarese (`mak`) do not look like Makassarese. Without a speaker, one thing can be counted: common function words from the Swadesh lists on Wiktionary (for Makassarese *siagang*, *lalang*, *se're*, *tena*, *teai*, *ngaseng*, *jai*, *punna*, *anne* and *anjo*; for Buginese *sibawa*, *nennia*, *laleng*, *seddi*, *tennia*, *maneng*, *maega* and *iaro*). Of the 250 sentences labelled Makassarese, 119 use a Buginese one and none a Makassarese one, close to the Buginese sentences themselves (125 and 1), and no other set uses either list. 11 sentences labelled Makassarese are the same as the Buginese ones, character for character, and two (premises 3611 and 3614) are the same as each other although their Indonesian sentences differ. So most of these sentences appear to be Buginese, and **Makassarese is still not measured**. Their row in the results is kept, as labelled, but it measures Buginese a second time. A speaker should confirm this.
+
+One sentence labelled Makassarese and two Banjar sentences are written exactly as their Indonesian sentence, so every model finds them.
+
+### What these numbers mean, and what they do not
+
+- They show that a sentence in Sasak, Balinese, Buginese, Banjar or Javanese, in either register, nearly always lands closest to its own Indonesian translation, with every model except `minilm-l12`.
+- They do not show how well proposals written independently, in different words, are grouped by idea. These are 250 news and Wikipedia style sentences, translated with care, which even spelling matches.
+- They say nothing about Makassarese.
+- They are retrieval scores only. LoraxBench has no sentences that share an idea in different words, so there is no grouping score and no threshold from it.
+
 ## What this means for Benang Merah
 
 - **Keep centring on.** It lifts retrieval and grouping for every model, with one exception (`bge-m3` as shipped, 0.80 raw against 0.79 centred), and it held up when language and content went together.
@@ -343,13 +421,14 @@ A bigger model would be worth another look on a server with more memory, if prop
 - **Look harder at Buginese and Madurese.** Their sentences are matched least often, so more of their proposals may show up as unique voices when they in fact share an idea with others. The community word list already helps Buginese retrieval most (+0.046 for `e5-small`), and a larger one is cheap to try.
 - **Keep encoding one text at a time.** It is the engine's default since [#28](https://github.com/raulilma/benang-merah/issues/28): no proposal's vector depends on the others, so adding or removing a proposal, for example after an opt out, changes no other proposal's vector, and long proposals stay cheap (681 MB for 100 paragraphs with `e5-small`, against 1,613 MB in batches of 32). `--batch-size` can still encode several texts per call, which is faster for many short proposals, at the cost of that independence.
 - **Keep the dictionary signal off by default.** It lifts retrieval a little but barely changes grouping.
+- **Ask Sasak and Makassarese speakers for proposals.** LoraxBench shows that Sasak sentences land next to their Indonesian translations, but spelling does as well, so how Sasak proposals group is still unknown; and Makassarese needs a checked set before anything can be measured.
 
 ## Limits
 
 - **NusaX is not civic writing.** The sentences are product, food, place and service reviews, short and informal. Wikithon proposals respond to public questions, are often longer, and use other words.
 - **Translations are not paraphrases.** Here the same idea in another language is a careful translation of one Indonesian sentence, which keeps names, numbers and many loanwords. Young people who share an idea usually say it in different words, which is harder. The `hash` baseline shows how much the overlap helps.
 - **Sentence id is a strict ground truth.** Different sentences that share an idea count as errors, so the grouping scores are a lower bound for grouping by idea.
-- **Sasak and Makassarese are not measured**, because NusaX does not have them.
+- **Sasak is measured only on LoraxBench, and Makassarese not at all.** NusaX has neither. The 250 Sasak sentences of LoraxBench are careful translations of long Wikipedia and news sentences, which even the spelling baseline matches, so they show that Sasak lands near Indonesian, not how Sasak proposals group. The sentences LoraxBench labels Makassarese are mostly Buginese.
 - **NusaX flatters centring.** Every language holds the same sentences. The stress test covers one kind of mismatch, sentiment, with 48 texts per language; a stronger one, such as each language writing about a different question, or a language with only a handful of proposals, could behave differently. The engine does not centre at all below 20 proposals.
 - **The validation split is small.** Thresholds come from 100 sentences in six languages; the grouping scores on the test samples show how well they carry over.
 - **Cost was measured on one shared laptop**, not on the small server the engine is meant for. Memory on Linux is measured differently from macOS, and an x86 server runs different ONNX Runtime kernels; the engine README reports the engine's own [runs on x86](../engine/README.md#on-x86).
@@ -367,13 +446,15 @@ uv run benang-merah-eval all
 uv run benang-merah-eval report --write
 ```
 
-This downloads each registry model in turn, writes every file in `eval/results/`, deletes every model except the engine's default after its run, and refreshes the tables in this document. The synthetic check runs the engine on each model itself, so rerunning `synthetic` alone downloads a model that is no longer in the cache. Times and memory will differ on another machine. Everything else is deterministic for a given model file on a given machine; on another machine, results near a threshold can shift ([Results on other CPUs](../engine/README.md#results-on-other-cpus)). [`eval/README.md`](../eval/README.md) describes the steps and the files.
+This downloads each registry model in turn, writes every file in `eval/results/`, LoraxBench included, deletes every model except the engine's default after its run, and refreshes the tables in this document. The synthetic check runs the engine on each model itself, so rerunning `synthetic` alone downloads a model that is no longer in the cache. Times and memory will differ on another machine. Everything else is deterministic for a given model file on a given machine; on another machine, results near a threshold can shift ([Results on other CPUs](../engine/README.md#results-on-other-cpus)). `uv run benang-merah-eval loraxbench` measures LoraxBench alone; the LoraxBench results here come from one run of the [eval workflow](../.github/workflows/eval.yml), started by hand, which runs that step for every model on GitHub's Linux runner. [`eval/README.md`](../eval/README.md) describes the steps and the files.
 
 ## References
 
 - Genta Indra Winata, Alham Fikri Aji, Samuel Cahyawijaya, Rahmad Mahendra, Fajri Koto, Ade Romadhony, Kemal Kurniawan, David Moeljadi, Radityo Eko Prasojo, Pascale Fung, Timothy Baldwin, Jey Han Lau, Rico Sennrich and Sebastian Ruder. 2023. [NusaX: Multilingual Parallel Sentiment Dataset for 10 Indonesian Local Languages](https://aclanthology.org/2023.eacl-main.57/). In *Proceedings of the 17th Conference of the European Chapter of the Association for Computational Linguistics*, pages 815 to 834.
+- Alham Fikri Aji and Trevor Cohn. 2025. [LoraxBench: A Multitask, Multilingual Benchmark Suite for 20 Indonesian Languages](https://aclanthology.org/2025.emnlp-main.881/). In *Proceedings of the 2025 Conference on Empirical Methods in Natural Language Processing*, pages 17421 to 17446. [doi:10.18653/v1/2025.emnlp-main.881](https://doi.org/10.18653/v1/2025.emnlp-main.881).
+- Rahmad Mahendra, Alham Fikri Aji, Samuel Louvan, Fahrurrozi Rahman and Clara Vania. 2021. [IndoNLI: A Natural Language Inference Dataset for Indonesian](https://aclanthology.org/2021.emnlp-main.821/). In *Proceedings of the 2021 Conference on Empirical Methods in Natural Language Processing*, pages 10511 to 10527. [doi:10.18653/v1/2021.emnlp-main.821](https://doi.org/10.18653/v1/2021.emnlp-main.821).
 - Jindřich Libovický, Rudolf Rosa and Alexander Fraser. 2020. On the Language Neutrality of Pre-trained Multilingual Representations. In *Findings of the Association for Computational Linguistics: EMNLP 2020*, pages 1663 to 1674. [doi:10.18653/v1/2020.findings-emnlp.150](https://doi.org/10.18653/v1/2020.findings-emnlp.150).
 
 ## Licence
 
-This document is licensed under [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt). It reports results on NusaX, which is shared under CC BY-SA 4.0 by Winata et al. (2023), as is every file in `eval/results/` that quotes or is derived from it.
+This document is licensed under [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt). It reports results on NusaX, which is shared under CC BY-SA 4.0 by Winata et al. (2023), as is every file in `eval/results/` that quotes or is derived from it. It also reports results on LoraxBench, shared under CC BY 4.0 by Aji and Cohn (2025), whose Indonesian sentences come from IndoNLI (Mahendra et al., 2021), shared under CC BY-SA 4.0; `eval/results/loraxbench.json` and the numbers derived from it are shared under CC BY-SA 4.0 too.

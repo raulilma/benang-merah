@@ -8,7 +8,7 @@
 
 > **Status: prototipe awal, dimulai Desember 2026.** Ini proyek open source independen, tidak berafiliasi dengan dan tidak didukung oleh wiki, organisasi, atau penyandang dana mana pun yang disebut di sini. Repositori ini tidak memuat usulan kebijakan asli dari anak muda: pengujian dan demo memakai dataset sintetis yang ditulis khusus untuk proyek ini, dan evaluasinya memakai korpus riset berlisensi terbuka.
 
-**Coba sendiri.** [Situs demo](https://raulilma.github.io/benang-merah/) menunjukkan apa yang dilihat kurator untuk Wikithon sintetis: 72 usulan rekaan dalam bahasa Indonesia, Jawa, dan Inggris, dikelompokkan menurut gagasan. Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, dan berapa biayanya di CPU biasa, ada di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris). [Ekstensi MediaWiki](mediawiki/), yang diuji di rilis dukungan jangka panjang 1.43 dan 1.47, menyimpan hasil yang sama di wiki, tempat kurator mengonfirmasi, mengganti nama, dan menggabungkan kelompok sebagai suntingan biasa.
+**Coba sendiri.** [Situs demo](https://raulilma.github.io/benang-merah/) menunjukkan apa yang dilihat kurator untuk Wikithon sintetis: 72 usulan rekaan dalam bahasa Indonesia, Jawa, dan Inggris, dikelompokkan menurut gagasan. Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, juga dalam bahasa Sasak, dan berapa biayanya di CPU biasa, ada di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris). [Ekstensi MediaWiki](mediawiki/), yang diuji di rilis dukungan jangka panjang 1.43 dan 1.47, menyimpan hasil yang sama di wiki, tempat kurator mengonfirmasi, mengganti nama, dan menggabungkan kelompok sebagai suntingan biasa.
 
 ![Situs demo dengan Wikithon sintetis: pertanyaannya, berapa usulan yang masuk kelompok atau berdiri sendiri, dan kelompok terbesar dengan bahasa, kata kunci, dan kata-kata penulisnya sendiri](docs/img/site-id.png)
 
@@ -65,7 +65,7 @@ Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md).
 | Lokasi | Isi |
 |---|---|
 | [`engine/`](engine/) | Mesin pengelompokan dan alat baris perintah (Python, ONNX Runtime di CPU) |
-| [`eval/`](eval/) | Evaluasi lintas bahasa dengan NusaX, dan waktu proses di CPU ([temuan, dalam bahasa Inggris](docs/evaluation.md)) |
+| [`eval/`](eval/) | Evaluasi lintas bahasa dengan NusaX dan LoraxBench, dan waktu proses di CPU ([temuan, dalam bahasa Inggris](docs/evaluation.md)) |
 | [`mediawiki/`](mediawiki/) | Ekstensi MediaWiki dan wiki pengembangan |
 | [`site/`](site/) | Situs demo publik |
 | [`data/synthetic/`](data/synthetic/) | Wikithon sintetis untuk pengujian dan demo |
@@ -78,6 +78,7 @@ Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md).
 - **Tidak ada usulan asli di sini.** Tulisan anak muda tidak diterbitkan ulang di repositori ini, di pengujian, maupun di demo.
 - **Wikithon sintetis.** Pengujian dan demo memakai usulan rekaan yang ditandai sintetis di setiap berkas.
 - **NusaX** ([Winata dkk., 2023](https://aclanthology.org/2023.eacl-main.57/)) menyediakan kalimat yang sama dalam bahasa Indonesia, Inggris, dan sepuluh bahasa daerah. Korpus ini dipakai untuk mengukur apakah kalimat yang sama, ditulis dalam bahasa berbeda, berada berdekatan, dan seberapa sering terjemahan dari satu kalimat masuk ke satu kelompok ([temuan](docs/evaluation.md)).
+- **LoraxBench** ([Aji dan Cohn, 2025](https://aclanthology.org/2025.emnlp-main.881/)) menyediakan 251 kalimat bahasa Indonesia dari Wikipedia, berita, dan artikel web, yang berasal dari IndoNLI ([Mahendra dkk., 2021](https://aclanthology.org/2021.emnlp-main.821/)), diterjemahkan oleh penutur asli ke 19 bahasa di Indonesia. Korpus ini dipakai untuk mengukur bahasa Sasak, yang tidak ada di NusaX, dan empat bahasa NusaX sekali lagi: kalimat bahasa Sasak berada di dekat terjemahan bahasa Indonesianya (top 1 `e5-small` 0,988, selang kepercayaan 95% 0,974 sampai 0,998), tetapi pembanding yang hanya melihat ejaan pun sama baiknya. Kalimat yang diberi label bahasa Makassar di sana sebagian besar berbahasa Bugis, jadi bahasa Makassar belum diukur ([temuan](docs/evaluation.md#loraxbench-sasak-and-four-languages-again)).
 
 ## Langkah berikutnya
 
@@ -89,9 +90,11 @@ Rencana dua belas bulan ke depan, termasuk siapa yang memutuskan apa, ada di [do
 - Ekstensi MediaWiki di `mediawiki/`: [GPL 2.0 atau lebih baru](LICENSES/GPL-2.0-or-later.txt), seperti MediaWiki sendiri.
 - Dokumentasi dan dataset sintetis: [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt).
 - Data turunan NusaX mengikuti lisensi NusaX, dengan atribusi.
+- Kalau kamu memakai ulang atau mengadaptasi kodenya, sertakan berkas [`NOTICE`](NOTICE) seperti yang diminta Apache License, dan kutip proyek ini lewat [`CITATION.cff`](CITATION.cff) (di GitHub muncul sebagai "Cite this repository").
+- Berkas LoraxBench di `eval/data/loraxbench/` tetap berlisensi CC BY 4.0; hasil yang diturunkan darinya, dan dari kalimat IndoNLI di dalamnya, dibagikan dengan CC BY-SA 4.0, dengan atribusi.
 
 ## Ucapan terima kasih
 
-Benang Merah dibangun di atas [MediaWiki](https://www.mediawiki.org/), [Semantic MediaWiki](https://www.semantic-mediawiki.org/), [Page Forms](https://www.mediawiki.org/wiki/Extension:Page_Forms), [ONNX Runtime](https://onnxruntime.ai/), serta korpus NusaX karya Genta Indra Winata, Alham Fikri Aji, Samuel Cahyawijaya, dan rekan-rekan.
+Benang Merah dibangun di atas [MediaWiki](https://www.mediawiki.org/), [Semantic MediaWiki](https://www.semantic-mediawiki.org/), [Page Forms](https://www.mediawiki.org/wiki/Extension:Page_Forms), [ONNX Runtime](https://onnxruntime.ai/), korpus NusaX karya Genta Indra Winata, Alham Fikri Aji, Samuel Cahyawijaya, dan rekan-rekan, serta LoraxBench karya Alham Fikri Aji dan Trevor Cohn, yang dibangun di atas IndoNLI karya Rahmad Mahendra dan rekan-rekan.
 
 Dikelola oleh Raul Ilma Rajasa ([@raulilma](https://github.com/raulilma)).

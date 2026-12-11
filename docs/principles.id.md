@@ -8,7 +8,7 @@ Usulan kebijakan yang diolah Benang Merah ditulis oleh orang berusia sekitar 16 
 
 Kata-kata penulis selalu tampil lebih dulu. Alat bantu baca, entah teks penulis sendiri dalam bahasa lain atau glosa per kata dari kamus komunitas, ditampilkan setelah teks asli dan diberi label asal-usulnya. Terjemahan mesin tidak dipakai, dan tidak ada hasil buatan alat ini yang disajikan sebagai ucapan seorang anak muda. Label kelompok menyebutkan apakah label itu disarankan mesin atau ditulis kurator.
 
-*Di dalam kode:* setiap kutipan memuat teks penulis dalam bahasa aslinya; glosa punya `source` bernilai `author` atau `dictionary`; label punya `source` bernilai `auto` atau `curator` ([format data](data-format.md)).
+*Di dalam kode:* dalam hasil dari mesin, setiap kutipan memuat teks penulis dalam bahasa aslinya; glosa punya `source` bernilai `author` atau `dictionary`; label punya `source` bernilai `auto` atau `curator` ([format data](data-format.md)). Di wiki, hasil hanya menyimpan penunjuk ke setiap kutipan, dan `Special:BenangMerah` membaca kata-kata aslinya, lalu versi bahasa Indonesia dari penulisnya sendiri, dari halaman usulan itu setiap kali menampilkannya.
 
 ## 2. Setiap suara berarti, termasuk yang berbeda
 
@@ -46,7 +46,7 @@ Usulan Wikithon terbit di wiki publik, tetapi mengelompokkannya dengan perangkat
 - mengizinkan kontributor mana pun mengeluarkan usulannya dari pengelompokan, tanpa perlu memberi alasan;
 - mengikuti proses persetujuannya sendiri untuk kontributor di bawah 18 tahun, dengan melibatkan orang tua atau wali bila diwajibkan hukum. Undang-Undang Pelindungan Data Pribadi (UU Nomor 27 Tahun 2022) menggolongkan data anak sebagai data pribadi yang bersifat spesifik dan mewajibkan persetujuan orang tua atau wali untuk memprosesnya.
 
-*Di dalam kode:* skrip ekspor melewati setiap halaman respons (halaman wiki yang memuat satu usulan) yang masuk kategori keluar (opt-out) dan melaporkan berapa banyak yang dilewati. Hanya dengan `--verbose` skrip itu juga mencantumkan judul halamannya, di konsol operator dan tidak pernah di berkas hasil ekspor.
+*Di dalam kode:* skrip ekspor melewati setiap halaman respons (halaman wiki yang memuat satu usulan) yang masuk kategori keluar (opt-out) dan melaporkan berapa banyak yang dilewati. Hanya dengan `--verbose` skrip itu juga mencantumkan judul halamannya, di konsol operator dan tidak pernah di berkas hasil ekspor. Sejak tampilan berikutnya, `Special:BenangMerah` tidak lagi mengutip, menautkan, atau menyebut usulan yang memilih keluar, juga dalam hasil yang dibuat sebelumnya, dan tidak ada halaman hasil yang menyimpan salinan kata-katanya.
 
 ## 8. Peduli saat seseorang sedang tidak baik-baik saja
 
@@ -59,6 +59,8 @@ Mesinnya berjalan di server CPU kecil dengan memori beberapa gigabita, memakai m
 ## 10. Apa yang disimpan
 
 Mesin membaca satu berkas ekspor dan menulis satu berkas hasil. Mesin tidak menyimpan salinan usulan dan tidak mencatat isi teksnya di log. Wiki tetap menyimpan riwayat suntingan halaman hasil seperti biasa, dan memang itu tujuannya: keputusan tentang gagasan siapa yang dikelompokkan bersama, dan alasannya, tetap terlihat.
+
+Riwayat itu menyimpan penunjuk ke usulan, bukan kata-katanya. Halaman hasil menyebut usulan mana yang dikutip, dan kata-katanya dibaca dari halaman usulan itu sendiri setiap kali ditampilkan. Jadi usulan yang memilih keluar, atau yang halamannya dihapus atau disembunyikan, langsung hilang dari semua tampilan, dan tidak ada revisi hasil yang menyimpannya. Halaman hasil yang disimpan oleh versi ekstensi sebelumnya masih memuat kata-kata di riwayatnya sampai pengurus menyembunyikan revisi-revisi itu; [README ekstensi](../mediawiki/README.md#results-saved-by-earlier-versions) menjelaskan caranya.
 
 ## Yang tidak akan dilakukan Benang Merah
 

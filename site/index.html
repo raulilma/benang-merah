@@ -172,7 +172,7 @@
       <p class="marker"><span class="num">05</span>Evaluasi</p>
       <h2 id="evaluasi-judul">Seberapa baik hasilnya, dengan angka sungguhan</h2>
       <div class="intro prose">
-        <p>Angka di bawah ini berasal dari evaluasi yang dijalankan di CPU tanpa GPU, dengan mesin Benang Merah sendiri: terutama pada kalimat NusaX, ditambah uji singkat pada Wikithon sintetis. Skrip dan hasil lengkapnya ada di repositori, jadi siapa pun bisa mengulanginya. Angka ini menunjukkan seberapa baik model mengenali makna yang sama lintas bahasa pada kalimat yang rapi. Angka ini belum menunjukkan mutu pengelompokan pada usulan Wikithon sungguhan.</p>
+        <p>Angka di bawah ini berasal dari evaluasi yang dijalankan di CPU tanpa GPU, dengan mesin Benang Merah sendiri: terutama pada kalimat NusaX, dengan kalimat LoraxBench untuk bahasa Sasak, ditambah uji singkat pada Wikithon sintetis. Skrip dan hasil lengkapnya ada di repositori, jadi siapa pun bisa mengulanginya. Angka ini menunjukkan seberapa baik model mengenali makna yang sama lintas bahasa pada kalimat yang rapi. Angka ini belum menunjukkan mutu pengelompokan pada usulan Wikithon sungguhan.</p>
       </div>
       <div class="view" data-view="evaluation">
         <noscript><p class="view-message">Grafik dan tabel ini dibuat dari data dengan JavaScript. Angkanya tetap bisa dibaca sebagai JSON: <a href="data/evaluation.json">evaluation.json</a>.</p></noscript>
@@ -280,7 +280,7 @@
         </li>
         <li>
           <h3>Tidak semua bahasa terukur</h3>
-          <p>Bahasa Makassar dan Sasak tidak ada di NusaX, jadi belum ada angka untuk keduanya. Untuk bahasa lain pun, mutu model bisa berbeda jauh antarbahasa.</p>
+          <p>Bahasa Sasak tidak ada di NusaX, jadi diukur di LoraxBench, yang kalimat terjemahannya bisa dicocokkan bahkan lewat ejaan saja. Bahasa Makassar belum punya angka: kalimat yang diberi label bahasa Makassar di LoraxBench sebagian besar berbahasa Bugis. Untuk bahasa lain pun, mutu model bisa berbeda jauh antarbahasa.</p>
         </li>
         <li>
           <h3>Pengelompokan bisa keliru</h3>
@@ -318,6 +318,7 @@
         <h2 id="kaki-data">Data</h2>
         <p>Semua usulan Wikithon di halaman ini sintetis: ditulis untuk proyek ini, bukan oleh anak muda sungguhan, tanpa nama, sekolah, atau tempat nyata. Tidak ada usulan asli dari wiki mana pun di repositori ini.</p>
         <p>Kalimat di penjelajah lintas bahasa berasal dari NusaX: Genta Indra Winata, Alham Fikri Aji, Samuel Cahyawijaya, dan rekan-rekan, 2023, <a href="https://aclanthology.org/2023.eacl-main.57/" lang="en">NusaX: Multilingual Parallel Sentiment Dataset for 10 Indonesian Local Languages</a>, EACL 2023. Dipakai di bawah lisensi <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.id">CC BY-SA 4.0</a>.</p>
+        <p>Angka untuk bahasa Sasak, dan angka kedua untuk empat bahasa lain, berasal dari LoraxBench: Alham Fikri Aji dan Trevor Cohn, 2025, <a href="https://aclanthology.org/2025.emnlp-main.881/" lang="en">LoraxBench: A Multitask, Multilingual Benchmark Suite for 20 Indonesian Languages</a>, EMNLP 2025, dipakai di bawah lisensi <a href="https://creativecommons.org/licenses/by/4.0/deed.id">CC BY 4.0</a>. Kalimat bahasa Indonesianya berasal dari IndoNLI: Rahmad Mahendra dan rekan-rekan, 2021, <a href="https://aclanthology.org/2021.emnlp-main.821/" lang="en">IndoNLI: A Natural Language Inference Dataset for Indonesian</a>, EMNLP 2021, dipakai di bawah lisensi <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.id">CC BY-SA 4.0</a>.</p>
       </section>
       <section aria-labelledby="kaki-lisensi">
         <h2 id="kaki-lisensi">Lisensi</h2>
@@ -325,7 +326,7 @@
           <li>Kode, termasuk halaman ini: <a href="https://github.com/raulilma/benang-merah/blob/main/LICENSE">Apache License 2.0</a>.</li>
           <li>Ekstensi MediaWiki: <a href="https://github.com/raulilma/benang-merah/blob/main/LICENSES/GPL-2.0-or-later.txt">GPL 2.0 atau lebih baru</a>.</li>
           <li>Teks halaman ini, dokumentasi, dan dataset sintetis: <a href="https://github.com/raulilma/benang-merah/blob/main/LICENSES/CC-BY-SA-4.0.txt">CC BY-SA 4.0</a>.</li>
-          <li>Data turunan NusaX: CC BY-SA 4.0, dengan atribusi di atas.</li>
+          <li>Data turunan NusaX, serta LoraxBench dan IndoNLI: CC BY-SA 4.0, dengan atribusi di atas.</li>
         </ul>
       </section>
       <section aria-labelledby="kaki-privasi">

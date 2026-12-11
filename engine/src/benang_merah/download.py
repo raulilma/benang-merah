@@ -4,8 +4,11 @@ Files live in a cache folder laid out as ``<cache>/<owner>--<repo>/<revision>/<p
 A download is written to ``<file>.part`` first. If it is interrupted, the next
 attempt asks the server only for the missing bytes. When the size is complete
 the SHA-256 is checked against the registry, and only then is the file moved
-into place. A file that is already in place is trusted after a size check;
-pass ``verify=True`` to hash it again.
+into place. A file that is already in place, for example copied from another
+machine, is hashed once; ``<file>.verified`` then remembers its size and
+modification time, so it is hashed again only when it changes. Pass
+``verify=True`` to hash it anyway. A damaged file is downloaded again, or
+named in the error when network access is turned off.
 
 Nothing is downloaded at import time. Set ``BENANG_MERAH_OFFLINE=1`` (or
 ``HF_HUB_OFFLINE=1``) to forbid network access, and ``HF_ENDPOINT`` to use a
@@ -86,6 +89,29 @@ def sha256_of(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
+def _stamp(dest: Path, file: RemoteFile) -> str:
+    stat = dest.stat()
+    return f"{file.sha256} {stat.st_size} {stat.st_mtime_ns}\n"
+
+
+def _seen_intact(dest: Path, file: RemoteFile) -> bool:
+    """True when ``dest`` was hashed before and has not changed since."""
+    try:
+        recorded = dest.with_name(dest.name + ".verified").read_text(encoding="utf-8")
+        return recorded == _stamp(dest, file)
+    except OSError:
+        return False
+
+
+def _remember_intact(dest: Path, file: RemoteFile) -> None:
+    with contextlib.suppress(OSError):  # a read-only cache: hash again next time
+        dest.with_name(dest.name + ".verified").write_text(_stamp(dest, file), encoding="utf-8")
+
+
+def _complete(dest: Path, file: RemoteFile) -> bool:
+    return dest.is_file() and dest.stat().st_size == file.size
+
+
 @contextlib.contextmanager
 def _locked(path: Path) -> Iterator[None]:
     """Hold an exclusive lock next to ``path`` so two processes never write one file."""
@@ -140,24 +166,58 @@ def fetch(
     verify: bool = False,
     retries: int = 4,
     timeout: float = 60.0,
+    model: str | None = None,
 ) -> Path:
-    """Return the local path of ``file``, downloading and verifying it if needed."""
+    """Return the local path of ``file``, downloading and verifying it if needed.
+
+    ``model`` names the model in messages, so they can say what to run.
+    """
+    root = resolve_cache_dir(cache_dir)
+    if root.exists() and not root.is_dir():
+        raise DownloadError(
+            f"{root} is a file, not a folder; give a folder for model files with "
+            f"--cache-dir or {CACHE_ENV}"
+        )
     dest = local_path(file, cache_dir)
-    if dest.exists() and dest.stat().st_size == file.size:
-        if verify and sha256_of(dest) != file.sha256:
-            raise DownloadError(f"{dest} does not match its SHA-256; delete it and try again")
-        return dest
-    if is_offline():
+    name = model or "MODEL"
+    fix = (
+        f"run `benang-merah models --fetch {name}` where there is internet, then copy "
+        f"the folder {root} to this machine"
+    )
+    if _complete(dest, file):
+        if not verify and _seen_intact(dest, file):
+            return dest
+        if sha256_of(dest) == file.sha256:
+            _remember_intact(dest, file)
+            return dest
+        if is_offline():
+            raise OfflineError(
+                f"{dest} is damaged (its SHA-256 does not match) and network access is "
+                f"turned off; copy the model folder again, or {fix}"
+            )
+        log.warning("%s is damaged (its SHA-256 does not match); downloading it again", dest)
+    elif is_offline():
+        if dest.exists():
+            have = dest.stat().st_size
+            raise OfflineError(
+                f"{dest} is incomplete ({have:,} of {file.size:,} bytes, perhaps from an "
+                f"interrupted copy) and network access is turned off; copy it again, or {fix}"
+            )
         raise OfflineError(
-            f"{file.repo}/{file.path} is not in {resolve_cache_dir(cache_dir)} "
-            "and network access is turned off"
+            f"the {name} model is not downloaded ({dest} is missing) and network access "
+            f"is turned off; {fix}"
         )
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")
     url = file_url(file)
+    again = (
+        "check the internet connection and try again, or work offline: "
+        f"run `benang-merah models --fetch {name}` on another machine and copy the "
+        f"folder {root} here"
+    )
     with _locked(dest):
-        if dest.exists() and dest.stat().st_size == file.size:
-            return dest
+        if _complete(dest, file) and _seen_intact(dest, file):
+            return dest  # another process downloaded it meanwhile
         log.info("downloading %s/%s (%.1f MB)", file.repo, file.path, file.size / 1e6)
         for attempt in range(1, retries + 1):
             try:
@@ -167,17 +227,24 @@ def fetch(
                 if error.code == 416:  # the partial file is unusable, start again
                     part.unlink(missing_ok=True)
                 if attempt == retries or error.code in {401, 403, 404}:
-                    raise DownloadError(f"{url}: HTTP {error.code}") from error
+                    raise DownloadError(
+                        f"could not download {url}: HTTP {error.code}; {again}"
+                    ) from error
             except (OSError, http.client.HTTPException) as error:
                 if attempt == retries:
-                    raise DownloadError(f"{url}: {error}") from error
+                    reason = getattr(error, "reason", None) or error
+                    raise DownloadError(f"could not download {url}: {reason}; {again}") from error
             log.info("download interrupted, resuming (attempt %d of %d)", attempt + 1, retries)
             time.sleep(min(2**attempt, 30))
         digest = sha256_of(part)
         if digest != file.sha256:
             part.unlink()
-            raise DownloadError(f"{url}: SHA-256 {digest} does not match {file.sha256}")
+            raise DownloadError(
+                f"{url}: SHA-256 {digest} does not match {file.sha256}; try again, or "
+                "use another HF_ENDPOINT"
+            )
         os.replace(part, dest)
+        _remember_intact(dest, file)
     log.info("verified %s", dest)
     return dest
 
@@ -190,7 +257,7 @@ def ensure_model(
     for role in ("onnx", "tokenizer", "dense"):
         file = getattr(spec, role)
         if file is not None:
-            paths[role] = fetch(file, cache_dir, verify=verify)
+            paths[role] = fetch(file, cache_dir, verify=verify, model=spec.name)
     return paths
 
 
