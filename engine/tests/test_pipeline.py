@@ -593,6 +593,51 @@ def test_a_proposal_whose_script_hides_a_match_is_not_quoted(words, hash_embedde
     assert excerpt(clean, None)["text"] == clean.texts["ban"]
 
 
+def test_script_that_screening_cannot_read_is_grouped_but_never_quoted(
+    hash_embedder, monkeypatch, clusters_validator, accounting
+):
+    """Javanese without spaces and Lontara are grouped, counted and listed as
+    usual. Only quoting waits for a person: no word of them is quoted, not
+    even the author's Indonesian, and they give no words to keywords."""
+    bk = (
+        "Ruang BK harus nyaman dan tenang. Siswa perlu berani bercerita. "
+        "Guru BK harus mendengar. Sekolah wajib peduli."
+    )
+    responses = [
+        *proposals(*PAIR),
+        Response("jawa", "W", {"jv": write(bk, "jawa", spaces=False), "id": bk}, index=2),
+        Response("lontara", "W", {"bug": write(bk, "lontara")}, index=3),
+        Response("plain", "W", {"id": bk.replace("wajib", "harus")}, index=4),
+        Response("bali", "W", {"ban": write(PAIR[0], "bali", spaces=False)}, index=5),
+    ]
+    out = build_document(responses, W, hash_embedder, Options(threshold=0.3))
+    assert [error.message for error in clusters_validator.iter_errors(out)] == []
+    assert accounting(out) == []
+    assert {f["response_id"]: f["reasons"] for f in out["flags"]} == {
+        "jawa": ["unscreened_script"],
+        "lontara": ["unscreened_script"],
+        "bali": ["too_short", "unscreened_script"],  # one sentence reads as one word
+    }
+    assert [g["members"] for g in out["groups"]] == [["jawa", "lontara", "plain"], ["r0", "r1"]]
+    assert [rep["response_id"] for rep in out["groups"][0]["representatives"]] == ["plain"]
+    assert out["groups"][0]["keywords"] == []  # one member left that may give words
+    assert out["unique"] == [{"response_id": "bali", "lang": "ban", "text": MASK, "masked": True}]
+    for response in responses[2:4]:
+        assert excerpt(response, None) == {
+            "response_id": response.id,
+            "lang": response.original_lang,
+            "text": MASK,
+            "masked": True,
+        }
+    # Without the rule the same proposals land in the same places.
+    monkeypatch.setattr("benang_merah.flags.unscreened", lambda text: [])
+    monkeypatch.setattr("benang_merah.pipeline.unscreened", lambda text: [])
+    plain = build_document(responses, W, hash_embedder, Options(threshold=0.3))
+    assert [g["members"] for g in plain["groups"]] == [g["members"] for g in out["groups"]]
+    assert [u["response_id"] for u in plain["unique"]] == ["bali"]
+    assert plain["unique"][0]["text"] == responses[-1].texts["ban"]
+
+
 def test_quotes_leave_out_direction_controls():
     """A right to left override can show a word or a number backwards. The quote
     leaves the controls out, so it shows in the order the screen read it."""
