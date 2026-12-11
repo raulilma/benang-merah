@@ -13,7 +13,7 @@ Earlier versions of the extension kept a copy of the words of every proposal a r
 
 ## Decision
 
-A result page keeps only a pointer to each proposal: its id and the language it was written in. `Special:BenangMerah` reads the words from the proposal's own page every time it shows them, and only while that page exists, its text is not hidden, the reader may read it, and it has not opted out. Otherwise it says the proposal was withdrawn, without its words or its name. A save that would put the words back is refused ([#73](https://github.com/raulilma/benang-merah/pull/73), [privacy](../../mediawiki/README.md#privacy)).
+A result page keeps only a pointer to each proposal: its id and the language it was written in. `Special:BenangMerah` reads the words from the proposal's own page every time it shows them, and only while that page exists, its text is not hidden, the reader may read it, and it has not opted out. Otherwise it says the proposal was withdrawn, without its words or its name. Since [#81](https://github.com/raulilma/benang-merah/pull/81), a proposal the engine flagged for a person to read is linked, not quoted. A save that would put the words back is refused ([#73](https://github.com/raulilma/benang-merah/pull/73), [privacy](../../mediawiki/README.md#privacy)).
 
 This is now part of the [safety floor](../principles.md#the-floor-that-stays-fixed), so the panel can make it stricter but not undo it.
 
