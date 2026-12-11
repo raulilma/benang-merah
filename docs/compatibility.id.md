@@ -11,7 +11,7 @@ Benang Merah dimaksudkan untuk berjalan di dalam wiki yang sudah dipakai sebuah 
 | 1 | Rilis MediaWiki dan versi PHP mana yang dipakai wiki ini, dan apakah rilis itu masih mendapat perbaikan keamanan? | MediaWiki 1.43, PHP 8.1 atau yang lebih baru | |
 | 2 | Apakah kolom-kolom usulan disimpan dengan Semantic MediaWiki, dengan Cargo, atau tanpa keduanya? | Semantic MediaWiki | |
 | 3 | Bagaimana anak muda menulis usulannya: dengan Page Forms, formulir lain, atau lewat editor? | Cara apa pun yang membuat setiap usulan punya halaman sendiri | |
-| 4 | Apakah suntingan ditinjau dulu sebelum dilihat pembaca, dengan FlaggedRevs atau Approved Revs? | Tanpa peninjauan, atau dengan uji coba yang menunjukkan kata-kata mana yang diekspor | |
+| 4 | Apakah suntingan ditinjau dulu sebelum dilihat pembaca, dengan FlaggedRevs atau Approved Revs? | Keduanya cocok: tanpa peninjauan, atau dengan salah satunya | |
 | 5 | Siapa yang bisa memasang ekstensi dan menjalankan skrip pemeliharaan di server wiki? | Orang yang sudah ditunjuk, untuk setiap Wikithon | |
 | 6 | Di mana mesinnya bisa berjalan: di server wiki, atau di komputer lain yang dikelola tuan rumah sendiri? | Komputer yang dikelola tuan rumah sendiri, dengan Python 3.11 atau yang lebih baru | |
 | 7 | Berapa memori dan ruang disk yang masih kosong di sana? | Memori 1 GB selama mesin berjalan, dan tempat untuk model 135 MB | |
@@ -36,14 +36,14 @@ Benang Merah dimaksudkan untuk berjalan di dalam wiki yang sudah dipakai sebuah 
 ### 3. Page Forms
 
 - **Kenapa penting.** Formulir adalah cara termudah bagi anak muda untuk mengisi setiap kolom usulan, termasuk jawaban atas pertanyaan persetujuan (catatan 9). Wiki pengembangan memakai Page Forms 6.0.11 untuk menulis usulan.
-- **Tanpanya.** Tidak ada bagian Benang Merah yang membutuhkan Page Forms. Ekspor membaca properti halaman usulan, bagaimanapun properti itu disimpan.
+- **Tanpanya.** Tidak ada bagian Benang Merah yang membutuhkan Page Forms. Ekspor membaca properti halaman usulan, bagaimanapun properti itu disimpan. Halaman usulan adalah halaman di ruang nama yang disebut `$wgBenangMerahProposalNamespaces`, secara bawaan ruang nama utama; usulan yang disimpan di tempat lain, misalnya di halaman pengguna, tidak dibaca ([konfigurasi](../mediawiki/README.md#wgbenangmerahproposalnamespaces)).
 - **Jalan keluar.** Penulis mengisi kolom-kolom templat usulan lewat editor, termasuk jawaban persetujuannya.
 
 ### 4. FlaggedRevs atau Approved Revs
 
 - **Kenapa penting.** Wiki tempat orang di bawah 18 tahun menulis bisa saja meninjau suntingan sebelum pembaca melihatnya. Kalau begitu, kata-kata yang dikelompokkan dan dikutip Benang Merah semestinya yang sudah ditinjau.
-- **Tanpanya.** Tidak ada yang berubah: Benang Merah tidak membutuhkan keduanya. Kalau salah satunya terpasang, perlu diingat bahwa Benang Merah belum memeriksa peninjauan. Ekspor dan kutipan mengambil kata-kata yang disimpan Semantic MediaWiki untuk setiap halaman usulan, dan bila itu revisi terbaru, suntingan yang belum ditinjau siapa pun ikut diekspor dan dikutip seolah sudah disetujui.
-- **Jalan keluar.** Di salinan staging, sebelum ekspor pertama, lihat kata-kata mana yang ditulis `exportResponses.php` untuk halaman yang suntingannya masih menunggu tinjauan. Tinjau suntingan yang menunggu di halaman-halaman usulan sebelum setiap ekspor. `Special:BenangMerah` membaca ulang kutipannya setiap kali dibuka, jadi suntingan yang dibuat setelah tinjauan itu bisa muncul di sana sebelum ada yang meninjaunya.
+- **Tanpanya.** Tidak ada yang berubah: Benang Merah tidak membutuhkan keduanya. Kalau salah satunya terpasang, usulan di halaman yang ditinjaunya hanya dipakai selama halaman itu berisi apa yang sudah diterima peninjau. Usulan yang suntingannya masih menunggu tinjauan tidak ikut diekspor tetapi dihitung, dan tampil sebagai ditarik di `Special:BenangMerah` sampai suntingan itu diterima ([privasi](../mediawiki/README.md#privacy)). CI memeriksanya dengan Approved Revs 2.4.2; FlaggedRevs diperiksa [secara manual](../mediawiki/README.md#reviewed-revisions-with-flaggedrevs).
+- **Jalan keluar.** Tidak perlu. Dengan Approved Revs dan Semantic MediaWiki, bangun ulang data halaman setelah menyetujui suntingan yang disimpan lebih dulu; sampai itu dilakukan, kata-kata yang disetujui sebelumnya tetap dipakai ([batasan yang diketahui](../mediawiki/README.md#known-limits)).
 
 ### 5. Memasang ekstensi dan menjalankan skrip pemeliharaan
 
