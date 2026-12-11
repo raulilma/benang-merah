@@ -20,7 +20,7 @@ The engine runs on an ordinary CPU, through ONNX Runtime's CPU provider, with sm
 - A small server is enough, and what it costs in time and memory is measured, not guessed ([speed and memory](../../engine/README.md#speed-and-memory)).
 - Nothing leaves the server, and no outside service can change under the community's feet.
 - Only small models fit. In the [evaluation](../evaluation.md#default-model), bigger models find translations a little better but need several times the memory and time, and Buginese and Madurese lag behind the other focus languages.
-- Calculations on a CPU round a little differently from one machine to another, so a proposal near the edge of a group can join another group on another machine ([why](../../engine/README.md#results-differ-a-little-between-cpus), [#24](https://github.com/raulilma/benang-merah/issues/24)).
+- Calculations on a CPU round a little differently from one machine to another. Since [#24](https://github.com/raulilma/benang-merah/issues/24) the engine picks its threshold from fixed steps, so small differences move it less often, but a proposal near the edge of a group can still join another group on another machine. Each result records the CPU it was made on and marks the groups that sit at the edge ([how often this happens](../../engine/README.md#results-on-other-cpus)).
 
 ## Open questions for the panel
 
