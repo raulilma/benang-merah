@@ -14,8 +14,11 @@ class ExportResult {
 	/** @var stdClass[] Records in the responses format, sorted by id */
 	public array $records;
 
-	/** @var string[] Titles of pages skipped because they opted out */
-	public array $optedOut;
+	/**
+	 * @var array<string,string[]> Titles of the pages that were left out, by why:
+	 *  the ConsentRule::LEFT_* constants. Only reasons with a page are there.
+	 */
+	public array $leftOut;
 
 	/** @var array<string,int> Field name => number of records that have it */
 	public array $fieldCounts;
@@ -25,13 +28,13 @@ class ExportResult {
 
 	/**
 	 * @param stdClass[] $records
-	 * @param string[] $optedOut
+	 * @param array<string,string[]> $leftOut
 	 * @param array<string,int> $fieldCounts
 	 * @param string[] $warnings
 	 */
-	public function __construct( array $records, array $optedOut, array $fieldCounts, array $warnings ) {
+	public function __construct( array $records, array $leftOut, array $fieldCounts, array $warnings ) {
 		$this->records = $records;
-		$this->optedOut = $optedOut;
+		$this->leftOut = $leftOut;
 		$this->fieldCounts = $fieldCounts;
 		$this->warnings = $warnings;
 	}

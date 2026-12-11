@@ -4,7 +4,7 @@
 
 Each file here records one decision about Benang Merah: what the question was, what was decided, what follows from it, who decided and when, and what is still open for the youth panel. [GOVERNANCE.md](../../GOVERNANCE.md) says who decides what.
 
-The first five were made by the maintainer alone, before there was a youth panel. Each is open for review with the panel, which can keep it, change it or ask for it to be undone, within the [safety floor](../principles.md#the-floor-that-stays-fixed).
+The first six were made by the maintainer alone, before there was a youth panel. Each is open for review with the panel, which can keep it, change it or ask for it to be undone, within the [safety floor](../principles.md#the-floor-that-stays-fixed).
 
 | Record | Status | Decided by | Date |
 |---|---|---|---|
@@ -13,6 +13,7 @@ The first five were made by the maintainer alone, before there was a youth panel
 | [003: Curation happens as ordinary wiki edits](003-curation-as-wiki-edits.md) | Decided, open for review with the panel | The maintainer | 2026-12 |
 | [004: Result pages point to proposals instead of copying them](004-pointers-not-copies.md) | Decided, open for review with the panel, within the safety floor | The maintainer | 2026-12 |
 | [005: Only synthetic data and open corpora in this repository](005-synthetic-data-only.md) | Decided, open for review with the panel | The maintainer | 2026-12 |
+| [006: Only proposals whose authors said yes are used, by default](006-consent-by-default.md) | Decided, open for review with the panel, within the safety floor | The maintainer | 2026-12 |
 
 ## Adding a record
 
