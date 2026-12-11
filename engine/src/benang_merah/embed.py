@@ -97,6 +97,26 @@ class Embedder(ABC):
     def _encode(self, texts: list[str], batch_size: int) -> np.ndarray:
         """Return one row per text, before normalisation."""
 
+    def unknown_shares(self, texts: Sequence[str]) -> list[float]:
+        """For each text, the share of its letters that the model reads as unknown.
+
+        Letters and the marks on them count (Unicode categories L and M);
+        digits, punctuation and spaces do not. A text without letters scores
+        0. This backend reads every character, so every share is 0.
+        """
+        return [0.0 for _ in texts]
+
+
+def _letter_share(text: str, spans: Sequence[tuple[int, int]]) -> float:
+    """Share of the letters of ``text`` inside the character ``spans``."""
+    letters = [i for i, char in enumerate(text) if unicodedata.category(char)[0] in "LM"]
+    if not letters:
+        return 0.0
+    inside = bytearray(len(text))
+    for start, end in spans:
+        inside[start:end] = b"\x01" * (end - start)
+    return sum(inside[i] for i in letters) / len(letters)
+
 
 def _normalise(vectors: np.ndarray) -> np.ndarray:
     vectors = np.asarray(vectors, dtype=np.float32)
@@ -236,6 +256,8 @@ class OnnxEmbedder(Embedder):
 
         tokenizer = Tokenizer.from_file(str(paths["tokenizer"]))
         self._pad = _pad_id(tokenizer)
+        unknown = (tokenizer.token_to_id(token) for token in ("<unk>", "[UNK]"))
+        self._unknown = next((token_id for token_id in unknown if token_id is not None), None)
         tokenizer.no_padding()
         tokenizer.enable_truncation(max_length=spec.max_tokens)
         self._tokenizer = tokenizer
@@ -247,6 +269,26 @@ class OnnxEmbedder(Embedder):
             if weight.shape != (spec.dim, weight.shape[1]) or bias.shape != (spec.dim,):
                 raise ValueError(f"{paths['dense']}: unexpected dense layer shape")
             self._dense = (weight, bias)
+
+    def unknown_shares(self, texts: Sequence[str]) -> list[float]:
+        """For each text, the share of its letters inside unknown tokens.
+
+        Only the part of a text the model reads (its first ``max_tokens``
+        tokens) is looked at. A script the tokenizer does not know becomes one
+        unknown token per word, so such a text scores 1.
+        """
+        if self._unknown is None:
+            return [0.0 for _ in texts]
+        shares = []
+        for text, encoding in zip(texts, self._tokenizer.encode_batch(list(texts)), strict=True):
+            read = text[: max((end for _, end in encoding.offsets), default=0)]
+            unknown = [
+                span
+                for token, span in zip(encoding.ids, encoding.offsets, strict=True)
+                if token == self._unknown
+            ]
+            shares.append(_letter_share(read, unknown))
+        return shares
 
     def _pool(self, hidden: np.ndarray, mask: np.ndarray) -> np.ndarray:
         if self.spec.pooling == "cls":
