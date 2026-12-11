@@ -1,6 +1,6 @@
 # Evaluation: does the same idea land in the same group?
 
-Benang Merah groups the policy proposals written for a Wikithon by meaning, so that the same idea written in Balinese, Banjar, Buginese, Javanese, Madurese and Indonesian can be read together. This document reports how well the engine does that on a CPU, how its grouping threshold is set, whether a community word list helps, and what it costs, and, on LoraxBench, how it handles Sasak. Every number comes from the code in [`eval/`](../eval/) and the JSON files in [`eval/results/`](../eval/results/), and one command reproduces them (see [Reproduce](#reproduce)).
+Benang Merah groups the policy proposals written for a Wikithon by meaning, so that the same idea written in Balinese, Banjar, Buginese, Javanese, Madurese and Indonesian can be read together. This document reports how well the engine does that on a CPU, how its grouping threshold is set, how often the closest proposals it records in other languages hold the same sentence, whether a community word list helps, and what it costs, and, on LoraxBench, how it handles Sasak. Every number comes from the code in [`eval/`](../eval/) and the JSON files in [`eval/results/`](../eval/results/), and one command reproduces them (see [Reproduce](#reproduce)).
 
 ## In short
 
@@ -12,6 +12,7 @@ Benang Merah groups the policy proposals written for a Wikithon by meaning, so t
 - **`e5-small` stays the default.** `labse` and `bge-m3` retrieve a little better (0.92) but need 1.5 to 2.6 GB of memory and about eight to ten times as long; `minilm-l12` and `e5-base` fit a small server but retrieve worse. `labse` groups the synthetic Wikithon about as well (ARI 0.29, like `e5-small`), but no model meets all three conditions for replacing `e5-small`.
 - **Encoding each text on its own changed NusaX little and the synthetic Wikithon more.** Since [#28](https://github.com/raulilma/benang-merah/issues/28) the engine encodes one text at a time, so no proposal's vector depends on the others, and every number here was measured again that way ([earlier results](https://github.com/raulilma/benang-merah/tree/c5c0997c8a16852bf979dd5aaaedae3c34bd7dac/eval/results), in batches of 32). On NusaX, focus top 1 moved by less than 0.01 and the grouping as shipped by 0.02 or less for every model; only `e5-base` grouped clearly worse at its translation threshold (0.85 to 0.81), because that threshold moved from 0.32 to 0.27. On the synthetic Wikithon `e5-small`'s threshold moved from 0.16 to 0.21, leaving 20 unique voices instead of 9, and its ARI fell from 0.34 to 0.23; the threshold rule of [#24](https://github.com/raulilma/benang-merah/issues/24) has since brought it to 0.18, 16 unique voices and 0.29. With 2 threads, 1,000 sentences now take 7.3 s instead of 5.8 s, at a lower peak (638 MB instead of 758 MB).
 - **Sasak lands next to its Indonesian translation, but so does spelling.** On 250 translated Wikipedia and news sentences from [LoraxBench](#loraxbench-sasak-and-four-languages-again), `e5-small` puts the right Indonesian sentence first for 0.988 of Sasak sentences (95% interval 0.974 to 0.998), and for 0.980 to 1.000 of Balinese, Buginese, Banjar and Javanese ones, in Krama and in Ngoko. The spelling baseline finds 0.960 to 1.000 in the same languages, so these long sentences full of names are easy to match, and say little about proposals in different words. The sentences LoraxBench labels Makassarese are mostly Buginese, so Makassarese is still not measured.
+- **The closest proposals in other languages mostly hold the translation, and can be wrong.** For each proposal the engine records up to three proposals in other languages, from a floor up: 0.28 for `e5-small`, a similarity that only one pair in a hundred of different NusaX sentences reaches. With each local language and Indonesian, a sentence's translation is among them for 0.91 of the focus language sentences (Buginese 0.73, Javanese 1.00), and first for 0.88. With the translation taken out, only 0.31 are left with no neighbour; the others are shown different sentences. On the synthetic Wikithon, 30 of the 36 neighbours share the intended idea, 33 of the 63 proposals get none, and none of the six proposals whose idea nobody else wrote gets one. So a neighbour is something to read next to a proposal, not proof that it says the same ([results](#closest-proposals-in-other-languages-1)).
 - **Read it with its limits.** NusaX holds translated reviews, not civic proposals written in different words; Sasak is measured only on translated sentences that even spelling matches, and Makassarese not at all; the synthetic Wikithon was written for this repository and is only a smoke check; and cost was measured on a shared laptop, not a server.
 
 ## What was measured
@@ -98,6 +99,20 @@ Both samples hold the same number of positive and negative sentences overall. Ra
 NusaX has translations, not proposals that share an idea in different words. The only such proposals in this repository are the synthetic Wikithon in [`data/synthetic/`](../data/synthetic/README.md): 72 proposals on one question, invented for this repository, of which 63 carry one of 14 intended ideas and 9 are deliberate noise (empty, placeholder, duplicate, too short, a field that does not match). The engine's whole pipeline groups them twice, with its default options: as it ships, with the threshold search starting from the data, and as it would if the registry held the model's translation threshold. Each grouping is scored against the intended ideas of the 63 proposals that are not noise, with a proposal left on its own counted as a group of one: ARI, pair recall (of the pairs with one idea, the share put in one group) and pair precision.
 
 The check runs the engine on the model itself, as a wiki would. It was measured on the Mac described under cost; on another CPU a few proposals near the threshold can land differently ([Results on other CPUs](../engine/README.md#results-on-other-cpus)). The set is small and was written for this repository, so this is a smoke check, not a benchmark.
+
+### Closest proposals in other languages
+
+For each proposal it compared, the engine records up to three proposals whose original language is another one, closest first, each at least as similar as the model's floor, on the centred vectors it groups on ([#61](https://github.com/raulilma/benang-merah/issues/61)). A juror who does not read a proposal's language can then read it next to proposals in a language they do read. Two things were checked: where the floor comes from, and how often the neighbours hold the same sentence.
+
+**The floor.** Below it, two texts are no closer than different sentences often are, so the engine records nothing rather than a neighbour that misleads. One rule sets it for every model: the 99th percentile of the similarity of different sentences in different languages, on the validation split, focus languages, centred, as b measures it, rounded to 0.01. Only one pair in a hundred of different sentences reaches it. A lower percentile would leave fewer proposals without a neighbour, at the cost of more neighbours that say something else, which is the worse mistake for a reader who cannot check the original. A test checks each model's floor in the registry against [`threshold.json`](../eval/results/threshold.json). The floor is measured on centred vectors, so a result that is not centred records no neighbours.
+
+**The measurement.** On the test split every text is a proposal of its own, the vectors are centred over the texts of each run, as the engine centres one Wikithon, and the engine's own function picks the neighbours (`closest_in_other_languages` in `benang_merah.neighbours`):
+
+- each language with Indonesian, the 400 sentences in both: how often a sentence's translation is among its neighbours, how often it comes first, and how often no neighbour is recorded at all; then, with the translation taken out of the candidates, as for a proposal whose idea nobody wrote in the other language, how often nothing is recorded. Both directions together;
+- the focus languages with Indonesian, then all twelve, at once: how often a translation is among the neighbours, and what share of the recorded neighbours are translations;
+- the synthetic Wikithon, through the engine's whole pipeline, against the intended ideas of the 63 proposals that are not noise.
+
+Only `e5-small` was measured. Sentence id is a strict truth here too: a neighbour that is another sentence can still say something alike.
 
 ### e. Cost
 
@@ -297,6 +312,62 @@ The confound does cost something. From control to confounded the AUC falls by 0.
 
 Every ARI here is lower than in c. Three quarters of each language's texts have no partner in another language and should stay alone, and a translation threshold found on fully parallel sentences is too loose for that: centred `e5-small` keeps a pair recall of 0.81 or more, but its pair precision falls from 0.87 in c to 0.59 to 0.64 here. As the engine ships, the search starts from the data and settles lower still (centred `e5-small` 0.245 and 0.226): 81 to 83% of the texts end up in groups when only a quarter have a partner, pair precision falls to 0.31 and the ARI to 0.44 to 0.45. Centring still lifts every model in both samples, and the centred scores again stay within 0.03 of the control, except for `e5-base` (0.42 against 0.36; all in [`stress.json`](../eval/results/stress.json)). A start that suits proposals in other words links too much when most texts stand alone, which is one more reason to learn the start from proposals labelled by idea.
 
+### Closest proposals in other languages
+
+Each model's floor, from the 99th percentile in [`threshold.json`](../eval/results/threshold.json):
+
+<!-- table: neighbour_floor -->
+| Model | 99th percentile, different sentences | Floor |
+| --- | ---: | ---: |
+| `e5-small` | 0.2804 | 0.28 |
+| `minilm-l12` | 0.4094 | 0.41 |
+| `labse` | 0.2799 | 0.28 |
+| `e5-base` | 0.2517 | 0.25 |
+| `bge-m3` | 0.2341 | 0.23 |
+| `hash` (baseline) | 0.1274 | 0.13 |
+
+For `e5-small` the floor is 0.28. On the validation split 1.0% of the pairs of different sentences in different languages reach it, and 10.5% of the translations fall below it.
+
+With `e5-small`, each language with Indonesian, both directions together:
+
+<!-- table: neighbours -->
+| Language | Translation found | Translation first | No neighbour | No neighbour, translation taken out |
+| --- | ---: | ---: | ---: | ---: |
+| **Balinese** | 0.96 | 0.94 | 0.01 | 0.27 |
+| **Banjar** | 0.98 | 0.96 | 0.00 | 0.25 |
+| **Buginese** | 0.73 | 0.69 | 0.16 | 0.46 |
+| **Javanese** | 1.00 | 0.99 | 0.00 | 0.20 |
+| **Madurese** | 0.87 | 0.82 | 0.06 | 0.38 |
+| Acehnese | 0.92 | 0.89 | 0.02 | 0.27 |
+| Toba Batak | 0.77 | 0.74 | 0.13 | 0.49 |
+| Minangkabau | 0.99 | 0.98 | 0.00 | 0.23 |
+| Ngaju | 0.91 | 0.88 | 0.03 | 0.28 |
+| Sundanese | 0.98 | 0.97 | 0.01 | 0.23 |
+| English | 0.97 | 0.96 | 0.01 | 0.28 |
+| **Focus languages, mean** | 0.91 | 0.88 | 0.05 | 0.31 |
+| All local languages, mean | 0.91 | 0.89 | 0.04 | 0.31 |
+
+When the translation is there, the engine records it for 0.91 of the sentences in the focus languages, first for 0.88, and for nearly every Javanese sentence. Buginese (0.73) and Madurese (0.87) lag behind, as in retrieval, and so does Toba Batak: their translations fall below the floor more often, and 0.16 of the Buginese sentences get no neighbour at all. With the translation taken out, as for a proposal whose idea nobody wrote in the other language, 0.31 of the sentences are left with no neighbour, and the rest are shown other sentences. NusaX holds many short reviews that say much the same, so some of those say something alike; still, a neighbour is something to read next to a proposal and check, not a sign that it says the same thing.
+
+With several languages at once, every sentence has a translation in each of the other languages:
+
+<!-- table: neighbours_together -->
+| Languages | Texts | A translation found | Neighbours that are translations | Neighbours per text | No neighbour, translations taken out |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Focus languages and Indonesian | 2400 | 0.96 | 0.90 | 2.99 | 0.05 |
+| All twelve | 4800 | 0.97 | 0.93 | 2.99 | 0.02 |
+
+Then 0.90 to 0.93 of the neighbours are translations, and almost every sentence has three.
+
+On the synthetic Wikithon, where proposals that share an idea say it in their own words, the floor keeps fewer:
+
+<!-- table: neighbours_synthetic -->
+| Floor | Proposals | With a neighbour | Neighbours | Same intended idea | Idea also in another language: one found | Idea nobody else wrote: given a neighbour |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.28 | 63 | 30 | 36 | 30 | 26 of 57 | 0 of 6 |
+
+30 of the 63 proposals get a neighbour, and 30 of the 36 neighbours share the intended idea; two of the other six are noise entries. 26 of the 57 proposals whose idea someone wrote in another language get a neighbour with that idea, and none of the six proposals whose idea nobody else wrote gets any. Proposals that share an idea in other words are less alike than translations, so the floor leaves many of them without a neighbour rather than show one that says something else.
+
 ### Cost
 
 <!-- table: cost -->
@@ -421,6 +492,7 @@ One sentence labelled Makassarese and two Banjar sentences are written exactly a
 - **Look harder at Buginese and Madurese.** Their sentences are matched least often, so more of their proposals may show up as unique voices when they in fact share an idea with others. The community word list already helps Buginese retrieval most (+0.046 for `e5-small`), and a larger one is cheap to try.
 - **Keep encoding one text at a time.** It is the engine's default since [#28](https://github.com/raulilma/benang-merah/issues/28): no proposal's vector depends on the others, so adding or removing a proposal, for example after an opt out, changes no other proposal's vector, and long proposals stay cheap (681 MB for 100 paragraphs with `e5-small`, against 1,613 MB in batches of 32). `--batch-size` can still encode several texts per call, which is faster for many short proposals, at the cost of that independence.
 - **Keep the dictionary signal off by default.** It lifts retrieval a little but barely changes grouping.
+- **Show the closest proposals in other languages as something to read, not as a match.** They hold the translation for most NusaX sentences, but a proposal whose idea nobody else wrote is still often shown other sentences, and on the synthetic Wikithon more than half the proposals get none. A view that shows them should give the similarity and let the reader judge, and the floor should be checked again on proposals labelled by idea.
 - **Ask Sasak and Makassarese speakers for proposals.** LoraxBench shows that Sasak sentences land next to their Indonesian translations, but spelling does as well, so how Sasak proposals group is still unknown; and Makassarese needs a checked set before anything can be measured.
 
 ## Limits
