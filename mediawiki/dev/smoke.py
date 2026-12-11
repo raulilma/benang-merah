@@ -1311,11 +1311,15 @@ def check_consent(
         """A curator records consent or its withdrawal through Special:BenangMerahConsent."""
         status, _, html = curator.get("index.php", title=f"Special:BenangMerahConsent/{title}")
         form = next((f for f in forms_of(html) if "wpReason" in f["fields"]), None)
+        filled = form["fields"].get("wpPage", "") if form else None
+        content = html[html.find('id="firstHeading"') :]
         check(
             status == 200
-            and form is not None
-            and form["fields"].get("wpPage", "").replace("_", " ") == title.replace("_", " "),
+            and filled is not None
+            and filled.replace("_", " ") == title.replace("_", " "),
             "a curator gets the form on Special:BenangMerahConsent, with the page filled in",
+            f"HTTP {status}, page field {filled!r}: "
+            + " ".join(re.sub(r"<[^>]+>", " ", content).split())[:400],
         )
         assert form is not None
         _, _, html = submit(curator, base, form, wpRecord=kind, wpReason=reason)
