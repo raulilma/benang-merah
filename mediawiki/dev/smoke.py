@@ -2558,8 +2558,8 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
 
     The proposals are pages on the wiki, so the views link to them and quote
     them as on a real Wikithon. Each size is imported with importClusters.php,
-    then viewed by a reader and by a curator, the page that merges a group is
-    viewed, and one curator action is timed. Then the list of results, and an
+    then viewed by a reader and by a curator, the page that merges a group and
+    the result page are viewed, and one curator action is timed. Then the list of results, and an
     import of a result above the page size limit. The table is printed, kept as
     bench.md in the work folder, and added to the summary of a GitHub Actions run.
     """
@@ -2616,6 +2616,7 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
                 )
             curating = measure(curator, view)
             merging = measure(curator, view, **{"bm-merge": "g2"})
+            result_page = measure(anon, f"BenangMerah:{wikithon}")
             length = page_info(anon, f"BenangMerah:{wikithon}")[0]["length"]
             token = curator.token()
             start = time.perf_counter()
@@ -2642,6 +2643,7 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
                     "reader": reader,
                     "curator": curating,
                     "merge": merging,
+                    "page": result_page,
                     "action_seconds": action_seconds if acted else None,
                 }
             )
@@ -2666,9 +2668,10 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
             all(
                 row[name]["status"] == 200 and row[name]["bytes"] < 1e6
                 for row in rows
-                for name in ("reader", "curator", "merge")
+                for name in ("reader", "curator", "merge", "page")
             ),
-            f"the reader, curator and merge views answer, under 1 MB, up to {largest:,} proposals",
+            f"the reader, curator and merge views and the result page answer, under 1 MB,"
+            f" up to {largest:,} proposals",
         )
         check(
             refused
@@ -2698,10 +2701,10 @@ def report(
         + (", Semantic MediaWiki" if smw else ", no Semantic MediaWiki"),
         "",
         (
-            "| Proposals | Groups | Unique voices | Result page | Import | Reader view "
-            "| Curator view | Merge page | Curator action |"
+            "| Proposals | Groups | Unique voices | Stored result | Import | Reader view "
+            "| Curator view | Merge page | Result page view | Curator action |"
         ),
-        "|---:|---:|---:|---:|---:|---|---|---|---:|",
+        "|---:|---:|---:|---:|---:|---|---|---|---|---:|",
     ]
     for row in rows:
         action = duration(row["action_seconds"]) if row["action_seconds"] is not None else "failed"
@@ -2709,7 +2712,7 @@ def report(
             f"| {row['proposals']:,} | {row['groups']:,} | {row['unique']:,} "
             f"| {amount(row['stored'])} | {duration(row['import_seconds'])} "
             f"| {view_cell(row['reader'])} | {view_cell(row['curator'])} "
-            f"| {view_cell(row['merge'])} | {action} |"
+            f"| {view_cell(row['merge'])} | {view_cell(row['page'])} | {action} |"
         )
     lines += [
         "",
