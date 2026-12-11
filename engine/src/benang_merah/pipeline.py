@@ -7,6 +7,13 @@ response. Duplicates and answers in an unexpected field can still join a
 group; answers flagged too short or as filler carry no idea to group by, so
 they are listed under ``unique`` with their flags. ``meta`` is never read, so
 it cannot appear.
+
+Nothing is quoted before it is screened (``screen.py``). What looks like
+personal data, a link or a word from the needs_care list is masked in every
+excerpt, a screened proposal represents its group only when no other member
+can, and it gives no words to keywords or labels. Excerpts are cut to
+``EXCERPT_CHARS`` characters, well within what the model reads, so text the
+model never read cannot ride into a quote.
 """
 
 from __future__ import annotations
@@ -22,19 +29,27 @@ import numpy as np
 from . import __version__
 from .dictionary import Dictionary
 from .embed import DEFAULT_BATCH_SIZE, Embedder
-from .flags import Flag, FlagRules, flag_responses, is_filler
+from .flags import SCREENING, Flag, FlagRules, flag_responses, is_filler
 from .grouping import CENTRE_PRIOR, MIN_CENTRE_RESPONSES, group, response_vectors
-from .keywords import class_keywords
+from .keywords import class_keywords, name_like
 from .responses import InputError, Response
+from .screen import MASK, mask, screen
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"
 REPRESENTATIVES = 3
 KEYWORDS = 5
 LABEL_KEYWORDS = 3
+LABEL_MIN_SIZE = 3
+"""Groups of two get no label from their words until a curator names them."""
+EXCERPT_CHARS = 1000
+"""Longest text in an excerpt. The default model reads 512 tokens, roughly
+1,500 characters or more of Indonesian, so a quote never goes past it."""
 MMR_BALANCE = 0.5
 """Weight of centrality against difference when picking extra representatives."""
-# Members with these flags are shown as representatives only if nothing else is left.
-_NOT_SHOWN = {"duplicate", "field_mismatch"}
+_SCREENED = frozenset(SCREENING)
+# Members with these flags are shown as representatives only if nothing else
+# is left, and screened members only after the rest.
+_NOT_SHOWN = {"duplicate", "field_mismatch", *SCREENING}
 
 
 @dataclass(frozen=True)
@@ -56,26 +71,63 @@ def _counts(langs: Sequence[str]) -> dict[str, int]:
     return dict(sorted(counter.items(), key=lambda item: (-item[1], item[0])))
 
 
-def excerpt(response: Response, dictionary: Dictionary | None) -> dict[str, Any]:
+def _cap(text: str) -> tuple[str, bool]:
+    """At most ``EXCERPT_CHARS`` characters, cut at a space, then an ellipsis."""
+    if len(text) <= EXCERPT_CHARS:
+        return text, False
+    cut = text[:EXCERPT_CHARS]
+    space = max(cut.rfind(" "), cut.rfind("\n"))
+    if space > EXCERPT_CHARS // 2:
+        cut = cut[:space]
+    return cut.rstrip() + "\u2026", True
+
+
+def excerpt(
+    response: Response, dictionary: Dictionary | None, *, rules: FlagRules | None = None
+) -> dict[str, Any]:
     """The author's original words first, with at most one labelled reading aid.
 
     The aid is the author's own Indonesian text when there is one, otherwise
     word glosses from the dictionary, otherwise nothing. Never a machine
-    translation.
+    translation. What the screening rules find is masked (``"masked": true``)
+    and each text is cut to ``EXCERPT_CHARS`` characters (``"truncated": true``);
+    the full text stays on the wiki page.
     """
+    rules = rules or FlagRules()
     lang = response.original_lang
     if lang is None:
         raise ValueError(f"{response.id} has no text")
-    out: dict[str, Any] = {"response_id": response.id, "lang": lang, "text": response.original_text}
+    hidden = shortened = False
+
+    def screened(text: str) -> str:
+        nonlocal hidden
+        spans = [span for found in screen(text, rules.needs_care).values() for span in found]
+        hidden = hidden or bool(spans)
+        return mask(text, spans) if spans else text
+
+    def capped(text: str) -> str:
+        nonlocal shortened
+        text, cut = _cap(text)
+        shortened = shortened or cut
+        return text
+
+    original = screened(response.original_text)
+    out: dict[str, Any] = {"response_id": response.id, "lang": lang, "text": capped(original)}
     if lang != "id":
         if "id" in response.texts:
-            out["gloss"] = {"lang": "id", "text": response.texts["id"], "source": "author"}
+            gloss = capped(screened(response.texts["id"]))
+            out["gloss"] = {"lang": "id", "text": gloss, "source": "author"}
         elif dictionary is not None and lang in dictionary.languages:
-            glossed = dictionary.gloss(response.original_text, lang)
+            glossed = dictionary.gloss(original, lang)
             if glossed:
-                out["gloss"] = {"lang": "id", "text": glossed, "source": "dictionary"}
+                out["gloss"] = {"lang": "id", "text": capped(glossed), "source": "dictionary"}
     if response.url:
         out["url"] = response.url
+    shown = [out["text"], out.get("gloss", {}).get("text", "")]
+    if hidden and any(MASK in text for text in shown):
+        out["masked"] = True
+    if shortened:
+        out["truncated"] = True
     return out
 
 
@@ -148,6 +200,7 @@ def build_document(
         )
     flags: dict[str, Flag] = flag_responses(responses, options.rules)
     reasons = {rid: set(flag.reasons) for rid, flag in flags.items()}
+    screened = {rid for rid, found in reasons.items() if found & _SCREENED}
     texted = sorted((r for r in responses if not r.is_empty), key=lambda r: r.order)
 
     # Very short text and filler carry no idea to group by: they are listed
@@ -179,39 +232,60 @@ def build_document(
     clusters: dict[int, list[int]] = {}
     for row, label in enumerate(grouping.labels):
         clusters.setdefault(int(label), []).append(row)  # rows are earliest first
+
+    # Largest first, but a group in which every member is screened comes after
+    # the others, so a burst of spam does not open the page.
+    def held_back(rows: list[int]) -> bool:
+        return all(pool[row].id in screened for row in rows)
+
     groups = sorted(
-        (rows for rows in clusters.values() if len(rows) > 1), key=lambda g: (-len(g), g[0])
+        (rows for rows in clusters.values() if len(rows) > 1),
+        key=lambda g: (held_back(g), -len(g), g[0]),
     )
     alone = [pool[rows[0]] for rows in clusters.values() if len(rows) == 1]
     unique = sorted(alone + left_out, key=lambda r: r.order)
 
-    documents = [[keyword_text(pool[row], dictionary)[0] for row in rows] for rows in groups]
-    documents.append([keyword_text(r, dictionary)[0] for r in unique])
-    keywords = class_keywords(documents, top=KEYWORDS)
+    # Keywords need words that two members use. Screened proposals give no
+    # words, a duplicate adds nothing its original has not said, and words
+    # that look like names of people or places are left out.
+    silent = screened | {rid for rid, found in reasons.items() if "duplicate" in found}
 
-    eligible = {
+    def keyword_input(response: Response) -> str:
+        return "" if response.id in silent else keyword_text(response, dictionary)[0]
+
+    documents = [[keyword_input(pool[row]) for row in rows] for rows in groups]
+    documents.append([keyword_input(r) for r in unique])
+    names = name_like(text for r in texted for text in r.texts.values())
+    keywords = class_keywords(documents, top=KEYWORDS, exclude=names)
+
+    clean = {
         row for row, response in enumerate(pool) if not reasons.get(response.id, set()) & _NOT_SHOWN
     }
+    unscreened = {row for row, response in enumerate(pool) if response.id not in screened}
     out_groups: list[dict[str, Any]] = []
     for number, rows in enumerate(groups, 1):
         centre = vectors[rows].astype(np.float64).mean(axis=0)
         centre /= np.linalg.norm(centre) or 1.0
         cohesion = float(np.mean(vectors[rows] @ centre))
+        eligible = next((tier for tier in (clean, unscreened) if tier & set(rows)), set(rows))
         reps = pick_representatives(rows, vectors, grouping.sims, langs, eligible)
         label_lang = _label_language([keyword_text(pool[row], dictionary)[1] for row in rows])
         words = keywords[number - 1]
+        label = words[:LABEL_KEYWORDS] if len(rows) >= LABEL_MIN_SIZE else []
         out_groups.append(
             {
                 "id": f"g{number}",
                 "label": {
-                    "text": {label_lang: ", ".join(words[:LABEL_KEYWORDS])} if words else {},
+                    "text": {label_lang: ", ".join(label)} if label else {},
                     "source": "auto",
                 },
                 "keywords": words,
                 "size": len(rows),
                 "languages": _counts([langs[row] for row in rows]),
                 "cohesion": round(min(max(cohesion, -1.0), 1.0), 3),
-                "representatives": [excerpt(pool[row], dictionary) for row in reps],
+                "representatives": [
+                    excerpt(pool[row], dictionary, rules=options.rules) for row in reps
+                ],
                 "members": [pool[row].id for row in rows],
                 "curation": {"status": "auto"},
             }
@@ -264,6 +338,6 @@ def build_document(
             "languages": _counts([r.original_lang or "" for r in texted]),
         },
         "groups": out_groups,
-        "unique": [excerpt(r, dictionary) for r in unique],
+        "unique": [excerpt(r, dictionary, rules=options.rules) for r in unique],
         "flags": [flag.to_json() for flag in ordered_flags],
     }
