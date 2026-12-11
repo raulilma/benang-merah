@@ -73,7 +73,7 @@ So `responses_total` equals `responses_grouped + responses_unique` plus the numb
 | Field | Meaning |
 |---|---|
 | `id` | `g1`, `g2`, and so on. Stable once written, so curator edits can refer to it. |
-| `label` | A short label per language. `source` is `auto` when the engine suggested it from the authors' words, `curator` once a person has changed it. The engine suggests a label only for a group of three or more; a group of two has empty `text` until a curator names it. |
+| `label` | A short label per language. `source` is `auto` when the engine suggested it from the authors' words, `curator` once a person has changed it. The engine suggests a label only for a group of three or more whose members share words; otherwise `text` is empty until a curator names the group. |
 | `keywords` | Words and phrases that are frequent in this group and rare in others. Each is used by at least two members. Proposals flagged `duplicate`, `personal_data`, `link` or `needs_care` give no words, and words written like names are left out. |
 | `size`, `languages` | Number of members, and members per original language. |
 | `cohesion` | Mean cosine similarity of members to the group centre: a hint for curators, never a score for any person. |

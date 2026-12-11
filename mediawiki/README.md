@@ -195,7 +195,7 @@ Curators also see, under each group:
 |---|---|
 | Confirm, Reject | Sets the status. A rejected group stays visible, marked as rejected |
 | Mark as priority, Remove priority | Priority groups are what `{{#benangmerah:}}` shows |
-| Label | A label per language; the engine's suggestion becomes the curator's label. The engine suggests none for a group of two, which shows as "Group g12" until a curator names it |
+| Label | A label per language; the engine's suggestion becomes the curator's label. The engine suggests none for a group of two, or for a group whose members share no keyword; such a group shows as "Group g12" until a curator names it |
 | Note | Context for other curators and readers |
 | Merge | Moves a group's proposals into another group. The merged group keeps its own members and can be split off again with Undo merge |
 

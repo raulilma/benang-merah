@@ -113,7 +113,7 @@
 	"benangmerah-excerpt-truncated": "Shown under a quote that was cut after about 1,000 characters. Followed by {{msg-mw|benangmerah-written-in}} and a link to the proposal's page, which has the full text.",
 	"benangmerah-merged-heading": "Heading above the list of groups merged into a group.",
 	"benangmerah-merged-item": "One group merged into another.\n\nParameters:\n* $1: id of the merged group\n* $2: its label\n* $3: number of proposals in it",
-	"benangmerah-merged-item-unlabelled": "One group merged into another, when the merged group has no label yet. The engine gives a group of two no label from its words; a curator can name it.\n\nParameters:\n* $1: id of the merged group\n* $2: number of proposals in it",
+	"benangmerah-merged-item-unlabelled": "One group merged into another, when the merged group has no label yet. The engine gives no label to a group of two, or to a group whose members share no keyword; a curator can name it.\n\nParameters:\n* $1: id of the merged group\n* $2: number of proposals in it",
 	"benangmerah-members": "Label of a fold that lists every proposal in a group.\n\nParameters:\n* $1: number of proposals",
 	"benangmerah-status-auto": "Status of a group that no curator has reviewed yet.",
 	"benangmerah-status-confirmed": "Status of a group a curator confirmed.",

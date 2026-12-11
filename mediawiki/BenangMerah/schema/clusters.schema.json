@@ -186,7 +186,7 @@
         },
         "label": {
           "type": "object",
-          "description": "source auto means the engine suggested the label from words that at least two members use. Groups of two get no words from the engine (text is empty) until a curator names them.",
+          "description": "source auto means the engine suggested the label from words that at least two members use. A group of two, or a group without such words, gets an empty text until a curator names it.",
           "required": ["text", "source"],
           "additionalProperties": false,
           "properties": {
@@ -200,7 +200,7 @@
         },
         "keywords": {
           "type": "array",
-          "description": "Words and phrases that at least two members use, frequent in this group and rare in others. Proposals flagged personal_data, link or needs_care give no words, and words that look like names of people or places are left out.",
+          "description": "Words and phrases that at least two members use, frequent in this group and rare in others. Proposals flagged duplicate, personal_data, link or needs_care give no words, and words written like names are left out.",
           "items": {
             "type": "string"
           }
