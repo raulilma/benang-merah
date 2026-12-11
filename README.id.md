@@ -21,6 +21,8 @@ Membaca semuanya satu per satu butuh waktu lama, jadi biasanya dipilih sejumlah 
 1. **Kepedulian bersama.** Gagasan yang diangkat empat puluh anak muda dengan kata dan bahasa yang berbeda bisa terlihat lebih kecil daripada satu usulan pemenang yang ditulis dengan baik.
 2. **Suara berbahasa daerah.** Usulan yang hanya ditulis dalam bahasa daerah dibaca lebih sedikit orang daripada usulan berbahasa Indonesia, sehingga lebih mudah terlewat.
 
+**Asumsi yang perlu diuji.** Gambaran ini belum mengutip sumber publik, jadi bagian-bagian berikut sebaiknya dibaca sebagai asumsi, bukan fakta: dalam bahasa apa saja usulan ditulis, bahwa satu Wikithon bisa mendapat ratusan usulan, bahwa biasanya dipilih sejumlah kecil usulan untuk dirangkum menjadi policy brief, dan bahwa kepedulian bersama dan suara berbahasa daerah hilang di sepanjang jalan itu. Kuartal 1 [peta jalan](docs/roadmap.id.md#kuartal-1-juni-sampai-agustus-2027-memahami-dan-merancang-bersama) dimulai dengan memetakan alur yang sebenarnya bersama staf, fasilitator, dan juri, dan bagian ini akan diubah sesuai yang mereka sampaikan.
+
 Benang Merah membantu orang yang membaca usulan-usulan ini (sesama kontributor, staf, dan juri) melihat gambaran utuhnya: gagasan mana yang muncul berulang kali, berapa banyak orang yang mengangkatnya, dalam bahasa apa saja, dan suara mana yang berdiri sendiri.
 
 ## Yang dilakukan
@@ -58,7 +60,7 @@ Perbandingan dengan Pol.is, Talk to the City, sensemaking tools dari Jigsaw, dan
 - **Gagasan, bukan orang.** Alat ini mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, atau memprofilkan siapa pun. Rentang usia dan sekolah tidak pernah masuk ke hasil.
 - **Kecil dan murah.** Tanpa GPU. Mengelompokkan 1.000 usulan pendek butuh 4,3 sampai 12,1 detik di runner cloud x86 dengan dua thread, tergantung CPU yang didapat, dengan memori puncak sekitar 600 MB ([pengukuran, dalam bahasa Inggris](engine/README.md#on-x86)).
 
-Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md).
+Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md). Hanya batas aman singkat di bagian atasnya yang tetap; selebihnya masih rancangan sampai wiki tuan rumah dan panel anak muda mengesahkannya.
 
 ## Isi repositori
 
@@ -70,7 +72,7 @@ Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md).
 | [`site/`](site/) | Situs demo publik |
 | [`data/synthetic/`](data/synthetic/) | Wikithon sintetis untuk pengujian dan demo |
 | [`schema/`](schema/) | JSON Schema untuk masukan dan hasil |
-| [`docs/`](docs/) | [Format data](docs/data-format.md), [prinsip](docs/principles.id.md), [peta jalan](docs/roadmap.id.md), [evaluasi](docs/evaluation.md), [karya terkait](docs/related-work.md) |
+| [`docs/`](docs/) | [Format data](docs/data-format.md), [prinsip](docs/principles.id.md), [peta jalan](docs/roadmap.id.md), [catatan keputusan](docs/decisions/README.id.md), [evaluasi](docs/evaluation.md), [karya terkait](docs/related-work.md) |
 | [`tools/`](tools/) | Pemeriksaan repositori, [pemeriksaan situs](tools/site-check/), dan skrip yang mengambil gambar demo di atas |
 
 ## Data
@@ -82,7 +84,7 @@ Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md).
 
 ## Langkah berikutnya
 
-Rencana dua belas bulan ke depan, termasuk siapa yang memutuskan apa, ada di [docs/roadmap.id.md](docs/roadmap.id.md). Langkah pertamanya adalah membawa prototipe ini ke hadapan kontributor muda, staf, dan juri, lalu membiarkan mereka membentuknya ulang.
+Rencana dua belas bulan ke depan ada di [docs/roadmap.id.md](docs/roadmap.id.md). Langkah pertamanya adalah membawa prototipe ini ke hadapan kontributor muda, staf, dan juri, lalu membiarkan mereka membentuknya ulang. Siapa memutuskan apa, bagaimana panel anak muda bisa menahan sebuah perubahan, dan bagaimana keputusan dicatat ada di [GOVERNANCE.id.md](GOVERNANCE.id.md).
 
 ## Lisensi
 

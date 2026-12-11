@@ -23,6 +23,8 @@ Reading all of them by hand is slow, so the usual path is to choose a small set 
 1. **Shared concerns.** An idea that forty young people raised in different words, and in different languages, can look smaller than one well-written winning proposal.
 2. **Local language voices.** A proposal written only in a local language reaches fewer readers than one written in Indonesian, so it is easier to overlook.
 
+**Assumptions to test.** This description does not cite a public source yet, so read these parts of it as assumptions, not facts: which languages proposals are written in, that one Wikithon can draw hundreds of them, that the usual path is a shortlist turned into a policy brief, and that shared concerns and local language voices get lost on the way. Quarter 1 of the [roadmap](docs/roadmap.md#quarter-1-june-to-august-2027-understand-and-co-design) starts by mapping the real path with staff, facilitators and juries, and this section will change with what they say.
+
 Benang Merah helps the people who read these proposals (fellow contributors, staff and juries) see the whole picture: which ideas come up again and again, how many people raised them, in which languages, and which voices stand alone.
 
 ## What it does
@@ -60,7 +62,7 @@ How this compares with Pol.is, Talk to the City, Jigsaw's sensemaking tools and 
 - **Ideas, not people.** The tool groups ideas. It does not score, rank or profile anyone. Age band and school never reach the results.
 - **Small and cheap.** No GPU. Grouping 1,000 short proposals took 4.3 to 12.1 seconds on a two-thread x86 cloud runner, depending on the CPU it got, with a peak memory of about 600 MB ([measurements](engine/README.md#on-x86)).
 
-The full text is in [docs/principles.md](docs/principles.md).
+The full text is in [docs/principles.md](docs/principles.md). Only its short safety floor is fixed; the rest is a draft until the host wiki and a youth panel ratify it.
 
 ## Repository
 
@@ -72,7 +74,7 @@ The full text is in [docs/principles.md](docs/principles.md).
 | [`site/`](site/) | Public demo site |
 | [`data/synthetic/`](data/synthetic/) | Synthetic Wikithon for tests and the demo |
 | [`schema/`](schema/) | JSON Schemas for the input and the result |
-| [`docs/`](docs/) | [Data format](docs/data-format.md), [principles](docs/principles.md), [roadmap](docs/roadmap.md), [evaluation](docs/evaluation.md), [related work](docs/related-work.md) |
+| [`docs/`](docs/) | [Data format](docs/data-format.md), [principles](docs/principles.md), [roadmap](docs/roadmap.md), [decision records](docs/decisions/README.md), [evaluation](docs/evaluation.md), [related work](docs/related-work.md) |
 | [`tools/`](tools/) | Repository checks, the [site check](tools/site-check/) and the script that takes the demo picture above |
 
 ## Data
@@ -84,7 +86,7 @@ The full text is in [docs/principles.md](docs/principles.md).
 
 ## What comes next
 
-The plan for the next twelve months, including who decides what, is in [docs/roadmap.md](docs/roadmap.md). Its first step is to put the prototype in front of young contributors, staff and juries and let them reshape it.
+The plan for the next twelve months is in [docs/roadmap.md](docs/roadmap.md). Its first step is to put the prototype in front of young contributors, staff and juries and let them reshape it. Who decides what, how a youth panel can block a change, and how decisions are written down is in [GOVERNANCE.md](GOVERNANCE.md).
 
 ## Licence
 
