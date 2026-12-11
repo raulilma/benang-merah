@@ -40,7 +40,9 @@ Below it, the language lens shows the step that lets proposals gather by idea ra
 
 Below the lens, the proposal reader helps someone read a proposal written in a language they do not read, without putting words in anyone's mouth. It shows one synthetic proposal at a time: the author's words first, with the language named; the author's own versions in other languages, marked as the author's; the engine's dictionary glosses, labelled as a reading aid and never as a translation; then the proposals in other languages that the engine found closest to it (`neighbours`), each in its own author's words, with the similarity and one sentence on what the floor means. Following one makes it the proposal being read. Each proposal has its own link, Back returns to the one read before, and in the list of every proposal the arrow keys, Home and End move between them. A proposal with no close neighbour says so, and one the engine did not compare says why. A proposal that [may not be quoted](#what-may-be-quoted) is quoted nowhere, as on the wiki: a note and its id stand in. Each page opens on a proposal written in another language than the page's, flagged for nothing, whose closest proposals include the most in the page's language, so its reader can read them. Without JavaScript, that proposal is there in full and every other one follows it in the list, read the same way.
 
-After the reader, *How it works* follows one synthetic proposal from the wiki and back: written on the wiki, exported without the proposals whose authors opted out, grouped on the organisation's own server, returned as a result page that points to proposals instead of copying them, and reviewed by curators, with the youth panel, once it forms, holding back changes to what contributors see. Each step has an original drawing on the proposal's thread, names the code that does it and links to its docs, and its words say everything the drawing shows. Then *Design questions* shows two views that are not built, one for contributors and one for juries, as pencil sketches on squared paper under a "Sketch, not built" label, drawn from the synthetic result with every proposal tagged Synthetic. Beside each sketch are the questions young people would answer before anything is built, and what is not known yet. Neither section needs JavaScript.
+After the reader, *Evaluasi* (The evaluation) shows how often the engine's model matches a sentence to its translation, in two charts, NusaX and LoraxBench, with a row per language: the share it matches first among all the candidates, with its interval where the evaluation gives one, and the spelling-only baseline beside it. A language that is not measured gets a row that says why, and a language that only LoraxBench measures carries a caution when spelling alone does as well. Each chart has a table with the same numbers, open when scripts do not run. Then *Lintas bahasa* (Across languages) is the NusaX explorer: one sentence at a time, its translations around the Indonesian original, closer the more alike the model finds them, tied to it by the red thread when the model finds the original first and broken when it finds another sentence first. Its script and data load only when the reader comes near; without them the first sentence stays as a table.
+
+After them, *How it works* follows one synthetic proposal from the wiki and back: written on the wiki, exported without the proposals whose authors opted out, grouped on the organisation's own server, returned as a result page that points to proposals instead of copying them, and reviewed by curators, with the youth panel, once it forms, holding back changes to what contributors see. Each step has an original drawing on the proposal's thread, names the code that does it and links to its docs, and its words say everything the drawing shows. Then *Design questions* shows two views that are not built, one for contributors and one for juries, as pencil sketches on squared paper under a "Sketch, not built" label, drawn from the synthetic result with every proposal tagged Synthetic. Beside each sketch are the questions young people would answer before anything is built, and what is not known yet. Neither section needs JavaScript.
 
 | Path | What |
 |---|---|
@@ -63,6 +65,11 @@ After the reader, *How it works* follows one synthetic proposal from the wiki an
 | `next/assets/reader-strings.js` | Every text of the reader, in both languages. Only the tool below reads it: the page shows what the tool wrote. |
 | `next/assets/how.css` | Styles of *How it works* and the design sketches. |
 | `next/assets/how-strings.js` | Every text of both sections, in both languages. No page script loads it; the tool below does. |
+| `next/assets/evidence.css` | Styles of the evaluation and the explorer. |
+| `next/assets/evidence.js` | Starts the evaluation and the explorer: folds the charts' tables away and loads the explorer when the reader comes near it. |
+| `next/assets/across.js` | Draws the live explorer and answers buttons, pointer, touch and keyboard. Loaded only near its section. |
+| `next/assets/evidence-strings.js` | Every text of the evaluation and the explorer, in both languages. |
+| `next/assets/evidence-view.js` | The explorer's sentence, result and table, built the same way for the page and for its tool. |
 
 [`tools/site_loom.mjs`](../tools/site_loom.mjs) writes the generated files, and the question, legend and text summary between the `loom:start` and `loom:end` markers of both pages, from `data/synthetic.clusters.json` and [`data/synthetic/responses.jsonl`](../data/synthetic/responses.jsonl), with the same layout code as the page. After a change to either file, or to `weave.js`, `strings.js`, `tokens.css` or the picture's rules in `site.css`, run it from the repository root and commit what it writes:
 
@@ -95,6 +102,14 @@ node tools/site_how.mjs
 ```
 
 The site workflow runs it with `--check` as well.
+
+[`tools/site_evidence.mjs`](../tools/site_evidence.mjs) writes the charts, their tables, captions and notes between the `results:start` and `results:end` markers, and the explorer's first sentence between `across:start` and `across:end`, in both pages, from `data/evaluation.json` and `data/explorer.json`. Every number comes from those files, and the sentences of the captions that depend on the numbers (where spelling finds as many, where the model leads most) are decided from them. After a change to either file, to `evidence-strings.js` or `evidence-view.js`, run it from the repository root and commit what it writes:
+
+```sh
+node tools/site_evidence.mjs
+```
+
+The site workflow runs it with `--check` too. Both charts draw the model's interval for each language, and the tables give the baseline's as well: for NusaX, `top1_interval` next to `top1` in each model's `retrieval_by_language.<language>.centred.mean`, with its confidence in `bootstrap.confidence` at the top of `evaluation.json`; for LoraxBench, `interval` next to `top1`, with its confidence in `loraxbench.bootstrap`. A chart whose data has no intervals draws none and its caption says so. The tool stops with a message when the data no longer fits a sentence it writes, for example when only some languages have an interval.
 
 ### What may be quoted
 
@@ -135,13 +150,14 @@ Then open http://localhost:8000/ for Indonesian or http://localhost:8000/en/ for
 
 ## Check it
 
-[`tools/site-check/`](../tools/site-check/) loads both pages and both /next/ pages in a headless Chromium, in light and dark, at 320 px and 1280 px, first as loaded and then with every disclosure open and a toggle pressed in each interactive part. In the curator that toggle saves a revision, so the history shows its restore button; on a /next/ page the language lens shows its picture after centring with its first proposal lit, the proposal reader moves to the closest proposal to the one it shows first, and the first thread of the loom takes the focus, so both cards show. It fails when:
+[`tools/site-check/`](../tools/site-check/) loads both pages and both /next/ pages in a headless Chromium, in light and dark, at 320 px and 1280 px, first as loaded and then with every disclosure open and a toggle pressed in each interactive part. In the curator that toggle saves a revision, so the history shows its restore button; on a /next/ page the language lens shows its picture after centring with its first proposal lit, the proposal reader moves to the closest proposal to the one it shows first, and the first thread of the loom takes the focus, so both cards show. Before that second run it scrolls to each part that loads only when the reader comes near, such as the explorer (marked `data-lazy`), waits until it is drawn, and steps the explorer to a sentence with a broken thread. It fails when:
 
 - axe-core finds a WCAG 2.0, 2.1 or 2.2 violation at level A or AA;
 - text has less contrast than WCAG AA asks for: 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold);
 - a page logs a console error or throws an error;
 - a page requests anything from outside the site;
 - a page is wider than the window, so it scrolls sideways;
+- a part that loads on scrolling never gets ready;
 - a /next/ page has no `noindex` robots tag, or loads more than 250 KB on first load, or more than 40 KB of scripts, gzipped as GitHub Pages serves them.
 
 [`.github/workflows/site.yml`](../.github/workflows/site.yml) runs it on every pull request that changes `site/`. To run it yourself you need Node.js 20 or newer, and Python 3 to serve the site. From the repository root:
