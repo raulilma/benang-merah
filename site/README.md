@@ -37,7 +37,9 @@ Their hero is a loom drawn from the engine's synthetic result: each proposal is 
 
 Below it, the language lens shows the step that lets proposals gather by idea rather than by language. Every synthetic proposal the engine embeds is a mark, in its thread's dye and with a shape for its language, on a flat picture of the engine's vectors before and after it subtracts each language's mean vector, from `data/layout.json`; the red thread ties the proposals of each suggested group, so a reader can see where its members sat before the step. A switch moves the marks from one state to the other, at once when the reader asks for less motion, and pointing at a mark, tapping it or reaching it with the keyboard shows the start of its proposal with the Synthetic tag and lights up its group. Beside the picture are the shares of nearest neighbours in the same language before and after, and what chance would give; below it, the same two states for NusaX translations, a caution that a flat picture only approximates the engine's distances, and a table of each picture. Without JavaScript, both states are there as two pictures with all their text.
 
-After the lens, *How it works* follows one synthetic proposal from the wiki and back: written on the wiki, exported without the proposals whose authors opted out, grouped on the organisation's own server, returned as a result page that points to proposals instead of copying them, and reviewed by curators, with the youth panel, once it forms, holding back changes to what contributors see. Each step has an original drawing on the proposal's thread, names the code that does it and links to its docs, and its words say everything the drawing shows. Then *Design questions* shows two views that are not built, one for contributors and one for juries, as pencil sketches on squared paper under a "Sketch, not built" label, drawn from the synthetic result with every proposal tagged Synthetic. Beside each sketch are the questions young people would answer before anything is built, and what is not known yet. Neither section needs JavaScript.
+Below the lens, the proposal reader helps someone read a proposal written in a language they do not read, without putting words in anyone's mouth. It shows one synthetic proposal at a time: the author's words first, with the language named; the author's own versions in other languages, marked as the author's; the engine's dictionary glosses, labelled as a reading aid and never as a translation; then the proposals in other languages that the engine found closest to it (`neighbours`), each in its own author's words, with the similarity and one sentence on what the floor means. Following one makes it the proposal being read. Each proposal has its own link, Back returns to the one read before, and in the list of every proposal the arrow keys, Home and End move between them. A proposal with no close neighbour says so, and one the engine did not compare says why. A proposal flagged for words a person should read first (personal data, a link, the needs_care list), or whose quote the engine masked, is quoted nowhere, as on the wiki: a note and its id stand in. Each page opens on a proposal written in another language than the page's, flagged for nothing, whose closest proposals include the most in the page's language, so its reader can read them. Without JavaScript, that proposal is there in full and every other one follows it in the list, read the same way.
+
+After the reader, *How it works* follows one synthetic proposal from the wiki and back: written on the wiki, exported without the proposals whose authors opted out, grouped on the organisation's own server, returned as a result page that points to proposals instead of copying them, and reviewed by curators, with the youth panel, once it forms, holding back changes to what contributors see. Each step has an original drawing on the proposal's thread, names the code that does it and links to its docs, and its words say everything the drawing shows. Then *Design questions* shows two views that are not built, one for contributors and one for juries, as pencil sketches on squared paper under a "Sketch, not built" label, drawn from the synthetic result with every proposal tagged Synthetic. Beside each sketch are the questions young people would answer before anything is built, and what is not known yet. Neither section needs JavaScript.
 
 | Path | What |
 |---|---|
@@ -54,6 +56,9 @@ After the lens, *How it works* follows one synthetic proposal from the wiki and 
 | `next/assets/lens.css` | Styles of the language lens. |
 | `next/assets/lens.js` | Makes the lens live: the switch, the move between the two states, and the cards. |
 | `next/assets/lens-strings.js` | Every text of the lens, in both languages. |
+| `next/assets/reader.css` | Styles of the proposal reader. |
+| `next/assets/reader.js` | Shows one proposal of the reader at a time and moves between them. |
+| `next/assets/reader-strings.js` | Every text of the reader, in both languages. Only the tool below reads it: the page shows what the tool wrote. |
 | `next/assets/how.css` | Styles of *How it works* and the design sketches. |
 | `next/assets/how-strings.js` | Every text of both sections, in both languages. No page script loads it; the tool below does. |
 
@@ -72,6 +77,14 @@ node tools/site_lens.mjs
 ```
 
 The site workflow runs it with `--check` too.
+
+[`tools/site_reader.mjs`](../tools/site_reader.mjs) writes the proposal reader between the `reader:start` and `reader:end` markers of both pages: the words from [`data/synthetic/responses.jsonl`](../data/synthetic/responses.jsonl), and the glosses and the closest proposals from `data/synthetic.clusters.json`. It stops when the two disagree, for example on a proposal's language, on a proposal with text that the result does not place, or on a neighbour in the proposal's own language or below the floor. After a change to either file, or to `reader-strings.js`, run it the same way and commit what it writes:
+
+```sh
+node tools/site_reader.mjs
+```
+
+The site workflow runs it with `--check` like the others.
 
 [`tools/site_how.mjs`](../tools/site_how.mjs) writes *How it works* and the design sketches between the `how:start` and `how:end` markers of both pages, from `data/synthetic.clusters.json`. The proposal that the diagram follows and the contributor sketch shows is one of the largest group, written in a local language, with its author's own Indonesian version where there is one; the jury sketch shows the three largest groups, each with one proposal in its original words first. After a change to that file or to `how-strings.js`, run it the same way and commit what it writes:
 
@@ -93,7 +106,7 @@ Then open http://localhost:8000/ for Indonesian or http://localhost:8000/en/ for
 
 ## Check it
 
-[`tools/site-check/`](../tools/site-check/) loads both pages and both /next/ pages in a headless Chromium, in light and dark, at 320 px and 1280 px, first as loaded and then with every disclosure open and a toggle pressed in each interactive part. In the curator that toggle saves a revision, so the history shows its restore button; on a /next/ page the language lens shows its picture after centring with its first proposal lit, and the first thread of the loom takes the focus, so both cards show. It fails when:
+[`tools/site-check/`](../tools/site-check/) loads both pages and both /next/ pages in a headless Chromium, in light and dark, at 320 px and 1280 px, first as loaded and then with every disclosure open and a toggle pressed in each interactive part. In the curator that toggle saves a revision, so the history shows its restore button; on a /next/ page the language lens shows its picture after centring with its first proposal lit, the proposal reader moves to the closest proposal to the one it shows first, and the first thread of the loom takes the focus, so both cards show. It fails when:
 
 - axe-core finds a WCAG 2.0, 2.1 or 2.2 violation at level A or AA;
 - text has less contrast than WCAG AA asks for: 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold);
