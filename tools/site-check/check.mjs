@@ -3,8 +3,9 @@
   it: the two pages of the demo and the two of the new design under /next/,
   in light and dark, at 320 and 1280 px wide, first as loaded and then with
   every disclosure of the interactive parts open and a toggle pressed in each
-  (on a /next/ page, the first thread of the loom in focus, so its card
-  shows). A run fails when
+  (on a /next/ page, the language lens after centring with its first
+  proposal lit, and the first thread of the loom in focus, so both cards
+  show). A run fails when
 
   - axe-core finds a violation of WCAG 2.0, 2.1 or 2.2 at level A or AA,
   - text has less contrast than WCAG AA asks for: 4.5:1, or 3:1 for large
@@ -103,7 +104,9 @@ function settle(page) {
   press the first toggle button of each part that is not pressed, then open
   every <details>. In the curator the toggle saves a revision, so its history
   shows a button to restore the one before. The buttons come first, because
-  they redraw their part, which would close its <details> again.
+  they redraw their part, which would close its <details> again. On a /next/
+  page, the language lens then shows its picture after centring with the card
+  of its first proposal, and the first thread of the loom takes the focus.
 */
 async function openDisclosures(page) {
   await page.evaluate(() => {
@@ -119,6 +122,14 @@ async function openDisclosures(page) {
   await page.evaluate(() => {
     for (const details of document.querySelectorAll("details")) details.open = true;
   });
+  /* The language lens: the picture after centring, with the first proposal kept lit, so its card shows next to the loom's. */
+  await page.evaluate(() => {
+    for (const lens of document.querySelectorAll("[data-lens]")) {
+      lens.querySelector('[role="switch"][aria-checked="false"]')?.click();
+      lens.querySelector(".lens-key")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    }
+  });
+  await settle(page);
   await page.evaluate(() => document.querySelector("[data-loom] .loom-key:not(.loom-key--knot)")?.focus());
 }
 
