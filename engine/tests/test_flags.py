@@ -59,7 +59,30 @@ def test_filler(text):
     assert is_filler(text, FlagRules())
 
 
-@pytest.mark.parametrize("text", ["Ruang BK yang nyaman", "Jawaban saya tentang BK", "aa"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Judul Usulan",
+        "Usulan",
+        "Usulan Saya",
+        "Tulis usulanmu di sini",
+        "Tuliskan usulan di sini",
+        "Isi usulan di sini",
+        "Write your proposal here",
+        "Proposal title",
+        "Your proposal",
+    ],
+)
+def test_proposal_form_defaults_are_filler_next_to_the_old_ones(text):
+    assert is_filler(text, FlagRules())
+    assert reasons([r("a", {"id": "Sekolah perlu ruang konseling."}, title={"id": text})]) == {
+        "a": ["placeholder"]
+    }
+
+
+@pytest.mark.parametrize(
+    "text", ["Ruang BK yang nyaman", "Jawaban saya tentang BK", "Usulan saya tentang BK", "aa"]
+)
 def test_not_filler(text):
     assert not is_filler(text, FlagRules())
 
