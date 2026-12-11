@@ -13,21 +13,14 @@
 
 import { buildModel, drawLoom, layout, threadPath, threadX } from "./weave.js";
 import { STRINGS } from "./strings.js";
+import { result } from "./result.js";
 
 const LANG = document.documentElement.lang === "en" ? "en" : "id";
 const S = STRINGS[LANG];
 const SVG = "http://www.w3.org/2000/svg";
-const CLUSTERS = new URL("../../data/synthetic.clusters.json", import.meta.url);
-const PROPOSALS = new URL("../data/synthetic.proposals.json", import.meta.url);
 const ICONS = new URL("icons.svg", import.meta.url).href;
 const KNOWN = ["id", "jv", "en"];
 const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
-
-async function load(url) {
-  const response = await fetch(url, { credentials: "same-origin" });
-  if (!response.ok) throw new Error(`${url.pathname}: HTTP ${response.status}`);
-  return response.json();
-}
 
 /* An element from a weave.js tree. */
 function svg(node) {
@@ -490,7 +483,7 @@ async function start() {
   if (!figure) return;
   const stage = figure.querySelector("[data-loom-stage]");
   try {
-    const [doc, book] = await Promise.all([load(CLUSTERS), load(PROPOSALS).catch(() => ({}))]);
+    const [doc, book] = await result();
     const model = buildModel(doc, book && book.proposals, LANG);
     if (!model.threads.length) throw new Error("no proposals to weave");
     weave(figure, model);
