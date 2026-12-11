@@ -16,14 +16,16 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
 - that an issue page with {{#benangmerah:}} follows a curator decision once
   the job queue has run;
 - on the engine's result for the synthetic Wikithon: that it accounts for
-  every response, that a merge through the form on Special:BenangMerah
-  changes nothing but the merged group's status, and that Undo merge brings
-  the result back exactly. Groups near the threshold differ between CPUs, so
+  every response, that the wiki keeps the closest proposals in other
+  languages that the engine found, as pointers, that a merge through the
+  merge page of Special:BenangMerah needs a chosen group and changes nothing
+  but the merged group's status, and that Undo merge brings the result back
+  exactly. Groups near the threshold differ between CPUs, so
   these checks pick their groups from the result and never expect a count;
 - that the result pages point to proposals and keep none of their words,
   however a result arrives: importClusters.php leaves the words out, an edit
   that puts them back is refused, so is importTextFiles.php, and an XML
-  import drops them;
+  import drops them, even from next to a pointer to a neighbour;
 - that once a quoted proposal is opted out, and once its page is deleted,
   Special:BenangMerah shows that it was withdrawn, without its words or its
   name, and that no new revision, raw view, diff or API answer carries the
@@ -33,6 +35,17 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
 and on the command line, that exportResponses.php writes one valid record per
 synthetic response, skips the response in the opt-out category and only counts
 it, and gives back the same text and dates as data/synthetic/responses.jsonl.
+Then it measures the result views at scale: make_scale.py writes 3,000
+synthetic proposal pages and results for 72, 1,000 and 3,000 of them, which
+are imported; the reader and curator views of each, the page that merges a
+group, one curator action, the list of results, and an import above the page
+size limit are timed on a web server of their own, and the table is printed,
+kept as bench.md in the work folder and added to the summary of a GitHub
+Actions run. With those results it checks that the groups, the unique voices,
+the proposals of a long group and the list of results come a page at a time,
+each page saying what it shows, and that a result larger than a page of the
+wiki may be is refused, by importClusters.php and by a curator action.
+
 Last, that neither these checks nor setup.sh made the extension raise a PHP
 warning or a deprecation notice, since what one release deprecates, a later
 one removes.
@@ -50,9 +63,13 @@ Needs the jsonschema package: uv run --no-project --with jsonschema
 from __future__ import annotations
 
 import argparse
+import hashlib
 import http.cookiejar
 import json
+import os
 import re
+import socket
+import statistics
 import subprocess
 import sys
 import time
@@ -60,10 +77,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+import make_scale
 from jsonschema import Draft202012Validator, FormatChecker
 
 EXAMPLE = "Wikithon:Contoh_Kesehatan_Mental_di_Sekolah"
@@ -109,8 +128,9 @@ def check(condition: bool, what: str, detail: str = "") -> None:
 class Session:
     """A browser-like client with its own cookies."""
 
-    def __init__(self, base: str) -> None:
+    def __init__(self, base: str, timeout: float = 60) -> None:
         self.base = base
+        self.timeout = timeout
         self.opener = urllib.request.build_opener(
             urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
         )
@@ -127,7 +147,7 @@ class Session:
 
     def _open(self, request: urllib.request.Request) -> tuple[int, str, str]:
         try:
-            with self.opener.open(request, timeout=60) as response:
+            with self.opener.open(request, timeout=self.timeout) as response:
                 return response.status, response.geturl(), response.read().decode("utf-8")
         except urllib.error.HTTPError as error:
             return error.code, error.geturl(), error.read().decode("utf-8")
@@ -305,10 +325,48 @@ def submit(session: Session, base: str, form: dict, **values: str) -> tuple[int,
     return session.post(action[len(base) + 1 :], {**form["fields"], **values})
 
 
+def link(html: str, text: str) -> str | None:
+    """Where the link with this text leads, if the page has one."""
+    found = re.search(rf'<a href="([^"]*)"[^>]*>{re.escape(text)}</a>', html)
+    return unescape(found.group(1)) if found else None
+
+
+def follow(session: Session, base: str, href: str | None) -> tuple[int, str, str]:
+    """Open a link of a page as a browser would, or answer 0 without one."""
+    if href is None:
+        return 0, "", ""
+    url = urllib.parse.urljoin(base + "/", href)
+    return session.get(url[len(base) + 1 :])
+
+
 def section(html: str, group_id: str) -> str:
     """The HTML of one group's section on a result view, or "" without one."""
     start = html.find(f'id="ext-benangmerah-{group_id}"')
     return "" if start < 0 else html[start : html.find("</section>", start)]
+
+
+def result_dump(pages: list[tuple[str, dict]], comment: str) -> str:
+    """An XML dump of result pages, each a title and its result, as importDump.php reads it."""
+    timestamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return (
+        '<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/"'
+        ' version="0.11" xml:lang="en">\n'
+        + "".join(
+            "  <page>\n"
+            f"    <title>{escape(title)}</title>\n"
+            "    <revision>\n"
+            f"      <timestamp>{timestamp}</timestamp>\n"
+            "      <contributor><username>Smoke test</username></contributor>\n"
+            f"      <comment>{escape(comment)}</comment>\n"
+            "      <model>BenangMerahClusters</model>\n"
+            "      <format>application/json</format>\n"
+            f'      <text xml:space="preserve">{escape(json.dumps(data, ensure_ascii=False))}</text>\n'
+            "    </revision>\n"
+            "  </page>\n"
+            for title, data in pages
+        )
+        + "</mediawiki>\n"
+    )
 
 
 def run_maintenance(mw: Path, *args: str) -> subprocess.CompletedProcess:
@@ -318,12 +376,21 @@ def run_maintenance(mw: Path, *args: str) -> subprocess.CompletedProcess:
 
 
 def words_in(document: dict) -> list[str]:
-    """Where a result carries proposals' words: each excerpt with text or a reading aid."""
-    excerpts = [
-        (f"/groups/{g}/representatives/{r}", excerpt)
-        for g, entry in enumerate(document.get("groups", []))
-        for r, excerpt in enumerate(entry.get("representatives", []))
-    ] + [(f"/unique/{u}", excerpt) for u, excerpt in enumerate(document.get("unique", []))]
+    """Where a result carries proposals' words: each excerpt, or pointer to a
+    neighbour, with text or a reading aid."""
+    excerpts = (
+        [
+            (f"/groups/{g}/representatives/{r}", excerpt)
+            for g, entry in enumerate(document.get("groups", []))
+            for r, excerpt in enumerate(entry.get("representatives", []))
+        ]
+        + [(f"/unique/{u}", excerpt) for u, excerpt in enumerate(document.get("unique", []))]
+        + [
+            (f"/neighbours/{rid}/{n}", pointer)
+            for rid, pointers in document.get("neighbours", {}).items()
+            for n, pointer in enumerate(pointers)
+        ]
+    )
     return [path for path, excerpt in excerpts if "text" in excerpt or "gloss" in excerpt]
 
 
@@ -634,6 +701,16 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
         and data["summary"] == engine["summary"],
         "the wiki holds the groups and counts the engine wrote for the synthetic Wikithon",
     )
+    check(
+        any(engine.get("neighbours", {}).values())
+        and data.get("neighbours") == engine["neighbours"]
+        and all(
+            set(pointer) == {"response_id", "lang", "similarity"}
+            for pointers in data["neighbours"].values()
+            for pointer in pointers
+        ),
+        "the wiki keeps the closest proposals in other languages the engine found, as pointers",
+    )
     placed = (
         [member for g in data["groups"] for member in g["members"]]
         + [u["response_id"] for u in data["unique"]]
@@ -652,23 +729,45 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
         "the result view shows every group of the engine's result",
     )
 
-    # Merge the smallest group into the largest through the form, as a
-    # curator would. The engine lists groups from largest to smallest.
+    # Merge the smallest group into the largest, as a curator would: the
+    # group's controls link to a page with the merge form. The engine lists
+    # groups from largest to smallest.
     target, merged_id = groups[0]["id"], groups[-1]["id"]
     _, _, html = curator.get("index.php", title=path, uselang="en", **{"bm-group": merged_id})
-    merge = form_for(html, "merge", merged_id)
+    href = link(html, f"Merge group {merged_id} into another group")
     check(
-        merge is not None
-        and sorted(merge["menus"].get("bm-into", []))
-        == sorted(g["id"] for g in groups if g["id"] != merged_id and status_of(g) != "rejected"),
-        f"the merge control of {merged_id} offers every other group",
+        href is not None and 'name="bm-into"' not in html,
+        f"the controls of {merged_id} link to a merge page, and the result view has no merge menu",
+    )
+    status, _, html = follow(curator, base, href)
+    merge = form_for(html, "merge", merged_id)
+    menu = merge["menus"].get("bm-into", []) if merge else []
+    check(
+        status == 200
+        and menu[:1] == [""]
+        and sorted(menu[1:])
+        == sorted(g["id"] for g in groups if g["id"] != merged_id and status_of(g) != "rejected")
+        and re.search(r'<select\b[^>]*\bname="bm-into"[^>]*\brequired', html) is not None,
+        f"the merge page of {merged_id} has one required menu of every other group,"
+        " with an empty first choice",
     )
     assert merge is not None
+    status, _, html = submit(curator, base, merge, **{"bm-into": ""})
+    check(
+        status == 200
+        and f"Choose the group that group {merged_id} should be merged into." in html
+        and form_for(html, "merge", merged_id) is not None
+        and latest_revision(curator, SYNTHETIC_RESULT_PAGE)["revid"] == before["revid"],
+        "a merge without a chosen group saves nothing, and the merge page says why",
+    )
     status, final_url, html = submit(curator, base, merge, **{"bm-into": target})
     merged = latest_revision(curator, SYNTHETIC_RESULT_PAGE)
     check(
-        status == 200 and "bm-saved=" in final_url and merged["revid"] > before["revid"],
-        f"merging {merged_id} into {target} saves a new revision",
+        status == 200
+        and "bm-saved=" in final_url
+        and f"bm-group={target}" in final_url
+        and merged["revid"] > before["revid"],
+        f"merging {merged_id} into {target} saves a new revision and shows the group it joined",
     )
     check(
         merged["comment"] == f"Benang Merah: merged group {merged_id} into group {target}"
@@ -797,26 +896,20 @@ def check_pointers_only(
         said[-400:],
     )
 
-    # An XML import skips the checks on save, so the words are dropped on the way in.
+    # An XML import skips the checks on save, so the words are dropped on the way in,
+    # wherever they are, even next to a pointer to a neighbour.
     imported = json.loads(json.dumps(example))
     imported["wikithon"]["id"] = IMPORTED_WIKITHON
+    first, second = imported["groups"][0]["members"][:2]
+    imported["neighbours"] = {
+        first: [{"response_id": second, "lang": "id", "similarity": 0.5, "text": QUOTED_WORDS}],
+        second: [],
+    }
     dump = work / "smoke-import.xml"
-    content = escape(json.dumps(imported, ensure_ascii=False))
     dump.write_text(
-        '<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/"'
-        ' version="0.11" xml:lang="en">\n'
-        "  <page>\n"
-        f"    <title>{escape(IMPORTED_PAGE)}</title>\n"
-        "    <revision>\n"
-        f"      <timestamp>{datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ')}</timestamp>\n"
-        "      <contributor><username>Smoke test</username></contributor>\n"
-        "      <comment>Smoke test: a result that still quotes proposals</comment>\n"
-        "      <model>BenangMerahClusters</model>\n"
-        "      <format>application/json</format>\n"
-        f'      <text xml:space="preserve">{content}</text>\n'
-        "    </revision>\n"
-        "  </page>\n"
-        "</mediawiki>\n",
+        result_dump(
+            [(IMPORTED_PAGE, imported)], "Smoke test: a result that still quotes proposals"
+        ),
         encoding="utf-8",
     )
     run_maintenance(mw, "importDump", "--username-prefix=smoke", str(dump))
@@ -830,6 +923,7 @@ def check_pointers_only(
     for excerpt in expected["unique"]:
         excerpt.pop("text", None)
         excerpt.pop("gloss", None)
+    expected["neighbours"][first][0].pop("text")
     check(
         revision["data"] == expected and not quotes(revision["slots"]["main"]["content"]),
         "an XML import keeps a result's pointers and drops the proposals' words",
@@ -1157,6 +1251,436 @@ def check_notices(mw: Path, work: Path) -> None:
     )
 
 
+# Sizes of the synthetic Wikithons the measurements use, in proposals, and of
+# one more whose result is larger than MediaWiki's default page size limit.
+SCALE_SIZES = (72, 1000, 3000)
+SCALE_OVER_LIMIT = 8000
+# PHP stops a request of the measurements after this many seconds.
+BENCH_TIME_LIMIT = 120
+
+
+class BenchServer:
+    """PHP's web server for the measurements, with a time limit on each request.
+
+    The server that smoke.sh starts has none, so one slow view would hold up
+    every request after it; this one gives up after BENCH_TIME_LIMIT seconds.
+    """
+
+    def __init__(self, mw: Path, log: Path) -> None:
+        self.mw = mw
+        self.log = log
+        self.process: subprocess.Popen | None = None
+
+    def __enter__(self) -> str:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        base = f"http://127.0.0.1:{port}"
+        with self.log.open("a") as log:
+            self.process = subprocess.Popen(
+                ["php", "-d", f"max_execution_time={BENCH_TIME_LIMIT}"]
+                + ["-S", f"127.0.0.1:{port}", "-t", str(self.mw)],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
+        for _ in range(100):
+            try:
+                urllib.request.urlopen(
+                    f"{base}/api.php?action=query&format=json", timeout=5
+                ).close()
+                return base
+            except OSError:
+                time.sleep(0.2)
+        raise SystemExit("FAILED: the web server for the measurements did not start")
+
+    def __exit__(self, *_: object) -> None:
+        if self.process:
+            self.process.kill()
+            self.process.wait()
+
+
+def php_problem(body: str) -> str:
+    """Why PHP stopped a request, when it says so."""
+    if "Allowed memory size" in body:
+        return "out of memory"
+    if "Maximum execution time" in body:
+        return f"stopped after {BENCH_TIME_LIMIT} s"
+    return ""
+
+
+def measure(session: Session, title: str, **params: str) -> dict:
+    """Status, size and time of one view: the median of three runs, or one run
+    when it fails or takes more than ten seconds."""
+    times: list[float] = []
+    status, body = 0, ""
+    for _ in range(3):
+        start = time.perf_counter()
+        try:
+            status, _, body = session.get("index.php", title=title, uselang="en", **params)
+        except OSError:
+            seconds = time.perf_counter() - start
+            return {
+                "status": 0,
+                "bytes": 0,
+                "seconds": seconds,
+                "problem": "no answer",
+                "quotes": 0,
+            }
+        times.append(time.perf_counter() - start)
+        if status != 200 or times[-1] > 10:
+            break
+    return {
+        "status": status,
+        "bytes": len(body.encode("utf-8")),
+        "seconds": statistics.median(times),
+        "problem": "" if status == 200 else php_problem(body) or f"HTTP {status}",
+        "quotes": body.count('class="ext-benangmerah-original"'),
+    }
+
+
+def page_info(session: Session, *titles: str) -> list[dict]:
+    pages = session.api(action="query", prop="info", titles="|".join(titles))["query"]["pages"]
+    by_title = {page["title"].replace(" ", "_"): page for page in pages}
+    return [by_title[title.replace(" ", "_")] for title in titles]
+
+
+def stored(data: dict) -> int:
+    """Bytes of a result as the wiki stores it: JSON indented with tabs, as
+    MediaWiki's FormatJson writes it, without the proposals' words."""
+    return len(json.dumps(data, ensure_ascii=False, indent="\t").encode("utf-8"))
+
+
+def amount(count: int) -> str:
+    return f"{count / 1e6:.1f} MB" if count >= 1e6 else f"{count / 1e3:.0f} kB"
+
+
+def duration(seconds: float) -> str:
+    return f"{seconds:.2f} s" if seconds < 10 else f"{seconds:.0f} s"
+
+
+def view_cell(view: dict) -> str:
+    if view["status"] == 200:
+        return f"{amount(view['bytes'])} in {duration(view['seconds'])}"
+    return f"failed ({view['problem']}) after {duration(view['seconds'])}"
+
+
+def shown_groups(html: str) -> list[str]:
+    """The ids of the groups a result view shows, in order."""
+    return re.findall(r'id="ext-benangmerah-(g\d+)"', html)
+
+
+def member_count(html: str) -> int:
+    """How many proposals the page that lists a group's proposals shows."""
+    found = re.search(r'<ol class="ext-benangmerah-member-list"[^>]*>(.*?)</ol>', html, re.DOTALL)
+    return found.group(1).count("<li>") if found else 0
+
+
+def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) -> None:
+    """Measure the result views for 72, 1,000 and 3,000 synthetic proposals,
+    then check that long lists come a page at a time and that a result too
+    large for a page of the wiki is refused.
+
+    The proposals are pages on the wiki, so the views link to them and quote
+    them as on a real Wikithon. Each size is imported with importClusters.php,
+    then viewed by a reader and by a curator, the page that merges a group is
+    viewed, and one curator action is timed. Then the list of results, and an
+    import of a result above the page size limit. The table is printed, kept as
+    bench.md in the work folder, and added to the summary of a GitHub Actions run.
+    """
+    scale = work / "scale"
+    scale.mkdir(exist_ok=True)
+    largest = max(SCALE_SIZES)
+    pages = scale / "pages.xml"
+    pages.write_text(make_scale.pages_xml(largest), encoding="utf-8")
+    imported = work / "state" / f"scale-{hashlib.sha256(pages.read_bytes()).hexdigest()[:16]}"
+    if not imported.exists():
+        start = time.perf_counter()
+        run_maintenance(mw, "importDump", "--username-prefix=scale", str(pages))
+        run_maintenance(mw, "runJobs")
+        took = duration(time.perf_counter() - start)
+        print(f"[bench] Imported {largest:,} synthetic proposal pages in {took}")
+        imported.touch()
+
+    rows = []
+    with BenchServer(mw, work / "logs" / "bench-server.log") as base:
+        anon = Session(base, timeout=BENCH_TIME_LIMIT + 60)
+        curator = Session(base, timeout=BENCH_TIME_LIMIT + 60)
+        curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+        general = anon.api(action="query", meta="siteinfo", siprop="general")["query"]["general"]
+        for proposals in SCALE_SIZES:
+            data = make_scale.result(proposals)
+            path = scale / f"clusters-{proposals}.json"
+            path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            wikithon = data["wikithon"]["id"]
+            start = time.perf_counter()
+            run_maintenance(mw, "BenangMerah:importClusters", "--force", str(path))
+            import_seconds = time.perf_counter() - start
+            view = f"Special:BenangMerah/{wikithon}"
+            if smw and proposals == SCALE_SIZES[0]:
+                # Semantic MediaWiki may keep the data of imported pages for its
+                # rebuild; the views only quote what it holds.
+                _, _, html = anon.get("index.php", title=view, uselang="en")
+                if 'class="ext-benangmerah-original"' not in html:
+                    first, last = page_info(
+                        anon, make_scale.page_title(1), make_scale.page_title(largest)
+                    )
+                    run_maintenance(
+                        mw,
+                        "SemanticMediaWiki:rebuildData",
+                        "-s",
+                        str(first["pageid"]),
+                        "-e",
+                        str(last["pageid"]),
+                    )
+                    run_maintenance(mw, "runJobs")
+            reader = measure(anon, view)
+            if smw and proposals == SCALE_SIZES[0]:
+                check(
+                    reader["quotes"] > 0, f"the view of {proposals} synthetic proposals quotes them"
+                )
+            curating = measure(curator, view)
+            merging = measure(curator, view, **{"bm-merge": "g2"})
+            length = page_info(anon, f"BenangMerah:{wikithon}")[0]["length"]
+            token = curator.token()
+            start = time.perf_counter()
+            status, _, body = curator.post(
+                "api.php",
+                {
+                    "action": "benangmerah",
+                    "format": "json",
+                    "wikithon": wikithon,
+                    "op": "confirm",
+                    "group": "g1",
+                    "token": token,
+                },
+            )
+            action_seconds = time.perf_counter() - start
+            acted = status == 200 and '"result":"Success"' in body.replace(" ", "")
+            rows.append(
+                {
+                    "proposals": proposals,
+                    "groups": len(data["groups"]),
+                    "unique": len(data["unique"]),
+                    "stored": length,
+                    "import_seconds": import_seconds,
+                    "reader": reader,
+                    "curator": curating,
+                    "merge": merging,
+                    "action_seconds": action_seconds if acted else None,
+                }
+            )
+        listing = measure(anon, "Special:BenangMerah")
+
+        over = make_scale.result(SCALE_OVER_LIMIT)
+        over_page = f"BenangMerah:{over['wikithon']['id']}"
+        path = scale / f"clusters-{SCALE_OVER_LIMIT}.json"
+        path.write_text(json.dumps(over, ensure_ascii=False), encoding="utf-8")
+        kept = page_info(anon, over_page)[0].get("lastrevid")
+        answer = subprocess.run(
+            ["php", "maintenance/run.php", "BenangMerah:importClusters", "--force", str(path)],
+            cwd=mw,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        refused = answer.returncode != 0
+        report(work, general, smw, rows, listing, over, "refused it" if refused else "saved anyway")
+
+        check(
+            all(
+                row[name]["status"] == 200 and row[name]["bytes"] < 1e6
+                for row in rows
+                for name in ("reader", "curator", "merge")
+            ),
+            f"the reader, curator and merge views answer, under 1 MB, up to {largest:,} proposals",
+        )
+        check(
+            refused
+            and "so it was not saved" in answer.stderr
+            and page_info(anon, over_page)[0].get("lastrevid") == kept,
+            f"importClusters.php refuses a result of {SCALE_OVER_LIMIT:,} proposals, larger than"
+            " a page of the wiki may be, says why, and saves nothing",
+            answer.stderr.strip()[:300],
+        )
+        check_paging(mw, scale, base, anon)
+        check_action_size_limit(mw, curator, over)
+
+
+def report(
+    work: Path,
+    general: dict,
+    smw: bool,
+    rows: list[dict],
+    listing: dict,
+    over: dict,
+    outcome: str,
+) -> None:
+    """Print the measurements as a table, keep it as bench.md and bench.json in
+    the work folder, and add it to the summary of a GitHub Actions run."""
+    lines = [
+        f"### Scale: {general['generator']}, PHP {general['phpversion']}"
+        + (", Semantic MediaWiki" if smw else ", no Semantic MediaWiki"),
+        "",
+        (
+            "| Proposals | Groups | Unique voices | Result page | Import | Reader view "
+            "| Curator view | Merge page | Curator action |"
+        ),
+        "|---:|---:|---:|---:|---:|---|---|---|---:|",
+    ]
+    for row in rows:
+        action = duration(row["action_seconds"]) if row["action_seconds"] is not None else "failed"
+        lines.append(
+            f"| {row['proposals']:,} | {row['groups']:,} | {row['unique']:,} "
+            f"| {amount(row['stored'])} | {duration(row['import_seconds'])} "
+            f"| {view_cell(row['reader'])} | {view_cell(row['curator'])} "
+            f"| {view_cell(row['merge'])} | {action} |"
+        )
+    lines += [
+        "",
+        f"List of results (Special:BenangMerah): {view_cell(listing)}.",
+        (
+            f"A result of {SCALE_OVER_LIMIT:,} proposals ({amount(stored(over))}, above the "
+            f"default limit of 2 MiB): importClusters.php {outcome}."
+        ),
+        "",
+    ]
+    table = "\n".join(lines)
+    print(table)
+    (work / "bench.md").write_text(table, encoding="utf-8")
+    (work / "bench.json").write_text(
+        json.dumps({"rows": rows, "list": listing, "over_limit": outcome}, indent=1),
+        encoding="utf-8",
+    )
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as out:
+            out.write(table + "\n")
+
+
+def check_paging(mw: Path, scale: Path, base: str, anon: Session) -> None:
+    """Long lists come a page at a time, and each page says what it shows: the
+    groups and the unique voices of a result, the proposals of a group, and the
+    list of results."""
+    data = make_scale.result(1000)
+    groups, unique = len(data["groups"]), len(data["unique"])
+    view = f"Special:BenangMerah/{data['wikithon']['id']}"
+    _, _, html = anon.get("index.php", title=view, uselang="en")
+    check(
+        shown_groups(html) == [f"g{n}" for n in range(1, 51)]
+        and f"Showing groups 1 to 50 of {groups}." in html
+        and f"Showing unique voices 1 to 50 of {unique}." in html,
+        f"a result with {groups} groups and {unique} unique voices shows 50 of each, and says so",
+    )
+    _, _, page = follow(anon, base, link(html, "Next 50 groups"))
+    check(
+        shown_groups(page) == [f"g{n}" for n in range(51, 101)]
+        and f"Showing groups 51 to 100 of {groups}." in page
+        and f"Showing unique voices 1 to 50 of {unique}." in page
+        and link(page, "Previous 50 groups") is not None,
+        "Next 50 groups shows groups 51 to 100, and the unique voices stay where they were",
+    )
+    _, _, page = follow(anon, base, link(html, "Next 50 unique voices"))
+    check(
+        f"Showing unique voices 51 to 100 of {unique}." in page
+        and '<ol class="ext-benangmerah-excerpts" start="51">' in page
+        and shown_groups(page) == [f"g{n}" for n in range(1, 51)],
+        "Next 50 unique voices shows the next 50, numbered on from 51",
+    )
+    last = groups - (groups - 1) % 50
+    _, _, page = anon.get("index.php", title=view, uselang="en", **{"bm-groups": "100000"})
+    check(
+        shown_groups(page) == [f"g{n}" for n in range(last, groups + 1)]
+        and f"Showing groups {last} to {groups} of {groups}." in page
+        and re.search(r">Next [^<]*groups?</a>", page) is None,
+        "an offset past the end shows the last page of groups, with no link to a next one",
+    )
+    _, _, page = anon.get("index.php", title=view, uselang="en", **{"bm-group": "g120"})
+    check(
+        "g120" in shown_groups(page) and f"Showing groups 101 to 150 of {groups}." in page,
+        "a link to group g120 opens the page of groups that holds it",
+    )
+
+    # A group too long to list in full on the result view.
+    one = make_scale.one_group(1000)
+    size = one["groups"][0]["size"]
+    path = scale / "clusters-1000-one-group.json"
+    path.write_text(json.dumps(one, ensure_ascii=False), encoding="utf-8")
+    run_maintenance(mw, "BenangMerah:importClusters", "--force", str(path))
+    _, _, html = anon.get(
+        "index.php", title=f"Special:BenangMerah/{one['wikithon']['id']}", uselang="en"
+    )
+    card = section(html, "g1")
+    _, _, page = follow(anon, base, link(card, f"All {size} proposals of group g1"))
+    check(
+        f"Showing proposals 1 to 50 of {size} in this group." in card
+        and f"Proposals in group g1 of {one['wikithon']['id'].replace('_', ' ')}" in page
+        and f"Showing proposals 1 to 500 of {size} in this group." in page
+        and member_count(page) == 500,
+        f"a group of {size} proposals lists 50 on the result view, and links to a page"
+        " that lists 500 at a time",
+    )
+    _, _, page = follow(anon, base, link(page, f"Next {size - 500} proposals"))
+    check(
+        f"Showing proposals 501 to {size} of {size} in this group." in page
+        and 'start="501"' in page
+        and member_count(page) == size - 500,
+        f"the next page lists proposals 501 to {size}, numbered on",
+    )
+
+    # More results than the list shows at a time.
+    small = make_scale.result(3)
+    results = []
+    for number in range(1, 51):
+        entry = json.loads(json.dumps(small))
+        entry["wikithon"]["id"] = f"{make_scale.WIKITHON_PREFIX}daftar_{number:02d}"
+        results.append((f"BenangMerah:{entry['wikithon']['id']}", entry))
+    dump = scale / "results.xml"
+    dump.write_text(result_dump(results, "Smoke test: one of many results"), encoding="utf-8")
+    run_maintenance(mw, "importDump", "--username-prefix=smoke", str(dump))
+    _, _, html = anon.get("index.php", title="Special:BenangMerah", uselang="en")
+    found = re.search(r"Showing results 1 to 50 of (\d+)\.", html)
+    total = int(found.group(1)) if found else 0
+    more = total - 50
+    _, _, page = follow(
+        anon, base, link(html, f"Next {more} results" if more > 1 else "Next result")
+    )
+    check(
+        total > 50
+        and html.count('class="ext-benangmerah-list-name"') == 50
+        and f"Showing results 51 to {total} of {total}." in page
+        and page.count('class="ext-benangmerah-list-name"') == more,
+        f"the list of {total} results shows 50 at a time, and says so",
+    )
+
+
+def check_action_size_limit(mw: Path, curator: Session, over: dict) -> None:
+    """A curator action on a result larger than a page of the wiki may be saves
+    nothing, and says why. Such a page can only come from outside the
+    extension: edit.php, for one, does not check the limit."""
+    wikithon = over["wikithon"]["id"]
+    title = f"BenangMerah:{wikithon}"
+    subprocess.run(
+        ["php", "maintenance/run.php", "edit", "--summary", "Smoke test: above the limit", title],
+        cwd=mw,
+        input=json.dumps(over, ensure_ascii=False, indent="\t"),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    saved = page_info(curator, title)[0]
+    answer = curator.api(
+        action="benangmerah", wikithon=wikithon, op="confirm", group="g1", token=curator.token()
+    )
+    codes = [error["code"] for error in answer.get("errors", [])]
+    check(
+        saved.get("length", 0) > 2 * 1024 * 1024
+        and "benangmerah-error-toolarge" in codes
+        and page_info(curator, title)[0].get("lastrevid") == saved.get("lastrevid"),
+        "a curator action on a result larger than a page may be saves nothing, and says why",
+        json.dumps(answer)[:300],
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
@@ -1196,6 +1720,7 @@ def main() -> None:
         check_export(args.mw, args.root, args.work)
     else:
         check_export_needs_smw(args.mw)
+    bench_scale(args.mw, args.work, credentials, args.smw)
     check_notices(args.mw, args.work)
     print(f"All {checks} checks passed.")
 

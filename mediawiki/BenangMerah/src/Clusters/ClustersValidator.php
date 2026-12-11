@@ -11,10 +11,12 @@ use stdClass;
  *
  * The accounting rule is the one in docs/data-format.md, checked the same way
  * as tools/validate_json.py: every response is a member of one group, a unique
- * voice, or flagged empty, exactly once, and the summary counts agree. On top of
- * that, merges must point at a group that can take members, so curator edits
- * can never leave a result that readers cannot show. wordErrors() adds the rule
- * for results kept on the wiki: excerpts point to proposals without their words.
+ * voice, or flagged empty, exactly once, and the summary counts agree, and the
+ * closest proposals in other languages point only to proposals placed that way,
+ * never to the proposal itself, and to each one once. On top of that, merges
+ * must point at a group that can take members, so curator edits can never leave
+ * a result that readers cannot show. wordErrors() adds the rule for results kept
+ * on the wiki: excerpts point to proposals without their words.
  *
  * This class has no MediaWiki dependencies, so it can be unit tested on its own.
  */
@@ -125,6 +127,25 @@ class ClustersValidator {
 		foreach ( $expected as $field => $count ) {
 			if ( $doc->getCount( $field ) !== $count ) {
 				$errors[] = [ 'benangmerah-validation-summary', [ $field, $doc->getCount( $field ), $count ] ];
+			}
+		}
+
+		foreach ( $doc->getNeighbours() as $responseId => $pointers ) {
+			$responseId = (string)$responseId;
+			if ( !isset( $seen[$responseId] ) ) {
+				$errors[] = [ 'benangmerah-validation-neighbours-unplaced', [ $responseId ] ];
+			}
+			$named = [];
+			foreach ( $pointers as $pointer ) {
+				$other = (string)$pointer->response_id;
+				if ( $other === $responseId ) {
+					$errors[] = [ 'benangmerah-validation-neighbours-self', [ $responseId ] ];
+				} elseif ( !isset( $seen[$other] ) ) {
+					$errors[] = [ 'benangmerah-validation-neighbours-unknown', [ $responseId, $other ] ];
+				} elseif ( isset( $named[$other] ) ) {
+					$errors[] = [ 'benangmerah-validation-neighbours-repeated', [ $responseId, $other ] ];
+				}
+				$named[$other] = true;
 			}
 		}
 

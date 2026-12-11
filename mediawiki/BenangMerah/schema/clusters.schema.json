@@ -9,7 +9,7 @@
   "properties": {
     "schema_version": {
       "enum": ["1.0", "1.1"],
-      "description": "1.1 adds borderline to groups, the flag reasons personal_data, link, needs_care and unreadable_script, and masked and truncated to excerpts. A reader of 1.1 also reads 1.0, where none of them appear."
+      "description": "1.1 adds borderline to groups, the flag reasons personal_data, link, needs_care and unreadable_script, masked and truncated to excerpts, and neighbours. A reader of 1.1 also reads 1.0, where none of them appear."
     },
     "generated_at": {
       "type": "string",
@@ -102,6 +102,17 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/flag"
+      }
+    },
+    "neighbours": {
+      "type": "object",
+      "description": "For each proposal the engine compared, keyed by its response id: its closest proposals whose original language is another one, closest first, at most three, each at least as similar as the floor in generator.settings.neighbours. An empty list means none was that close. A proposal the engine did not compare (empty, too short, only filler or in a script the model cannot read) has no entry. The field is left out when the engine records no neighbours, as when the vectors are not centred. Pointers only, never words. Since schema 1.1.",
+      "additionalProperties": {
+        "type": "array",
+        "maxItems": 3,
+        "items": {
+          "$ref": "#/$defs/neighbour"
+        }
       }
     }
   },
@@ -266,6 +277,25 @@
               "pattern": "^g[0-9]+$"
             }
           }
+        }
+      }
+    },
+    "neighbour": {
+      "type": "object",
+      "description": "A pointer to a close proposal in another language: its response id, the language of its original words, and the cosine similarity of the two proposals on the vectors the engine groups on.",
+      "required": ["response_id", "lang", "similarity"],
+      "additionalProperties": false,
+      "properties": {
+        "response_id": {
+          "type": "string"
+        },
+        "lang": {
+          "$ref": "#/$defs/lang"
+        },
+        "similarity": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
         }
       }
     },

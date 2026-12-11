@@ -24,8 +24,8 @@ class WikithonPages {
 	/** Content model of the pages in the BenangMerah namespace. */
 	public const CONTENT_MODEL = 'BenangMerahClusters';
 
-	/** The list on Special:BenangMerah shows at most this many results. */
-	public const LIST_LIMIT = 500;
+	/** The list on Special:BenangMerah shows this many results on a page. */
+	public const LIST_LIMIT = 50;
 
 	private RevisionLookup $revisionLookup;
 
@@ -119,28 +119,40 @@ class WikithonPages {
 	}
 
 	/**
-	 * All results on the wiki, ordered by title.
-	 *
-	 * @param int $limit
-	 * @return LoadedResult[]
+	 * @return int How many pages the BenangMerah namespace has
 	 */
-	public function listResults( int $limit = self::LIST_LIMIT ): array {
+	public function countResults(): int {
+		return $this->dbProvider->getReplicaDatabase()->newSelectQueryBuilder()
+			->from( 'page' )
+			->where( [ 'page_namespace' => NS_BENANGMERAH ] )
+			->caller( __METHOD__ )
+			->fetchRowCount();
+	}
+
+	/**
+	 * One page of the results on the wiki, ordered by title. Each result is read
+	 * when the caller asks for the next one, so only one is held at a time.
+	 *
+	 * @param int $offset How many results come before this page
+	 * @param int $limit How many results this page has at most
+	 * @return iterable<LoadedResult> Pages that do not hold a readable result are left out
+	 */
+	public function listResults( int $offset = 0, int $limit = self::LIST_LIMIT ): iterable {
 		$rows = $this->dbProvider->getReplicaDatabase()->newSelectQueryBuilder()
 			->select( [ 'page_latest' ] )
 			->from( 'page' )
 			->where( [ 'page_namespace' => NS_BENANGMERAH ] )
 			->orderBy( 'page_title' )
+			->offset( max( 0, $offset ) )
 			->limit( $limit )
 			->caller( __METHOD__ )
 			->fetchFieldValues();
-		$results = [];
 		foreach ( $rows as $revId ) {
 			$revision = $this->revisionLookup->getRevisionById( (int)$revId );
 			$result = $revision ? $this->fromRevision( $revision ) : null;
 			if ( $result ) {
-				$results[] = $result;
+				yield $result;
 			}
 		}
-		return $results;
 	}
 }
