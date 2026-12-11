@@ -1,0 +1,418 @@
+/*
+  The proposal reader on the /next/ pages: one synthetic proposal at a time,
+  its author's words first, then the author's own versions and the
+  dictionary glosses, each labelled, then the closest proposals in other
+  languages. tools/site_reader.mjs writes its markup and assets/reader.js
+  shows one proposal at a time. The colours, type and space come from
+  tokens.css: a proposal keeps its language's dye from the loom, next to the
+  language's pattern, so colour is never the only cue, and the red thread
+  marks links, focus and the proposal being read.
+*/
+
+.reader {
+  padding-block: var(--space-xl) var(--space-2xl);
+  border-top: 1px solid var(--rule);
+}
+
+.reader__title {
+  max-width: 46rem;
+  font-size: var(--step-3);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.reader__kicker {
+  display: block;
+  margin-bottom: 0.5rem;
+  font: 600 var(--step--1)/1.4 var(--font-sans);
+  letter-spacing: 0;
+  color: var(--ink-soft);
+}
+
+.reader__lede {
+  max-width: var(--measure);
+  margin-top: var(--space-s);
+}
+
+.reader__floor {
+  max-width: 46rem;
+  margin-top: var(--space-s);
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--rule-strong);
+  font: var(--step--1)/1.55 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.reader__floor b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.reader__pane {
+  margin-top: var(--space-l);
+  container: reader / inline-size;
+}
+
+/* One proposal */
+
+.reader-view {
+  padding: var(--space-s);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  scroll-margin-top: var(--space-s);
+}
+
+.reader-view[hidden] {
+  display: none;
+}
+
+@container reader (min-width: 34rem) {
+  .reader-view {
+    padding: var(--space-m) var(--space-m) var(--space-s);
+  }
+
+  .reader-near__item {
+    padding: 0.8rem 0.9rem 0.85rem;
+  }
+}
+
+.reader-view__meta,
+.reader-view__lang {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+  font: var(--step--1)/1.45 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.reader-view__title {
+  margin-top: 0.3rem;
+  font-size: var(--step-2);
+}
+
+.reader-view__lang {
+  flex-wrap: nowrap;
+  margin-top: 0.25rem;
+}
+
+.reader-view__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-l);
+  margin-top: var(--space-m);
+}
+
+@container reader (min-width: 46rem) {
+  .reader-view__body {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
+
+.reader-view__own > * + * {
+  margin-top: var(--space-s);
+}
+
+/* The author's words, with their language's dye beside them */
+
+.reader-words,
+.reader-near__words {
+  padding-left: 0.9rem;
+  border-left: 3px solid var(--lang-und);
+}
+
+.reader-words {
+  font: var(--step-0)/1.55 var(--font-serif);
+}
+
+@container reader (min-width: 34rem) {
+  .reader-words {
+    font-size: var(--step-1);
+    line-height: 1.5;
+  }
+}
+
+.reader-words--id,
+.reader-near__words--id {
+  border-left-color: var(--lang-id);
+}
+
+.reader-words--jv,
+.reader-near__words--jv {
+  border-left-color: var(--lang-jv);
+}
+
+.reader-words--en,
+.reader-near__words--en {
+  border-left-color: var(--lang-en);
+}
+
+/* Reading aids: after the words, each saying where it comes from */
+
+.reader-aid {
+  padding-top: var(--space-s);
+  border-top: 1px solid var(--rule);
+}
+
+.reader-aid__title {
+  font: 600 var(--step--1)/1.4 var(--font-sans);
+}
+
+.reader-aid__note {
+  margin-top: 0.2rem;
+  font: var(--step--1)/1.5 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.reader-aid__words {
+  margin-top: 0.45rem;
+  font: var(--step-0)/1.55 var(--font-serif);
+}
+
+.reader-gloss {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  font: var(--step--1)/1.4 var(--font-sans);
+}
+
+.reader-gloss div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.3rem;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--paper);
+}
+
+.reader-gloss dt {
+  font-style: italic;
+}
+
+.reader-gloss dt::after {
+  content: ":";
+}
+
+.reader-gloss dd {
+  margin: 0;
+}
+
+.reader-note {
+  font: var(--step--1)/1.55 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.reader-note a {
+  color: var(--ink);
+}
+
+.reader-note--screened {
+  padding: 0.6rem 0.8rem;
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius);
+}
+
+/* The closest proposals in other languages */
+
+.reader-near__title {
+  margin: 0;
+  font: 600 var(--step--1)/1.4 var(--font-sans);
+}
+
+.reader-view__near > .reader-note {
+  margin-top: 0.5rem;
+}
+
+.reader-near {
+  display: grid;
+  gap: var(--space-s);
+  margin-top: 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.reader-near__item {
+  padding: 0.7rem 0.75rem 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.reader-near__how {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  font: var(--step--1)/1.45 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.reader-near__how .icon {
+  margin-top: -0.05em;
+}
+
+.reader-near__words {
+  margin-top: 0.5rem;
+  font: var(--step-0)/1.55 var(--font-serif);
+}
+
+.reader-near__item > .reader-note {
+  margin-top: 0.5rem;
+}
+
+.reader-near__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin-top: 0.65rem;
+  font: var(--step--1)/1.45 var(--font-sans);
+}
+
+.reader-near__foot a {
+  font-weight: 600;
+}
+
+/* The proposals before and after it */
+
+.reader-view__step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-top: var(--space-m);
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--rule);
+  font: var(--step--1)/1.45 var(--font-sans);
+}
+
+.reader-view__step a[rel="next"] {
+  margin-left: auto;
+}
+
+/* Every proposal */
+
+.reader__all {
+  margin-top: var(--space-m);
+  font: var(--step--1)/1.5 var(--font-sans);
+}
+
+.reader__all > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.95rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+
+.reader__all > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A small chevron that turns when the list opens, drawn with borders so it needs no icon. */
+.reader__all > summary::before {
+  content: "";
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-inline: 0.1rem 0.15rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.reader__all[open] > summary::before {
+  transform: rotate(45deg) translate(-0.1rem, -0.1rem);
+}
+
+.reader__all > summary:hover {
+  border-color: var(--ink);
+  background: var(--paper-raised);
+}
+
+.reader__count,
+.reader__hint {
+  max-width: 46rem;
+  margin-top: var(--space-xs);
+  color: var(--ink-soft);
+}
+
+.reader__count + .reader__hint {
+  margin-top: var(--space-3xs);
+}
+
+.reader__index ol {
+  columns: 3 17rem;
+  column-gap: var(--space-m);
+  margin: var(--space-s) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reader__index li {
+  break-inside: avoid;
+}
+
+.reader__index a {
+  display: block;
+  padding: 0.35rem 0.55rem;
+  border-left: 2px solid transparent;
+  border-radius: 2px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.reader__index a:hover .reader-index__id {
+  text-decoration: underline 1px var(--thread);
+  text-underline-offset: 0.2em;
+}
+
+.reader__index a[aria-current="true"] {
+  border-left-color: var(--thread);
+  background: var(--paper-sunk);
+}
+
+.reader-index__id {
+  font-weight: 600;
+}
+
+.reader-index__lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: 0.35rem;
+  color: var(--ink-soft);
+}
+
+.reader-index__lang .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.reader-index__words {
+  display: block;
+  color: var(--ink-soft);
+}
+
+/* Without the script, every other proposal follows in the list, read the same way. */
+.reader__rest {
+  display: grid;
+  gap: var(--space-m);
+  margin-top: var(--space-l);
+  container: reader / inline-size;
+}
+
+@media (forced-colors: active) {
+  .reader__index a[aria-current="true"] {
+    border-left-color: Highlight;
+  }
+}
