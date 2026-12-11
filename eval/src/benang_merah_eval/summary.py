@@ -62,7 +62,7 @@ LIMITS = [
         "en": "Sasak and Makassarese are not in NusaX, so they are not measured.",
     },
     {
-        "id": "Kalimat yang sama dalam bahasa lain adalah terjemahan, sedangkan jawaban "
+        "id": "Kalimat yang sama dalam bahasa lain adalah terjemahan, sedangkan usulan "
         "anak muda yang berbagi gagasan biasanya ditulis dengan kata yang berbeda.",
         "en": "The same sentence in another language is a translation; young people who "
         "share an idea usually write it in different words.",

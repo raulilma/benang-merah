@@ -135,9 +135,9 @@ HEADERS = {
     "synthetic": header(
         "Synthetic Wikithon smoke check",
         "data/synthetic",
-        "The engine's pipeline on the 72 invented answers of the synthetic Wikithon, starting "
+        "The engine's pipeline on the 72 invented proposals of the synthetic Wikithon, starting "
         "its threshold search as it ships and from the translation threshold, scored against "
-        "the intended idea of the 63 answers that are not noise. Not a benchmark.",
+        "the intended idea of the 63 proposals that are not noise. Not a benchmark.",
     ),
     "cost": header(
         "e. CPU cost",
