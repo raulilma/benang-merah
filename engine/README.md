@@ -309,6 +309,8 @@ Model files are downloaded on first use, never at import time. A download is wri
 | `BENANG_MERAH_OFFLINE=1` or `HF_HUB_OFFLINE=1` | Never use the network. A missing, incomplete or damaged file stops the run with a message that says which one it is and how to get a good copy. |
 | `HF_ENDPOINT` | Download from a Hugging Face mirror. |
 
+Apart from these downloads the engine uses no network, and it sends no telemetry. ONNX Runtime 1.32 starts Microsoft's telemetry as soon as it is imported: on macOS it writes a device id and queues usage events for Microsoft's collector. So the engine sets `ORT_DISABLE_TELEMETRY=1` before the runtime can start, and turns the runtime's events off again for every session it creates (#87). A value you set yourself is kept.
+
 To fetch a model ahead of time, for example on a server that will later run offline, or to free the space again:
 
 ```python

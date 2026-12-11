@@ -73,6 +73,11 @@ def _pair(centred: float | None, raw: float | None) -> str:
     return f"{_share(centred)} ({_share(raw)})"
 
 
+def _interval(score: Mapping[str, Any], metric: str = "top1") -> str:
+    low, high = score[f"{metric}_interval"]
+    return f"{score[metric]:.3f} ({low:.3f} to {high:.3f})"
+
+
 def _mb(value: float | None) -> str:
     return "n/a" if value is None else f"{value / MB:,.0f}"
 
@@ -140,6 +145,27 @@ def retrieval_language_table(results: Results) -> str:
                     found["raw"]["languages"][lang]["mean"]["top1"],
                 )
             )
+        name_en = LANGUAGE_NAMES[lang]["en"]
+        rows.append([f"**{name_en}**" if lang in FOCUS else name_en, *cells])
+    return _table(["Language", *[f"`{name}`" for name in names]], rows)
+
+
+def _has_intervals(results: Results, name: str) -> bool:
+    found = results["retrieval"][name]["result"]["centred"]["languages"]
+    return all("top1_interval" in ways["mean"] for ways in found.values())
+
+
+def retrieval_interval_table(results: Results) -> str:
+    """Centred top 1 by language with its interval, for the models whose results have one."""
+    names = [name for name in models(results) if _has_intervals(results, name)]
+    rows = []
+    for lang in LANGUAGES:
+        if lang == PIVOT:
+            continue
+        cells = [
+            _interval(results["retrieval"][name]["result"]["centred"]["languages"][lang]["mean"])
+            for name in names
+        ]
         name_en = LANGUAGE_NAMES[lang]["en"]
         rows.append([f"**{name_en}**" if lang in FOCUS else name_en, *cells])
     return _table(["Language", *[f"`{name}`" for name in names]], rows)
@@ -527,11 +553,6 @@ def cost_table(results: Results) -> str:
     return _table(header, rows)
 
 
-def _interval(score: Mapping[str, Any], metric: str = "top1") -> str:
-    low, high = score[f"{metric}_interval"]
-    return f"{score[metric]:.3f} ({low:.3f} to {high:.3f})"
-
-
 def _variety(lang: str, data: Mapping[str, Any]) -> str:
     name = loraxbench.LANGUAGE_NAMES[lang]["en"]
     if data["checks"]["function_words"][lang]["matches_label"] is False:
@@ -570,7 +591,8 @@ def loraxbench_nusax_table(results: Results) -> str:
         for name in names:
             nusax = results["retrieval"][name]["result"]["centred"]["languages"][code]["mean"]
             lorax = results["loraxbench"][name]["result"]["centred"]["languages"][lang]["mean"]
-            cells += [f"{nusax['top1']:.3f}", _interval(lorax)]
+            shown = _interval(nusax) if "top1_interval" in nusax else f"{nusax['top1']:.3f}"
+            cells += [shown, _interval(lorax)]
         rows.append([loraxbench.LANGUAGE_NAMES[lang]["en"], *cells])
     header = ["Language"]
     for name in names:
@@ -605,6 +627,7 @@ TABLES: dict[str, Callable[[Results], str]] = {
     "models": model_table,
     "retrieval": retrieval_table,
     "retrieval_by_language": retrieval_language_table,
+    "retrieval_intervals": retrieval_interval_table,
     "threshold": threshold_table,
     "grouping": grouping_table,
     "grouping_by_language": grouping_language_table,

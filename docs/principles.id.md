@@ -41,7 +41,7 @@ Benang Merah mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, a
 
 Pemrosesan berjalan di server milik organisasi sendiri. Usulan tidak dikirim ke layanan AI pihak ketiga. Model diunduh sekali dari sumber publik dengan versi yang dikunci, lalu dijalankan tanpa internet di CPU biasa. Tidak ada telemetri, dan situs demo tidak memakai analitik atau pelacak.
 
-*Di dalam kode:* backend embedding memakai ONNX Runtime secara lokal; registri model mengunci setiap model pada revisi tertentu.
+*Di dalam kode:* backend embedding memakai ONNX Runtime secara lokal, dengan telemetrinya dimatikan sebelum runtime berjalan; registri model mengunci setiap model pada revisi tertentu.
 
 ## 5. Manusia yang memutuskan, dan bisa membatalkan
 

@@ -58,6 +58,8 @@ Every result below is given twice, for **raw** vectors and for **centred** ones,
 
 For every test sentence in a language, the 400 Indonesian test sentences are ranked by cosine similarity. Top 1 is the share of sentences whose own translation comes first, top 5 the share where it is among the first five. The same is done from Indonesian to the language, and the two directions are averaged. "Focus" is the mean over the five focus languages, "all local" the mean over the ten local languages.
 
+Each score by language has a **95% interval**, drawn as for [LoraxBench](#method): a percentile bootstrap over the 400 sentences, with 10,000 resamples drawn once with the fixed seed and shared by every language, direction and model, raw and centred; the candidates stay fixed. A sentence missed in one direction costs 0.0025 there, and 0.00125 in the mean of both. So far only `e5-small`, the engine's default, and the `hash` baseline have intervals; the other four models will get theirs later from the [eval workflow](../.github/workflows/eval.yml) on GitHub's runner, where their LoraxBench numbers come from ([#91](https://github.com/raulilma/benang-merah/issues/91)).
+
 ### b. Translation threshold
 
 The engine groups by average linkage: two groups merge while the mean similarity between their members is at least the threshold, so the threshold decides how alike two proposals must be to share a group.
@@ -162,6 +164,25 @@ Top 1 per language, both directions averaged, centred with raw in brackets. Focu
 Centring lifts retrieval for every model in every language, even though every candidate is an Indonesian sentence. The only exceptions are three languages where `labse` scores the same either way (Javanese and Sundanese at 1.00, English at 0.99). It matters most for the two E5 models: with raw vectors `e5-small` puts the right translation first for 71% of the focus language sentences and `e5-base` for 61%, both fewer than the spelling baseline (84%); centred, they reach 89% and 88%.
 
 Buginese and Toba Batak are the hardest languages for every language model (centred top 1 at most 0.75 and 0.82), and among the focus languages Madurese comes next. Javanese and Sundanese are close to solved (0.97 or more for `e5-small`, `e5-base`, `labse` and `bge-m3`). `labse` and `bge-m3` retrieve best (focus mean 0.92); `e5-base`, though larger, retrieves a little worse than `e5-small` (0.88 against 0.89). The spelling baseline is strong wherever the spelling is close to Indonesian (Banjar and Minangkabau, 0.99) and weak on English (0.36), which shows how much of NusaX can be matched on shared words alone.
+
+Centred top 1 per language, both directions averaged, with the 95% interval in brackets, for the models that have intervals so far ([a. Retrieval](#a-retrieval)). Focus languages are in bold.
+
+<!-- table: retrieval_intervals -->
+| Language | `e5-small` | `hash` |
+| --- | ---: | ---: |
+| **Balinese** | 0.939 (0.916 to 0.959) | 0.944 (0.922 to 0.964) |
+| **Banjar** | 0.965 (0.949 to 0.980) | 0.988 (0.976 to 0.996) |
+| **Buginese** | 0.734 (0.694 to 0.772) | 0.590 (0.544 to 0.636) |
+| **Javanese** | 0.995 (0.990 to 0.999) | 0.948 (0.926 to 0.966) |
+| **Madurese** | 0.840 (0.807 to 0.871) | 0.863 (0.830 to 0.894) |
+| Acehnese | 0.897 (0.870 to 0.924) | 0.846 (0.812 to 0.879) |
+| Toba Batak | 0.784 (0.746 to 0.820) | 0.699 (0.655 to 0.741) |
+| Minangkabau | 0.984 (0.973 to 0.993) | 0.990 (0.980 to 0.998) |
+| Ngaju | 0.892 (0.864 to 0.919) | 0.875 (0.844 to 0.904) |
+| Sundanese | 0.976 (0.964 to 0.988) | 0.944 (0.922 to 0.963) |
+| English | 0.970 (0.954 to 0.984) | 0.356 (0.311 to 0.403) |
+
+On 400 sentences an interval is 0.009 wide where `e5-small` almost never misses (Javanese), and 0.08 to 0.09 wide in Buginese, where `e5-small` misses about a quarter of the sentences and the baseline two fifths. In Buginese, Javanese, Toba Batak, Sundanese and English, the interval of `e5-small` lies wholly above the baseline's. In Balinese, Banjar, Madurese, Acehnese, Minangkabau and Ngaju the two intervals overlap, so they do not show which of the two is ahead; in Balinese, Banjar, Madurese and Minangkabau the baseline's score is the higher one. Overlap is a cautious test, though: both are scored on the same sentences, and a gap can be real even where the intervals overlap.
 
 ### Translation thresholds
 
@@ -447,16 +468,16 @@ Centred top 1, both directions averaged, with the 95% interval in brackets:
 
 ### Compared with NusaX
 
-Centred top 1 for the default model and the baseline. The NusaX numbers come from 400 test sentences ([Retrieval](#retrieval)); NusaX has one Javanese set, so it stands next to both registers.
+Centred top 1 for the default model and the baseline, both directions averaged, with the 95% interval in brackets. The NusaX numbers come from 400 test sentences ([Retrieval](#retrieval)); NusaX has one Javanese set, so it stands next to both registers.
 
 <!-- table: loraxbench_nusax -->
 | Language | `e5-small`, NusaX | `e5-small`, LoraxBench | `hash`, NusaX | `hash`, LoraxBench |
 | --- | ---: | ---: | ---: | ---: |
-| Balinese | 0.939 | 0.994 (0.984 to 1.000) | 0.944 | 0.970 (0.950 to 0.988) |
-| Buginese | 0.734 | 0.980 (0.962 to 0.994) | 0.590 | 0.960 (0.934 to 0.982) |
-| Banjar | 0.965 | 0.996 (0.990 to 1.000) | 0.988 | 1.000 (1.000 to 1.000) |
-| Javanese, Krama | 0.995 | 1.000 (1.000 to 1.000) | 0.948 | 0.992 (0.980 to 1.000) |
-| Javanese, Ngoko | 0.995 | 0.996 (0.988 to 1.000) | 0.948 | 0.998 (0.994 to 1.000) |
+| Balinese | 0.939 (0.916 to 0.959) | 0.994 (0.984 to 1.000) | 0.944 (0.922 to 0.964) | 0.970 (0.950 to 0.988) |
+| Buginese | 0.734 (0.694 to 0.772) | 0.980 (0.962 to 0.994) | 0.590 (0.544 to 0.636) | 0.960 (0.934 to 0.982) |
+| Banjar | 0.965 (0.949 to 0.980) | 0.996 (0.990 to 1.000) | 0.988 (0.976 to 0.996) | 1.000 (1.000 to 1.000) |
+| Javanese, Krama | 0.995 (0.990 to 0.999) | 1.000 (1.000 to 1.000) | 0.948 (0.926 to 0.966) | 0.992 (0.980 to 1.000) |
+| Javanese, Ngoko | 0.995 (0.990 to 0.999) | 0.996 (0.988 to 1.000) | 0.948 (0.926 to 0.966) | 0.998 (0.994 to 1.000) |
 
 The same languages score much higher on LoraxBench, for the model and for the baseline alike: Buginese goes from 0.734 on NusaX to 0.980 for `e5-small`, and from 0.590 to 0.960 for `hash`. The kind of sentence matters more than the language: NusaX reviews are short and informal, with few names, while LoraxBench sentences are long and full of names and numbers. Fewer candidates (250 against 400) make LoraxBench a little easier too. A high LoraxBench number therefore does not mean that a language is handled well in general, and NusaX stays the main measure for the five focus languages.
 
