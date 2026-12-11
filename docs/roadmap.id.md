@@ -9,11 +9,11 @@ Ini usulan, bukan janji yang dibuat atas nama siapa pun. Benang Merah dimulai ol
 Dibangun secara terbuka, tanpa satu pun usulan kebijakan asli dari Wikithon:
 
 - mesin yang mengelompokkan usulan berdasarkan gagasan lintas bahasa di CPU, menjaga suara unik, dan menandai entri yang perlu dicek;
-- evaluasi dengan korpus paralel berlisensi terbuka yang mencakup bahasa Indonesia, Inggris, dan sepuluh bahasa daerah;
+- evaluasi dengan korpus paralel berlisensi terbuka yang mencakup bahasa Indonesia, Inggris, dan sepuluh bahasa daerah, serta dengan korpus kedua untuk bahasa Sasak;
 - ekstensi MediaWiki tempat kurasi berlangsung sebagai suntingan wiki biasa;
 - demo publik dan [prinsip](principles.id.md) yang mengatur pekerjaan ini.
 
-Yang belum ada: pemakaian di Wikithon sungguhan, suara anak muda dalam menentukan arah, pengukuran untuk bahasa yang tidak ada di korpus publik, seperti bahasa Sasak dan Makassar, dan ambang pengelompokan yang ditala pada usulan yang menyuarakan gagasan sama dengan kata-kata berbeda. Pasangan terjemahan tidak bisa mengukur hal itu, seperti dijelaskan di [evaluasi](evaluation.md).
+Yang belum ada: pemakaian di Wikithon sungguhan, suara anak muda dalam menentukan arah, pengukuran untuk bahasa Makassar, dan ambang pengelompokan yang ditala pada usulan yang menyuarakan gagasan sama dengan kata-kata berbeda. Pasangan terjemahan tidak bisa mengukur hal itu, seperti dijelaskan di [evaluasi](evaluation.md). Bahasa Sasak dan Makassar tidak ada di NusaX. Bahasa Sasak diukur di [LoraxBench](evaluation.md#loraxbench-sasak-and-four-languages-again) sebagai gantinya: pada 250 kalimat Wikipedia dan berita yang diterjemahkan, `e5-small` menempatkan kalimat bahasa Indonesia yang benar di urutan pertama untuk 0,988 di antaranya (selang kepercayaan 95% 0,974 sampai 0,998), tetapi pembanding yang hanya melihat ejaan pun sama baiknya (0,994, 0,984 sampai 1,000), jadi cara usulan berbahasa Sasak terkelompok masih belum diketahui. Kalimat yang diberi label bahasa Makassar di LoraxBench sebagian besar berbahasa Bugis.
 
 ## Seperti apa "selesai" setelah dua belas bulan
 
@@ -36,7 +36,7 @@ Masa fellowship berjalan dari Juni 2027 sampai Mei 2028. Setiap kuartal punya ha
 
 - Membagikan prototipe kepada komunitas wiki dan beberapa kontributor muda, kalau mereka bersedia, dan mencatat tanggapan mereka, termasuk "ini tidak berguna".
 - Menguji lebih banyak model, dan menguji apakah glosa kamus membantu di bahasa yang lemah bagi model.
-- Merencanakan bersama penutur cara membuat set uji kecil untuk bahasa yang tidak ada di korpus publik.
+- Merencanakan bersama penutur cara membuat set uji kecil untuk bahasa yang tidak ada di NusaX.
 
 **Tanda:** masukan tertulis dari orang yang mengelola atau menulis di Wikithon, dan setidaknya satu perubahan rencana karenanya.
 
@@ -45,7 +45,7 @@ Masa fellowship berjalan dari Juni 2027 sampai Mei 2028. Setiap kuartal punya ha
 - Memetakan alur dari pertanyaan Wikithon sampai policy brief bersama staf, fasilitator, dan juri: di mana membaca memakan waktu, di mana gagasan hilang.
 - Mengadakan sesi rancang bersama dengan kontributor muda di setidaknya tiga wilayah bahasa, daring dan tatap muka.
 - Membentuk panel anak muda. Menyepakati kalimat persetujuan dan pilihan keluar bersama mereka.
-- Memulai set uji buatan penutur untuk setidaknya dua bahasa yang tidak ada di korpus publik.
+- Memulai set uji buatan penutur untuk setidaknya dua bahasa yang tidak ada di NusaX, seperti bahasa Sasak dan Makassar.
 - Menulis bersama penutur satu set kecil usulan yang menyuarakan gagasan sama dengan kata-kata dan bahasa berbeda (ditulis khusus untuk itu, tidak diambil dari Wikithon sungguhan), lalu memakainya untuk menetapkan ambang pengelompokan setiap model.
 
 **Hasil:** design brief yang disepakati panel anak muda; teks persetujuan dan pilihan keluar; rencana set uji bersama penutur. **Tanda:** berapa kontributor yang terlibat, dari berapa daerah dan bahasa, dan keputusan apa saja yang mereka ambil.

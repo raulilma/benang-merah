@@ -35,6 +35,35 @@ def top_k(ranks: np.ndarray, k: int) -> float:
     return float(np.mean(ranks <= k))
 
 
+def bootstrap_counts(n: int, resamples: int, seed: int) -> np.ndarray:
+    """How often each of ``n`` items is drawn in each resample of ``n`` draws with replacement.
+
+    One row per resample. Drawn once from ``seed`` and shared by every score
+    it is applied to, so intervals do not depend on the order they are computed in.
+    """
+    draws = np.random.default_rng(seed).integers(0, n, size=(resamples, n))
+    offsets = draws + n * np.arange(resamples)[:, None]
+    return np.bincount(offsets.ravel(), minlength=resamples * n).reshape(resamples, n)
+
+
+def bootstrap_interval(
+    values: np.ndarray, counts: np.ndarray, confidence: float = 0.95
+) -> tuple[float, float]:
+    """Percentile bootstrap interval for the mean of per-item ``values``.
+
+    ``counts`` comes from :func:`bootstrap_counts` for the same items. The
+    candidates an item was ranked against stay fixed, so the interval shows how
+    much a score depends on which sentences happen to be in the set.
+    """
+    values = np.asarray(values, dtype=np.float64)
+    if counts.shape[1] != values.size:
+        raise ValueError("counts must have one column per item")
+    means = counts @ values / values.size
+    tail = (1.0 - confidence) / 2.0
+    low, high = np.quantile(means, [tail, 1.0 - tail])
+    return float(low), float(high)
+
+
 def describe(values: np.ndarray) -> dict[str, float | int]:
     """Count, mean, standard deviation, extremes and quantiles of a set of similarities."""
     values = np.asarray(values, dtype=np.float64)

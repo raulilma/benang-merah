@@ -16,7 +16,8 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from benang_merah_eval.engine import in_registry_order
+from benang_merah_eval import loraxbench
+from benang_merah_eval.engine import default_model, in_registry_order
 from benang_merah_eval.jsonio import read_json
 from benang_merah_eval.nusax import FOCUS, LANGUAGE_NAMES, LANGUAGES, PIVOT
 from benang_merah_eval.paths import EVAL_ROOT, RESULTS_DIR
@@ -37,6 +38,9 @@ def load() -> Results:
     found["summary"] = (
         {row["name"]: row for row in read_json(path)["models"]} if path.exists() else {}
     )
+    lorax = read_json(RESULTS_DIR / "loraxbench.json")
+    found["loraxbench"] = lorax["models"]
+    found["loraxbench_data"] = lorax["data"]
     return found
 
 
@@ -408,6 +412,80 @@ def cost_table(results: Results) -> str:
     return _table(header, rows)
 
 
+def _interval(score: Mapping[str, Any], metric: str = "top1") -> str:
+    low, high = score[f"{metric}_interval"]
+    return f"{score[metric]:.3f} ({low:.3f} to {high:.3f})"
+
+
+def _variety(lang: str, data: Mapping[str, Any]) -> str:
+    name = loraxbench.LANGUAGE_NAMES[lang]["en"]
+    if data["checks"]["function_words"][lang]["matches_label"] is False:
+        return f"{name}, as labelled (see below)"
+    return name
+
+
+def loraxbench_table(results: Results) -> str:
+    """Centred top 1 on LoraxBench. A language its own data contradicts comes last."""
+    names = in_registry_order(results["loraxbench"])
+    data = results["loraxbench_data"]
+    doubted = [
+        lang
+        for lang in loraxbench.LOCAL
+        if data["checks"]["function_words"][lang]["matches_label"] is False
+    ]
+    rows = []
+    for lang in [*(lang for lang in loraxbench.LOCAL if lang not in doubted), *doubted]:
+        cells = [
+            _interval(results["loraxbench"][name]["result"]["centred"]["languages"][lang]["mean"])
+            for name in names
+        ]
+        rows.append([_variety(lang, data), *cells])
+    return _table(["Language", *[f"`{name}`" for name in names]], rows)
+
+
+def loraxbench_nusax_table(results: Results) -> str:
+    names = [
+        name
+        for name in in_registry_order(results["loraxbench"])
+        if name == default_model() or results["loraxbench"][name]["model"]["baseline"]
+    ]
+    rows = []
+    for lang, code in loraxbench.IN_NUSAX.items():
+        cells = []
+        for name in names:
+            nusax = results["retrieval"][name]["result"]["centred"]["languages"][code]["mean"]
+            lorax = results["loraxbench"][name]["result"]["centred"]["languages"][lang]["mean"]
+            cells += [f"{nusax['top1']:.3f}", _interval(lorax)]
+        rows.append([loraxbench.LANGUAGE_NAMES[lang]["en"], *cells])
+    header = ["Language"]
+    for name in names:
+        header += [f"`{name}`, NusaX", f"`{name}`, LoraxBench"]
+    return _table(header, rows)
+
+
+def loraxbench_checks_table(results: Results) -> str:
+    data = results["loraxbench_data"]
+    checks = data["checks"]
+    rows = []
+    for lang in loraxbench.LOCAL:
+        found = checks["function_words"][lang]["sentences_with"]
+        rows.append(
+            [
+                loraxbench.LANGUAGE_NAMES[lang]["en"],
+                str(checks["same_as_indonesian"][lang]),
+                str(found["mak"]),
+                str(found["bug"]),
+            ]
+        )
+    header = [
+        "Language, as labelled",
+        "Written as in Indonesian",
+        "With a Makassarese function word",
+        "With a Buginese function word",
+    ]
+    return _table(header, rows)
+
+
 TABLES: dict[str, Callable[[Results], str]] = {
     "models": model_table,
     "retrieval": retrieval_table,
@@ -421,6 +499,9 @@ TABLES: dict[str, Callable[[Results], str]] = {
     "synthetic": synthetic_table,
     "cost": cost_table,
     "default": default_table,
+    "loraxbench": loraxbench_table,
+    "loraxbench_nusax": loraxbench_nusax_table,
+    "loraxbench_checks": loraxbench_checks_table,
 }
 
 

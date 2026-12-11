@@ -90,7 +90,7 @@ def build(
             "sentences. A neighbour with the same id is the true translation. "
             "translation_threshold is the similarity at which the engine's grouping best puts "
             "the translations of one NusaX sentence together and keeps other sentences apart. "
-            "It is not a threshold the engine uses: answers that share an idea in different "
+            "It is not a threshold the engine uses: proposals that share an idea in different "
             "words are less alike than translations."
         ),
         "attribution": attribution(),
