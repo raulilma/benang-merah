@@ -55,13 +55,16 @@ The code is open source. Every result records the engine version, the embedding 
 
 ## 7. Consent and the right to be left out
 
-Wikithon proposals are published on a public wiki, but grouping them with software is a new use that contributors did not necessarily expect. A wiki that uses Benang Merah should:
+Wikithon proposals are published on a public wiki, but grouping them with software is a new use that contributors did not necessarily expect. So by default Benang Merah uses only the proposals whose authors said yes. A wiki that uses it should:
 
 - say on the Wikithon page and form that proposals may be grouped by an open source tool running on the wiki's own server, and link to this document;
-- let any contributor take their proposal out of grouping, without giving a reason;
+- ask each contributor in the form whether their proposal may be grouped and quoted, in words that the host and the youth panel write, in Indonesian and in the local language;
+- let any contributor take their yes back, or say no, at any time and without giving a reason;
 - follow its own consent process for contributors under 18, involving a parent or guardian where the law requires it. Indonesia's Personal Data Protection Law (Law 27 of 2022) treats children's data as a specific category of personal data and requires consent from a parent or guardian to process it.
 
-*In the code:* the export script skips every response page (the wiki page that holds one proposal) in an opt-out category and reports how many it skipped. Only with `--verbose` does it also list their page titles, on the operator's console and never in the exported file. From the next view on, `Special:BenangMerah` neither quotes, links nor names a proposal that opted out, even in a result made before, and no result page holds a copy of its words.
+Only a Wikithon where every writer is an adult may work the other way round, using every proposal except those that said no, and only if its writers knew that before they wrote.
+
+*In the code:* the extension runs in opt-in mode unless a wiki sets opt-out mode for an adult-only Wikithon. A proposal is exported and quoted only when its author saved the yes in an edit of their own, or when a curator recorded consent given outside the wiki, such as a guardian's, with a reason, in a log that only curators can read. A yes that someone else adds to another person's page does not count. A no always wins, and so does a curator's record that consent was withdrawn. From the next view and the next export on, `Special:BenangMerah` neither quotes, links nor names a proposal that is left out, even in a result made before, and no result page holds a copy of its words. The export script reports how many response pages (the wiki pages that hold one proposal each) it left out and why. Only with `--verbose` does it also list their page titles, on the operator's console and never in the exported file. A consent setting that names a category the wiki does not have stops the export and keeps every proposal out of the views, instead of quietly using them all.
 
 ## 8. Care when someone is not okay
 
@@ -101,7 +104,7 @@ These principles are a starting point. Some questions are not for the maintainer
 - Which words belong on the needs_care list, and who keeps it?
 - Should contributors see which group their proposal joined, and be able to disagree?
 - How should a proposal written only in a local language be shown to readers who only read Indonesian, without flattening it?
-- What wording makes the opt-out clear to a sixteen-year-old?
+- What wording makes the consent question, and how to take a yes back, clear to a sixteen-year-old, and what should a parent or guardian be asked?
 - When is a group too small to show without making its members easy to identify?
 
 ## Licence

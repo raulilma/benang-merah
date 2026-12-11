@@ -4,7 +4,7 @@
 
 Setiap berkas di sini mencatat satu keputusan tentang Benang Merah: apa pertanyaannya, apa yang diputuskan, apa akibatnya, siapa yang memutuskan dan kapan, dan apa yang masih terbuka untuk panel anak muda. [GOVERNANCE.id.md](../../GOVERNANCE.id.md) menjelaskan siapa memutuskan apa.
 
-Lima catatan pertama diputuskan pengelola seorang diri, sebelum ada panel anak muda. Semuanya terbuka untuk ditinjau panel, yang bisa mempertahankannya, mengubahnya, atau meminta agar dibatalkan, selama tetap dalam [batas aman](../principles.id.md#batas-aman-yang-tetap).
+Enam catatan pertama diputuskan pengelola seorang diri, sebelum ada panel anak muda. Semuanya terbuka untuk ditinjau panel, yang bisa mempertahankannya, mengubahnya, atau meminta agar dibatalkan, selama tetap dalam [batas aman](../principles.id.md#batas-aman-yang-tetap).
 
 | Catatan | Status | Diputuskan oleh | Tanggal |
 |---|---|---|---|
@@ -13,6 +13,7 @@ Lima catatan pertama diputuskan pengelola seorang diri, sebelum ada panel anak m
 | [003: Kurasi berlangsung sebagai suntingan wiki biasa](003-curation-as-wiki-edits.id.md) | Diputuskan, terbuka untuk ditinjau panel | Pengelola | 2026-12 |
 | [004: Halaman hasil menunjuk ke usulan, bukan menyalinnya](004-pointers-not-copies.id.md) | Diputuskan, terbuka untuk ditinjau panel, dalam batas aman | Pengelola | 2026-12 |
 | [005: Hanya data sintetis dan korpus terbuka di repositori ini](005-synthetic-data-only.id.md) | Diputuskan, terbuka untuk ditinjau panel | Pengelola | 2026-12 |
+| [006: Secara bawaan, hanya usulan yang penulisnya menyatakan "ya" yang dipakai](006-consent-by-default.id.md) | Diputuskan, terbuka untuk ditinjau panel, dalam batas aman | Pengelola | 2026-12 |
 
 ## Menambah catatan
 
