@@ -246,6 +246,33 @@
 	margin-top: 0;
 }
 
+// Pages of a long list: what is shown, and links to the pages before and after.
+.ext-benangmerah-pager {
+	margin: @spacing-75 0;
+}
+
+.ext-benangmerah-pager-count {
+	margin: @spacing-25 0;
+	color: @color-subtle;
+}
+
+.ext-benangmerah-pager-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: @spacing-25 @spacing-150;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	li {
+		margin: 0;
+	}
+}
+
+.ext-benangmerah-more {
+	margin: @spacing-50 0 0;
+}
+
 .ext-benangmerah-reasons {
 	margin: 0 0 0 @spacing-100;
 }
@@ -277,7 +304,7 @@
 .ext-benangmerah-curate-body {
 	display: grid;
 	// One column that fills the controls and may shrink below its content,
-	// so a long merge option cannot push the forms past a narrow screen.
+	// so a long field cannot push the forms past a narrow screen.
 	grid-template-columns: minmax( 0, 1fr );
 	gap: @spacing-100;
 	margin-top: @spacing-75;
@@ -308,7 +335,12 @@
 .ext-benangmerah-buttons {
 	display: flex;
 	flex-wrap: wrap;
+	align-items: center;
 	gap: @spacing-50;
+}
+
+.ext-benangmerah-merge-link {
+	margin: 0;
 }
 
 .ext-benangmerah-help {

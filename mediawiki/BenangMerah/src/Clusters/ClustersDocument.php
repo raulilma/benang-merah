@@ -18,6 +18,12 @@ use stdClass;
  * "merged" and a "merged_into" pointer. Readers show it inside the group it was
  * merged into, and every response is still listed exactly once.
  *
+ * The groups are indexed once, when the document is made: by id, which groups
+ * are not merged, and which groups are merged into each group. So every lookup
+ * costs the same however many groups a result has, and a view of all groups
+ * costs time in proportion to their number. The index describes the data as it
+ * was then; callers must not change the data afterwards.
+ *
  * This class has no MediaWiki dependencies, so it can be unit tested on its own.
  */
 class ClustersDocument {
@@ -40,17 +46,43 @@ class ClustersDocument {
 
 	private stdClass $data;
 
+	/** @var stdClass[] All groups, in stored order */
+	private array $groups;
+
 	/** @var array<string,stdClass> Groups by id */
 	private array $groupsById = [];
+
+	/** @var stdClass[] Groups that are not merged into another group, in stored order */
+	private array $topLevel = [];
+
+	/** @var array<string,stdClass[]> Groups merged into each group, by the id of that group */
+	private array $mergedInto = [];
+
+	/** How many groups are neither merged nor rejected, so that groups can be merged into them. */
+	private int $openGroups = 0;
+
+	/** @var array<string,true>|null See getScreened() */
+	private ?array $screened = null;
 
 	/**
 	 * @param stdClass $data Decoded clusters.json
 	 */
 	public function __construct( stdClass $data ) {
 		$this->data = $data;
-		foreach ( $this->getGroups() as $group ) {
+		$groups = $data->groups ?? [];
+		$this->groups = is_array( $groups ) ? array_values( array_filter( $groups, 'is_object' ) ) : [];
+		foreach ( $this->groups as $group ) {
 			if ( isset( $group->id ) && is_string( $group->id ) ) {
 				$this->groupsById[$group->id] = $group;
+			}
+			$status = self::getStatus( $group );
+			if ( $status !== 'merged' ) {
+				$this->topLevel[] = $group;
+				if ( $status !== 'rejected' ) {
+					$this->openGroups++;
+				}
+			} elseif ( is_string( $group->curation->merged_into ?? null ) ) {
+				$this->mergedInto[$group->curation->merged_into][] = $group;
 			}
 		}
 	}
@@ -135,8 +167,7 @@ class ClustersDocument {
 	 * @return stdClass[] All groups in stored order, including merged and rejected ones
 	 */
 	public function getGroups(): array {
-		$groups = $this->data->groups ?? [];
-		return is_array( $groups ) ? array_values( array_filter( $groups, 'is_object' ) ) : [];
+		return $this->groups;
 	}
 
 	/**
@@ -151,22 +182,55 @@ class ClustersDocument {
 	 * @return stdClass[] Groups that are not merged into another group, in stored order
 	 */
 	public function getTopLevelGroups(): array {
-		return array_values( array_filter(
-			$this->getGroups(),
-			static fn ( stdClass $group ) => self::getStatus( $group ) !== 'merged'
-		) );
+		return $this->topLevel;
 	}
 
 	/**
 	 * @param string $targetId
-	 * @return stdClass[] Groups merged into the given group
+	 * @return stdClass[] Groups merged into the given group, in stored order
 	 */
 	public function getMergedInto( string $targetId ): array {
+		return $this->mergedInto[$targetId] ?? [];
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return bool Whether there is a group the given one could be merged into:
+	 *  another group that is neither merged nor rejected
+	 */
+	public function hasMergeTarget( stdClass $group ): bool {
+		$status = self::getStatus( $group );
+		$self = $status !== 'merged' && $status !== 'rejected' ? 1 : 0;
+		return $this->openGroups - $self > 0;
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return stdClass[] The groups the given one could be merged into, in stored
+	 *  order: every other group that is neither merged nor rejected
+	 */
+	public function getMergeTargets( stdClass $group ): array {
+		$id = $group->id ?? null;
 		return array_values( array_filter(
-			$this->getGroups(),
-			static fn ( stdClass $group ) => self::getStatus( $group ) === 'merged'
-				&& ( $group->curation->merged_into ?? null ) === $targetId
+			$this->topLevel,
+			static fn ( stdClass $target ) => ( $target->id ?? null ) !== $id
+				&& self::getStatus( $target ) !== 'rejected'
 		) );
+	}
+
+	/**
+	 * @param string $id
+	 * @return stdClass|null The group shown in the list of groups that holds the
+	 *  given group: the group itself, or the group it is merged into. Null when
+	 *  there is no such group.
+	 */
+	public function getShownGroup( string $id ): ?stdClass {
+		$group = $this->getGroup( $id );
+		if ( !$group || self::getStatus( $group ) !== 'merged' ) {
+			return $group;
+		}
+		$target = $this->getGroup( (string)( $group->curation->merged_into ?? '' ) );
+		return $target && self::getStatus( $target ) !== 'merged' ? $target : null;
 	}
 
 	/**
@@ -262,13 +326,31 @@ class ClustersDocument {
 	 *  that a person should read before they are quoted (SCREENING)
 	 */
 	public function getScreened(): array {
-		$screened = [];
-		foreach ( $this->getFlags() as $flag ) {
-			if ( array_intersect( self::SCREENING, self::stringList( $flag->reasons ?? [] ) ) ) {
-				$screened[(string)( $flag->response_id ?? '' )] = true;
+		if ( $this->screened === null ) {
+			$this->screened = [];
+			foreach ( $this->getFlags() as $flag ) {
+				if ( array_intersect( self::SCREENING, self::stringList( $flag->reasons ?? [] ) ) ) {
+					$this->screened[(string)( $flag->response_id ?? '' )] = true;
+				}
 			}
 		}
-		return $screened;
+		return $this->screened;
+	}
+
+	/**
+	 * @return string[] The responses the flags name, each once: the flagged
+	 *  responses and the ones they repeat
+	 */
+	public function getFlaggedIds(): array {
+		$ids = [];
+		foreach ( $this->getFlags() as $flag ) {
+			foreach ( [ 'response_id', 'duplicate_of' ] as $key ) {
+				if ( isset( $flag->$key ) && is_string( $flag->$key ) ) {
+					$ids[$flag->$key] = true;
+				}
+			}
+		}
+		return array_map( 'strval', array_keys( $ids ) );
 	}
 
 	/**
@@ -278,16 +360,9 @@ class ClustersDocument {
 	public function getResponseIds(): array {
 		$ids = [];
 		foreach ( $this->getGroups() as $group ) {
-			$ids = array_merge( $ids, self::stringList( $group->members ?? [] ) );
+			array_push( $ids, ...self::stringList( $group->members ?? [] ) );
 		}
-		$ids = array_merge( $ids, $this->getQuotedIds() );
-		foreach ( $this->getFlags() as $flag ) {
-			foreach ( [ 'response_id', 'duplicate_of' ] as $key ) {
-				if ( isset( $flag->$key ) && is_string( $flag->$key ) ) {
-					$ids[] = $flag->$key;
-				}
-			}
-		}
+		array_push( $ids, ...$this->getQuotedIds(), ...$this->getFlaggedIds() );
 		return array_values( array_unique( $ids ) );
 	}
 

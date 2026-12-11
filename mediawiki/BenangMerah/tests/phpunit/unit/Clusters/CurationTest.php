@@ -179,6 +179,10 @@ class CurationTest extends TestCase {
 			static fn () => Curation::apply( self::fixture(), 'merge', 'g1', [ 'into' => 'g1' ] ) );
 		self::assertFails( 'benangmerah-error-nogroup', [ 'g9' ],
 			static fn () => Curation::apply( self::fixture(), 'merge', 'g1', [ 'into' => 'g9' ] ) );
+		self::assertFails( 'benangmerah-error-merge-choose', [ 'g1' ],
+			static fn () => Curation::apply( self::fixture(), 'merge', 'g1', [ 'into' => '' ] ) );
+		self::assertFails( 'benangmerah-error-merge-choose', [ 'g1' ],
+			static fn () => Curation::apply( self::fixture(), 'merge', 'g1' ) );
 
 		$merged = Curation::apply( self::fixture(), 'merge', 'g3', [ 'into' => 'g1' ] )->data;
 		self::assertFails( 'benangmerah-error-merge-target-merged', [ 'g3', 'g1' ],

@@ -10,6 +10,7 @@ use MediaWiki\Extension\BenangMerah\OptOut;
 use MediaWiki\Extension\BenangMerah\ProposalLookup;
 use MediaWiki\Extension\BenangMerah\WikithonPages;
 use MediaWiki\Logger\LoggerFactory;
+use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Registration\ExtensionRegistry;
 use SMW\StoreFactory;
@@ -26,7 +27,8 @@ return [
 			$services->getWikiPageFactory(),
 			$services->getMessageFormatterFactory()->getTextFormatter(
 				$services->getContentLanguage()->getCode()
-			)
+			),
+			(int)$services->getMainConfig()->get( MainConfigNames::MaxArticleSize )
 		);
 	},
 

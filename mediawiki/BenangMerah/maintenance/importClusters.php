@@ -22,6 +22,8 @@ require_once "$IP/maintenance/Maintenance.php";
  * Save a grouping result (clusters.json) on the wiki, as the page
  * BenangMerah:<Wikithon id>. The file is checked before anything is saved, and
  * a result that curators have already worked on is only replaced with --force.
+ * A result larger than a page of the wiki may be ($wgMaxArticleSize) is not
+ * saved, even with --force.
  *
  * The page keeps a pointer to each quoted proposal and none of its words: the
  * excerpts' text and reading aids are left out, and Special:BenangMerah reads
@@ -76,6 +78,14 @@ class ImportClusters extends Maintenance {
 		$quoted = count( $doc->getWordPaths() );
 		// What the page will hold: the result without the proposals' words.
 		$doc = new ClustersDocument( ClustersDocument::withoutWords( $doc->getData() ) );
+		$curation = $services->get( 'BenangMerah.CurationService' );
+		$size = $curation->checkSize( $curation->newContent( $doc->getData() ) );
+		if ( !$size->isOK() ) {
+			foreach ( $size->getMessages() as $message ) {
+				$this->error( "$path: " . wfMessage( $message )->text() );
+			}
+			$this->fatalError( 'Nothing was saved.' );
+		}
 		$current = $pages->loadLatest( $title );
 		$encode = static fn ( $data ) => FormatJson::encode( $data, "\t", FormatJson::UTF8_OK );
 		if ( $current && $encode( $current->document->getData() ) === $encode( $doc->getData() ) ) {
@@ -103,7 +113,6 @@ class ImportClusters extends Maintenance {
 			return;
 		}
 
-		$curation = $services->get( 'BenangMerah.CurationService' );
 		$generator = $doc->getGenerator();
 		$summary = $this->getOption( 'summary' ) ?? $curation->format( 'benangmerah-editsummary-import', [
 			$doc->getCount( 'responses_total' ),
