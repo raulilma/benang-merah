@@ -272,12 +272,16 @@ class ClustersRenderer {
 		if ( $merged ) {
 			$items = '';
 			foreach ( $merged as $child ) {
-				$items .= Html::rawElement( 'li', [],
-					$this->msg( 'benangmerah-merged-item' )->rawParams(
+				$size = (int)( $child->size ?? 0 );
+				$text = $this->labelOrNull( $child ) === null
+					? $this->msg( 'benangmerah-merged-item-unlabelled', (string)$child->id )
+						->numParams( $size )->escaped()
+					: $this->msg( 'benangmerah-merged-item' )->rawParams(
 						htmlspecialchars( (string)$child->id ),
 						$this->renderLabel( $child, 'span' )
-					)->numParams( (int)( $child->size ?? 0 ) )->escaped() .
-					( $forms ? ' ' . $forms->forMergedGroup( $child ) : '' )
+					)->numParams( $size )->escaped();
+				$items .= Html::rawElement( 'li', [],
+					$text . ( $forms ? ' ' . $forms->forMergedGroup( $child ) : '' )
 				);
 			}
 			$body .= Html::element( 'h4', [], $this->msg( 'benangmerah-merged-heading' )->text() ) .
@@ -324,7 +328,8 @@ class ClustersRenderer {
 			$reasons = [];
 			foreach ( $flag->reasons ?? [] as $reason ) {
 				// Messages: benangmerah-flag-empty, benangmerah-flag-too_short, benangmerah-flag-placeholder,
-				// benangmerah-flag-duplicate, benangmerah-flag-field_mismatch
+				// benangmerah-flag-duplicate, benangmerah-flag-field_mismatch, benangmerah-flag-personal_data,
+				// benangmerah-flag-link, benangmerah-flag-needs_care
 				$reasons[] = Html::element( 'li', [], $this->msg( "benangmerah-flag-$reason" )->text() );
 			}
 			$details = [];
@@ -516,8 +521,19 @@ class ClustersRenderer {
 	 * @return string The label in the best available language, as plain text
 	 */
 	public function labelText( stdClass $group ): string {
+		return $this->labelOrNull( $group )
+			?? $this->msg( 'benangmerah-label-missing', (string)$group->id )->text();
+	}
+
+	/**
+	 * A group of two gets no label from its words until a curator names it.
+	 *
+	 * @param stdClass $group
+	 * @return string|null The label in the best available language, or null when the group has none
+	 */
+	public function labelOrNull( stdClass $group ): ?string {
 		$picked = ClustersDocument::pick( ClustersDocument::getLabels( $group ), $this->preferredLanguages() );
-		return $picked ? $picked[1] : $this->msg( 'benangmerah-label-missing', (string)$group->id )->text();
+		return $picked ? $picked[1] : null;
 	}
 
 	/**
@@ -534,7 +550,8 @@ class ClustersRenderer {
 	}
 
 	/**
-	 * Original words first, then the labelled reading aid, then where it came from.
+	 * Original words first, then the labelled reading aid, then a note when the
+	 * engine hid words or cut the quote short, then where it came from.
 	 *
 	 * @param stdClass $excerpt
 	 * @return string HTML
@@ -558,6 +575,16 @@ class ClustersRenderer {
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-gloss-text', 'lang' => (string)$gloss->lang ],
 					(string)$gloss->text )
 			);
+		}
+		$notes = [];
+		foreach ( [ 'masked', 'truncated' ] as $note ) {
+			if ( ( $excerpt->$note ?? false ) === true ) {
+				// Messages: benangmerah-excerpt-masked, benangmerah-excerpt-truncated
+				$notes[] = $this->msg( "benangmerah-excerpt-$note" )->text();
+			}
+		}
+		if ( $notes ) {
+			$html .= Html::element( 'p', [ 'class' => 'ext-benangmerah-excerpt-note' ], implode( ' ', $notes ) );
 		}
 		$html .= Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-excerpt-source' ],
 			$this->msg( 'benangmerah-written-in', $this->languageName( $lang ) )->escaped() . ' ' .
