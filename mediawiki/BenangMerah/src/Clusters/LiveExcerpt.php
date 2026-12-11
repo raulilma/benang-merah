@@ -83,15 +83,16 @@ class LiveExcerpt {
 	 * the last space or line break past half of that, then an ellipsis.
 	 *
 	 * @param string $text
+	 * @param int $max How many characters to keep at most, before the ellipsis
 	 * @return array{0:string,1:bool} The text to show, and whether it was cut
 	 */
-	public static function cap( string $text ): array {
-		if ( mb_strlen( $text ) <= self::MAX_CHARS ) {
+	public static function cap( string $text, int $max = self::MAX_CHARS ): array {
+		if ( mb_strlen( $text ) <= $max ) {
 			return [ $text, false ];
 		}
-		$cut = mb_substr( $text, 0, self::MAX_CHARS );
+		$cut = mb_substr( $text, 0, $max );
 		$space = max( (int)mb_strrpos( $cut, ' ' ), (int)mb_strrpos( $cut, "\n" ) );
-		if ( $space > intdiv( self::MAX_CHARS, 2 ) ) {
+		if ( $space > intdiv( $max, 2 ) ) {
 			$cut = mb_substr( $cut, 0, $space );
 		}
 		return [ rtrim( $cut ) . "\u{2026}", true ];

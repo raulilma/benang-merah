@@ -160,6 +160,21 @@ class ResponseExporter {
 	}
 
 	/**
+	 * The titles of one response page, read as an export reads them. The
+	 * reading box on a proposal's page shows them. Like readTexts, it does not
+	 * look at whether the page may be used or who may read it; the caller does.
+	 *
+	 * @param Title $page A response page
+	 * @return array<string,string> Language code => title, in the order of the
+	 *  field map, for the languages that have one
+	 * @throws ExportException When a property in the field map is not usable
+	 */
+	public function readTitles( Title $page ): array {
+		$data = $this->store->getSemanticData( DIWikiPage::newFromTitle( $page ) );
+		return $this->languageTexts( $data, $this->fieldMap->getTitleProperties() );
+	}
+
+	/**
 	 * Turn a Wikithon id into the form an export writes: for a page property,
 	 * the prefixed title with underscores, as in "Wikithon:Sampah_Upacara".
 	 *

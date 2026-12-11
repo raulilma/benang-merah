@@ -21,16 +21,22 @@ class ProposalSet {
 
 	private bool $canQuote;
 
+	/** @var array<string,array<string,string>> */
+	private array $titles;
+
 	/**
 	 * @param array<string,Title> $shown The pages of the proposals the reader may see, by response id
 	 * @param array<string,array<string,string>> $texts The words of the quoted ones among them,
 	 *  by response id, as language code => text
 	 * @param bool $canQuote Whether this wiki can read a proposal's words to quote them
+	 * @param array<string,array<string,string>> $titles The titles of the titled ones among
+	 *  them, by response id, as language code => title
 	 */
-	public function __construct( array $shown, array $texts, bool $canQuote ) {
+	public function __construct( array $shown, array $texts, bool $canQuote, array $titles = [] ) {
 		$this->shown = $shown;
 		$this->texts = $texts;
 		$this->canQuote = $canQuote;
+		$this->titles = $titles;
 	}
 
 	/**
@@ -60,5 +66,15 @@ class ProposalSet {
 			return null;
 		}
 		return LiveExcerpt::fromTexts( $lang, $this->texts[$responseId] );
+	}
+
+	/**
+	 * @param string $responseId
+	 * @return array<string,string> The proposal's titles as its page holds them now,
+	 *  language code => title; empty when it is withdrawn for this reader, was not
+	 *  asked for, or this wiki cannot read titles
+	 */
+	public function getTitles( string $responseId ): array {
+		return isset( $this->shown[$responseId] ) ? ( $this->titles[$responseId] ?? [] ) : [];
 	}
 }
