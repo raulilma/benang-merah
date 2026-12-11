@@ -216,8 +216,8 @@
           <li><strong>Ideas, not languages.</strong> Multilingual models tend to place texts in the same language close together, whatever they say. So the vectors of each language are centred first, and proposals gather by idea.</li>
           <li><strong>Groups with an automatic threshold.</strong> Proposals are grouped by cosine similarity. The threshold is chosen for each Wikithon: it starts from the similarity that only 5% of the pairs of proposals reach, then the engine tries values around it and keeps the grouping with the highest silhouette score. A proposal that is not close enough to any other becomes a unique voice.</li>
           <li><strong>Representative proposals.</strong> Each group shows its most central proposal plus a few different ones, so the range of ways people wrote it stays visible.</li>
-          <li><strong>Labels from the authors' words.</strong> A label is suggested from words that are frequent in one group and rare in the others. Curators can change it.</li>
-          <li><strong>Flags for a look.</strong> Empty, very short, placeholder, near duplicate and wrong language field proposals get a flag. Nothing is deleted.</li>
+          <li><strong>Labels from the authors' words.</strong> A label is suggested from words that are frequent in one group and rare in the others, and only from words that at least two people wrote. A group of two waits for a curator to name it. Curators can change any label.</li>
+          <li><strong>Flags for a look.</strong> Empty, very short, placeholder, near duplicate and wrong language field proposals get a flag. So do proposals with what looks like personal data, a link, or a word from the community's needs_care list; those words are hidden in quotes until a person has read them. Nothing is deleted.</li>
           <li><strong>Personal context stays out.</strong> Age band, school and anything else in the <code>meta</code> field never reach the result.</li>
         </ul>
       </div>
@@ -300,7 +300,7 @@
         </li>
         <li>
           <h3>Flags are only guesses</h3>
-          <p>Flags come from simple rules. Text that mixes languages, for example, can be flagged as the wrong field when it is not.</p>
+          <p>Flags come from simple rules. Text that mixes languages, for example, can be flagged as the wrong field when it is not. The needs_care list knows only the words on it and does not read context, so every proposal still needs a person to read it.</p>
         </li>
         <li>
           <h3>Timings depend on the machine</h3>

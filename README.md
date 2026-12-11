@@ -32,7 +32,7 @@ Benang Merah helps the people who read these proposals (fellow contributors, sta
 - **Groups proposals by idea, across languages.** A small multilingual model, running on an ordinary CPU server, places proposals that mean the same thing close together even when they are written in different languages.
 - **Keeps every voice.** Proposals that join no group are listed as unique voices. Nothing is dropped.
 - **Shows original words first.** Any reading aid, either the author's own text in another language or a word-level gloss from a community dictionary, is labelled as such and never presented as the author's words.
-- **Flags entries for a human look.** Empty proposals, very short ones, placeholder titles, near duplicates and text typed into the wrong language field are flagged, never deleted.
+- **Flags entries for a human look.** Empty proposals, very short ones, placeholder titles, near duplicates and text typed into the wrong language field are flagged, never deleted. So are proposals with what looks like personal data, a link, or a word from the community's needs_care list; those words are hidden in quotes until a person has read the proposal.
 - **Keeps decisions with people, in the wiki.** Curators rename groups, confirm or merge them, mark priorities and add notes. Each action is an ordinary wiki edit, so it has history and can be reverted.
 
 ## How it works
@@ -59,7 +59,7 @@ How this compares with Pol.is, Talk to the City, Jigsaw's sensemaking tools and 
 - **Local and private.** Processing runs on the organisation's own server. No third-party AI service sees the proposals.
 - **Original words first.** Translations and glosses are reading aids, always labelled.
 - **People decide.** The tool suggests; curators decide. Every action can be undone.
-- **Ideas, not people.** The tool groups ideas. It does not score, rank or profile anyone. Age band and school never reach the results.
+- **Ideas, not people.** The tool groups ideas. It does not score, rank or profile anyone. Age band and school never reach the results. Keywords and labels use only words that at least two people in a group wrote, and leave out words written like names.
 - **Small and cheap.** No GPU. Grouping 1,000 short proposals took 4.3 to 12.1 seconds on a two-thread x86 cloud runner, depending on the CPU it got, with a peak memory of about 600 MB ([measurements](engine/README.md#on-x86)).
 
 The full text is in [docs/principles.md](docs/principles.md). Only its short safety floor is fixed; the rest is a draft until the host wiki and a youth panel ratify it.
@@ -94,6 +94,7 @@ The plan for the next twelve months is in [docs/roadmap.md](docs/roadmap.md). It
 - MediaWiki extension in `mediawiki/`: [GPL 2.0 or later](LICENSES/GPL-2.0-or-later.txt), like MediaWiki itself.
 - Documentation and the synthetic dataset: [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt).
 - Data derived from NusaX keeps the licence of NusaX, with attribution.
+- If you reuse or adapt the code, keep the [`NOTICE`](NOTICE) file, as the Apache License asks, and cite the project with [`CITATION.cff`](CITATION.cff) (GitHub shows it as "Cite this repository").
 - The LoraxBench file in `eval/data/loraxbench/` keeps its licence, CC BY 4.0; results derived from it, and from the IndoNLI sentences in it, are shared under CC BY-SA 4.0, with attribution.
 
 ## Acknowledgements

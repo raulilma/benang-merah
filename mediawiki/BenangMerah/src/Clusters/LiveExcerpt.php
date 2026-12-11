@@ -12,6 +12,7 @@ namespace MediaWiki\Extension\BenangMerah\Clusters;
  * the original is in another language. The original is in the language the
  * result names, while the page still has text in it; otherwise it is the first
  * local language with text, then Indonesian, then English, as the engine picks.
+ * A long text stops after MAX_CHARS characters, as the engine's quotes do.
  *
  * This class has no MediaWiki dependencies, so it can be unit tested on its own.
  */
@@ -24,14 +25,23 @@ class LiveExcerpt {
 	private const NATIONAL = [ 'id', 'en' ];
 
 	/**
+	 * A quote stops after this many characters, like EXCERPT_CHARS in the
+	 * engine: the model reads only the start of a long text, so text it never
+	 * read cannot ride into a quote.
+	 */
+	public const MAX_CHARS = 1000;
+
+	/**
 	 * @param string $lang Language of the original
 	 * @param string $text The original words
 	 * @param string|null $gloss The author's own text in GLOSS_LANGUAGE, when it is a reading aid
+	 * @param bool $truncated Whether the text or the reading aid was cut after MAX_CHARS characters
 	 */
 	public function __construct(
 		public readonly string $lang,
 		public readonly string $text,
-		public readonly ?string $gloss
+		public readonly ?string $gloss,
+		public readonly bool $truncated = false
 	) {
 	}
 
@@ -54,7 +64,31 @@ class LiveExcerpt {
 			return null;
 		}
 		$gloss = $original === self::GLOSS_LANGUAGE ? null : ( $present[self::GLOSS_LANGUAGE] ?? null );
-		return new self( $original, $present[$original], $gloss );
+		[ $text, $cut ] = self::cap( $present[$original] );
+		if ( $gloss !== null ) {
+			[ $gloss, $glossCut ] = self::cap( $gloss );
+			$cut = $cut || $glossCut;
+		}
+		return new self( $original, $text, $gloss, $cut );
+	}
+
+	/**
+	 * Cut a text as the engine cuts its quotes: after MAX_CHARS characters, at
+	 * the last space or line break past half of that, then an ellipsis.
+	 *
+	 * @param string $text
+	 * @return array{0:string,1:bool} The text to show, and whether it was cut
+	 */
+	public static function cap( string $text ): array {
+		if ( mb_strlen( $text ) <= self::MAX_CHARS ) {
+			return [ $text, false ];
+		}
+		$cut = mb_substr( $text, 0, self::MAX_CHARS );
+		$space = max( (int)mb_strrpos( $cut, ' ' ), (int)mb_strrpos( $cut, "\n" ) );
+		if ( $space > intdiv( self::MAX_CHARS, 2 ) ) {
+			$cut = mb_substr( $cut, 0, $space );
+		}
+		return [ rtrim( $cut ) . "\u{2026}", true ];
 	}
 
 	/**

@@ -27,15 +27,15 @@ The author's own words always come first. A reading aid, either the author's own
 
 ## 2. Every voice counts, including the unusual one
 
-Grouping is useful because it shows what many people share. It is dangerous if it makes a single, unusual proposal disappear. Proposals that join no group are listed as unique voices, with the same care as the groups. Flags are suggestions for a human; nothing is hidden or deleted because of them. The size of a group says how many people raised an idea, not whether the idea is right.
+Grouping is useful because it shows what many people share. It is dangerous if it makes a single, unusual proposal disappear. Proposals that join no group are listed as unique voices, with the same care as the groups. Flags are suggestions for a human; no proposal is dropped because of them. A flagged proposal stays counted and listed, and its page on the wiki keeps every word, even when some words are hidden in quotes (principle 8). The size of a group says how many people raised an idea, not whether the idea is right.
 
 *In the code:* every proposal must be a group member, a unique voice, or flagged as empty, exactly once; `tools/validate_json.py` checks this on every pull request.
 
 ## 3. Ideas, not people
 
-Benang Merah groups ideas. It does not score, rank or profile anyone. It does not guess a person's mood, mental state, identity, ethnicity, religion or politics. Context such as an age band or a school never reaches the results; counts are given only per language.
+Benang Merah groups ideas. It does not score, rank or profile anyone. It does not guess a person's mood, mental state, identity, ethnicity, religion or politics. Context such as an age band or a school never reaches the results; counts are given only per language. A word becomes a keyword, or part of a label the engine suggests, only when at least two people in the group use it, and words written like names are left out, so a label never repeats one person's words or names a classmate. A group of two gets no label from its words until a curator names it.
 
-*In the code:* the optional `meta` field of the input is never copied into any output, and a test checks it.
+*In the code:* the optional `meta` field of the input is never copied into any output, and a test checks it. Tests also check that every keyword is used by two members of its group.
 
 ## 4. It stays at home
 
@@ -65,7 +65,15 @@ Wikithon proposals are published on a public wiki, but grouping them with softwa
 
 ## 8. Care when someone is not okay
 
-Some proposals reveal that the writer is struggling, especially when the Wikithon is about wellbeing. Benang Merah is not a crisis detector and must not be used as one: automatic risk detection would miss some people and wrongly label others. What it can do is make sure that every proposal is read by a person. A wiki that runs a Wikithon on a sensitive topic should agree, before it starts, who curators tell when a proposal worries them and how that person follows up.
+Some proposals reveal that the writer is struggling, especially when the Wikithon is about wellbeing. Benang Merah is not a crisis detector and must not be used as one: automatic risk detection would miss some people and wrongly label others. What it can do is make sure that every proposal is read by a person, and that no one's words are quoted before a person has read them.
+
+Three flags help with that. `personal_data` marks what looks like a phone number, an email address, a social media handle, a long ID number or a home address. `link` marks web addresses and short links. `needs_care` marks words and phrases from a list the community keeps, such as insults, threats and words about self harm. The new flags do not judge or score anyone: they keep words from being quoted before a person has read them. A flagged proposal stays counted and listed, and its page keeps every word. In the engine's quotes the matched words are hidden, `Special:BenangMerah` does not quote such a proposal at all but links to its page, and a flagged proposal is never picked to represent a group while a member without a flag can be.
+
+The list that ships with the engine is short and plain, and it is a starting point meant to be replaced: each community writes its own, in the languages its contributors use, and agrees who keeps it. A word on the list proves nothing. "Anjing" may be about a dog, and a proposal that mentions self harm may be asking for better counselling. A list also misses every word it does not hold, which is one more reason every proposal needs to be read.
+
+A wiki that runs a Wikithon on a sensitive topic should agree, before it starts, who curators tell when a proposal worries them and how that person follows up.
+
+*In the code:* `screen.py` holds the patterns and reads the list; `benang-merah group --needs-care FILE` takes the community's list in place of the starting one, and the result records how many entries the list had and its checksum.
 
 ## 9. Small and affordable
 
@@ -90,6 +98,7 @@ That history holds pointers to proposals, not their words. A result page names t
 These principles are a starting point. Some questions are not for the maintainer to settle alone. The youth panel decides them, after working them through with contributors, staff and juries, and its answers are written up as [decision records](decisions/README.md):
 
 - How should groups be named, and who gets to name them?
+- Which words belong on the needs_care list, and who keeps it?
 - Should contributors see which group their proposal joined, and be able to disagree?
 - How should a proposal written only in a local language be shown to readers who only read Indonesian, without flattening it?
 - What wording makes the opt-out clear to a sixteen-year-old?

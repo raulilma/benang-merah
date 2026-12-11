@@ -200,9 +200,12 @@ class CurationForms {
 			if ( $target->id === $id || ClustersDocument::getStatus( $target ) === 'rejected' ) {
 				continue;
 			}
+			$label = $this->renderer->labelOrNull( $target );
+			$message = $label === null
+				? $this->msg( 'benangmerah-merge-option-unlabelled', (string)$target->id )
+				: $this->msg( 'benangmerah-merge-option', (string)$target->id, $label );
 			$options .= Html::element( 'option', [ 'value' => (string)$target->id ],
-				$this->msg( 'benangmerah-merge-option', (string)$target->id, $this->renderer->labelText( $target ) )
-					->numParams( $doc->getCombinedSize( $target ) )->text()
+				$message->numParams( $doc->getCombinedSize( $target ) )->text()
 			);
 		}
 		if ( $options === '' ) {

@@ -955,6 +955,13 @@ button:disabled {
   line-height: 1.35;
 }
 
+/* A group of two waits for a curator to name it. */
+.group__label--none,
+.row__label--none {
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
 .group__source {
   font: 0.78rem/1.4 var(--sans);
   color: var(--ink-soft);
@@ -1165,6 +1172,12 @@ button:disabled {
 
 .gloss__text {
   margin-top: 0.15rem;
+}
+
+.excerpt__note {
+  margin-top: 0.45rem;
+  font: italic 0.8rem/1.45 var(--sans);
+  color: var(--ink-soft);
 }
 
 .members {

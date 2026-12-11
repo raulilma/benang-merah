@@ -29,6 +29,21 @@ class ClustersDocumentTest extends TestCase {
 		$this->assertCount( 2, $doc->getFlags() );
 	}
 
+	public function testScreened() {
+		$doc = self::fixture();
+		$this->assertSame( [], $doc->getScreened(), 'empty and duplicate do not hold back a quote' );
+		$data = $doc->getData();
+		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_08', 'reasons' => [ 'too_short', 'link' ] ];
+		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_04', 'reasons' => [ 'needs_care' ] ];
+		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_05', 'reasons' => [ 'personal_data' ] ];
+		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_06', 'reasons' => [ 'placeholder' ] ];
+		$this->assertSame( [
+			'WikithonResponse:Uji_08' => true,
+			'WikithonResponse:Uji_04' => true,
+			'WikithonResponse:Uji_05' => true,
+		], ( new ClustersDocument( $data ) )->getScreened() );
+	}
+
 	public function testStatusAndPriority() {
 		$doc = self::fixture();
 		$g1 = $doc->getGroup( 'g1' );
