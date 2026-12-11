@@ -552,7 +552,7 @@ RULE_LABELS: dict[str, str] = {
     "no_floor_check": "No floor, and the chance check",
     "null": "Floor from each set's shuffled words",
     "hdbscan": "HDBSCAN (3, 1, eom)",
-    "no_floor": "No floor, as before #126 (reference)",
+    "no_floor": "No floor, as before #109 (reference)",
 }
 """How each rule of ``rules.json`` is named in the tables, in the order of the step."""
 
@@ -589,8 +589,10 @@ def _pairs(run: Mapping[str, Any], proposals: int) -> str:
     if pairs:
         plural = "s" if pairs != 1 else ""
         parts.append(f"{pairs} pair{plural} ({run['in_pairs']} of {proposals})")
-    if larger:
-        parts.append(f"{larger} larger, up to {run['largest']}")
+    if larger == 1:
+        parts.append(f"a group of {run['largest']}")
+    elif larger:
+        parts.append(f"{larger} larger groups, the largest of {run['largest']}")
     return ", ".join(parts)
 
 
@@ -643,7 +645,7 @@ def rules_criteria_table(results: Results) -> str:
         "NusaX ARI",
         "Meets 1 to 3",
     ]
-    return _table(header, rows, left=2)
+    return _table(header, rows, left=len(header))
 
 
 def _with_interval(entry: Mapping[str, Any], key: str) -> str:
@@ -675,7 +677,7 @@ def rules_synthetic_table(results: Results) -> str:
                     _with_interval(entry, "f1"),
                     "n/a"
                     if name == "floor"
-                    else f"{entry['f1_minus_shipped']:+.2f} ({low:+.2f} to {high:+.2f})",
+                    else f"{entry['f1_minus_shipped']:+.3f} ({low:+.3f} to {high:+.3f})",
                     _with_interval(entry, "ari"),
                 ]
             )
@@ -720,26 +722,26 @@ def rules_threshold_table(results: Results) -> str:
             rows.append(
                 [
                     f"{threshold:.2f}",
+                    "; ".join(notes),
                     str(row["groups"]),
                     str(row["unique"] + data["left_out"]),
                     _share(row["ari"]),
                     _share(row["precision"]),
                     _share(row["recall"]),
                     _share(row["f1"]),
-                    "; ".join(notes),
                 ]
             )
     header = [
         "Threshold",
+        "Rules that land here",
         "Groups",
         "Unique voices",
         "ARI",
         "Pair precision",
         "Pair recall",
         "Pair F1",
-        "Rules that land here",
     ]
-    return _table(header, rows, left=1)
+    return _table(header, rows, left=2)
 
 
 def _check(value: bool | None) -> str:
