@@ -117,6 +117,8 @@ class CurationTest extends TestCase {
 	public function testRenameRejectsBadLabels() {
 		self::assertFails( 'benangmerah-error-label-lang', [ 'JV' ],
 			static fn () => Curation::apply( self::fixture(), 'rename', 'g1', [ 'labels' => [ 'JV' => 'x' ] ] ) );
+		self::assertFails( 'benangmerah-error-label-lang', [ "jv\n" ],
+			static fn () => Curation::apply( self::fixture(), 'rename', 'g1', [ 'labels' => [ "jv\n" => 'x' ] ] ) );
 		self::assertFails( 'benangmerah-error-label-long', [ Curation::MAX_LABEL_LENGTH ],
 			static fn () => Curation::apply( self::fixture(), 'rename', 'g1', [
 				'labels' => [ 'id' => str_repeat( 'a', Curation::MAX_LABEL_LENGTH + 1 ) ],
