@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from benang_merah import models as registry
 
-from benang_merah_eval import engine, loraxbench, report, summary
+from benang_merah_eval import aksara, engine, loraxbench, report, summary
 from benang_merah_eval.jsonio import read_json, rounded
 from benang_merah_eval.metrics import CONFIDENCE, RESAMPLES
 from benang_merah_eval.paths import EVAL_ROOT, RESULTS_DIR
@@ -86,6 +86,21 @@ def test_loraxbench_results_name_the_data_and_code_they_come_from() -> None:
         assert environment["repository_commit"]
         assert environment["code_changed_since_commit"] is False
         assert environment["machine"]["cpu"] and environment["software"]["onnxruntime"]
+
+
+def test_script_results_name_the_data_and_code_they_come_from() -> None:
+    found = read_json(RESULTS_DIR / "aksara.json")
+    split = loraxbench.load()
+    assert {key: found[key] for key in ("seed", "data", "method")} == {
+        key: aksara.header(split, SEED)[key] for key in ("seed", "data", "method")
+    }
+    assert engine.default_model() in found["models"]
+    for name, entry in found["models"].items():
+        assert entry["model"] == engine.model_card(name)
+        assert entry["result"]["sentences"] == len(split)
+        environment = entry["environment"]
+        assert environment["repository_commit"]
+        assert environment["code_changed_since_commit"] is False
 
 
 def test_nusax_retrieval_intervals_are_drawn_as_for_loraxbench() -> None:

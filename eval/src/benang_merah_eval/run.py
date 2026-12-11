@@ -4,6 +4,7 @@
     uv run benang-merah-eval retrieval --models e5-small
     uv run benang-merah-eval loraxbench --models e5-small,hash
     uv run benang-merah-eval neighbours --models e5-small
+    uv run benang-merah-eval aksara --models e5-small
     uv run benang-merah-eval summary                  rebuild summary.json and explorer.json
     uv run benang-merah-eval report                   Markdown tables for docs/evaluation.md
 
@@ -16,8 +17,9 @@ cache after its run, to keep disk use small.
 The grouping, ablation, stress and synthetic steps use the translation
 thresholds that the threshold step found for the same model, so run threshold
 first. The synthetic and neighbours steps run the engine on the model itself,
-so the model must be in the cache or downloadable. The loraxbench step needs only the
-LoraxBench sentences, so it can run on its own.
+so the model must be in the cache or downloadable. The loraxbench step needs
+only the LoraxBench sentences, so it can run on its own; so does the aksara
+step, which writes some of them in script and reads them back.
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ from benang_merah.embed import Embedder
 
 from benang_merah_eval import (
     ablation,
+    aksara,
     cost,
     engine,
     environment,
@@ -72,6 +75,7 @@ MODEL_STEPS = (
     "synthetic",
     "neighbours",
     "loraxbench",
+    "aksara",
     "cost",
 )
 # The steps that read NusaX, through the vector of every NusaX text.
@@ -312,6 +316,13 @@ def evaluate_model(model: str, steps: Sequence[str], cache_dir: str | None) -> N
         split = loraxbench.load()
         embedder = engine.CachedEmbedder(model, loraxbench_vectors(model, cache_dir, split))
         save("loraxbench", loraxbench.run(embedder, split, SEED), loraxbench.header(split, SEED))
+    if "aksara" in steps:
+        log(f"{model}: reading LoraxBench sentences written in script")
+        split = loraxbench.load()
+        loaded = engine.load(model, cache_dir, threads=ENCODE_THREADS)
+        save("aksara", aksara.run(loaded, split, SEED), aksara.header(split, SEED))
+        del loaded
+        gc.collect()
     if "cost" in steps:
         log(f"{model}: measuring cost")
         save("cost", cost.run(model, cache_dir, SEED))

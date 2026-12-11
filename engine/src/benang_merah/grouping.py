@@ -2,8 +2,9 @@
 
 Vectors. Every non-empty text an author wrote is embedded on its own (for
 example a Javanese answer and the author's own Indonesian version; all of
-them are the author's words, so none is preferred). Each vector is centred
-on the mean vector of its language (see :func:`centre_by_language`), and the
+them are the author's words, so none is preferred), as the model reads it
+(:func:`benang_merah.matching.matching_text`). Each vector is centred on the
+mean vector of its language (see :func:`centre_by_language`), and the
 vectors of one response are averaged and normalised.
 
 Groups. Average linkage clustering on cosine distance: two groups merge while
@@ -38,7 +39,7 @@ split, or take in more proposals, that close to it.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -47,6 +48,7 @@ from scipy.spatial.distance import squareform
 
 from .dictionary import Dictionary
 from .embed import DEFAULT_BATCH_SIZE, Embedder
+from .matching import matching_text
 from .responses import Response
 
 CENTRE_PRIOR = 5.0
@@ -114,14 +116,18 @@ def response_vectors(
     dictionary: Dictionary | None = None,
     dictionary_signal: bool = False,
     batch_size: int = DEFAULT_BATCH_SIZE,
+    fields: Mapping[str, Sequence[str]] | None = None,
 ) -> np.ndarray:
     """One unit vector per response (all must have text).
 
-    Every non-empty text field is embedded on its own, by default one text
-    per model call, so a text's embedding does not depend on the other
-    answers. With ``centre`` (the default) the vectors are centred per
-    language of the field, see :func:`centre_by_language`. The vectors of
-    one response are then averaged and normalised.
+    Every non-empty text field is embedded on its own, as the model reads it
+    (:func:`~benang_merah.matching.matching_text`), by default one text per
+    model call, so a text's embedding does not depend on the other answers.
+    ``fields`` can name, per response id, the only language keys to embed
+    (the fields the model can read). With ``centre`` (the default) the
+    vectors are centred per language of the field, see
+    :func:`centre_by_language`. The vectors of one response are then
+    averaged and normalised.
 
     With ``dictionary_signal``, a local language answer that has no
     Indonesian version from its author also contributes its word by word
@@ -134,16 +140,24 @@ def response_vectors(
     owners: list[int] = []
     langs: list[str] = []
     for row, response in enumerate(responses):
-        items = list(response.texts.items())
+        chosen = None if fields is None else set(fields.get(response.id, ()))
+        items = [(k, v) for k, v in response.texts.items() if chosen is None or k in chosen]
         if not items:
             raise ValueError(f"{response.id} has no text to embed")
         for lang, text in items:
-            texts.append(text)
+            texts.append(matching_text(text))
             owners.append(row)
             langs.append(lang)
         original = response.original_lang
-        if dictionary_signal and dictionary is not None and original and "id" not in response.texts:
-            rendering = dictionary.substitute(response.original_text, original)
+        readable = chosen is None or original in chosen
+        if (
+            dictionary_signal
+            and dictionary is not None
+            and original
+            and readable
+            and "id" not in response.texts
+        ):
+            rendering = dictionary.substitute(matching_text(response.original_text), original)
             if rendering:
                 texts.append(rendering)
                 owners.append(row)

@@ -12,9 +12,34 @@ from __future__ import annotations
 import re
 import unicodedata
 
+
+def _mark_ranges() -> str:
+    """Every combining mark (Unicode categories Mn, Mc and Me), as the inside of a
+    regular expression character class.
+
+    Python's ``\\w`` leaves marks out, so on its own it cuts a word in an
+    abugida at every vowel sign: Javanese ꦱꦼꦏꦺꦴꦭꦃ (sekolah) became three
+    words. Marks outside the first two planes are only the variation
+    selectors at U+E0100 to U+E01EF.
+    """
+    found: list[list[int]] = []
+    for point in range(0x20000):
+        if unicodedata.category(chr(point))[0] == "M":
+            if found and found[-1][1] == point - 1:
+                found[-1][1] = point
+            else:
+                found.append([point, point])
+    found.append([0xE0100, 0xE01EF])
+    return "".join(f"\\U{start:08x}-\\U{end:08x}" for start, end in found)
+
+
+MARKS = _mark_ranges()
+LETTERS = rf"[^\W\d_](?:[^\W\d_]|[{MARKS}])*"
+"""A run of letters, with the combining marks (vowel signs, accents) inside it."""
+
 # Letters, optionally joined by hyphens (Indonesian and Javanese write
 # reduplication as "teman-teman", "kanca-kanca"), or by an apostrophe.
-_WORD = re.compile(r"[^\W\d_]+(?:['\-][^\W\d_]+)*")
+_WORD = re.compile(rf"{LETTERS}(?:['\-]{LETTERS})*")
 WORD_PATTERN = _WORD
 
 

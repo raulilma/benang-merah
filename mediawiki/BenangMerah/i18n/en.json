@@ -76,6 +76,7 @@
 	"benangmerah-flag-personal_data": "Has what looks like personal data, such as a phone number, an email address, an ID number or a home address",
 	"benangmerah-flag-link": "Has a link to a website",
 	"benangmerah-flag-needs_care": "Has a word or phrase from the community's list of words to read first",
+	"benangmerah-flag-unreadable_script": "Written in a script the grouping model cannot read, so it is listed on its own for a person to read",
 	"benangmerah-flag-duplicate-of": "Same as $1",
 	"benangmerah-question": "Question:",
 	"benangmerah-in-language": "In $1:",
