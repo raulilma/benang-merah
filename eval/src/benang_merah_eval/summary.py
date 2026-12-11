@@ -15,6 +15,9 @@ conditions:
 
 If several models qualify, the one with the best mean top 1 is chosen. The
 hash backend is a baseline, not a language model, and is never chosen.
+
+LoraxBench numbers, when loraxbench.json holds them, are reported next to the
+NusaX ones for every model, but they take no part in the choice.
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from benang_merah_eval import loraxbench
 from benang_merah_eval.engine import default_model, in_registry_order
 from benang_merah_eval.grouping import MODES
 from benang_merah_eval.jsonio import read_json
@@ -33,7 +37,7 @@ MEMORY_BUDGET_BYTES = 1_000_000_000
 TIME_BUDGET_SECONDS = 30.0
 MB = 1_000_000
 STEPS = ("retrieval", "threshold", "grouping", "ablation", "stress", "cost")
-OPTIONAL_STEPS = ("synthetic",)
+OPTIONAL_STEPS = ("synthetic", "loraxbench")
 RULE = (
     "Keep the engine's default model unless another one fits 2 vCPUs (1,000 sentences with "
     "2 threads: peak memory under 1 GB, under 30 s), has a higher mean top 1 retrieval over "
@@ -58,8 +62,12 @@ LIMITS = [
         "en": "NusaX holds product, food and place reviews, not civic writing.",
     },
     {
-        "id": "Bahasa Sasak dan Makassar tidak ada di NusaX, jadi belum diukur.",
-        "en": "Sasak and Makassarese are not in NusaX, so they are not measured.",
+        "id": "Bahasa Sasak tidak ada di NusaX, jadi diukur di LoraxBench, pada kalimat Wikipedia "
+        "dan berita yang diterjemahkan. Bahasa Makassar belum diukur: kalimat yang diberi label "
+        "Makassar di LoraxBench sebagian besar berbahasa Bugis.",
+        "en": "Sasak is not in NusaX, so it is measured on LoraxBench, on translated Wikipedia and "
+        "news sentences. Makassarese is still not measured: the LoraxBench sentences labelled "
+        "Makassarese are mostly Buginese.",
     },
     {
         "id": "Kalimat yang sama dalam bahasa lain adalah terjemahan, sedangkan usulan "
@@ -149,6 +157,45 @@ def choose(rows: list[dict[str, Any]], default: str) -> tuple[dict[str, Any], st
 
 def _pick(scores: Mapping[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
     return {key: scores[key] for key in keys}
+
+
+def _loraxbench_row(entry: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """Centred LoraxBench retrieval, both ways averaged, with its interval."""
+    if entry is None:
+        return None
+    found = entry["result"]["centred"]["languages"]
+    both = {lang: found[lang]["mean"] for lang in loraxbench.LOCAL}
+    return {lang: {"top1": s["top1"], "interval": s["top1_interval"]} for lang, s in both.items()}
+
+
+def _loraxbench(default: str) -> dict[str, Any] | None:
+    """What the site needs to show the LoraxBench numbers, or None without them."""
+    path = RESULTS_DIR / "loraxbench.json"
+    if not path.exists():
+        return None
+    found = read_json(path)
+    if default not in found["models"]:
+        return None
+    data = found["data"]
+    environment = found["models"][default]["environment"]
+    marks = data["checks"]["function_words"]
+    return {
+        "sentences": data["sentences"],
+        "bootstrap": found["bootstrap"],
+        "languages": [
+            {
+                "code": lang,
+                "name": loraxbench.LANGUAGE_NAMES[lang],
+                "in_nusax": loraxbench.IN_NUSAX.get(lang),
+                "matches_label": marks[lang]["matches_label"],
+            }
+            for lang in loraxbench.LOCAL
+        ],
+        "checks": data["checks"],
+        "machine": environment["machine"],
+        "measured_at": environment["measured_at"],
+        "attribution": loraxbench.attribution(),
+    }
 
 
 def _row(name: str, results: dict[str, dict[str, Any]]) -> dict[str, Any]:
@@ -242,6 +289,7 @@ def _row(name: str, results: dict[str, dict[str, Any]]) -> dict[str, Any]:
             start: _pick(found, SYNTHETIC_KEYS)
             for start, found in smoke["result"]["starts"].items()
         },
+        "loraxbench": _loraxbench_row(results["loraxbench"].get(name)),
     }
 
 
@@ -287,5 +335,6 @@ def build() -> dict[str, Any]:
         "machine": environment["machine"],
         "measured_at": environment["measured_at"],
         "attribution": attribution(),
+        "loraxbench": _loraxbench(default),
         "details": "https://github.com/raulilma/benang-merah/blob/main/docs/evaluation.md",
     }
