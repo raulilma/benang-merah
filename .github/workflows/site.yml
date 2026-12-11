@@ -12,7 +12,10 @@ name: site
 # site/data/layout.json and the synthetic result, tools/site_reader.mjs
 # --check that the proposal reader matches the synthetic proposals and result,
 # and tools/site_how.mjs --check that how it works and the design sketches
-# match the synthetic result.
+# match the synthetic result. Last, tools/site-check/quoting.mjs makes a
+# changed copy of the synthetic data with one proposal of each kind that may
+# not be quoted, and fails if the loom, the lens, the reader, the sketches or
+# the loom's data quote any of them.
 
 on:
   push:
@@ -73,3 +76,5 @@ jobs:
         run: npx playwright-core install --with-deps --only-shell chromium
       - name: Check the pages
         run: npm run check
+      - name: No proposal that may not be quoted is quoted, on a changed copy of the data
+        run: npm run quoting
