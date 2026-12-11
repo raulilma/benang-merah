@@ -5,10 +5,10 @@
 # free localhost port, run smoke.py against it (reader views, curator actions
 # with login and token, embed refresh, a merge and its undo on the engine's
 # result, result pages that keep no proposal's words, withdrawal after an
-# opt-out and after a deletion, exportResponses.php, no PHP warnings or
-# deprecation notices from the extension, then the views measured at 72, 1,000
-# and 3,000 synthetic proposals), and stop the server again, whether the checks
-# pass or not.
+# opt-out and after a deletion, exportResponses.php, the views measured at 72,
+# 1,000 and 3,000 synthetic proposals with checks of their paging and of the
+# page size limit, then no PHP warnings or deprecation notices from the
+# extension), and stop the server again, whether the checks pass or not.
 #
 # Run setup.sh first, with the same BENANG_MERAH_MEDIAWIKI. On the MediaWiki
 # 1.47 wiki, which has no Semantic MediaWiki, the export checks are replaced

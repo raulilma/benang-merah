@@ -10,6 +10,8 @@ proposals are pages called WikithonResponse:Skala_00001 and so on, and the
 result for N proposals names the first N of them, so one set of pages serves
 every size. Each page takes its words from one of the synthetic responses in
 data/synthetic/responses.jsonl, in turn, and is marked synthetic like them.
+One more kind of result puts all the grouped proposals in a single group, for
+a group too long to list in full.
 
 Nothing here is real writing, and the output is deterministic: the same size
 always gives the same file. smoke.py writes these files into the work folder
@@ -18,6 +20,7 @@ of the development wiki; they are never committed.
 Usage:
   python3 mediawiki/dev/make_scale.py pages COUNT OUTPUT.xml
   python3 mediawiki/dev/make_scale.py result PROPOSALS OUTPUT.json
+  python3 mediawiki/dev/make_scale.py one-group PROPOSALS OUTPUT.json
 """
 
 from __future__ import annotations
@@ -260,22 +263,43 @@ def result(proposals: int) -> dict:
     }
 
 
+def one_group(proposals: int) -> dict:
+    """The result for the first `proposals` proposal pages, with every grouped
+    proposal in one group, which keeps the first group's label and quotes."""
+    data = result(proposals)
+    first = data["groups"][0]
+    languages: dict[str, int] = {}
+    for entry in data["groups"]:
+        for language, count in entry["languages"].items():
+            languages[language] = languages.get(language, 0) + count
+    first["members"] = [member for entry in data["groups"] for member in entry["members"]]
+    first["size"] = len(first["members"])
+    first["languages"] = dict(sorted(languages.items(), key=lambda item: -item[1]))
+    data["groups"] = [first]
+    data["wikithon"]["id"] = f"{WIKITHON_PREFIX}{proposals}_satu_kelompok"
+    return data
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     pages = commands.add_parser("pages", help="write the proposal pages as an XML dump")
     pages.add_argument("count", type=int, help="how many proposal pages")
     pages.add_argument("output", type=Path, help="where to write the XML dump")
-    one = commands.add_parser("result", help="write the grouping result for N proposals")
-    one.add_argument("proposals", type=int, help="how many proposals the result places")
-    one.add_argument("output", type=Path, help="where to write clusters.json")
+    for name, about in (
+        ("result", "write the grouping result for N proposals"),
+        ("one-group", "write it with every grouped proposal in one group"),
+    ):
+        one = commands.add_parser(name, help=about)
+        one.add_argument("proposals", type=int, help="how many proposals the result places")
+        one.add_argument("output", type=Path, help="where to write clusters.json")
     args = parser.parse_args()
     if args.command == "pages":
         args.output.write_text(pages_xml(args.count), encoding="utf-8")
     else:
+        data = result(args.proposals) if args.command == "result" else one_group(args.proposals)
         args.output.write_text(
-            json.dumps(result(args.proposals), ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
+            json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
 
 
