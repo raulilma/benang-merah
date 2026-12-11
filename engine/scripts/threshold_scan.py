@@ -116,7 +116,7 @@ def placements(ids: list[str], found: grouping.Grouping) -> dict[str, frozenset[
 
 
 def borderline_ids(ids: list[str], found: grouping.Grouping) -> set[str]:
-    """Responses in a group that would split, or take in more answers, one step away."""
+    """Responses in a group that would split, or take in more proposals, one step away."""
     rows: dict[int, list[int]] = {}
     for row, label in enumerate(found.labels):
         rows.setdefault(int(label), []).append(row)
@@ -160,11 +160,15 @@ def compare(args: argparse.Namespace) -> int:
             f"{sum(len(m) == 1 for m in where[name].values())} unique, "
             f"{len(borderline_ids(ids, result))} responses in borderline groups"
         )
+    upper = np.triu_indices(len(ids), k=1)
     for first, second in itertools.combinations(saved, 2):
         moved = sorted(r for r in ids if where[first][r] != where[second][r])
+        gaps = np.abs(found[first].sims - found[second].sims)[upper]
         print(
-            f"{first} and {second}: {differing_pairs(where[first], where[second])} pairs "
-            f"differ, {len(moved)} responses placed differently"
+            f"{first} and {second}: the similarity of two responses differs by a median of "
+            f"{np.median(gaps):.4f} and at most {gaps.max():.4f}; "
+            f"{differing_pairs(where[first], where[second])} pairs differ, "
+            f"{len(moved)} responses placed differently"
         )
         for response in moved:
             marked = [n for n in (first, second) if response in borderline_ids(ids, found[n])]
@@ -172,6 +176,12 @@ def compare(args: argparse.Namespace) -> int:
                 f"  {response}: with {len(where[first][response]) - 1} in {first}, "
                 f"{len(where[second][response]) - 1} in {second}"
                 + (f"; borderline in {', '.join(marked)}" if marked else "")
+            )
+        for one, other in itertools.combinations(moved, 2):
+            a, b = ids.index(one), ids.index(other)
+            print(
+                f"  similarity of {one} and {other}: {found[first].sims[a, b]:.4f} in {first}, "
+                f"{found[second].sims[a, b]:.4f} in {second}"
             )
     if args.subsets:
         subsets(saved, ids, args.subsets)
