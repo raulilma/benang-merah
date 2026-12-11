@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# One grouping round of Benang Merah, run by benang-merah-round.timer or by
+# hand with: systemctl start benang-merah-round.service
+#
+# Copy it to /etc/systemd/system/, and change User, Group and the paths if
+# your wiki differs. The user must be the one that runs the wiki's
+# maintenance scripts (www-data on Debian and Ubuntu), and the one that
+# fetched the model. See docs/runbook.md, or in Indonesian docs/runbook.id.md.
+
+[Unit]
+Description=Benang Merah grouping round
+Documentation=https://github.com/raulilma/benang-merah/blob/main/docs/runbook.md
+After=network.target
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+ExecStart=/bin/sh /opt/benang-merah/mediawiki/round/round.sh --config /etc/benang-merah/round.conf
+# The engine needs a few seconds of CPU; let the wiki go first.
+Nice=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+# With OFFLINE=yes, nothing in a round uses the network. To have systemd
+# enforce that too, remove the # from the next two lines. Keep them out if
+# the wiki's database runs on another machine.
+#IPAddressDeny=any
+#IPAddressAllow=localhost
