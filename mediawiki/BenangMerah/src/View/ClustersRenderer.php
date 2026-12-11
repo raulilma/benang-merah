@@ -46,6 +46,9 @@ class ClustersRenderer {
 	 */
 	public const GROUPS_PER_PAGE = 50;
 
+	/** The reading box shows at most this many characters of a proposal's title. */
+	public const TITLE_CHARS = 150;
+
 	private MessageLocalizer $localizer;
 
 	private Language $language;
@@ -510,6 +513,52 @@ class ClustersRenderer {
 			$this->msg( 'benangmerah-borderline-legend' )
 				->params( $this->msg( 'benangmerah-status-borderline' )->text() )->text()
 		) : '' ) . $pager;
+	}
+
+	/**
+	 * The reading box on a proposal's page: the close proposals in other
+	 * languages that the reader may see now, each linked, with its title as its
+	 * page holds it now (or the page's name where this wiki cannot read titles)
+	 * and the language it was written in, then a plain note on what "close"
+	 * means. It shows no words of the engine and no scores.
+	 *
+	 * @param stdClass[] $pointers From ClustersDocument::getReadingList
+	 * @return string HTML, empty when the reader may see none of them
+	 */
+	public function renderReadingBox( array $pointers ): string {
+		$items = '';
+		foreach ( $pointers as $pointer ) {
+			$id = (string)$pointer->response_id;
+			$page = $this->proposals ? $this->proposals->getPage( $id ) : null;
+			if ( !$page ) {
+				continue;
+			}
+			$lang = (string)$pointer->lang;
+			$title = ClustersDocument::pick(
+				DirectionControls::stripAll( $this->proposals->getTitles( $id ) ), [ $lang ]
+			);
+			$link = $title === null
+				? self::pageLink( $this->linkRenderer, $page )
+				: $this->linkRenderer->makeLink( $page, LiveExcerpt::cap( trim( $title[1] ), self::TITLE_CHARS )[0],
+					[ 'lang' => $title[0], 'dir' => 'auto' ] );
+			$items .= Html::rawElement( 'li', [],
+				$this->msg( 'benangmerah-reading-item' )->rawParams( $link )
+					->params( $this->languageName( $lang ) )->escaped()
+			);
+		}
+		if ( $items === '' ) {
+			return '';
+		}
+		return Html::rawElement( 'aside', [
+			'class' => 'ext-benangmerah ext-benangmerah-reading',
+			'aria-labelledby' => 'ext-benangmerah-reading-heading',
+		],
+			Html::element( 'h2', [ 'id' => 'ext-benangmerah-reading-heading' ],
+				$this->msg( 'benangmerah-reading-heading' )->text() ) .
+			Html::rawElement( 'ul', [ 'class' => 'ext-benangmerah-reading-list' ], $items ) .
+			Html::element( 'p', [ 'class' => 'ext-benangmerah-reading-note' ],
+				$this->msg( 'benangmerah-reading-note' )->text() )
+		);
 	}
 
 	/**
