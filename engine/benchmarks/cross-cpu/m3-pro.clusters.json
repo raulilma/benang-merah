@@ -1,6 +1,6 @@
 {
-  "schema_version": "1.0",
-  "generated_at": "2026-12-03T18:31:30Z",
+  "schema_version": "1.1",
+  "generated_at": "2026-12-11T15:16:45Z",
   "generator": {
     "name": "benang-merah",
     "version": "0.1.0",
@@ -17,13 +17,17 @@
       },
       "threshold": {
         "mode": "auto",
-        "value": 0.1781,
-        "prior": 0.1781,
+        "value": 0.18,
+        "prior": 0.1776,
         "prior_source": "quantile",
-        "silhouette": 0.1361,
+        "silhouette": 0.1297,
         "searched": [
-          0.1281,
-          0.2281
+          0.13,
+          0.23
+        ],
+        "stable": [
+          0.17,
+          0.18
         ]
       },
       "flags": {
@@ -39,6 +43,15 @@
         "repo": "Xenova/multilingual-e5-small",
         "revision": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
         "file": "onnx/model_quantized.onnx"
+      },
+      "machine": {
+        "cpu": "Apple M3 Pro",
+        "cpu_features": [
+          "asimddp",
+          "bf16",
+          "i8mm"
+        ],
+        "onnxruntime": "1.32.0"
       },
       "dictionary": {
         "entries": 165,
@@ -57,8 +70,8 @@
   },
   "summary": {
     "responses_total": 72,
-    "responses_grouped": 56,
-    "responses_unique": 14,
+    "responses_grouped": 54,
+    "responses_unique": 16,
     "responses_flagged": 9,
     "languages": {
       "id": 39,
@@ -88,7 +101,11 @@
         "jv": 2,
         "en": 1
       },
-      "cohesion": 0.639,
+      "cohesion": 0.637,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_001",
@@ -103,15 +120,15 @@
           "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_003"
         },
         {
-          "response_id": "WikithonResponse:Sintetis_002",
+          "response_id": "WikithonResponse:Sintetis_007",
           "lang": "jv",
-          "text": "Saben ana bocah sing dipanggil BK, kanca-kanca langsung nganggep bocah kuwi nakal. Dadine aku lan kanca-kanca isin yen arep crita. Ruang BK kudune dadi panggonan sing kepenak, ora mung kanggo ngurusi bocah sing nglanggar aturan.",
+          "text": "Arek-arek iku mlebu BK mek pas dipanggil gara-gara salah. Lha yok opo kate wani curhat? Guru BK kudune kerep mlaku-mlaku nang kelas, takon kabar, ben awakdewe kenal.",
           "gloss": {
             "lang": "id",
-            "text": "Setiap ada anak yang dipanggil BK, teman-teman langsung menganggap anak itu nakal. Jadinya aku dan teman-teman malu kalau mau cerita. Ruang BK seharusnya jadi tempat yang nyaman, bukan cuma untuk mengurus anak yang melanggar aturan.",
+            "text": "Anak-anak masuk BK cuma waktu dipanggil karena salah. Lha bagaimana mau berani curhat? Guru BK harusnya sering keliling ke kelas, tanya kabar, supaya kita kenal.",
             "source": "author"
           },
-          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_002"
+          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_007"
         }
       ],
       "members": [
@@ -129,23 +146,27 @@
       "id": "g2",
       "label": {
         "text": {
-          "id": "kotak, nama, dibaca guru"
+          "id": "kotak, nama, BK"
         },
         "source": "auto"
       },
       "keywords": [
         "kotak",
         "nama",
+        "BK",
         "dibaca guru",
-        "papan pengumuman",
-        "takut ketahuan"
+        "papan pengumuman"
       ],
       "size": 5,
       "languages": {
         "id": 3,
         "jv": 2
       },
-      "cohesion": 0.709,
+      "cohesion": 0.707,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_018",
@@ -202,7 +223,11 @@
         "id": 3,
         "jv": 1
       },
-      "cohesion": 0.7,
+      "cohesion": 0.694,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_040",
@@ -258,7 +283,11 @@
         "jv": 2,
         "id": 1
       },
-      "cohesion": 0.73,
+      "cohesion": 0.723,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_010",
@@ -318,7 +347,11 @@
         "id": 2,
         "en": 1
       },
-      "cohesion": 0.701,
+      "cohesion": 0.702,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_013",
@@ -368,7 +401,11 @@
         "id": 2,
         "en": 1
       },
-      "cohesion": 0.711,
+      "cohesion": 0.707,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_019",
@@ -418,7 +455,11 @@
         "id": 2,
         "jv": 1
       },
-      "cohesion": 0.737,
+      "cohesion": 0.734,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_032",
@@ -462,7 +503,11 @@
         "id": 2,
         "jv": 1
       },
-      "cohesion": 0.722,
+      "cohesion": 0.719,
+      "borderline": {
+        "split": true,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_034",
@@ -517,7 +562,11 @@
         "en": 2,
         "id": 1
       },
-      "cohesion": 0.86,
+      "cohesion": 0.858,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_035",
@@ -561,7 +610,11 @@
         "jv": 2,
         "id": 1
       },
-      "cohesion": 0.709,
+      "cohesion": 0.71,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_038",
@@ -622,7 +675,11 @@
         "id": 1,
         "jv": 1
       },
-      "cohesion": 0.712,
+      "cohesion": 0.707,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_055",
@@ -678,6 +735,10 @@
         "jv": 1
       },
       "cohesion": 0.824,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_004",
@@ -724,7 +785,11 @@
       "languages": {
         "id": 2
       },
-      "cohesion": 0.768,
+      "cohesion": 0.772,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_009",
@@ -761,7 +826,11 @@
         "en": 1,
         "id": 1
       },
-      "cohesion": 0.785,
+      "cohesion": 0.786,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_012",
@@ -804,7 +873,11 @@
         "en": 1,
         "id": 1
       },
-      "cohesion": 0.781,
+      "cohesion": 0.777,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_016",
@@ -846,7 +919,11 @@
       "languages": {
         "id": 2
       },
-      "cohesion": 0.798,
+      "cohesion": 0.802,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_029",
@@ -888,7 +965,11 @@
       "languages": {
         "jv": 2
       },
-      "cohesion": 0.793,
+      "cohesion": 0.796,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_031",
@@ -941,7 +1022,11 @@
         "en": 1,
         "id": 1
       },
-      "cohesion": 0.814,
+      "cohesion": 0.816,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_042",
@@ -983,7 +1068,11 @@
       "languages": {
         "jv": 2
       },
-      "cohesion": 0.828,
+      "cohesion": 0.838,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_048",
@@ -1011,54 +1100,6 @@
       "members": [
         "WikithonResponse:Sintetis_048",
         "WikithonResponse:Sintetis_052"
-      ],
-      "curation": {
-        "status": "auto"
-      }
-    },
-    {
-      "id": "g20",
-      "label": {
-        "text": {
-          "id": "cerita, sekolah, bareng ortu"
-        },
-        "source": "auto"
-      },
-      "keywords": [
-        "cerita",
-        "sekolah",
-        "bareng ortu",
-        "bantu menjembatani",
-        "bersama-sama menanam"
-      ],
-      "size": 2,
-      "languages": {
-        "id": 1,
-        "jv": 1
-      },
-      "cohesion": 0.768,
-      "representatives": [
-        {
-          "response_id": "WikithonResponse:Sintetis_056",
-          "lang": "id",
-          "text": "Kadang yang bikin anak gak berani cerita justru ortunya sendiri, soalnya kalau cerita malah diomelin. Sekolah bisa bantu menjembatani, misalnya lewat sesi bareng ortu dan psikolog.",
-          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_056"
-        },
-        {
-          "response_id": "WikithonResponse:Sintetis_060",
-          "lang": "jv",
-          "text": "Aku ngusulke kebon sekolah sing dirumat bareng-bareng. Nandur lan nyiram tanduran nggawe atiku ayem, lan sok-sok malah dadi wektu kanggo crita karo kanca.",
-          "gloss": {
-            "lang": "id",
-            "text": "Aku mengusulkan kebun sekolah yang dirawat bersama-sama. Menanam dan menyiram tanaman membuat hatiku tenang, dan kadang malah jadi waktu untuk cerita dengan teman.",
-            "source": "author"
-          },
-          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_060"
-        }
-      ],
-      "members": [
-        "WikithonResponse:Sintetis_056",
-        "WikithonResponse:Sintetis_060"
       ],
       "curation": {
         "status": "auto"
@@ -1131,10 +1172,27 @@
       "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_047"
     },
     {
+      "response_id": "WikithonResponse:Sintetis_056",
+      "lang": "id",
+      "text": "Kadang yang bikin anak gak berani cerita justru ortunya sendiri, soalnya kalau cerita malah diomelin. Sekolah bisa bantu menjembatani, misalnya lewat sesi bareng ortu dan psikolog.",
+      "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_056"
+    },
+    {
       "response_id": "WikithonResponse:Sintetis_058",
       "lang": "id",
       "text": "Sekolah perlu ruang tenang yang boleh dipakai siapa saja saat panik atau kewalahan, tanpa harus izin panjang. Cukup lima belas menit untuk menenangkan diri sebelum kembali ke kelas.",
       "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_058"
+    },
+    {
+      "response_id": "WikithonResponse:Sintetis_060",
+      "lang": "jv",
+      "text": "Aku ngusulke kebon sekolah sing dirumat bareng-bareng. Nandur lan nyiram tanduran nggawe atiku ayem, lan sok-sok malah dadi wektu kanggo crita karo kanca.",
+      "gloss": {
+        "lang": "id",
+        "text": "Aku mengusulkan kebun sekolah yang dirawat bersama-sama. Menanam dan menyiram tanaman membuat hatiku tenang, dan kadang malah jadi waktu untuk cerita dengan teman.",
+        "source": "author"
+      },
+      "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_060"
     },
     {
       "response_id": "WikithonResponse:Sintetis_061",

@@ -4,6 +4,21 @@
 
 Usulan kebijakan yang diolah Benang Merah ditulis oleh orang berusia sekitar 16 sampai 21 tahun, dan banyak di antaranya belum genap 18 tahun. Mereka menulis supaya didengar oleh para pengambil keputusan, bukan untuk dijadikan bahan mentah. Prinsip-prinsip ini berlaku sebelum data asli mana pun disentuh. Setiap prinsip menyebutkan apa yang dilakukan kode untuk menjaganya, supaya bisa diperiksa, bukan sekadar dipercaya.
 
+## Batas aman yang tetap
+
+Enam hal ini berlaku apa pun yang berubah. Panel anak muda dan wiki tuan rumah bisa menambahnya atau memperketatnya; perubahan yang melonggarkan salah satunya tidak akan digabungkan, siapa pun yang memintanya ([tata kelola](../GOVERNANCE.id.md)).
+
+1. **Persetujuan.** Tidak ada tulisan asli anak muda yang dipakai tanpa persetujuan mereka, atau tanpa persetujuan orang tua atau wali bila mereka belum 18 tahun (prinsip 7).
+2. **Tidak ada yang dibuang.** Setiap usulan yang dibaca mesin dihitung dan dicantumkan tepat satu kali, dan tanda tidak pernah membuangnya (prinsip 2).
+3. **Gagasan, bukan orang.** Tidak ada yang diberi skor, diperingkat, atau diprofilkan (prinsip 3).
+4. **Tetap di rumah sendiri.** Usulan diproses di server milik komunitas sendiri dan tidak pernah dikirim ke layanan pihak ketiga (prinsip 4).
+5. **Penunjuk, bukan salinan.** Halaman hasil menunjuk ke usulan, bukan menyalin kata-katanya (prinsip 10).
+6. **Dibaca sebelum dikutip.** Apa pun yang tampak seperti data pribadi, tautan, atau kata dari daftar needs_care yang dikelola komunitas diberi tanda untuk dibaca manusia dan tidak ikut dikutip; tanda itu bukan skor dan bukan deteksi krisis (prinsip 8).
+
+## Selebihnya masih rancangan
+
+Sepuluh prinsip di bawah ini, beserta daftar sesudahnya, ditulis pengelola seorang diri, sebelum ada percakapan dengan kontributor muda. Semuanya masih rancangan sampai panel anak muda dan wiki tuan rumah mengesahkannya, prinsip demi prinsip, atau mengubahnya. Sampai saat itu, kode tetap mengikutinya seperti tertulis, dan setiap perubahan padanya dicatat sebagai keputusan yang terbuka untuk ditinjau panel ([catatan keputusan](decisions/README.id.md)).
+
 ## 1. Kata-kata mereka, makna mereka
 
 Kata-kata penulis selalu tampil lebih dulu. Alat bantu baca, entah teks penulis sendiri dalam bahasa lain atau glosa per kata dari kamus komunitas, ditampilkan setelah teks asli dan diberi label asal-usulnya. Terjemahan mesin tidak dipakai, dan tidak ada hasil buatan alat ini yang disajikan sebagai ucapan seorang anak muda. Label kelompok menyebutkan apakah label itu disarankan mesin atau ditulis kurator.
@@ -36,7 +51,7 @@ Alat ini menyarankan; manusia yang memutuskan. Kurator mengganti nama kelompok, 
 
 ## 6. Terbuka untuk diperiksa
 
-Kodenya open source. Setiap hasil mencatat versi mesin, model embedding, dan pengaturan yang menghasilkannya, sehingga siapa pun bisa menjalankannya ulang. Di CPU yang berbeda, usulan yang berada tepat di batas ambang bisa masuk kelompok lain; [dokumentasi mesin](../engine/README.md#results-differ-a-little-between-cpus) menunjukkan seberapa besar bedanya. Evaluasinya diterbitkan lengkap dengan metode, angka, dan keterbatasannya, termasuk di bagian mana alat ini lemah.
+Kodenya open source. Setiap hasil mencatat versi mesin, model embedding, dan pengaturan yang menghasilkannya, sehingga siapa pun bisa menjalankannya ulang. Hasil yang dibuat di CPU berbeda masih bisa sedikit berbeda di dekat ambang, jadi setiap hasil juga mencatat CPU tempat ia dijalankan dan menandai kelompok yang berada di tepi; [dokumentasi mesin](../engine/README.md#results-on-other-cpus) menunjukkan seberapa sering. Evaluasinya diterbitkan lengkap dengan metode, angka, dan keterbatasannya, termasuk di bagian mana alat ini lemah.
 
 ## 7. Persetujuan dan hak untuk tidak diikutkan
 
@@ -80,7 +95,7 @@ Riwayat itu menyimpan penunjuk ke usulan, bukan kata-katanya. Halaman hasil meny
 
 ## Pertanyaan untuk dijawab bersama anak muda
 
-Prinsip ini adalah titik awal. Ada pertanyaan yang tidak semestinya diputuskan pengelola sendirian, dan perlu dijawab bersama kontributor, staf, dan juri:
+Prinsip ini adalah titik awal. Ada pertanyaan yang tidak semestinya diputuskan pengelola sendirian. Panel anak muda yang memutuskannya, setelah membahasnya bersama kontributor, staf, dan juri, dan jawabannya ditulis sebagai [catatan keputusan](decisions/README.id.md):
 
 - Bagaimana kelompok sebaiknya diberi nama, dan siapa yang berhak menamainya?
 - Kata apa saja yang layak masuk daftar needs_care, dan siapa yang mengelolanya?

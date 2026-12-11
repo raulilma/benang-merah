@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "generated_at": "2026-12-03T15:00:00Z",
   "generator": {
     "name": "benang-merah",
@@ -43,6 +43,10 @@
         "id": 1
       },
       "cohesion": 0.71,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Contoh_ruang_curhat",

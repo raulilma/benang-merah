@@ -188,6 +188,7 @@ export function createWikithon(doc, wikithonRoot, curatorRoot) {
       lines.push(T.thresholdAuto(threshold(t.value)));
       if (isNumber(t.prior)) lines.push(t.prior_source === "registry" ? T.priorRegistry(threshold(t.prior)) : T.priorQuantile(threshold(t.prior)));
       if (Array.isArray(t.searched) && t.searched.length === 2) lines.push(T.searched(threshold(t.searched[0]), threshold(t.searched[1])));
+      if (Array.isArray(t.stable) && t.stable.length === 2) lines.push(T.stable(threshold(t.stable[0]), threshold(t.stable[1])));
     } else {
       lines.push(T.thresholdFixed(threshold(t.value)));
     }

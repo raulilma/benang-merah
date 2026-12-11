@@ -6,9 +6,11 @@ would group one Wikithon: vectors centred by language over the sample (or
 raw, for comparison), then average linkage, either at the translation
 threshold that experiment b found on the validation split for that kind of
 vector (``fixed``), or with the engine's default ``auto`` threshold, as it
-ships. ``auto`` tries every threshold within 0.05 of a prior and keeps the one
-with the best silhouette; as no registry model has a threshold, the prior is
-the similarity that only 5% of the pairs in the sample reach.
+ships. ``auto`` tries the multiples of 0.01 within 0.05 of a prior and keeps
+the middle of the range of thresholds that give the same groups as the prior,
+unless another range has a clearly higher silhouette; as no registry model has
+a threshold, the prior is the similarity that only 5% of the pairs in the
+sample reach.
 
 Different NusaX sentences can share an idea (two reviews can both say the
 food was good), so sentence id is a strict ground truth: a group that joins
