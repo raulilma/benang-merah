@@ -22,6 +22,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from importlib import metadata
 from typing import Any
 
 import numpy as np
@@ -32,6 +33,7 @@ from .embed import DEFAULT_BATCH_SIZE, Embedder
 from .flags import SCREENING, Flag, FlagRules, flag_responses, is_filler
 from .grouping import CENTRE_PRIOR, MIN_CENTRE_RESPONSES, group, response_vectors
 from .keywords import class_keywords, name_like
+from .machine import cpu_features, cpu_name
 from .responses import InputError, Response
 from .screen import MASK, mask, screen
 
@@ -284,6 +286,7 @@ def build_document(
                 "size": len(rows),
                 "languages": _counts([langs[row] for row in rows]),
                 "cohesion": round(min(max(cohesion, -1.0), 1.0), 3),
+                "borderline": grouping.borderline(rows),
                 "representatives": [
                     excerpt(pool[row], dictionary, rules=options.rules) for row in reps
                 ],
@@ -318,6 +321,12 @@ def build_document(
             "repo": embedder.spec.onnx.repo,
             "revision": embedder.spec.onnx.revision,
             "file": embedder.spec.onnx.path,
+        }
+        # The 8-bit models round a little differently on different CPUs.
+        settings["machine"] = {
+            "cpu": cpu_name(),
+            "cpu_features": cpu_features(),
+            "onnxruntime": metadata.version("onnxruntime"),
         }
     if dictionary is not None:
         settings["dictionary"] = {"entries": len(dictionary.entries), "sha256": dictionary.sha256}

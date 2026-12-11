@@ -41,7 +41,7 @@ Benang Merah mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, a
 
 Pemrosesan berjalan di server milik organisasi sendiri. Usulan tidak dikirim ke layanan AI pihak ketiga. Model diunduh sekali dari sumber publik dengan versi yang dikunci, lalu dijalankan tanpa internet di CPU biasa. Tidak ada telemetri, dan situs demo tidak memakai analitik atau pelacak.
 
-*Di dalam kode:* backend embedding memakai ONNX Runtime secara lokal; registri model mengunci setiap model pada revisi tertentu.
+*Di dalam kode:* backend embedding memakai ONNX Runtime secara lokal, dengan telemetrinya dimatikan sebelum runtime berjalan; registri model mengunci setiap model pada revisi tertentu.
 
 ## 5. Manusia yang memutuskan, dan bisa membatalkan
 
@@ -51,7 +51,7 @@ Alat ini menyarankan; manusia yang memutuskan. Kurator mengganti nama kelompok, 
 
 ## 6. Terbuka untuk diperiksa
 
-Kodenya open source. Setiap hasil mencatat versi mesin, model embedding, dan pengaturan yang menghasilkannya, sehingga siapa pun bisa menjalankannya ulang. Di CPU yang berbeda, usulan yang berada tepat di batas ambang bisa masuk kelompok lain; [dokumentasi mesin](../engine/README.md#results-differ-a-little-between-cpus) menunjukkan seberapa besar bedanya. Evaluasinya diterbitkan lengkap dengan metode, angka, dan keterbatasannya, termasuk di bagian mana alat ini lemah.
+Kodenya open source. Setiap hasil mencatat versi mesin, model embedding, dan pengaturan yang menghasilkannya, sehingga siapa pun bisa menjalankannya ulang. Hasil yang dibuat di CPU berbeda masih bisa sedikit berbeda di dekat ambang, jadi setiap hasil juga mencatat CPU tempat ia dijalankan dan menandai kelompok yang berada di tepi; [dokumentasi mesin](../engine/README.md#results-on-other-cpus) menunjukkan seberapa sering. Evaluasinya diterbitkan lengkap dengan metode, angka, dan keterbatasannya, termasuk di bagian mana alat ini lemah.
 
 ## 7. Persetujuan dan hak untuk tidak diikutkan
 

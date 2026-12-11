@@ -1,7 +1,9 @@
+import copy
 import json
 import math
 import os
 from dataclasses import replace
+from importlib import metadata
 
 import numpy as np
 import pytest
@@ -11,6 +13,8 @@ from benang_merah.dictionary import Dictionary, load_dictionary
 from benang_merah.embed import load_embedder
 from benang_merah.flags import SCREENING
 from benang_merah.keywords import stems, terms
+from benang_merah.machine import cpu_features, cpu_name
+from benang_merah.models import MODELS
 from benang_merah.pipeline import (
     EXCERPT_CHARS,
     Options,
@@ -162,6 +166,19 @@ def test_a_real_answer_under_a_default_title_is_still_grouped(hash_embedder):
     }
 
 
+@pytest.mark.parametrize("copies", [2, 10, 30])
+def test_copies_of_one_proposal_end_in_one_group(hash_embedder, copies):
+    # Before #24 every threshold tried scored 0 here and the tie went to the
+    # strictest, so the copies stayed apart. Now they share the range of the start.
+    # From 20 proposals on, centring leaves every similarity at 0, and the start is 0.
+    wikithon = {"id": "W", "question": {"id": "Apa usulmu?"}}
+    text = "Sekolah perlu ruang BK yang nyaman dan guru yang mau mendengarkan."
+    responses = [Response(f"r{n}", "W", {"id": text}, index=n) for n in range(copies)]
+    out = build_document(responses, wikithon, hash_embedder)
+    assert [g["members"] for g in out["groups"]] == [[r.id for r in responses]]
+    assert out["groups"][0]["borderline"] == {"split": False, "join": False}
+
+
 def test_centring_is_recorded_and_can_be_switched_off(synthetic, hash_embedder, doc):
     assert doc["generator"]["settings"]["centre"] == {
         "by": "language",
@@ -173,6 +190,37 @@ def test_centring_is_recorded_and_can_be_switched_off(synthetic, hash_embedder, 
     plain = build_document(responses, wikithon, hash_embedder, Options(centre=False))
     assert plain["generator"]["settings"]["centre"] is False
     assert "dictionary" not in plain["generator"]["settings"]
+
+
+def test_borderline_marks_match_the_groups_one_step_away(synthetic, hash_embedder, doc):
+    responses, wikithon, dictionary = synthetic
+    value = doc["generator"]["settings"]["threshold"]["value"]
+
+    def groups_at(threshold):
+        options = Options(threshold=round(threshold, 4), dictionary=dictionary)
+        found = build_document(responses, wikithon, hash_embedder, options)
+        return [set(g["members"]) for g in found["groups"]]
+
+    stricter, looser = groups_at(value + 0.01), groups_at(value - 0.01)
+    marks = [g["borderline"] for g in doc["groups"]]
+    assert any(m["split"] for m in marks) and any(m["join"] for m in marks)
+    for found in doc["groups"]:
+        members = set(found["members"])
+        assert found["borderline"]["split"] == (members not in stricter)
+        assert found["borderline"]["join"] == (members not in looser)
+
+
+def test_the_machine_is_recorded_for_an_onnx_model_only(synthetic, hash_embedder, doc):
+    assert "machine" not in doc["generator"]["settings"]
+    responses, wikithon, _ = synthetic
+    pretend = copy.copy(hash_embedder)
+    pretend.spec = replace(hash_embedder.spec, onnx=MODELS["e5-small"].onnx)
+    settings = build_document(responses, wikithon, pretend)["generator"]["settings"]
+    assert settings["model"]["revision"] == MODELS["e5-small"].onnx.revision
+    machine = settings["machine"]
+    assert machine["cpu"] == cpu_name()
+    assert machine["cpu_features"] == cpu_features()
+    assert machine["onnxruntime"] == metadata.version("onnxruntime")
 
 
 def test_small_inputs_are_not_centred_and_skip_the_registry_threshold(synthetic):

@@ -54,7 +54,7 @@ Every step uses the fixed seed `20261203` and writes one JSON file in [`results/
 
 ## Files for the demo site
 
-Both files quote NusaX sentences or numbers derived from them, so they are shared under [CC BY-SA 4.0](data/nusax/LICENSE) and carry an `attribution` object (citation, source, commit, licence) that the site shows next to them. `summary.json` also holds numbers derived from LoraxBench, with an attribution of their own.
+All three files quote NusaX sentences or numbers derived from them, so they are shared under [CC BY-SA 4.0](data/nusax/LICENSE) and carry an `attribution` object (citation, source, commit, licence) that the site shows next to them. `summary.json` also holds numbers derived from LoraxBench, with an attribution of their own.
 
 ### `summary.json`
 
@@ -81,6 +81,25 @@ Both files quote NusaX sentences or numbers derived from them, so they are share
 | `translation_threshold` | The model's translation threshold for centred vectors: the similarity that best separates translations of one NusaX sentence from other sentences. It is not a threshold the engine uses: proposals that share an idea in different words are less alike than translations. |
 | `candidates_per_language` | 400: neighbours are searched among every test sentence. |
 | `about` | What the numbers mean, in plain English, for the site to show or adapt. |
+
+### `layout.json`
+
+The language lens of the demo site shows points on a flat picture before and after the engine subtracts each language's mean vector. [`layout.py`](src/benang_merah_eval/layout.py) writes their positions straight to [`site/data/layout.json`](../site/data/layout.json), from the default model's vectors and the engine's own `response_vectors` and `centre_by_language`. From this folder, with the model downloaded (about 20 seconds on a laptop):
+
+```sh
+uv run python -m benang_merah_eval.layout
+```
+
+The positions come from t-SNE with the cosine distance, which keeps each point's nearest neighbours near, as the engine's grouping sees them. A linear projection (PCA) of the same vectors did not: it showed the synthetic proposals more clustered by language than their vectors are, and scattered the versions of each NusaX sentence. The picture after centring starts from the one before and is turned onto it, so in an animation between the two, points mostly move where their neighbours change. Distances, gaps and cloud sizes on a flat picture are only approximate, and the file says so. A rerun gives the same bytes: the seed is fixed, coordinates have 3 decimals, and the date is fixed unless `SOURCE_DATE_EPOCH` is set. A test checks that the file still names the synthetic proposals the engine embeds and the NusaX sentences the seed draws; after either changes, run the command again.
+
+| Field | Meaning |
+|---|---|
+| `synthetic` | Every proposal of the synthetic Wikithon that the engine embeds (with text, not too short, not only filler), earliest first, as `points` with `id`, `lang` (the original language), and `before` and `after` positions as `[x, y]` between -1 and 1. The id is a response id in `synthetic.clusters.json`, which holds the groups and the text. |
+| `nusax` | 24 test sentences in all twelve languages, drawn with the fixed seed from the sentences whose twelve versions together are no longer than the median, as `points` with the sentence `id`, `lang`, `text`, `before` and `after`. Each text is a proposal of its own, centred over exactly these 288 texts. Every language holds the same sentences, so no language mean carries a topic of its own: the easiest case for centring. |
+| `neighbours` | For each set: `kept`, the share of each point's five nearest neighbours in the vectors (by cosine) that are also among its five nearest on the picture, before and after centring; and the share of the five nearest neighbours in the same language (and for NusaX, versions of the same sentence) in the `vectors`, on the `picture`, and by `chance`. |
+| `method`, `model`, `generator` | The projection and its settings, the model card with its revision, and the versions of the engine and scikit-learn. |
+| `caution` | One line for the site to show next to the picture. |
+| `languages`, `about`, `generated_at` | Language names in Indonesian and English, what the file holds in plain English, and the date. |
 
 ## Licence
 
