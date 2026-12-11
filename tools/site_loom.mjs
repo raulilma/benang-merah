@@ -7,7 +7,8 @@
 
   - site/next/data/synthetic.proposals.json: the original language of each
     proposal and about the first 160 characters of its words, taken from
-    data/synthetic/responses.jsonl, for the cards on the loom;
+    data/synthetic/responses.jsonl, for the cards on the loom; a proposal that
+    may not be quoted (site/next/assets/quoting.js) keeps no words there;
   - site/next/assets/woven/{id,en}-{1,2,3}.svg: the woven end state in one, two
     and three rows, the picture readers see without JavaScript;
   - the question, that picture, the legend and the text summary between the
@@ -25,6 +26,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FRAMES, buildModel, drawLoom, excerpt, layout, originalLanguage, toMarkup } from "../site/next/assets/weave.js";
+import { mayQuote } from "../site/next/assets/quoting.js";
 import { STRINGS } from "../site/next/assets/strings.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -52,7 +54,7 @@ function proposalsFrom(jsonl, doc) {
     const record = JSON.parse(line);
     const lang = originalLanguage(record.text);
     if (!lang) continue;
-    const { words, cut } = excerpt(record.text[lang]);
+    const { words, cut } = mayQuote(doc, record.id) ? excerpt(record.text[lang]) : { words: "", cut: false };
     out[record.id] = { lang, words, cut };
   }
   /* The result names the language of its representatives and unique voices; it must agree. */
