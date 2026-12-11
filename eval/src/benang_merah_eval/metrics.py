@@ -2,8 +2,8 @@
 
 Adjusted Rand index and normalised mutual information follow the definitions
 used by scikit-learn (adjusted_rand_score, and normalized_mutual_info_score with
-the arithmetic mean), written here with numpy so the evaluation needs no extra
-dependency. tests/test_metrics.py checks them against published reference values.
+the arithmetic mean), written here with numpy. tests/test_metrics.py checks them
+against published reference values and against scikit-learn.
 """
 
 from __future__ import annotations

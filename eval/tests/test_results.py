@@ -47,6 +47,33 @@ def test_each_neighbour_floor_is_the_99th_percentile_that_experiment_b_measured(
         )
 
 
+def test_the_method_comparison_starts_from_the_engines_own_results() -> None:
+    # methods.json groups the same vectors as grouping.json and synthetic.json,
+    # so its engine rows must give their numbers again, to the last digit.
+    model = engine.default_model()
+    entry = read_json(RESULTS_DIR / "methods.json")["models"][model]
+    assert entry["model"] == engine.model_card(model)
+    assert entry["environment"]["code_changed_since_commit"] is False
+    found = entry["result"]
+    threshold = read_json(RESULTS_DIR / "threshold.json")["models"][model]["result"]
+    assert found["translation_threshold"] == threshold["translation_threshold"]["centred"]
+    grouping = read_json(RESULTS_DIR / "grouping.json")["models"][model]["result"]
+    focus = grouping["settings"]["focus"]["centred"]
+    nusax = found["nusax"]["methods"]
+    for key, mode in (("engine", "auto"), ("engine_translation_threshold", "fixed")):
+        assert nusax[key]["ari"] == focus[mode]["mean"]["ari"]
+        assert nusax[key]["groups"] == focus[mode]["mean"]["groups"]
+        assert [run["threshold"] for run in nusax[key]["runs"]] == [
+            run["threshold"] for run in focus[mode]["runs"]
+        ]
+    starts = read_json(RESULTS_DIR / "synthetic.json")["models"][model]["result"]["starts"]
+    shipped = found["synthetic"]["methods"]["engine"]
+    assert shipped["ari"] == starts["data_driven"]["ari"]
+    assert shipped["groups"] == starts["data_driven"]["groups"]
+    assert shipped["unique"] + found["synthetic"]["left_out"] == starts["data_driven"]["unique"]
+    assert shipped["runs"][0]["threshold"] == starts["data_driven"]["threshold"]
+
+
 def test_summary_and_explorer_name_the_translation_threshold() -> None:
     summary = read_json(RESULTS_DIR / "summary.json")
     found = read_json(RESULTS_DIR / "threshold.json")["models"]
