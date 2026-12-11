@@ -31,7 +31,7 @@ from .embed import DEFAULT_BATCH_SIZE, load_embedder
 from .flags import FlagRules
 from .models import DEFAULT_MODEL, MODELS, get_model
 from .report import render
-from .responses import InputError, check_answers, load_responses, load_wikithon, read_json
+from .responses import InputError, check_responses, load_responses, load_wikithon, read_json
 
 log = logging.getLogger("benang_merah")
 
@@ -202,7 +202,7 @@ def cmd_group(args: argparse.Namespace) -> int:
     wikithon = load_wikithon(args.wikithon, args.encoding)
     responses = load_responses(args.responses, args.encoding)
     dictionary = load_dictionary(args.dictionary, args.encoding) if args.dictionary else None
-    check_answers(responses, wikithon, args.responses)
+    check_responses(responses, wikithon, args.responses)
     generated_at = _generated_at(args)
     _check_output(args.output)
     from .pipeline import Options, build_document  # SciPy: slow to import, so only now
@@ -323,7 +323,7 @@ def parser() -> argparse.ArgumentParser:
         type=_positive,
         default=DEFAULT_BATCH_SIZE,
         help="texts per model call (default: 1, each text on its own). Larger batches can be "
-        "faster, but every text in a batch is padded to the longest one, so one long answer "
+        "faster, but every text in a batch is padded to the longest one, so one long text "
         "slows its whole batch, and each vector depends slightly on its batch mates",
     )
     g.add_argument("--cache-dir", type=Path, help="model folder (default: $BENANG_MERAH_CACHE)")
@@ -332,7 +332,7 @@ def parser() -> argparse.ArgumentParser:
         "--duplicate-similarity",
         type=_similarity,
         default=FlagRules.duplicate_similarity,
-        help="word sequence similarity, above 0 and at most 1, from which an answer is a "
+        help="word sequence similarity, above 0 and at most 1, from which a proposal is a "
         "duplicate (default: 0.9)",
     )
     g.add_argument(

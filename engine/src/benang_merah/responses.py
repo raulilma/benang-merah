@@ -60,7 +60,7 @@ LOCAL_LANGUAGES: frozenset[str] = frozenset(
     }
 )
 """Local languages the engine knows. Only these can outrank Indonesian as the
-original language of an answer; other codes are kept but warned about."""
+original language of a proposal; other codes are kept but warned about."""
 
 KNOWN_LANGUAGES: frozenset[str] = LOCAL_LANGUAGES | frozenset(NATIONAL)
 
@@ -435,10 +435,10 @@ def load_responses(path: str | Path, encoding: str = "utf-8") -> list[Response]:
     return responses
 
 
-def check_answers(
+def check_responses(
     responses: Sequence[Response], wikithon: dict[str, Any], path: str | Path
 ) -> None:
-    """Stop before any slow work when no proposal has text, or they answer another question."""
+    """Stop before any slow work when no proposal has text, or they are for another question."""
     if not responses:
         raise InputError(
             f"{path}: no proposals found, the file is empty or has only blank lines; "
@@ -453,7 +453,7 @@ def check_answers(
     if wrong:
         shown = ", ".join(wrong[:3]) + (f" and {len(wrong) - 3} more" if len(wrong) > 3 else "")
         raise InputError(
-            f"{path}: the proposals answer {shown}, but the question is {wikithon['id']}; "
+            f"{path}: the proposals are for {shown}, but the question is {wikithon['id']}; "
             "check that the two files belong together"
         )
 

@@ -9,7 +9,7 @@ from conftest import REPO, SYNTHETIC
 from benang_merah.responses import (
     InputError,
     Response,
-    check_answers,
+    check_responses,
     is_web_url,
     load_responses,
     load_wikithon,
@@ -280,17 +280,17 @@ def test_only_web_addresses_are_kept_as_url(tmp_path, caplog, url, kept):
 def test_proposals_without_text_or_for_another_question_stop_early():
     wikithon = {"id": "w", "question": {"id": "Apa?"}}
     with pytest.raises(InputError, match="no proposals found"):
-        check_answers([], wikithon, "responses.jsonl")
+        check_responses([], wikithon, "responses.jsonl")
     empty = [
         Response(id="a", wikithon="w", text={"id": " "}),
         Response(id="b", wikithon="w", text={}),
     ]
     with pytest.raises(InputError, match="none of the 2 proposals has any text"):
-        check_answers(empty, wikithon, "responses.jsonl")
+        check_responses(empty, wikithon, "responses.jsonl")
     other = [Response(id="a", wikithon="Wikithon:Lain", text={"id": "Saya setuju"})]
-    with pytest.raises(InputError, match="answer Wikithon:Lain, but the question is w; check"):
-        check_answers(other, wikithon, "responses.jsonl")
-    check_answers([*empty, Response(id="c", wikithon="w", text={"id": "Ya"})], wikithon, "r")
+    with pytest.raises(InputError, match="are for Wikithon:Lain, but the question is w; check"):
+        check_responses(other, wikithon, "responses.jsonl")
+    check_responses([*empty, Response(id="c", wikithon="w", text={"id": "Ya"})], wikithon, "r")
 
 
 def test_question_file_quirks(tmp_path, caplog):

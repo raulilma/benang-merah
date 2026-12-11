@@ -32,7 +32,7 @@ The first run downloads the default model (135 MB, see [Model files](#model-file
 - `--wikithon`: a JSON file with the question, written like the `wikithon` object of the clusters format: `id`, `question` per language, and optionally `source` and `url`. It is copied into the output.
 - `--dictionary` (optional): a word list, tab separated, with the header `headword`, `lang`, `gloss_id`. Lines that start with `#` are comments. A headword can be several words; the longest match wins. Cells in double quotes, as spreadsheets export them, are read without the quotes.
 
-The files can be saved as UTF-8, with or without a byte order mark (Excel and Notepad add one), or as UTF-16 with one (Excel's "Unicode Text"). For a file that an older Windows program saved as Windows-1252, pass `--encoding cp1252`. A line that cannot be read stops the run and is named, and a JSON error also gives the column and a hint, such as "it seems cut off, or has a line break inside a text". These checks, the check that the proposals answer the question, and the check that the output can be written all run before the model loads, so a problem shows within a second or two.
+The files can be saved as UTF-8, with or without a byte order mark (Excel and Notepad add one), or as UTF-16 with one (Excel's "Unicode Text"). For a file that an older Windows program saved as Windows-1252, pass `--encoding cp1252`. A line that cannot be read stops the run and is named, and a JSON error also gives the column and a hint, such as "it seems cut off, or has a line break inside a text". These checks, the check that the proposals are for this question, and the check that the output can be written all run before the model loads, so a problem shows within a second or two.
 
 It writes a `clusters.json` that follows [schema/clusters.schema.json](../schema/clusters.schema.json), through a temporary file next to it that only this run uses and that is moved into place once complete, so the file is never half written. `report` turns it into Markdown for reading, in Indonesian (default) or English. The report escapes every string it takes from the file, so a proposal, an id or a label edited by hand cannot become a link, a heading or HTML, and only `http` and `https` addresses become links.
 
@@ -47,7 +47,7 @@ It writes a `clusters.json` that follows [schema/clusters.schema.json](../schema
 | `--duplicate-similarity R` | 0.9 | Word sequence similarity, above 0 and at most 1, from which a proposal is a `duplicate` of an earlier one. |
 | `--placeholder TEXT` | none | One more form default or filler text. Repeat it for more. |
 | `--threads N` | automatic | ONNX Runtime threads. |
-| `--batch-size N` | 1 | Texts per model call. The default encodes each text on its own. Larger batches can be faster, but every text in a batch is padded to the longest one, so one long answer slows its whole batch, and each vector depends slightly on its batch mates. |
+| `--batch-size N` | 1 | Texts per model call. The default encodes each text on its own. Larger batches can be faster, but every text in a batch is padded to the longest one, so one long text slows its whole batch, and each vector depends slightly on its batch mates. |
 | `--cache-dir DIR` | `$BENANG_MERAH_CACHE` | Folder with model files. |
 | `--generated-at TIME` | now | Fixed time for `generated_at`, for reproducible files. `SOURCE_DATE_EPOCH` works too. |
 | `--encoding NAME` | `utf-8` | Encoding of input files without a byte order mark, such as `cp1252` for files from older Windows programs. `report` has it too. |

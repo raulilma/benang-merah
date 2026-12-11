@@ -140,7 +140,7 @@ def test_problems_stop_before_the_model_loads(tmp_path, caplog, offline, monkeyp
     a_file.write_text("{}")
     cases = [
         ([empty], "no proposals found"),
-        ([other], "the proposals answer Wikithon:Lain, but the question is"),
+        ([other], "the proposals are for Wikithon:Lain, but the question is"),
         ([RESPONSES, "-o", str(folder)], "is a folder; give a file name for -o"),
         ([RESPONSES, "-o", str(a_file / "out.json")], "is a file, not a folder"),
     ]
