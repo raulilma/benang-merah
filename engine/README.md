@@ -50,7 +50,7 @@ It writes a `clusters.json` that follows [schema/clusters.schema.json](../schema
 | `--generated-at TIME` | now | Fixed time for `generated_at`, for reproducible files. `SOURCE_DATE_EPOCH` works too. |
 | `-o FILE` | standard output | Where to write. |
 
-Every setting that shapes the result is recorded in `generator.settings` of the output, including the threshold that was chosen and why.
+Every setting that shapes the result is recorded in `generator.settings` of the output, including the threshold that was chosen and why, and with an ONNX model the machine it ran on (see [Results on other CPUs](#results-on-other-cpus)).
 
 The exit code is 0 when all went well, 2 for a problem with the input (a missing file, an invalid line, responses for another Wikithon) and 3 when a model download failed.
 
