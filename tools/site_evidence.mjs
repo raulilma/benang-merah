@@ -2,8 +2,7 @@
   Write the evidence sections of the /next/ pages: the parts that must be
   there before any script runs.
 
-  Seberapa baik hasilnya (How well it works) shows the evaluation as two
-  charts, NusaX and LoraxBench, one row per language: the share of sentences
+  Evaluasi (The evaluation) shows the evaluation as two charts, NusaX and LoraxBench, one row per language: the share of sentences
   whose right match the engine's model finds first, with its interval where
   the evaluation gives one, and the spelling-only baseline beside it, so the
   gap between them, or the lack of one, is the first thing a reader sees. They
@@ -20,12 +19,14 @@
   leads most, whether there are intervals), the tool decides it from the data.
   When the data no longer fits a sentence, it stops and says which.
 
-  NusaX intervals: the evaluation gives none yet, so none is drawn and the
-  caption says so. When it adds them, as
-  retrieval_by_language.<language>.centred.mean.interval (or top1_interval)
-  with their confidence in bootstrap.confidence at the top of evaluation.json,
-  like LoraxBench keeps its own, run the tool again: the chart draws them and
-  the caption and the table say what they are.
+  Intervals: NusaX's are top1_interval (or interval) next to top1 in each
+  model's retrieval_by_language.<language>.centred.mean, with their
+  confidence in bootstrap.confidence at the top of evaluation.json;
+  LoraxBench's are interval next to top1, with theirs in
+  loraxbench.bootstrap.confidence. A chart draws the model's intervals when
+  every language has one, and the tables give the baseline's too. When the
+  data has none, the chart draws none and its caption says so; when only some
+  languages have one, the tool stops.
 
   Usage, from the repository root: node tools/site_evidence.mjs
   With --check it writes nothing and exits with status 1 when a page is out of
