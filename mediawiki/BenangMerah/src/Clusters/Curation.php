@@ -189,6 +189,10 @@ class Curation {
 		stdClass $copy, ClustersDocument $doc, stdClass $group, string $into
 	): CurationChange {
 		$groupId = (string)$group->id;
+		if ( $into === '' ) {
+			// The merge menu's first choice is empty, so that nothing is merged by accident.
+			throw new CurationException( 'benangmerah-error-merge-choose', [ $groupId ] );
+		}
 		$target = $doc->getGroup( $into );
 		if ( !$target ) {
 			throw new CurationException( 'benangmerah-error-nogroup', [ $into ] );

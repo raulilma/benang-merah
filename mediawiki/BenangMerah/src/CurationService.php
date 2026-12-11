@@ -9,6 +9,7 @@ use MediaWiki\Extension\BenangMerah\Clusters\Curation;
 use MediaWiki\Extension\BenangMerah\Clusters\CurationException;
 use MediaWiki\Extension\BenangMerah\Content\ClustersContent;
 use MediaWiki\Json\FormatJson;
+use MediaWiki\Message\Message;
 use MediaWiki\Page\WikiPageFactory;
 use MediaWiki\Permissions\Authority;
 use MediaWiki\Permissions\PermissionStatus;
@@ -26,6 +27,11 @@ use Wikimedia\Message\MessageValue;
  * update API, with an edit summary in the wiki's language and a change tag, so
  * each one shows in the page history, in recent changes and on watchlists, and
  * can be undone like any other edit.
+ *
+ * The page update API does not check the wiki's page size limit
+ * ($wgMaxArticleSize); only the edit page does. So this class checks it, and a
+ * result larger than a page may be is not saved, whether it comes from an
+ * import or from a curator action.
  */
 class CurationService {
 
@@ -44,19 +50,25 @@ class CurationService {
 
 	private ITextFormatter $contentLanguageFormatter;
 
+	/** The largest page this wiki takes, in bytes. */
+	private int $maxSize;
+
 	/**
 	 * @param WikithonPages $pages
 	 * @param WikiPageFactory $wikiPageFactory
 	 * @param ITextFormatter $contentLanguageFormatter Formats edit summaries in the wiki's language
+	 * @param int $maxArticleSize The largest page this wiki takes, in kibibytes ($wgMaxArticleSize)
 	 */
 	public function __construct(
 		WikithonPages $pages,
 		WikiPageFactory $wikiPageFactory,
-		ITextFormatter $contentLanguageFormatter
+		ITextFormatter $contentLanguageFormatter,
+		int $maxArticleSize
 	) {
 		$this->pages = $pages;
 		$this->wikiPageFactory = $wikiPageFactory;
 		$this->contentLanguageFormatter = $contentLanguageFormatter;
+		$this->maxSize = $maxArticleSize * 1024;
 	}
 
 	/**
@@ -127,14 +139,17 @@ class CurationService {
 	 * @param string $tag Change tag
 	 * @param RevisionRecord|null $expectedParent The revision the change was made against,
 	 *  or null when the page is expected not to exist yet
-	 * @return StatusValue See apply()
+	 * @return StatusValue See apply(). Not OK, with nothing saved, when the result is
+	 *  larger than a page of this wiki may be.
 	 */
 	public function save(
 		$performer, Title $title, stdClass $data, string $summary, string $tag, ?RevisionRecord $expectedParent
 	): StatusValue {
-		$content = new ClustersContent(
-			FormatJson::encode( ClustersDocument::withoutWords( $data ), "\t", FormatJson::UTF8_OK )
-		);
+		$content = $this->newContent( $data );
+		$size = $this->checkSize( $content );
+		if ( !$size->isOK() ) {
+			return $size;
+		}
 		$updater = $this->wikiPageFactory->newFromTitle( $title )->newPageUpdater( $performer );
 		// Compare and swap: refuse to overwrite an edit that came in after the result was read.
 		if ( $updater->hasEditConflict( $expectedParent ? $expectedParent->getId() : 0 ) ) {
@@ -155,6 +170,32 @@ class CurationService {
 			'parent' => $expectedParent,
 			'summary' => $summary,
 		] );
+	}
+
+	/**
+	 * @param stdClass $data A result; the engine's file may still carry words
+	 * @return ClustersContent The page content it is saved as: without the proposals' words
+	 */
+	public function newContent( stdClass $data ): ClustersContent {
+		return new ClustersContent(
+			FormatJson::encode( ClustersDocument::withoutWords( $data ), "\t", FormatJson::UTF8_OK )
+		);
+	}
+
+	/**
+	 * The check the edit page makes ($wgMaxArticleSize), which the page update API does not.
+	 *
+	 * @param ClustersContent $content
+	 * @return StatusValue Not OK when the content is larger than a page of this wiki may be
+	 */
+	public function checkSize( ClustersContent $content ): StatusValue {
+		$size = $content->getSize();
+		if ( $size > $this->maxSize ) {
+			return StatusValue::newFatal(
+				'benangmerah-error-toolarge', Message::sizeParam( $size ), Message::sizeParam( $this->maxSize )
+			);
+		}
+		return StatusValue::newGood();
 	}
 
 	/**
