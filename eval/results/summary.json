@@ -52,10 +52,10 @@
           "pair_precision": 0.7988
         },
         "auto": {
-          "ari": 0.5988,
-          "nmi": 0.9009,
-          "cross_language_pair_recall": 0.6443,
-          "pair_precision": 0.5969
+          "ari": 0.6524,
+          "nmi": 0.9089,
+          "cross_language_pair_recall": 0.6218,
+          "pair_precision": 0.6976
         }
       },
       "centred": {
@@ -66,10 +66,10 @@
           "pair_precision": 0.8692
         },
         "auto": {
-          "ari": 0.7907,
-          "nmi": 0.9579,
-          "cross_language_pair_recall": 0.8878,
-          "pair_precision": 0.7239
+          "ari": 0.8662,
+          "nmi": 0.967,
+          "cross_language_pair_recall": 0.8545,
+          "pair_precision": 0.8822
         }
       }
     },
@@ -653,13 +653,13 @@
     },
     "synthetic": {
       "data_driven": {
-        "threshold": 0.18,
-        "groups": 19,
-        "unique": 16,
-        "ari": 0.2863,
+        "threshold": 0.28,
+        "groups": 15,
+        "unique": 34,
+        "ari": 0.163,
         "nmi": 0.7531,
-        "pair_recall": 0.2,
-        "pair_precision": 0.7347
+        "pair_recall": 0.1,
+        "pair_precision": 0.8571
       },
       "translation_threshold": {
         "threshold": 0.33,
@@ -744,10 +744,10 @@
             "pair_precision": 0.7988
           },
           "auto": {
-            "ari": 0.5988,
-            "nmi": 0.9009,
-            "cross_language_pair_recall": 0.6443,
-            "pair_precision": 0.5969
+            "ari": 0.6524,
+            "nmi": 0.9089,
+            "cross_language_pair_recall": 0.6218,
+            "pair_precision": 0.6976
           }
         },
         "centred": {
@@ -758,10 +758,10 @@
             "pair_precision": 0.8692
           },
           "auto": {
-            "ari": 0.7907,
-            "nmi": 0.9579,
-            "cross_language_pair_recall": 0.8878,
-            "pair_precision": 0.7239
+            "ari": 0.8662,
+            "nmi": 0.967,
+            "cross_language_pair_recall": 0.8545,
+            "pair_precision": 0.8822
           }
         }
       },
@@ -1345,13 +1345,13 @@
       },
       "synthetic": {
         "data_driven": {
-          "threshold": 0.18,
-          "groups": 19,
-          "unique": 16,
-          "ari": 0.2863,
+          "threshold": 0.28,
+          "groups": 15,
+          "unique": 34,
+          "ari": 0.163,
           "nmi": 0.7531,
-          "pair_recall": 0.2,
-          "pair_precision": 0.7347
+          "pair_recall": 0.1,
+          "pair_precision": 0.8571
         },
         "translation_threshold": {
           "threshold": 0.33,
@@ -1955,7 +1955,7 @@
       "checks": {
         "fits_2_vcpus": true,
         "retrieves_better_than_default": false,
-        "groups_synthetic_at_least_as_well": false
+        "groups_synthetic_at_least_as_well": true
       }
     },
     {
@@ -3081,7 +3081,7 @@
       "checks": {
         "fits_2_vcpus": true,
         "retrieves_better_than_default": false,
-        "groups_synthetic_at_least_as_well": false
+        "groups_synthetic_at_least_as_well": true
       }
     },
     {
@@ -3644,7 +3644,7 @@
       "checks": {
         "fits_2_vcpus": false,
         "retrieves_better_than_default": false,
-        "groups_synthetic_at_least_as_well": false
+        "groups_synthetic_at_least_as_well": true
       }
     },
     {
@@ -3687,10 +3687,10 @@
             "pair_precision": 0.7091
           },
           "auto": {
-            "ari": 0.4812,
-            "nmi": 0.8529,
-            "cross_language_pair_recall": 0.5147,
-            "pair_precision": 0.4889
+            "ari": 0.4879,
+            "nmi": 0.8528,
+            "cross_language_pair_recall": 0.5227,
+            "pair_precision": 0.4757
           }
         },
         "centred": {
@@ -3701,10 +3701,10 @@
             "pair_precision": 0.9458
           },
           "auto": {
-            "ari": 0.7766,
-            "nmi": 0.9385,
-            "cross_language_pair_recall": 0.7435,
-            "pair_precision": 0.8207
+            "ari": 0.78,
+            "nmi": 0.9392,
+            "cross_language_pair_recall": 0.7367,
+            "pair_precision": 0.8348
           }
         }
       },
@@ -4288,13 +4288,13 @@
       },
       "synthetic": {
         "data_driven": {
-          "threshold": 0.1,
-          "groups": 23,
-          "unique": 14,
-          "ari": 0.1279,
-          "nmi": 0.6833,
-          "pair_recall": 0.0944,
-          "pair_precision": 0.4474
+          "threshold": 0.17,
+          "groups": 13,
+          "unique": 43,
+          "ari": 0.0726,
+          "nmi": 0.7255,
+          "pair_recall": 0.0444,
+          "pair_precision": 0.6667
         },
         "translation_threshold": {
           "threshold": 0.19,

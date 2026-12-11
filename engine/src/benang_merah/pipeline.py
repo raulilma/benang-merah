@@ -51,7 +51,7 @@ import numpy as np
 from . import __version__
 from .dictionary import Dictionary
 from .embed import DEFAULT_BATCH_SIZE, Embedder
-from .flags import SCREENING, Flag, FlagRules, flag_responses, is_filler
+from .flags import SCREENING, Flag, FlagRules, copy_sets, flag_responses, is_filler
 from .grouping import CENTRE_PRIOR, MIN_CENTRE_RESPONSES, group, response_vectors
 from .keywords import class_keywords, name_like
 from .machine import cpu_features, cpu_name
@@ -295,9 +295,12 @@ def build_document(
         batch_size=options.batch_size,
         fields=readable,
     )
-    # A registry threshold applies to centred vectors only.
+    # A registry threshold applies to centred vectors only. Each kind of vector
+    # has its own floor, measured on it. Copies of one proposal always share a group.
     calibrated = embedder.spec.threshold if centred else None
-    grouping = group(vectors, options.threshold, calibrated)
+    floor = embedder.spec.group_floor if centred else embedder.spec.raw_group_floor
+    copies = copy_sets([response.id for response in pool], flags)
+    grouping = group(vectors, options.threshold, calibrated, floor=floor, copies=copies)
 
     clusters: dict[int, list[int]] = {}
     for row, label in enumerate(grouping.labels):
@@ -365,16 +368,16 @@ def build_document(
     # The closest proposals in other languages, on the vectors that were grouped.
     # The floor is measured on centred vectors, so nothing is recorded without
     # centring. A duplicate is no neighbour when the proposal it repeats can be.
-    floor = embedder.spec.neighbour_floor
+    least = embedder.spec.neighbour_floor
     neighbours: dict[str, list[dict[str, Any]]] | None = None
-    if floor is not None and centred:
+    if least is not None and centred:
         rows_of = {response.id: row for row, response in enumerate(pool)}
         repeats = {
             row
             for row, response in enumerate(pool)
             if response.id in flags and flags[response.id].duplicate_of in rows_of
         }
-        found = closest_in_other_languages(grouping.sims, langs, floor, hidden=repeats)
+        found = closest_in_other_languages(grouping.sims, langs, least, hidden=repeats)
         neighbours = {
             pool[row].id: [
                 {"response_id": pool[other].id, "lang": langs[other], "similarity": round(sim, 3)}
@@ -404,7 +407,7 @@ def build_document(
         "flags": options.rules.settings(),
         "dictionary_signal": options.dictionary_signal,
         "batch_size": options.batch_size,
-        "neighbours": {"most": MOST, "floor": floor, "applied": neighbours is not None},
+        "neighbours": {"most": MOST, "floor": least, "applied": neighbours is not None},
     }
     if embedder.spec.onnx is not None:
         settings["model"] = {

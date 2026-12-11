@@ -171,14 +171,50 @@ def test_a_real_answer_under_a_default_title_is_still_grouped(hash_embedder):
 @pytest.mark.parametrize("copies", [2, 10, 30])
 def test_copies_of_one_proposal_end_in_one_group(hash_embedder, copies):
     # Before #24 every threshold tried scored 0 here and the tie went to the
-    # strictest, so the copies stayed apart. Now they share the range of the start.
-    # From 20 proposals on, centring leaves every similarity at 0, and the start is 0.
+    # strictest, so the copies stayed apart. From 20 proposals on, centring
+    # leaves every similarity at 0, below the floor: copies share a group anyway.
     wikithon = {"id": "W", "question": {"id": "Apa usulmu?"}}
     text = "Sekolah perlu ruang BK yang nyaman dan guru yang mau mendengarkan."
     responses = [Response(f"r{n}", "W", {"id": text}, index=n) for n in range(copies)]
     out = build_document(responses, wikithon, hash_embedder)
     assert [g["members"] for g in out["groups"]] == [[r.id for r in responses]]
     assert out["groups"][0]["borderline"] == {"split": False, "join": False}
+
+
+def test_no_group_forms_below_the_floor_of_the_model(synthetic, hash_embedder, doc):
+    floor = MODELS["hash"].group_floor
+    threshold = doc["generator"]["settings"]["threshold"]
+    assert threshold["floor"] == floor
+    assert threshold["searched"][0] >= floor
+    assert threshold["value"] >= floor
+    responses, wikithon, _ = synthetic
+    loose = build_document(responses, wikithon, hash_embedder, Options(threshold=0.05))
+    assert loose["generator"]["settings"]["threshold"]["value"] == floor
+    # Raw vectors are further apart, and have a floor of their own.
+    plain = build_document(responses, wikithon, hash_embedder, Options(centre=False))
+    assert plain["generator"]["settings"]["threshold"]["floor"] == MODELS["hash"].raw_group_floor
+
+
+UNRELATED = [  # synthetic: one sentence on each of eight unrelated topics
+    "Rendang yang enak butuh santan kental dan api kecil berjam jam.",
+    "Timnas harus memperbaiki lini belakang sebelum turnamen tahun depan.",
+    "Gunung Bromo paling indah dilihat saat matahari terbit dari Penanjakan.",
+    "Kucing saya selalu tidur di atas laptop ketika saya mau bekerja.",
+    "Teorema Pythagoras menyatakan kuadrat sisi miring sama dengan jumlah kuadrat sisi lainnya.",
+    "Kereta cepat membuat perjalanan Jakarta ke Bandung jauh lebih singkat.",
+    "Ikan cupang jantan harus dipelihara terpisah supaya tidak berkelahi.",
+    "Harga cabai rawit naik dua kali lipat sejak hujan turun terus.",
+]
+
+
+def test_proposals_with_nothing_in_common_form_no_group(hash_embedder):
+    wikithon = {"id": "W", "question": {"id": "Apa usulmu?"}}
+    responses = [Response(f"r{n}", "W", {"id": text}, index=n) for n, text in enumerate(UNRELATED)]
+    assert build_document(responses, wikithon, hash_embedder)["groups"] == []
+    # Without the floor, the closest of their pairs would share groups.
+    loose = copy.copy(hash_embedder)
+    loose.spec = replace(hash_embedder.spec, raw_group_floor=None)
+    assert build_document(responses, wikithon, loose)["groups"]
 
 
 def test_centring_is_recorded_and_can_be_switched_off(synthetic, hash_embedder, doc):

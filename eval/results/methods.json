@@ -46,8 +46,8 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-11T18:28:27+00:00",
-        "repository_commit": "897c080d3192021b3054ad8ee0b8586d1fb2d7d4",
+        "measured_at": "2026-12-11T19:33:04+00:00",
+        "repository_commit": "621e36dc8c3a74871b786a10b7ea2909512c1f5a",
         "code_changed_since_commit": false,
         "machine": {
           "cpu": "Apple M3 Pro",
@@ -102,15 +102,16 @@
           "languages": ["id", "ban", "bjn", "bug", "jv", "mad"],
           "samples": [80, 80, 80, 80, 80],
           "texts": [480, 480, 480, 480, 480],
+          "floor": 0.28,
           "methods": {
             "engine": {
               "method": "engine",
               "chosen": "as shipped",
-              "ari": 0.7907,
-              "ari_min": 0.7449,
+              "ari": 0.8662,
+              "ari_min": 0.8254,
               "ari_max": 0.8988,
-              "groups": 75.6,
-              "unique": 12.2,
+              "groups": 82.0,
+              "unique": 21.8,
               "runs": [
                 {
                   "threshold": 0.28,
@@ -119,35 +120,35 @@
                   "unique": 12
                 },
                 {
-                  "threshold": 0.29,
-                  "ari": 0.7867,
+                  "threshold": 0.31,
+                  "ari": 0.8254,
+                  "groups": 84,
+                  "unique": 14
+                },
+                {
+                  "threshold": 0.33,
+                  "ari": 0.8624,
+                  "groups": 84,
+                  "unique": 33
+                },
+                {
+                  "threshold": 0.31,
+                  "ari": 0.8637,
                   "groups": 79,
-                  "unique": 12
+                  "unique": 23
                 },
                 {
-                  "threshold": 0.27,
-                  "ari": 0.7775,
-                  "groups": 74,
-                  "unique": 18
-                },
-                {
-                  "threshold": 0.27,
-                  "ari": 0.7449,
-                  "groups": 72,
-                  "unique": 12
-                },
-                {
-                  "threshold": 0.25,
-                  "ari": 0.7458,
-                  "groups": 70,
-                  "unique": 7
+                  "threshold": 0.33,
+                  "ari": 0.8806,
+                  "groups": 80,
+                  "unique": 27
                 }
               ],
               "left_out": {
-                "stability": 0.934,
-                "stability_p05": 0.8537,
-                "ari": 0.7861,
-                "ari_middle_95": [0.7119, 0.892],
+                "stability": 0.968,
+                "stability_p05": 0.9236,
+                "ari": 0.8639,
+                "ari_middle_95": [0.8177, 0.9078],
                 "above_engine": 0.0,
                 "below_engine": 0.0
               }
@@ -197,8 +198,8 @@
                 "stability_p05": 0.9267,
                 "ari": 0.858,
                 "ari_middle_95": [0.817, 0.9071],
-                "above_engine": 0.99,
-                "below_engine": 0.01
+                "above_engine": 0.24,
+                "below_engine": 0.5
               }
             },
             "engine_best": {
@@ -246,8 +247,8 @@
                 "stability_p05": 0.9675,
                 "ari": 0.8747,
                 "ari_middle_95": [0.8452, 0.9007],
-                "above_engine": 0.96,
-                "below_engine": 0.04
+                "above_engine": 0.69,
+                "below_engine": 0.3
               }
             },
             "hdbscan_defaults": {
@@ -369,8 +370,8 @@
                 "stability_p05": 0.9417,
                 "ari": 0.868,
                 "ari_middle_95": [0.8358, 0.8914],
-                "above_engine": 0.82,
-                "below_engine": 0.18
+                "above_engine": 0.58,
+                "below_engine": 0.42
               }
             },
             "hdbscan_validation": {
@@ -428,8 +429,8 @@
                 "stability_p05": 0.9531,
                 "ari": 0.8789,
                 "ari_middle_95": [0.8527, 0.8985],
-                "above_engine": 0.9,
-                "below_engine": 0.1
+                "above_engine": 0.74,
+                "below_engine": 0.26
               }
             },
             "hdbscan_best": {
@@ -487,8 +488,8 @@
                 "stability_p05": 0.9531,
                 "ari": 0.8789,
                 "ari_middle_95": [0.8527, 0.8985],
-                "above_engine": 0.9,
-                "below_engine": 0.1
+                "above_engine": 0.74,
+                "below_engine": 0.26
               }
             },
             "kmeans_silhouette": {
@@ -541,8 +542,8 @@
                 "stability_p05": 0.8176,
                 "ari": 0.8618,
                 "ari_middle_95": [0.8289, 0.9026],
-                "above_engine": 0.81,
-                "below_engine": 0.19
+                "above_engine": 0.51,
+                "below_engine": 0.49
               }
             },
             "kmeans_best": {
@@ -590,8 +591,8 @@
                 "stability_p05": 0.8012,
                 "ari": 0.851,
                 "ari_middle_95": [0.8219, 0.885],
-                "above_engine": 0.81,
-                "below_engine": 0.19
+                "above_engine": 0.32,
+                "below_engine": 0.68
               }
             }
           },
@@ -1857,28 +1858,29 @@
           "left_out": 3,
           "scored": 63,
           "ideas": 14,
+          "floor": 0.28,
           "methods": {
             "engine": {
               "method": "engine",
               "chosen": "as shipped",
-              "ari": 0.2863,
-              "ari_min": 0.2863,
-              "ari_max": 0.2863,
-              "groups": 19.0,
-              "unique": 13.0,
+              "ari": 0.163,
+              "ari_min": 0.163,
+              "ari_max": 0.163,
+              "groups": 15.0,
+              "unique": 31.0,
               "runs": [
                 {
-                  "threshold": 0.18,
-                  "ari": 0.2863,
-                  "groups": 19,
-                  "unique": 13
+                  "threshold": 0.28,
+                  "ari": 0.163,
+                  "groups": 15,
+                  "unique": 31
                 }
               ],
               "left_out": {
-                "stability": 0.8994,
-                "stability_p05": 0.728,
-                "ari": 0.2646,
-                "ari_middle_95": [0.1886, 0.3414],
+                "stability": 0.985,
+                "stability_p05": 0.9493,
+                "ari": 0.1648,
+                "ari_middle_95": [0.1292, 0.1949],
                 "above_engine": 0.0,
                 "below_engine": 0.0
               }
@@ -1904,8 +1906,8 @@
                 "stability_p05": 0.9328,
                 "ari": 0.1424,
                 "ari_middle_95": [0.1015, 0.1711],
-                "above_engine": 0.0,
-                "below_engine": 1.0
+                "above_engine": 0.01,
+                "below_engine": 0.99
               }
             },
             "engine_best": {
@@ -1956,8 +1958,8 @@
                 "stability_p05": 0.0,
                 "ari": 0.0773,
                 "ari_middle_95": [0.0, 0.2461],
-                "above_engine": 0.04,
-                "below_engine": 0.96
+                "above_engine": 0.24,
+                "below_engine": 0.76
               }
             },
             "hdbscan_silhouette": {
@@ -1984,8 +1986,8 @@
                 "stability_p05": 0.7983,
                 "ari": 0.2546,
                 "ari_middle_95": [0.2004, 0.3065],
-                "above_engine": 0.38,
-                "below_engine": 0.61
+                "above_engine": 1.0,
+                "below_engine": 0.0
               }
             },
             "hdbscan_validation": {
@@ -2011,8 +2013,8 @@
                 "stability_p05": 0.5927,
                 "ari": 0.2756,
                 "ari_middle_95": [0.189, 0.3551],
-                "above_engine": 0.59,
-                "below_engine": 0.41
+                "above_engine": 0.99,
+                "below_engine": 0.01
               }
             },
             "hdbscan_best": {
@@ -2038,8 +2040,8 @@
                 "stability_p05": 0.0585,
                 "ari": 0.2479,
                 "ari_middle_95": [0.0043, 0.3626],
-                "above_engine": 0.48,
-                "below_engine": 0.52
+                "above_engine": 0.88,
+                "below_engine": 0.12
               }
             },
             "kmeans_silhouette": {
@@ -2064,8 +2066,8 @@
                 "stability_p05": 0.4812,
                 "ari": 0.2372,
                 "ari_middle_95": [0.1483, 0.3398],
-                "above_engine": 0.31,
-                "below_engine": 0.68
+                "above_engine": 0.95,
+                "below_engine": 0.05
               }
             },
             "kmeans_best": {
@@ -2089,8 +2091,8 @@
                 "stability_p05": 0.3339,
                 "ari": 0.2988,
                 "ari_middle_95": [0.2226, 0.3837],
-                "above_engine": 0.72,
-                "below_engine": 0.28
+                "above_engine": 1.0,
+                "below_engine": 0.0
               }
             }
           },
