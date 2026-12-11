@@ -94,7 +94,7 @@ def cmd_group(args: argparse.Namespace) -> int:
     summary = doc["summary"]
     borderline = sum(1 for g in doc["groups"] if any(g["borderline"].values()))
     log.info(
-        "%d responses: %d in %d groups (%d borderline), %d unique, %d flagged (threshold %s)",
+        "%d proposals: %d in %d groups (%d borderline), %d unique, %d flagged (threshold %s)",
         summary["responses_total"],
         summary["responses_grouped"],
         len(doc["groups"]),
@@ -140,14 +140,16 @@ def cmd_models(args: argparse.Namespace) -> int:
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(
         prog="benang-merah",
-        description="Group Wikithon responses by idea across languages, on CPU.",
+        description="Group the policy proposals of a Wikithon by idea across languages, on CPU.",
     )
     top.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     top.add_argument("-q", "--quiet", action="store_true", help="only print errors")
     commands = top.add_subparsers(dest="command", required=True)
 
     g = commands.add_parser("group", help="group responses.jsonl into clusters.json")
-    g.add_argument("responses", type=Path, help="responses.jsonl for one Wikithon")
+    g.add_argument(
+        "responses", type=Path, help="responses.jsonl for one Wikithon, one proposal per line"
+    )
     g.add_argument("--wikithon", type=Path, required=True, help="JSON file with the question")
     g.add_argument(
         "-o", "--output", type=Path, help="where to write clusters.json (default: stdout)"
@@ -166,7 +168,7 @@ def parser() -> argparse.ArgumentParser:
     g.add_argument(
         "--dictionary-signal",
         action="store_true",
-        help="also embed the dictionary rendering of local language answers",
+        help="also embed the dictionary rendering of local language proposals",
     )
     g.add_argument("--threads", type=_positive, help="ONNX Runtime threads (default: automatic)")
     g.add_argument(

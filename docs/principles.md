@@ -2,7 +2,7 @@
 
 [Bahasa Indonesia](principles.id.md)
 
-The answers Benang Merah works with are written by people aged roughly 16 to 21, and many of them are under 18. They wrote to be heard by the people who make decisions, not to become raw material. These principles come before any real data is touched. Each one says what the code does to keep it, so they can be checked rather than taken on trust.
+The policy proposals Benang Merah works with are written by people aged roughly 16 to 21, and many of them are under 18. They wrote to be heard by the people who make decisions, not to become raw material. These principles come before any real data is touched. Each one says what the code does to keep it, so they can be checked rather than taken on trust.
 
 ## 1. Their words, their meaning
 
@@ -12,9 +12,9 @@ The author's own words always come first. A reading aid, either the author's own
 
 ## 2. Every voice counts, including the unusual one
 
-Grouping is useful because it shows what many people share. It is dangerous if it makes a single, unusual answer disappear. Answers that join no group are listed as unique voices, with the same care as the groups. Flags are suggestions for a human; nothing is hidden or deleted because of them. The size of a group says how many people raised an idea, not whether the idea is right.
+Grouping is useful because it shows what many people share. It is dangerous if it makes a single, unusual proposal disappear. Proposals that join no group are listed as unique voices, with the same care as the groups. Flags are suggestions for a human; nothing is hidden or deleted because of them. The size of a group says how many people raised an idea, not whether the idea is right.
 
-*In the code:* every response must be a group member, a unique voice, or flagged as empty, exactly once; `tools/validate_json.py` checks this on every pull request.
+*In the code:* every proposal must be a group member, a unique voice, or flagged as empty, exactly once; `tools/validate_json.py` checks this on every pull request.
 
 ## 3. Ideas, not people
 
@@ -24,7 +24,7 @@ Benang Merah groups ideas. It does not score, rank or profile anyone. It does no
 
 ## 4. It stays at home
 
-Processing runs on the organisation's own server. Answers are not sent to any third-party AI service. Models are downloaded once, from public sources with pinned versions, and then run offline on an ordinary CPU. There is no telemetry, and the demo site has no analytics or trackers.
+Processing runs on the organisation's own server. Proposals are not sent to any third-party AI service. Models are downloaded once, from public sources with pinned versions, and then run offline on an ordinary CPU. There is no telemetry, and the demo site has no analytics or trackers.
 
 *In the code:* the embedding backends use ONNX Runtime locally; the model registry pins each model to a specific revision.
 
@@ -40,17 +40,17 @@ The code is open source. Every result records the engine version, the embedding 
 
 ## 7. Consent and the right to be left out
 
-Wikithon answers are published on a public wiki, but grouping them with software is a new use that contributors did not necessarily expect. A wiki that uses Benang Merah should:
+Wikithon proposals are published on a public wiki, but grouping them with software is a new use that contributors did not necessarily expect. A wiki that uses Benang Merah should:
 
-- say on the Wikithon page and form that answers may be grouped by an open source tool running on the wiki's own server, and link to this document;
-- let any contributor take their answer out of grouping, without giving a reason;
+- say on the Wikithon page and form that proposals may be grouped by an open source tool running on the wiki's own server, and link to this document;
+- let any contributor take their proposal out of grouping, without giving a reason;
 - follow its own consent process for contributors under 18, involving a parent or guardian where the law requires it. Indonesia's Personal Data Protection Law (Law 27 of 2022) treats children's data as a specific category of personal data and requires consent from a parent or guardian to process it.
 
-*In the code:* the export script skips every response page in an opt-out category and reports how many it skipped. Only with `--verbose` does it also list their page titles, on the operator's console and never in the exported file.
+*In the code:* the export script skips every response page (the wiki page that holds one proposal) in an opt-out category and reports how many it skipped. Only with `--verbose` does it also list their page titles, on the operator's console and never in the exported file.
 
 ## 8. Care when someone is not okay
 
-Some answers reveal that the writer is struggling, especially when the question is about wellbeing. Benang Merah is not a crisis detector and must not be used as one: automatic risk detection would miss some people and wrongly label others. What it can do is make sure that every answer is read by a person. A wiki that runs a Wikithon on a sensitive topic should agree, before it starts, who curators tell when an answer worries them and how that person follows up.
+Some proposals reveal that the writer is struggling, especially when the Wikithon is about wellbeing. Benang Merah is not a crisis detector and must not be used as one: automatic risk detection would miss some people and wrongly label others. What it can do is make sure that every proposal is read by a person. A wiki that runs a Wikithon on a sensitive topic should agree, before it starts, who curators tell when a proposal worries them and how that person follows up.
 
 ## 9. Small and affordable
 
@@ -58,23 +58,23 @@ The engine runs on a small CPU server with a few gigabytes of memory, using mode
 
 ## 10. What is kept
 
-The engine reads an export and writes one result file. It keeps no copy of the answers and no log of their text. The wiki keeps its normal edit history of the result page, which is the point: decisions about whose ideas were grouped together, and why, stay visible.
+The engine reads an export and writes one result file. It keeps no copy of the proposals and no log of their text. The wiki keeps its normal edit history of the result page, which is the point: decisions about whose ideas were grouped together, and why, stay visible.
 
 ## What Benang Merah will not do
 
 - It will not decide which ideas are best. Juries and communities do that.
-- It will not translate answers with a machine and present the result as the author's words.
+- It will not translate proposals with a machine and present the result as the author's words.
 - It will not rank, score or profile contributors.
-- It will not send answers outside the organisation's server.
-- It will not delete or hide an answer.
+- It will not send proposals outside the organisation's server.
+- It will not delete or hide a proposal.
 
 ## Questions to work out with young people
 
-These principles are a starting point. Some questions are not for the maintainer to settle alone, and should be worked out with contributors, facilitators and juries:
+These principles are a starting point. Some questions are not for the maintainer to settle alone, and should be worked out with contributors, staff and juries:
 
 - How should groups be named, and who gets to name them?
-- Should contributors see which group their answer joined, and be able to disagree?
-- How should an answer written only in a local language be shown to readers who only read Indonesian, without flattening it?
+- Should contributors see which group their proposal joined, and be able to disagree?
+- How should a proposal written only in a local language be shown to readers who only read Indonesian, without flattening it?
 - What wording makes the opt-out clear to a sixteen-year-old?
 - When is a group too small to show without making its members easy to identify?
 

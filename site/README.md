@@ -75,7 +75,7 @@ uv run --no-project --with playwright==1.64.1 --with pillow==12.3.0 \
 - **No build step and no dependencies.** Plain HTML, CSS and ES modules, with system fonts.
 - **Every request stays on the site.** The Content Security Policy in both pages allows only the site's own scripts, styles, images and data: no web fonts, analytics, trackers or CDNs.
 - **The same claims in both languages.** A change to the text goes into both pages, and into both halves of `strings.js`.
-- **Synthetic answers are labelled.** Every answer from the synthetic Wikithon carries a Synthetic tag, and the author's words come before any reading aid.
+- **Synthetic proposals are labelled.** Every proposal from the synthetic Wikithon carries a Synthetic tag, and the author's words come before any reading aid.
 - **Accessible.** The pages aim at WCAG 2.2 AA. The [check](#check-it) runs axe and measures the contrast of all text on both pages in light and dark, at 320 px and 1280 px, on every pull request that changes the site. Before one that changes the layout, also use both pages with the keyboard alone.
 
 ## Publishing

@@ -23,7 +23,7 @@ Corpora that use other codes are mapped on import (NusaX uses `jav`, `sun`, `ind
 
 ## Input: `responses.jsonl`
 
-One response per line, in [JSON Lines](https://jsonlines.org/). Example: [`examples/responses.jsonl`](examples/responses.jsonl).
+One response per line, in [JSON Lines](https://jsonlines.org/). Each response comes from one response page on the wiki, and a response page holds one policy proposal. Example: [`examples/responses.jsonl`](examples/responses.jsonl).
 
 ```json
 {"id":"WikithonResponse:Contoh_ruang_curhat","wikithon":"Wikithon:Contoh_Kesehatan_Mental_di_Sekolah","title":{"id":"Ruang curhat yang aman","en":"A safe place to talk"},"text":{"jv":"Aku pengin ruang BK sing kepenak lan ora medeni, dudu mung kanggo bocah sing nduwe masalah.","id":"Saya ingin ruang BK yang nyaman dan tidak menakutkan, bukan cuma untuk anak yang bermasalah."},"created":"2026-11-20T09:15:00+08:00","url":"https://wiki.example.org/wiki/WikithonResponse:Contoh_ruang_curhat","meta":{"age_band":"16-18"}}
@@ -32,18 +32,18 @@ One response per line, in [JSON Lines](https://jsonlines.org/). Example: [`examp
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | yes | Stable identifier, normally the wiki page title. |
-| `wikithon` | yes | The question this response answers. |
-| `text` | yes | The answer, per language. Empty strings are allowed: they are flagged, never dropped. |
+| `wikithon` | yes | The Wikithon the proposal was written for. |
+| `text` | yes | The proposal, per language. Empty strings are allowed: they are flagged, never dropped. |
 | `title` | no | The author's title, per language. It may be empty or a form default. |
 | `created` | no | RFC 3339 timestamp. |
-| `url` | no | Link back to the response on its wiki. |
+| `url` | no | Link back to the response page on its wiki. |
 | `meta` | no | Context such as an age band. **Never copied into any output.** |
 
 ### Original language
 
-A response can carry the same answer in several languages, for example the author's Javanese text and the author's own Indonesian version. The engine treats the first non-empty local language field as the original, then Indonesian, then English. The original is what curators see first; another language written by the same author becomes a reading aid with `"source": "author"`.
+A response can carry the same proposal in several languages, for example the author's Javanese text and the author's own Indonesian version. The engine treats the first non-empty local language field as the original, then Indonesian, then English. The original is what curators see first; another language written by the same author becomes a reading aid with `"source": "author"`.
 
-This is an assumption about how wiki forms are used, not a fact about every answer. A curator can always open the response on its wiki.
+This is an assumption about how wiki forms are used, not a fact about every proposal. A curator can always open the response page on its wiki.
 
 ## Output: `clusters.json`
 
@@ -54,10 +54,10 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 | `schema_version` | `"1.1"` for this version of the schema. Files written as `"1.0"`, before groups had `borderline`, are still valid. |
 | `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. With an ONNX model, `settings.machine` records the CPU, the vector instructions it offers and the ONNX Runtime version: the 8-bit models round a little differently on different CPUs, so two results can only be compared knowing where each was made. |
 | `wikithon` | The question, in the languages it was asked in, and `source`: `synthetic`, `nusax` or `wiki`. |
-| `summary` | Counts: total, grouped, unique, flagged, and responses per original language. |
-| `groups` | Responses that share an idea (see below). |
-| `unique` | One excerpt for each response that joined no group. These are kept on purpose: a single voice can matter. |
-| `flags` | Responses that need a human look, with reasons. |
+| `summary` | Counts: total, grouped, unique, flagged, and proposals per original language. |
+| `groups` | Proposals that share an idea (see below). |
+| `unique` | One excerpt for each proposal that joined no group. These are kept on purpose: a single voice can matter. |
+| `flags` | Proposals that need a human look, with reasons. |
 
 ### Accounting
 
@@ -78,7 +78,7 @@ So `responses_total` equals `responses_grouped + responses_unique` plus the numb
 | `size`, `languages` | Number of members, and members per original language. |
 | `cohesion` | Mean cosine similarity of members to the group centre: a hint for curators, never a score for any person. |
 | `borderline` | Whether the group sits at the edge of the threshold. `split` is true when a threshold 0.01 higher would split it, `join` when a threshold 0.01 lower would put more proposals in it, from another group or from the unique voices. Either one means the group is less certain than it looks: another CPU, or a small change in the proposals, can draw it differently. Written by the engine since schema 1.1. |
-| `representatives` | A few answers that show the group well, each in its original language first. |
+| `representatives` | A few proposals that show the group well, each in its original language first. |
 | `members` | Response ids. |
 | `curation` | `status` (`auto`, `confirmed`, `merged`, `rejected`), `priority`, `note`, and `merged_into` when merged. |
 
@@ -98,7 +98,7 @@ A gloss is never presented as the author's words, and machine translation is not
 | `empty` | No text in any language. |
 | `too_short` | Too few words to carry an idea on its own. |
 | `placeholder` | The title or text is a form default or filler. |
-| `duplicate` | Nearly identical to an earlier response; `duplicate_of` names it. |
+| `duplicate` | Nearly identical to an earlier proposal; `duplicate_of` names it. |
 | `field_mismatch` | Text appears to be in a different language from the field it was typed into. |
 
 Flags are suggestions for a human, not judgements, and nothing is deleted because of them.

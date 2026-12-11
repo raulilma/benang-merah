@@ -1,7 +1,7 @@
 [project]
 name = "benang-merah"
 dynamic = ["version"]
-description = "Group young people's written answers to civic questions by idea, across Indonesia's local languages."
+description = "Group young people's written policy proposals by idea, across Indonesia's local languages."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"

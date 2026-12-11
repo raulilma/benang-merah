@@ -13,7 +13,7 @@ Benang Merah is not the first tool that helps people make sense of a large amoun
 
 ## Where Benang Merah differs, and why
 
-**Processing stays on the organisation's server.** Tools built on large language models usually send the text to a hosted model. For writing by minors, that raises questions of consent and of Indonesia's Personal Data Protection Law. Benang Merah uses small multilingual models that run offline on a CPU, so the answers never leave the wiki's own server.
+**Processing stays on the organisation's server.** Tools built on large language models usually send the text to a hosted model. For writing by minors, that raises questions of consent and of Indonesia's Personal Data Protection Law. Benang Merah uses small multilingual models that run offline on a CPU, so young people's policy proposals never leave the wiki's own server.
 
 **No ranking of people's words.** Ranking quotes by qualities such as reasoning is useful in some settings, but in a youth consultation it risks rewarding the writers who already write the way adults expect. Benang Merah shows the shape of shared ideas and lists unique voices; it does not score anyone or anything they wrote.
 
