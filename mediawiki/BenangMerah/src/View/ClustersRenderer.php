@@ -269,18 +269,22 @@ class ClustersRenderer {
 		}
 
 		$body .= Html::element( 'h4', [], $this->msg( 'benangmerah-representatives' )->text() );
-		$body .= $this->renderExcerpts( $doc->getCombinedRepresentatives( $group ) );
+		$body .= $this->renderExcerpts( $doc->getCombinedRepresentatives( $group ), $doc->getScreened() );
 
 		$merged = $doc->getMergedInto( $id );
 		if ( $merged ) {
 			$items = '';
 			foreach ( $merged as $child ) {
-				$items .= Html::rawElement( 'li', [],
-					$this->msg( 'benangmerah-merged-item' )->rawParams(
+				$size = (int)( $child->size ?? 0 );
+				$text = $this->labelOrNull( $child ) === null
+					? $this->msg( 'benangmerah-merged-item-unlabelled', (string)$child->id )
+						->numParams( $size )->escaped()
+					: $this->msg( 'benangmerah-merged-item' )->rawParams(
 						htmlspecialchars( (string)$child->id ),
 						$this->renderLabel( $child, 'span' )
-					)->numParams( (int)( $child->size ?? 0 ) )->escaped() .
-					( $forms ? ' ' . $forms->forMergedGroup( $child ) : '' )
+					)->numParams( $size )->escaped();
+				$items .= Html::rawElement( 'li', [],
+					$text . ( $forms ? ' ' . $forms->forMergedGroup( $child ) : '' )
 				);
 			}
 			$body .= Html::element( 'h4', [], $this->msg( 'benangmerah-merged-heading' )->text() ) .
@@ -309,7 +313,7 @@ class ClustersRenderer {
 			return Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
 				$this->msg( 'benangmerah-unique-none' )->text() );
 		}
-		return $this->renderExcerpts( $unique );
+		return $this->renderExcerpts( $unique, $doc->getScreened() );
 	}
 
 	/**
@@ -327,7 +331,8 @@ class ClustersRenderer {
 			$reasons = [];
 			foreach ( $flag->reasons ?? [] as $reason ) {
 				// Messages: benangmerah-flag-empty, benangmerah-flag-too_short, benangmerah-flag-placeholder,
-				// benangmerah-flag-duplicate, benangmerah-flag-field_mismatch
+				// benangmerah-flag-duplicate, benangmerah-flag-field_mismatch, benangmerah-flag-personal_data,
+				// benangmerah-flag-link, benangmerah-flag-needs_care
 				$reasons[] = Html::element( 'li', [], $this->msg( "benangmerah-flag-$reason" )->text() );
 			}
 			$details = [];
@@ -519,19 +524,34 @@ class ClustersRenderer {
 	 * @return string The label in the best available language, as plain text
 	 */
 	public function labelText( stdClass $group ): string {
+		return $this->labelOrNull( $group )
+			?? $this->msg( 'benangmerah-label-missing', (string)$group->id )->text();
+	}
+
+	/**
+	 * A group of two gets no label from its words until a curator names it.
+	 *
+	 * @param stdClass $group
+	 * @return string|null The label in the best available language, or null when the group has none
+	 */
+	public function labelOrNull( stdClass $group ): ?string {
 		$picked = ClustersDocument::pick( ClustersDocument::getLabels( $group ), $this->preferredLanguages() );
-		return $picked ? $picked[1] : $this->msg( 'benangmerah-label-missing', (string)$group->id )->text();
+		return $picked ? $picked[1] : null;
 	}
 
 	/**
 	 * @param stdClass[] $excerpts
+	 * @param array<string,true> $screened Ids of the responses with a screening flag
 	 * @return string HTML ordered list of excerpts
 	 */
-	private function renderExcerpts( array $excerpts ): string {
+	private function renderExcerpts( array $excerpts, array $screened ): string {
 		$items = '';
 		foreach ( $excerpts as $excerpt ) {
+			$responseId = (string)( $excerpt->response_id ?? '' );
 			$items .= Html::rawElement( 'li', [ 'class' => 'ext-benangmerah-excerpt' ],
-				$this->renderExcerpt( $excerpt ) );
+				$this->renderExcerpt( $excerpt,
+					isset( $screened[$responseId] ) || ( $excerpt->masked ?? false ) === true )
+			);
 		}
 		return Html::rawElement( 'ol', [ 'class' => 'ext-benangmerah-excerpts' ], $items );
 	}
@@ -541,15 +561,28 @@ class ClustersRenderer {
 	 * from. The words are read from the proposal's page for this view; a
 	 * withdrawn proposal gets a short note instead, without its words.
 	 *
+	 * The engine masks words that look like personal data or a link, or that are
+	 * on the community's needs_care list, in its own quotes. The wiki reads the
+	 * words from the page instead, so it does not quote such a proposal at all:
+	 * a note and a link to its page stand in for the words, so that a person
+	 * reads it there first. A long quote stops after LiveExcerpt::MAX_CHARS
+	 * characters, with a note.
+	 *
 	 * @param stdClass $excerpt A pointer to a proposal
+	 * @param bool $screened Whether the engine flagged the proposal for words to read first
 	 * @return string HTML
 	 */
-	private function renderExcerpt( stdClass $excerpt ): string {
+	private function renderExcerpt( stdClass $excerpt, bool $screened ): string {
 		$responseId = (string)( $excerpt->response_id ?? '' );
 		$lang = (string)( $excerpt->lang ?? '' );
 		$page = $this->proposals ? $this->proposals->getPage( $responseId ) : null;
 		if ( !$page ) {
 			return $this->withdrawn();
+		}
+		if ( $screened ) {
+			return Html::element( 'p', [ 'class' => 'ext-benangmerah-screened' ],
+				$this->msg( 'benangmerah-excerpt-screened' )->text() ) .
+				$this->excerptSource( $lang, $page );
 		}
 		if ( !$this->proposals->canQuote() ) {
 			// No source of words on this wiki: send the reader to the proposal itself.
@@ -571,6 +604,10 @@ class ClustersRenderer {
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-gloss-text', 'lang' => LiveExcerpt::GLOSS_LANGUAGE ],
 					$words->gloss )
 			);
+		}
+		if ( $words->truncated ) {
+			$html .= Html::element( 'p', [ 'class' => 'ext-benangmerah-excerpt-note' ],
+				$this->msg( 'benangmerah-excerpt-truncated' )->text() );
 		}
 		return $html . $this->excerptSource( $words->lang, $page );
 	}

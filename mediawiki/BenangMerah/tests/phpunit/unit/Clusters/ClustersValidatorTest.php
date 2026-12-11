@@ -112,6 +112,57 @@ class ClustersValidatorTest extends TestCase {
 		$this->assertContains( $expected, self::validate( $data ) );
 	}
 
+	public function testScreeningFromSchemaOnePointOne() {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->flags[] = (object)[
+			'response_id' => 'WikithonResponse:Uji_08',
+			'reasons' => [ 'too_short', 'personal_data', 'link', 'needs_care' ],
+			'detail' => 'Has what looks like a phone number, masked in quotes.',
+		];
+		$data->summary->responses_flagged = 3;
+		$data->unique[0]->masked = true;
+		$data->groups[0]->representatives[0]->truncated = true;
+		$data->groups[1]->label->text = new stdClass();
+		$this->assertSame( [], self::validate( $data ) );
+	}
+
+	public static function provideBrokenScreening(): array {
+		return [
+			'a reason the schema does not know' => [
+				static function ( stdClass $d ) {
+					$d->flags[0]->reasons = [ 'spam' ];
+				},
+				'flags[0].reasons[0]',
+			],
+			'masked as a word' => [
+				static function ( stdClass $d ) {
+					$d->unique[0]->masked = 'yes';
+				},
+				'unique[0].masked',
+			],
+			'truncated as a number' => [
+				static function ( stdClass $d ) {
+					$d->groups[0]->representatives[0]->truncated = 1;
+				},
+				'groups[0].representatives[0].truncated',
+			],
+		];
+	}
+
+	/**
+	 * @dataProvider provideBrokenScreening
+	 */
+	public function testBrokenScreening( callable $break, string $path ) {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$break( $data );
+		$errors = self::validate( $data );
+		$this->assertNotEmpty( $errors );
+		$this->assertSame( 'benangmerah-validation-schema', $errors[0][0] );
+		$this->assertStringContainsString( $path, $errors[0][1][0] );
+	}
+
 	public function testSchemaErrorsComeFirstAndStopTheRules() {
 		$data = self::fixture();
 		unset( $data->groups[0]->members );

@@ -32,6 +32,12 @@ class ClustersDocument {
 	 */
 	public const WORD_KEYS = [ 'text', 'gloss' ];
 
+	/**
+	 * Flag reasons that keep a proposal's words from being quoted before a
+	 * person has read them (since schema 1.1). They do not judge anyone.
+	 */
+	public const SCREENING = [ 'personal_data', 'link', 'needs_care' ];
+
 	private stdClass $data;
 
 	/** @var array<string,stdClass> Groups by id */
@@ -249,6 +255,20 @@ class ClustersDocument {
 	 */
 	public function getFlags(): array {
 		return self::objectList( $this->data->flags ?? [] );
+	}
+
+	/**
+	 * @return array<string,true> Ids of the responses the engine flagged for words
+	 *  that a person should read before they are quoted (SCREENING)
+	 */
+	public function getScreened(): array {
+		$screened = [];
+		foreach ( $this->getFlags() as $flag ) {
+			if ( array_intersect( self::SCREENING, self::stringList( $flag->reasons ?? [] ) ) ) {
+				$screened[(string)( $flag->response_id ?? '' )] = true;
+			}
+		}
+		return $screened;
 	}
 
 	/**

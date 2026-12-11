@@ -5,7 +5,10 @@ import re
 import pytest
 from conftest import FIXTURES
 
+from benang_merah.embed import load_embedder
+from benang_merah.pipeline import build_document
 from benang_merah.report import TEXT, _code, _link, _md, render
+from benang_merah.responses import Response
 
 
 @pytest.fixture(scope="module")
@@ -108,7 +111,7 @@ def test_hand_edited_fields_do_not_break_the_report(doc):
     edited["groups"][1]["curation"]["status"] = "ditolak"
     del edited["groups"][2]["curation"]
     edited["groups"][3]["cohesion"] = "tinggi"
-    edited["flags"][0]["reasons"] = ["personal_data"]
+    edited["flags"][0]["reasons"] = ["not_a_reason"]
     # A document exported from a wiki keeps pointers to proposals, not their words.
     for item in [*edited["unique"], *(r for g in edited["groups"] for r in g["representatives"])]:
         item.pop("text", None)
@@ -118,7 +121,7 @@ def test_hand_edited_fields_do_not_break_the_report(doc):
     assert _link(rid, edited["unique"][0]["url"]) in text
     assert f"*{TEXT['id']['label_auto']}, ditolak*" in text
     assert "kekompakan ?" in text
-    assert "personal\\_data" in text
+    assert "not\\_a\\_reason" in text
 
 
 @pytest.mark.parametrize(
@@ -133,3 +136,23 @@ def test_hand_edited_fields_do_not_break_the_report(doc):
 )
 def test_code_spans_hold_any_id(text, span):
     assert _code(text) == span
+
+
+def test_screened_and_shortened_quotes_say_so():
+    texts = [
+        "Kalau mau curhat WA aku di 0812-0000-1234 atau buka bit.ly/xxxx, goblok.",
+        "Sekolah perlu ruang konseling yang nyaman dan guru yang mau mendengarkan. " * 20,
+    ]
+    responses = [Response(f"r{n}", "W", {"id": t}, index=n) for n, t in enumerate(texts)]
+    wikithon = {"id": "W", "question": {"id": "Apa usulmu?"}}
+    doc = build_document(responses, wikithon, load_embedder("hash"))
+    text = render(doc, "id")
+    # The mask is escaped like any other text, so it shows as "[…]".
+    assert "Kalau mau curhat WA aku di \\[\u2026\\] atau buka \\[\u2026\\], \\[\u2026\\]." in text
+    assert "0812" not in text and "goblok" not in text
+    assert "> *Sebagian kata disembunyikan di sini" in text
+    assert "> *Dipendekkan di sini; usulan lengkapnya ada di halamannya.*" in text
+    assert "tampak seperti data pribadi, ada tautan, ada kata yang perlu dibaca dulu" in text
+    english = render(doc, "en")
+    assert "> *Some words are hidden here until a person has read this proposal" in english
+    assert "looks like personal data, has a link, has words to read first" in english

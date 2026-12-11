@@ -1,0 +1,210 @@
+"""The screening rules, on small invented texts.
+
+Every phone number, ID number, address and link below is made up: phone
+numbers use 0000 blocks, ID numbers start with the unused region 9999, and
+web addresses use example domains.
+"""
+
+import hashlib
+from importlib import resources
+
+import pytest
+
+from benang_merah.responses import InputError
+from benang_merah.screen import (
+    MASK,
+    find_links,
+    find_personal_data,
+    load_word_list,
+    mask,
+    parse_word_list,
+    screen,
+    starting_list,
+)
+
+
+def found(text: str, finder=find_personal_data) -> list[tuple[str, str]]:
+    return [(text[span.start : span.end], span.kind) for span in finder(text)]
+
+
+def masked(text: str) -> str:
+    return mask(text, [span for spans in screen(text, starting_list()).values() for span in spans])
+
+
+@pytest.mark.parametrize(
+    "number",
+    [
+        "0812-0000-1234",
+        "0812 0000 1234",
+        "081200005678",
+        "+62 857 0000 5678",
+        "+62-812-0000-1234",
+        "6281200001234",
+        "(031) 0000123",
+        "021 0000 1234",
+    ],
+)
+def test_phone_numbers(number):
+    assert found(f"WA aku di {number}, aku siap dengerin.") == [(number, "phone")]
+
+
+@pytest.mark.parametrize("number", ["9999011203070001", "9999 0112 0307 0001", "999901120307000"])
+def test_id_numbers(number):
+    assert found(f"Data diri: NIK {number}.") == [(number, "id_number")]
+
+
+def test_email_and_handle():
+    text = "Email aku di rina.kelas11@example.com atau DM @rina.kelas11 ya."
+    assert found(text) == [
+        ("rina.kelas11@example.com", "email"),
+        ("@rina.kelas11", "handle"),
+    ]
+    assert find_links(text) == []  # the address after @ is part of the email
+
+
+@pytest.mark.parametrize(
+    ("text", "address"),
+    [
+        (
+            "Rumahku di Jl. Melati No. 7 RT 02 RW 05, Kelurahan Sukolilo. Aku susah tidur.",
+            "Jl. Melati No. 7 RT 02 RW 05, Kelurahan Sukolilo",
+        ),
+        (
+            "Datang ke rumah di Perumahan Griya Asri Blok C3 No. 12, Sidoarjo.",
+            "Perumahan Griya Asri Blok C3 No. 12, Sidoarjo",
+        ),
+        ("rumahku di jl mawar no 3 yang dekat masjid", "jl mawar no 3"),
+        ("Tinggal di Jalan Kenangan nomor 5 sejak kecil.", "Jalan Kenangan nomor 5"),
+        ("Rumahku di Gg. Mawar III/12, deket sekolah.", "Gg. Mawar III/12"),
+        ("Di Kampung Baru RT/RW 002/005, dekat pasar.", "Kampung Baru RT/RW 002/005"),
+    ],
+)
+def test_home_addresses(text, address):
+    assert found(text) == [(address, "address")]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Iuran kelas Rp 1.000.000 per tahun, atau Rp 50.000 sebulan.",
+        "Jam pelajaran 07.00-15.00 terlalu panjang.",
+        "Ujian tanggal 2026-11-22 dan 03-12-2007 bentrok.",
+        "Kelas XI IPA 2 sampai kelas 12 tahun 2026.",
+        "Ada banyak jalan sukses, dan jalan keluar selalu ada.",
+        "Diskon 100% untuk 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 siswa.",
+        "Satu blok sekolah isinya kelas 10.",
+    ],
+)
+def test_ordinary_numbers_and_words_are_not_personal_data(text):
+    assert found(text) == []
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://example.com/gacor88",
+        "http://example.net/slot777?ref=1",
+        "www.contoh-promo.example.com/daftar?ref=12345&utm_source=wikithon",
+        "bit.ly/3xYzAbC",
+        "s.id/curhat",
+        "example.org",
+        "sekolah.sch.id/bk",
+    ],
+)
+def test_links(link):
+    assert found(f"Daftar di {link}, gratis.", find_links) == [(link, "link")]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Konsultasi dengan dr. Andi, Sp.KJ atau psikolog S.Psi. di puskesmas.",
+        "Buku, alat tulis, dll. harus murah.",
+        "Banyak tugas.Info dari guru sering telat.",
+        "Masuk jam 7.30 itu terlalu pagi.",
+    ],
+)
+def test_ordinary_text_is_not_a_link(text):
+    assert find_links(text) == []
+
+
+def test_a_link_with_a_phone_number_is_both():
+    text = "Chat ke wa.me/6281200001234 sekarang"
+    assert found(text, find_links) == [("wa.me/6281200001234", "link")]
+    assert found(text) == [("6281200001234", "phone")]
+
+
+def test_needs_care_starting_list():
+    words = starting_list()
+    hits = {
+        "Guru BK di sekolah ini GOBLOK semua.": ["GOBLOK"],
+        "Bu guru itu tolol dan bangsat.": ["tolol", "bangsat"],
+        "Awas, gue hajar sampai masuk rumah sakit.": ["gue hajar"],
+        "Kadang aku pengin mati aja.": ["pengin mati"],
+        "Some of us self-harm and nobody asks.": ["self-harm"],
+        "I felt suicidal last year.": ["suicidal"],
+    }
+    for text, expected in hits.items():
+        assert [text[s.start : s.end] for s in words.find(text)] == expected, text
+    for text in ("Lampunya mati pas ujian.", "Aku pengin main bola.", "Anak lemah dan cengeng."):
+        assert words.find(text) == [], text
+
+
+def test_the_starting_list_says_it_is_meant_to_be_replaced():
+    raw = resources.files("benang_merah").joinpath("needs_care.txt").read_text(encoding="utf-8")
+    header = " ".join(line.lstrip("# ") for line in raw.splitlines() if line.startswith("#"))
+    assert "starting point, meant to be replaced" in header
+    assert "--needs-care FILE" in header
+    assert starting_list().sha256 == hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    assert 0 < len(starting_list().entries) <= 60
+
+
+def test_a_community_list_replaces_the_starting_list(tmp_path):
+    first = tmp_path / "kata.txt"
+    first.write_bytes("﻿# Daftar kami\nbodoh\nkampung sebelah\n\nBODOH\n".encode())
+    second = tmp_path / "more.txt"
+    second.write_text("sok pinter*\n", encoding="utf-8")
+    words = load_word_list([first, second])
+    assert words.entries == (("bodoh",), ("kampung", "sebelah"), ("sok", "pinter*"))
+    assert words.sha256 == hashlib.sha256(first.read_bytes() + second.read_bytes()).hexdigest()
+    text = "Anak dari Kampung-Sebelah itu bodoh dan sok pinternya kebangetan, goblok."
+    assert [text[s.start : s.end] for s in words.find(text)] == [
+        "Kampung-Sebelah",
+        "bodoh",
+        "sok pinternya",
+    ]
+    assert parse_word_list("# only a comment\n", "x").find(text) == []
+    # Case and accents do not matter, on either side.
+    accents = parse_word_list("kepénak*\n", "x")
+    assert accents.entries == (("kepenak*",),)
+    assert [s.end - s.start for s in words.find("Dia BODÓH, ra kepenak")] == [5]
+    assert len(accents.find("Ora KEPENAKÉ, ora kepènak")) == 2
+    # Read like the other input files: UTF-16 with a byte order mark, or --encoding.
+    notepad = tmp_path / "notepad.txt"
+    notepad.write_bytes("\ufeffkampung sebelah\r\nbodóh\r\n".encode("utf-16-le"))
+    assert load_word_list([notepad]).entries == (("kampung", "sebelah"), ("bodoh",))
+    bad = tmp_path / "latin1.txt"
+    bad.write_bytes("caf\xe9 kotor\n".encode("latin-1"))
+    with pytest.raises(InputError, match="UTF-8"):
+        load_word_list([bad])
+    assert load_word_list([bad], "cp1252").entries == (("cafe", "kotor"),)
+
+
+def test_masks_replace_what_was_found_and_keep_the_rest():
+    assert masked("WA aku di 0812-0000-1234, aku siap dengerin.") == (
+        f"WA aku di {MASK}, aku siap dengerin."
+    )
+    assert masked("Data diri: NIK 9999011203070001, nomor HP +62 857 0000 5678. Saya ingin.") == (
+        f"Data diri: NIK {MASK}, nomor HP {MASK}. Saya ingin."
+    )
+    assert masked("Guru itu tolol bangsat, tolol dan bangsat.") == (
+        f"Guru itu {MASK}, {MASK} dan {MASK}."
+    )
+    assert masked("Kunjungi https://example.com https://example.com/a") == f"Kunjungi {MASK}"
+    assert masked("Sekolah perlu ruang BK yang nyaman.") == "Sekolah perlu ruang BK yang nyaman."
+
+
+def test_screen_names_each_flag_once():
+    text = "Gue hajar kalian, daftar di bit.ly/xxxx atau WA 081200005678."
+    assert sorted(screen(text, starting_list())) == ["link", "needs_care", "personal_data"]
+    assert screen("Sekolah perlu ruang BK yang nyaman.", starting_list()) == {}
