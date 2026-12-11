@@ -5,6 +5,7 @@ namespace MediaWiki\Extension\BenangMerah\Tests\Unit\Clusters;
 
 use InvalidArgumentException;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
+use MediaWiki\Extension\BenangMerah\View\Slice;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -132,6 +133,25 @@ class ClustersDocumentTest extends TestCase {
 		}
 	}
 
+	public function testFlaggedIdsOfOnePage() {
+		$data = self::fixture()->getData();
+		$data->flags[] = (object)[
+			'response_id' => 'WikithonResponse:Uji_08',
+			'reasons' => [ 'duplicate' ],
+			'duplicate_of' => 'WikithonResponse:Uji_01',
+		];
+		$doc = new ClustersDocument( $data );
+		$flags = $doc->getFlags();
+		$this->assertCount( 3, $flags );
+
+		$page = ( new Slice( count( $flags ), 2, 2 ) )->items( $flags );
+		$this->assertSame( [ 'WikithonResponse:Uji_08', 'WikithonResponse:Uji_01' ], $doc->getFlaggedIds( $page ),
+			'only the proposals the page of flags names, the ones they repeat included' );
+		$this->assertNotContains( $flags[0]->response_id, $doc->getFlaggedIds( $page ) );
+		$this->assertSame( [], $doc->getFlaggedIds( [] ), 'an empty page names no proposal' );
+		$this->assertSame( $doc->getFlaggedIds(), $doc->getFlaggedIds( $flags ), 'every flag, as without a page' );
+	}
+
 	public function testStatusAndPriority() {
 		$doc = self::fixture();
 		$g1 = $doc->getGroup( 'g1' );
@@ -145,6 +165,35 @@ class ClustersDocumentTest extends TestCase {
 
 		$g1->curation->status = 'something else';
 		$this->assertSame( 'auto', ClustersDocument::getStatus( $g1 ), 'an unknown status reads as auto' );
+	}
+
+	public static function provideBorderline(): array {
+		return [
+			'split only' => [ [ 'split' => true, 'join' => false ], [ 'split' ] ],
+			'join only' => [ [ 'split' => false, 'join' => true ], [ 'join' ] ],
+			'both, split first' => [ [ 'join' => true, 'split' => true ], [ 'split', 'join' ] ],
+			'neither' => [ [ 'split' => false, 'join' => false ], [] ],
+			'only true counts' => [ [ 'split' => 'true', 'join' => 1 ], [] ],
+			'a mark that is not an object' => [ true, [] ],
+		];
+	}
+
+	/**
+	 * @dataProvider provideBorderline
+	 */
+	public function testBorderline( $mark, array $expected ) {
+		$group = self::fixture()->getGroup( 'g1' );
+		$group->borderline = is_array( $mark ) ? (object)$mark : $mark;
+		$this->assertSame( $expected, ClustersDocument::getBorderline( $group ) );
+	}
+
+	public function testNoBorderlineInSchema10() {
+		$doc = self::fixture();
+		$this->assertSame( '1.0', $doc->getData()->schema_version, 'the fixture is a schema 1.0 result' );
+		foreach ( $doc->getGroups() as $group ) {
+			$this->assertSame( [], ClustersDocument::getBorderline( $group ),
+				"group {$group->id} has no mark, so it shows as before" );
+		}
 	}
 
 	public function testLabels() {

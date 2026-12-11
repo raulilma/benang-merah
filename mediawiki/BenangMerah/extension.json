@@ -160,10 +160,15 @@
 					"ban": "Response text ban",
 					"en": "Response text en"
 				},
-				"meta": {}
+				"meta": {},
+				"question": {
+					"id": "Wikithon question id",
+					"ban": "Wikithon question ban",
+					"en": "Wikithon question en"
+				}
 			},
 			"merge_strategy": "array_replace_recursive",
-			"description": "Semantic MediaWiki property names read by exportResponses.php, and by Special:BenangMerah to quote proposals from their pages. 'title' and 'text' map a language code to a property; 'meta' maps a key to a property and is empty by default, so no personal context is exported unless a wiki asks for it. Set a mapping to null to drop it."
+			"description": "Semantic MediaWiki property names read by exportResponses.php, and by Special:BenangMerah to quote proposals from their pages. 'title' and 'text' map a language code to a property; 'meta' maps a key to a property and is empty by default, so no personal context is exported unless a wiki asks for it. 'question' maps a language code to a property of the Wikithon page itself, which exportResponses.php --question-output reads for the engine. Set a mapping to null to drop it."
 		},
 		"BenangMerahProposalNamespaces": {
 			"value": [

@@ -1,0 +1,361 @@
+# Panduan menjalankan Benang Merah di wiki
+
+[English](runbook.md)
+
+Panduan ini untuk tim wiki sendiri: orang yang mengurus server wiki, walaupun bukan pengembang. Isinya cara memasang Benang Merah, menjalankan putaran pengelompokan pertama, menjalankannya selama Wikithon, membaca pesan-pesannya, memperbarui, dan menghapus semuanya lagi.
+
+Satu putaran pengelompokan terdiri dari tiga langkah:
+
+1. **Ekspor.** Usulan-usulan untuk satu Wikithon diambil dari wiki, hanya yang boleh dipakai (lihat [Privasi](../mediawiki/README.md#privacy)), bersama pertanyaan Wikithon itu.
+2. **Pengelompokan.** Mesin Benang Merah mengelompokkan usulan menurut gagasannya, di server ini sendiri, tanpa layanan dari luar.
+3. **Penyimpanan.** Hasilnya disimpan di wiki sebagai halaman `BenangMerah:<nama Wikithon>`. Kurator lalu meninjaunya di `Special:BenangMerah`.
+
+Satu perintah, `round.sh`, menjalankan ketiganya. Perintah ini berhenti di langkah pertama yang gagal dan bilang kenapa, tidak pernah menyimpan hasil setengah jadi, tidak mau berjalan dua kali bersamaan, dan mencatat apa yang dilakukannya di sebuah log pendek. Berkas-berkas putaran memuat kata-kata para penulis usulan, jadi hanya bisa dibaca pengguna yang menjalankannya, dan dihapus begitu putaran selesai, berhasil atau tidak.
+
+- [Yang dibutuhkan](#yang-dibutuhkan)
+- [Memasang](#memasang)
+- [Pertanyaan Wikithon](#pertanyaan-wikithon)
+- [Putaran pertama](#putaran-pertama)
+- [Selama Wikithon](#selama-wikithon)
+- [Arti setiap pesan](#arti-setiap-pesan)
+- [Memperbarui](#memperbarui)
+- [Menghapus semuanya](#menghapus-semuanya)
+
+## Yang dibutuhkan
+
+- Server Linux tempat wiki berjalan, dan akun yang boleh memakai `sudo` di sana.
+- MediaWiki 1.43 dengan Semantic MediaWiki. Langkah ekspor membaca usulan lewat Semantic MediaWiki, yang belum mendukung MediaWiki 1.47; di 1.47 putaran berhenti di langkah 1 ([versi yang diuji](../mediawiki/README.md#tested-versions)).
+- PHP untuk baris perintah, yang sama dengan yang menjalankan skrip pemeliharaan wiki.
+- Memori kosong sekitar 1 GB selama mesin berjalan, dan ruang disk untuk model mesin (135 MB) serta lingkungan Python-nya ([angka yang diukur](compatibility.id.md#server-terkecil-untuk-mesin)).
+- Internet sekali saja, waktu memasang: untuk mengambil kode, uv, paket Python mesin, dan modelnya. Sesudah itu putaran tidak memakai jaringan sama sekali.
+
+Contoh-contoh di panduan ini memakai tempat-tempat berikut. Kalau server Anda berbeda, ganti saja di setiap perintah dan di pengaturan:
+
+| Apa | Contoh di panduan ini |
+|---|---|
+| Kode Benang Merah | `/opt/benang-merah` |
+| Folder MediaWiki, tempat `LocalSettings.php` | `/var/www/mediawiki` |
+| Pengguna server web, yang menjalankan putaran | `www-data` (Debian dan Ubuntu) |
+| Pengaturan putaran | `/etc/benang-merah/round.conf` |
+| Folder kerja: log, model, berkas putaran | `/var/lib/benang-merah` |
+| Wikithon yang dikelompokkan | `Wikithon:Sampah_Upacara` |
+
+Jalankan putaran selalu sebagai pengguna server web (`sudo -u www-data ...`), sama seperti skrip pemeliharaan wiki lainnya. Dengan begitu berkas cache dan log wiki tidak berganti pemilik, dan model yang diunduh bisa dibaca oleh putaran berikutnya.
+
+## Memasang
+
+### 1. Ambil kodenya
+
+```sh
+sudo mkdir /opt/benang-merah
+sudo chown "$USER" /opt/benang-merah
+git clone https://github.com/raulilma/benang-merah.git /opt/benang-merah
+```
+
+### 2. Pasang ekstensinya di wiki
+
+```sh
+sudo ln -s /opt/benang-merah/mediawiki/BenangMerah /var/www/mediawiki/extensions/BenangMerah
+```
+
+Lalu tambahkan baris ini di akhir `/var/www/mediawiki/LocalSettings.php`:
+
+```php
+wfLoadExtension( 'BenangMerah' );
+```
+
+Sebelum ekspor pertama, atur di `LocalSettings.php` juga di ruang nama mana usulan berada, properti mana yang memuat setiap kolom usulan, dan mode persetujuannya. Semua itu dijelaskan di [README ekstensi](../mediawiki/README.md#configuration), termasuk bagian [Privasi](../mediawiki/README.md#privacy), yang wajib dibaca dulu. Ekstensi ini tidak punya tabel basis data, jadi `update.php` tidak perlu dijalankan untuknya.
+
+### 3. Pasang mesinnya
+
+Mesin dipasang dengan uv. Pasang uv seperti di [panduan pemasangannya](https://docs.astral.sh/uv/getting-started/installation/), misalnya dengan:
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Lalu, di folder mesin:
+
+```sh
+cd /opt/benang-merah/engine
+UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
+```
+
+Perintah ini mengunduh paket-paket Python yang dibutuhkan mesin, sekali. Kalau server belum punya Python 3.11 atau yang lebih baru, uv mengunduhnya juga, ke `/opt/benang-merah/python`, supaya pengguna `www-data` ikut bisa memakainya. Untuk memeriksa:
+
+```sh
+/opt/benang-merah/engine/.venv/bin/benang-merah --version
+```
+
+### 4. Tulis pengaturannya
+
+```sh
+sudo mkdir /etc/benang-merah
+sudo cp /opt/benang-merah/mediawiki/round/round.conf.example /etc/benang-merah/round.conf
+sudo nano /etc/benang-merah/round.conf
+```
+
+Satu pengaturan per baris, ditulis `NAMA=nilai`. Baris yang diawali `#` hanya catatan. Jalur folder dan berkas ditulis lengkap, diawali `/`. Berkas ini hanya dibaca, tidak pernah dijalankan.
+
+| Pengaturan | Isinya |
+|---|---|
+| `WIKI` | Folder MediaWiki, yang memuat `LocalSettings.php`. Wajib. |
+| `WIKITHON` | Judul halaman Wikithon yang dikelompokkan, misalnya `Wikithon:Sampah_Upacara`. Wajib. |
+| `WORK` | Folder kerja: log putaran (`round.log`), model mesin, dan berkas putaran selama putaran berjalan. Wajib. |
+| `ENGINE` | Program mesin, `/opt/benang-merah/engine/.venv/bin/benang-merah`. |
+| `OFFLINE` | `yes`: putaran tidak pernah memakai jaringan, jadi model harus sudah diunduh (langkah 6). `no`: kalau model belum ada, putaran pertama mengunduhnya sendiri. |
+| `QUESTION` | Tidak wajib. Berkas pertanyaan yang ditulis tangan, dipakai sebagai ganti yang ditulis ekspor (lihat [Pertanyaan Wikithon](#pertanyaan-wikithon)). |
+| `DICTIONARY`, `NEEDS_CARE` | Tidak wajib. Daftar kata komunitas untuk bantuan membaca dan kata kunci, dan daftar kata yang perlu perhatian ([README mesin](../engine/README.md#group-responses)). |
+| `SAVE_AS` | Tidak wajib. Pengguna wiki yang tercatat menyimpan hasil. Bawaannya `Maintenance script`. |
+| `PHP`, `MODEL`, `MODELS` | Tidak wajib. Program PHP (bawaan `php`), model mesin (bawaan `e5-small`), dan folder modelnya (bawaan `models` di dalam `WORK`). |
+
+### 5. Siapkan folder kerja
+
+```sh
+sudo mkdir /var/lib/benang-merah
+sudo chown www-data:www-data /var/lib/benang-merah
+sudo chmod 700 /var/lib/benang-merah
+```
+
+### 6. Unduh modelnya, sekali
+
+```sh
+sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --fetch-model
+```
+
+Model bawaan berukuran 135 MB dan dicocokkan dengan SHA-256-nya setelah diunduh. Server tanpa internet bisa memakai salinan dari komputer lain: unduh di sana dengan `benang-merah models --fetch e5-small`, lalu salin folder `e5-small` ke `/var/lib/benang-merah/models/` dan jadikan `www-data` pemiliknya ([internet sekali, atau salinan luring](compatibility.id.md#8-internet-sekali-atau-salinan-luring)).
+
+Setelah model ada, biarkan `OFFLINE=yes`. Dengan itu putaran tidak pernah memakai jaringan, bahkan kalau model rusak atau terhapus: putaran berhenti dan bilang begitu.
+
+### 7. Periksa semuanya
+
+```sh
+sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --check
+```
+
+`--check` hanya memeriksa, tanpa menjalankan putaran: pengaturan, PHP, folder wiki, mesin, model, dan folder kerja. Setiap masalah yang ditemukannya disebut sekaligus. Kalau semuanya siap, baris terakhirnya `Everything a round needs is in place.`
+
+Perintah di panduan ini tidak menyebut `--config`, karena `round.sh` membaca `/etc/benang-merah/round.conf` kalau tidak disebut lain. Pengaturan di tempat lain ditulis dengan `--config /jalur/ke/round.conf`.
+
+## Pertanyaan Wikithon
+
+Mesin perlu tahu pertanyaan Wikithon, dalam setiap bahasa yang dipakai untuk menanyakannya, supaya hasilnya bisa menampilkannya. Ekspor menuliskannya sendiri dari halaman Wikithon, kalau halaman itu menyimpan pertanyaannya sebagai properti Semantic MediaWiki. Bawaannya, properti itu bernama `Wikithon question id`, `Wikithon question ban`, dan `Wikithon question en`. Contoh di halaman `Wikithon:Sampah_Upacara`:
+
+```
+{{#set:Wikithon question id=Bagaimana sampah upacara bisa dikurangi?
+|Wikithon question en=How can ceremony waste be reduced?
+}}
+```
+
+Buat juga halaman propertinya, misalnya `Property:Wikithon question id`, berisi `[[Has type::Text]]`. Kalau Wikithon memakai bahasa lain, misalnya bahasa Jawa, atau templat Wikithon sudah menyimpan pertanyaannya di properti dengan nama lain, sebutkan di `LocalSettings.php`:
+
+```php
+$wgBenangMerahFieldMap = [
+	'question' => [ 'jv' => 'Wikithon question jv' ],
+];
+```
+
+Kalau halaman Wikithon tidak menyimpan pertanyaannya, putaran tetap berjalan: ekspor memberi peringatan, dan hasilnya tidak menampilkan pertanyaan. Cara lainnya, tulis berkas pertanyaan sendiri dan sebutkan di pengaturan, `QUESTION=/etc/benang-merah/wikithon.json`. Berkas tulisan tangan ini selalu menang atas yang ditulis ekspor:
+
+```json
+{
+  "id": "Wikithon:Sampah_Upacara",
+  "question": {
+    "id": "Bagaimana sampah upacara bisa dikurangi?",
+    "en": "How can ceremony waste be reduced?"
+  }
+}
+```
+
+`id` harus sama persis dengan judul halaman Wikithon, dengan garis bawah sebagai pengganti spasi, seperti yang ditulis ekspor.
+
+## Putaran pertama
+
+1. **Uji coba tanpa menyimpan.** Putaran berjalan seperti biasa, tetapi langkah 3 hanya memeriksa hasilnya:
+
+   ```sh
+   sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
+   ```
+
+   Baca laporannya. `Exported responses` adalah jumlah usulan yang diekspor, dan `Left out` (`Tidak diekspor` di wiki berbahasa Indonesia) jumlah yang tidak diekspor beserta alasannya, misalnya tanpa persetujuan. Baris dari mesin menyebut berapa kelompok yang terbentuk. Baris terakhirnya `Done. This was a dry run, so nothing was saved on the wiki.`
+
+2. **Putaran sungguhan.**
+
+   ```sh
+   sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh
+   ```
+
+   Baris terakhirnya `Done. The result is on the wiki, on the page BenangMerah:Wikithon:Sampah_Upacara.`
+
+3. **Lihat hasilnya di wiki**, di `Special:BenangMerah/Wikithon:Sampah_Upacara`.
+
+4. **Lihat lognya** kapan saja:
+
+   ```sh
+   sudo tail -n 40 /var/lib/benang-merah/round.log
+   ```
+
+   Log menyimpan 1.000 baris terakhir: waktu dan isi setiap langkah, tanpa kata-kata usulan.
+
+## Selama Wikithon
+
+Selama anak muda masih menulis usulan, putaran bisa dijalankan setiap malam, supaya kurator selalu melihat pengelompokan yang baru.
+
+### Setiap malam, dengan systemd
+
+```sh
+sudo cp /opt/benang-merah/mediawiki/round/benang-merah-round.service /opt/benang-merah/mediawiki/round/benang-merah-round.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now benang-merah-round.timer
+```
+
+Pengatur waktu ini menjalankan putaran pukul 02.30 menurut jam server. Ubah jamnya di `benang-merah-round.timer` (baris `OnCalendar`), dan pengguna atau jalurnya di `benang-merah-round.service`, lalu ulangi `daemon-reload`.
+
+| Untuk | Perintah |
+|---|---|
+| Melihat kapan putaran berikutnya | `systemctl list-timers benang-merah-round.timer` |
+| Melihat bagaimana putaran terakhir berakhir | `systemctl status benang-merah-round.service` |
+| Membaca pesan-pesannya | `journalctl -u benang-merah-round.service`, atau log di folder kerja |
+| Menjalankan putaran sekarang | `sudo systemctl start benang-merah-round.service` |
+
+### Atau dengan cron
+
+Tulis satu baris ini di berkas baru, `/etc/cron.d/benang-merah`:
+
+```
+30 2 * * * www-data sh /opt/benang-merah/mediawiki/round/round.sh --quiet
+```
+
+Dengan `--quiet`, putaran tidak mencetak apa-apa kalau semuanya lancar, jadi cron hanya mengirim surel kalau ada masalah (kalau server bisa mengirim surel). Lognya tetap lengkap.
+
+### Dengan tangan
+
+Putaran bisa dijalankan kapan saja dengan perintah yang sama seperti di putaran pertama. Kalau putaran lain sedang berjalan, misalnya dari pengatur waktu, yang kedua langsung berhenti dan tidak mengubah apa pun.
+
+### Saat kurator mulai meninjau
+
+Putaran baru menggantikan seluruh hasil dengan kelompok-kelompok baru dari mesin. Karena itu, begitu kurator mulai bekerja (mengonfirmasi, mengganti nama, menggabungkan kelompok, atau menulis catatan), putaran menolak menyimpan di atas pekerjaan mereka dan berhenti di langkah 3. Itu disengaja. Saat itu, hentikan jadwalnya:
+
+```sh
+sudo systemctl disable --now benang-merah-round.timer
+```
+
+atau beri `#` di depan baris cron-nya. Kalau tim memutuskan untuk tetap mengelompokkan ulang, misalnya karena banyak usulan baru masuk, jalankan sekali dengan `--force`. Keputusan kurator tetap tersimpan di riwayat halaman hasil, tetapi yang ditampilkan mulai lagi dari kelompok-kelompok mesin.
+
+### Wikithon lain
+
+Ganti `WIKITHON` di pengaturan, atau untuk sekali jalan saja tambahkan `--wikithon Wikithon:Nama_Lain` ke perintahnya.
+
+## Arti setiap pesan
+
+Pesan dari `round.sh` sendiri dalam bahasa Inggris. Pesan dari langkah-langkahnya ditampilkan apa adanya, menjorok empat spasi, dan sebagian laporan ekspor muncul dalam bahasa wiki.
+
+### Kode keluar
+
+| Kode | Artinya |
+|---|---|
+| 0 | Semua lancar. |
+| 1 | Sebuah langkah gagal, atau putaran dihentikan di tengah jalan. Wiki tetap menampilkan apa yang ditampilkannya sebelum putaran. |
+| 2 | Ada pengaturan, berkas, atau program yang hilang atau salah. Belum ada yang dijalankan. |
+| 3 | Putaran lain sedang berjalan. Tidak ada yang dijalankan. |
+
+### Pesan dari round.sh
+
+| Pesan | Artinya, dan yang perlu dilakukan |
+|---|---|
+| `Round for … started (process …).` | Putaran dimulai. Nomornya adalah nomor proses putaran ini. |
+| `Step 1 of 3: exporting the proposals of …` | Ekspor dimulai. Pesan ini juga menyebut dari mana pertanyaannya: dari wiki, atau dari berkas tulisan tangan. |
+| `Step 2 of 3: grouping them with the engine.` | Mesin sedang mengelompokkan. |
+| `Step 3 of 3: saving the result on the wiki.` | Hasil disimpan di wiki. Dengan `--dry-run`: hanya diperiksa. |
+| `Done. The result is on the wiki, on the page …` | Putaran berhasil. Buka `Special:BenangMerah` untuk melihatnya. |
+| `Done. This was a dry run, so nothing was saved on the wiki.` | Uji coba berhasil. Tidak ada yang berubah di wiki. |
+| `The files of this round, which held proposals' words, are deleted.` | Berkas ekspor dan hasil mesin, yang memuat kata-kata usulan, sudah dihapus. Selalu terjadi di akhir putaran. |
+| `Stopped at step 1 of 3 (export), which ended with exit code …` | Ekspor gagal. Baris-baris menjorok di atasnya menyebut sebabnya (lihat tabel berikutnya). Tidak ada yang disimpan. |
+| `Stopped after step 1 of 3 (export): there is no proposal of … to group.` | Belum ada usulan yang boleh dipakai: belum ada yang menulis, belum ada yang setuju, atau nama Wikithon di `WIKITHON` tidak sama dengan judul halamannya. Baca laporan ekspor di log. |
+| `Stopped at step 2 of 3 (grouping), which ended with exit code 3. The engine's model files are missing or damaged …` | Model mesin belum ada atau rusak, dan tidak diunduh. Jalankan `--fetch-model` sekali (langkah 6 pemasangan). |
+| `Stopped at step 2 of 3 (grouping), which ended with exit code …` | Mesin gagal. Baris `benang-merah: error:` di atasnya menyebut sebab dan jalan keluarnya. |
+| `Stopped at step 3 of 3 (saving), which ended with exit code …` | Hasil tidak disimpan. Sebabnya ada di baris di atasnya, paling sering karena kurator sudah mulai bekerja (lihat [Saat kurator mulai meninjau](#saat-kurator-mulai-meninjau)). |
+| `The round was stopped (TERM) before it ended.` | Putaran dihentikan, misalnya dengan Ctrl+C atau `systemctl stop`. Wiki tetap menampilkan apa yang ditampilkannya sebelum putaran, atau hasil baru kalau langkah 3 sudah menyimpannya. |
+| `Another round is still running (process …), so this one did not start.` | Putaran lain sedang berjalan; tunggu sampai selesai. Kalau ternyata tidak ada yang berjalan, misalnya setelah server dinyalakan ulang, hapus folder `round.lock` di folder kerja lalu coba lagi. |
+| `A round that stopped without cleaning up (process …) left its lock behind; it was removed.` | Putaran sebelumnya terputus, misalnya karena server mati, dan kuncinya sudah dibersihkan. Tidak perlu berbuat apa-apa. |
+| `Settings: …` | Ada yang salah di berkas pengaturan; pesannya menyebut baris dan pengaturan mana. Perbaiki di `/etc/benang-merah/round.conf`. |
+| `There is no maintenance/run.php in …` | `WIKI` bukan folder MediaWiki. Isi dengan folder yang memuat `LocalSettings.php`. |
+| `PHP is not found as "php".` | PHP untuk baris perintah belum terpasang, atau ada di tempat lain. Pasang, atau isi `PHP` dengan jalur lengkapnya. |
+| `The engine is not found at …` atau `The engine at … does not start.` | Mesin belum terpasang, atau perlu dipasang ulang. Ulangi langkah 3 pemasangan. |
+| `QUESTION is …, but that file cannot be read.` | Berkas itu tidak ada, atau `www-data` tidak boleh membacanya. Sama untuk `DICTIONARY` dan `NEEDS_CARE`. |
+| `The work folder … cannot be created or written to by this user.` | Ulangi langkah 5 pemasangan. |
+| `The model … is not downloaded in …, and OFFLINE is yes.` | Dari `--check`: jalankan `--fetch-model` sekali. |
+| `The model … could not be downloaded.` | Dari `--fetch-model`: periksa internetnya lalu coba lagi, atau salin modelnya dari komputer lain (langkah 6 pemasangan). |
+
+### Pesan dari langkah-langkahnya
+
+| Pesan | Artinya, dan yang perlu dilakukan |
+|---|---|
+| `Exported responses: …` | Jumlah usulan yang diekspor. |
+| `Left out: …` (`Tidak diekspor: …`) | Jumlah usulan yang tidak diekspor, per alasan: tanpa persetujuan, memilih keluar, belum ditinjau, dan seterusnya. Itu memang aturan persetujuannya ([Privasi](../mediawiki/README.md#privacy)). |
+| `Records with each field: …` | Berapa usulan yang punya setiap kolom. Angka 0 biasanya berarti nama properti di `$wgBenangMerahFieldMap` tidak sama dengan yang dipakai wiki. |
+| `Question: in id, en, written to …` | Pertanyaan Wikithon ditemukan di halamannya, dalam bahasa-bahasa itu. |
+| `Warning: … holds no question in the properties …` | Halaman Wikithon tidak menyimpan pertanyaannya. Putaran tetap berjalan, tetapi hasilnya tanpa pertanyaan. Lihat [Pertanyaan Wikithon](#pertanyaan-wikithon). |
+| `The "SemanticMediaWiki" extension must be installed for this script to run.` | Ekspor butuh Semantic MediaWiki, yang hanya ada di MediaWiki 1.43 ([versi yang diuji](../mediawiki/README.md#tested-versions)). |
+| `The export stopped before reading any proposal, because a setting is not usable:` | Ada pengaturan Benang Merah di `LocalSettings.php` yang tidak bisa dipakai, misalnya kategori persetujuan yang halamannya belum ada. Baris berikutnya menyebut yang mana. |
+| `"…" is not a valid value of the property "Response wikithon".` | Nama di `WIKITHON` tidak cocok dengan properti Wikithon. Tulis judul halaman Wikithon persis. |
+| `benang-merah: … proposals: … in … groups …` | Ringkasan mesin: berapa usulan, berapa kelompok, berapa suara unik, dan berapa yang ditandai untuk dibaca orang. |
+| `benang-merah: error: … the proposals are for …, but the question is …` | `id` di berkas pertanyaan tulisan tangan tidak sama dengan Wikithon yang diekspor. Samakan. |
+| `Created …` atau `Updated …, revision …` | Hasil tersimpan di wiki, dengan nomor revisinya. |
+| `… already holds this result; nothing to do.` | Wiki sudah menyimpan hasil yang persis sama. |
+| `The page keeps no copy of the words of the … quoted proposals …` | Biasa: halaman hasil hanya menunjuk ke usulan, tidak menyimpan kata-katanya. |
+| `… has curator decisions (labels, statuses, priorities, notes or merges).` | Kurator sudah mulai bekerja, jadi hasil baru tidak disimpan. Lihat [Saat kurator mulai meninjau](#saat-kurator-mulai-meninjau). |
+| `This result would take up …, more than the … that a page on this wiki may hold, so it was not saved.` | Hasilnya terlalu besar untuk satu halaman wiki. Pengurus wiki bisa menaikkan `$wgMaxArticleSize` ([jumlah usulan](compatibility.id.md#10-banyaknya-usulan)). |
+| `There is no user called "…".` | Nama di `SAVE_AS` bukan pengguna wiki. Perbaiki atau hapus pengaturannya. |
+
+## Memperbarui
+
+Perbarui di luar jam putaran, atau hentikan dulu jadwalnya.
+
+```sh
+cd /opt/benang-merah
+git pull
+cd engine
+UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
+sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --check
+sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
+```
+
+- `git pull` memperbarui ekstensi, mesin, dan `round.sh` sekaligus, karena wiki memakai ekstensi lewat tautan ke folder ini. Baca dulu perubahan di [README ekstensi](../mediawiki/README.md), terutama bagian Pengaturan dan Privasi.
+- `uv sync --locked` menyamakan paket Python mesin dengan versi barunya.
+- Kalau `--check` bilang modelnya belum diunduh, berarti versi baru memakai model lain: jalankan `--fetch-model` sekali lagi.
+- Kalau `benang-merah-round.service` atau `.timer` di folder `mediawiki/round` berubah, salin lagi ke `/etc/systemd/system/` dan jalankan `sudo systemctl daemon-reload`.
+
+## Menghapus semuanya
+
+1. **Hentikan jadwalnya.**
+
+   ```sh
+   sudo systemctl disable --now benang-merah-round.timer
+   sudo rm /etc/systemd/system/benang-merah-round.service /etc/systemd/system/benang-merah-round.timer
+   sudo systemctl daemon-reload
+   ```
+
+   Dengan cron: `sudo rm /etc/cron.d/benang-merah`.
+
+2. **Putuskan nasib halaman hasil.** Halaman `BenangMerah:<nama Wikithon>` tidak menyimpan kata-kata usulan, hanya penunjuk ke usulan dan keputusan kurator. Putuskan bersama kurator apakah halaman itu dipertahankan. Kalau akan dihapus, hapus sebelum ekstensinya dilepas, karena tanpa ekstensi wiki tidak bisa menampilkannya lagi.
+
+3. **Lepas ekstensinya.** Hapus `wfLoadExtension( 'BenangMerah' );` dan pengaturan `$wgBenangMerah...` dari `LocalSettings.php`, lalu tautannya:
+
+   ```sh
+   sudo rm /var/www/mediawiki/extensions/BenangMerah
+   ```
+
+4. **Hapus pengaturan, folder kerja, dan kodenya.** Folder kerja memuat log dan model.
+
+   ```sh
+   sudo rm -r /etc/benang-merah /var/lib/benang-merah /opt/benang-merah
+   ```
+
+5. **Hapus cache uv**, dengan akun yang memasangnya: `uv cache clean`. Untuk menghapus uv sendiri, ikuti [panduannya](https://docs.astral.sh/uv/getting-started/installation/#uninstallation).
+
+Yang tetap ada di wiki: halaman-halaman usulan, persis seperti ditulis penulisnya, kategori persetujuan, dan log persetujuan.
+
+## Lisensi
+
+Dokumen ini dilisensikan dengan [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt).

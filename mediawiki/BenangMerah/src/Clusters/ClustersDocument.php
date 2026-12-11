@@ -55,6 +55,13 @@ class ClustersDocument {
 	 */
 	public const SCREENING = [ 'personal_data', 'link', 'needs_care', 'unscreened_script' ];
 
+	/**
+	 * The ways a group can sit at the edge of the threshold (borderline, since
+	 * schema 1.1): split, when a threshold 0.01 higher would divide it, and
+	 * join, when one 0.01 lower would bring more proposals into it.
+	 */
+	public const BORDERLINE = [ 'split', 'join' ];
+
 	private stdClass $data;
 
 	/** @var stdClass[] All groups, in stored order */
@@ -366,12 +373,14 @@ class ClustersDocument {
 	}
 
 	/**
+	 * @param stdClass[]|null $flags Some of the flags, such as one page of them;
+	 *  all of them when null
 	 * @return string[] The responses the flags name, each once: the flagged
 	 *  responses and the ones they repeat
 	 */
-	public function getFlaggedIds(): array {
+	public function getFlaggedIds( ?array $flags = null ): array {
 		$ids = [];
-		foreach ( $this->getFlags() as $flag ) {
+		foreach ( $flags ?? $this->getFlags() as $flag ) {
 			foreach ( [ 'response_id', 'duplicate_of' ] as $key ) {
 				if ( isset( $flag->$key ) && is_string( $flag->$key ) ) {
 					$ids[$flag->$key] = true;
@@ -522,6 +531,25 @@ class ClustersDocument {
 	public static function isPriority( stdClass $group ): bool {
 		return ( $group->curation->priority ?? false ) === true
 			&& !in_array( self::getStatus( $group ), [ 'merged', 'rejected' ], true );
+	}
+
+	/**
+	 * How a group sits at the edge of the threshold, as the engine marked it.
+	 * It is a hint for curators about the grouping, never about a proposal. A
+	 * result without the field (schema 1.0) marks no group.
+	 *
+	 * @param stdClass $group
+	 * @return string[] Of BORDERLINE, the ways that hold, in that order; empty for none
+	 */
+	public static function getBorderline( stdClass $group ): array {
+		$mark = $group->borderline ?? null;
+		if ( !$mark instanceof stdClass ) {
+			return [];
+		}
+		return array_values( array_filter(
+			self::BORDERLINE,
+			static fn ( string $kind ): bool => ( $mark->$kind ?? false ) === true
+		) );
 	}
 
 	/**
