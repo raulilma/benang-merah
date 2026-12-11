@@ -8,6 +8,8 @@ This folder holds the wiki side of Benang Merah: a MediaWiki extension that take
 4. Curators review the groups on `Special:BenangMerah`.
 5. `{{#benangmerah:<Wikithon id>}}` shows the priority groups on any page.
 
+[`round/round.sh`](round/round.sh) runs steps 1 to 3 as one command on the wiki server, by hand or every night during a Wikithon. The [runbook](../docs/runbook.md) ([Bahasa Indonesia](../docs/runbook.id.md)) is for the wiki's own team: how to install it, the first round, rounds during a Wikithon, what each message means, updating, and removing everything.
+
 Every curator decision is an ordinary edit to a page, with an edit summary, a change tag and a place in the page history. Nothing is decided by the machine alone, and nothing is deleted.
 
 - [Requirements](#requirements)
@@ -92,6 +94,7 @@ Which Semantic MediaWiki property holds each field of a response. `title` and `t
 | `title.id`, `title.ban`, `title.en` | `Response title id`, `Response title ban`, `Response title en` |
 | `text.id`, `text.ban`, `text.en` | `Response text id`, `Response text ban`, `Response text en` |
 | `meta` | (nothing) |
+| `question.id`, `question.ban`, `question.en` | `Wikithon question id`, `Wikithon question ban`, `Wikithon question en` |
 
 A wiki's own setting is merged into the defaults, so it only names what differs. `null` drops a field. For example, a wiki whose proposals are in Javanese rather than Balinese, and whose date is a property of its own:
 
@@ -104,6 +107,8 @@ $wgBenangMerahFieldMap = [
 ```
 
 Language codes must be two or three lowercase letters, as in the responses format. `exportResponses.php` stops with a clear message when the map is not usable.
+
+`question` names properties of the Wikithon page itself, not of a response: `exportResponses.php --question-output` reads the Wikithon's question from them (see [Export the responses](#1-export-the-responses)). A wiki whose Wikithon pages do not store their question can leave them as they are, or set each to `null`.
 
 `Special:BenangMerah` reads the words it quotes through the same `text` properties, each time it shows them (see [Privacy](#privacy)). When the map is not usable, it links to the proposals instead of quoting them and logs a warning in the `BenangMerah` log channel.
 
@@ -167,6 +172,14 @@ Pages are found with the Semantic MediaWiki query `[[Response wikithon::Wikithon
 
 The records go to standard output or to `--output`; counts and warnings go to standard error, so the two never mix. A file written with `--output` appears whole or not at all, and only its owner can read it.
 
+With `--question-output wikithon.json`, the export also writes the question file that the engine reads (see [Group them](#2-group-them)), from what the wiki knows, so that nobody has to write it by hand:
+
+- `id` is the Wikithon, as the records name it;
+- `question` holds the question in each language of `question` in [`$wgBenangMerahFieldMap`](#wgbenangmerahfieldmap) that the Wikithon page has a value for;
+- `url` is the Wikithon page's address.
+
+It leaves out `source`, since the wiki cannot tell a real Wikithon from a test. A Wikithon page that does not exist, or holds no question, gives a file without one and a warning; the engine still groups the proposals, and the result shows no question. `--question-output` needs `--wikithon`, and its file, too, appears whole or not at all.
+
 The report says how many responses were exported, which pages are proposal pages, the consent mode, and on a wiki that reviews pages, through which extension; how many proposals were left out for each reason (opted out, consent withdrawn, and in opt-in mode no consent, or consent not given by the author; where pages are reviewed, not reviewed yet, or changed since its last review); how many other pages carry the Wikithon property and were not read; and how many records have each field. With `--verbose` it also lists the titles of the pages left out and of those other pages, on standard error only. A field with a count of 0 usually means a property name in the field map does not match the wiki. While a setting of Benang Merah cannot be used, the export stops before it reads any proposal, writes nothing, says which setting is wrong and exits with an error.
 
 ### 2. Group them
@@ -178,7 +191,7 @@ cd engine
 uv run benang-merah group responses.jsonl --wikithon wikithon.json -o clusters.json
 ```
 
-`wikithon.json` holds the question, written like the `wikithon` object of the [clusters format](../docs/data-format.md); the engine's README describes it and the other options, such as a community word list for reading aids.
+`wikithon.json` holds the question, written like the `wikithon` object of the [clusters format](../docs/data-format.md). `exportResponses.php --question-output wikithon.json` writes it from the Wikithon page; a file written by hand works as well, for example one that says `"source": "synthetic"`. The engine's README describes it and the other options, such as a community word list for reading aids.
 
 ### 3. Import the result
 
@@ -312,7 +325,7 @@ Benang Merah handles the words of young people, so the defaults keep as little a
 - **Opt-out mode is for adult-only Wikithons.** With `$wgBenangMerahConsentMode = 'opt-out';` every proposal is used except those in the opt-out category or with a recorded withdrawal. Use it only when every writer is an adult and knew, before writing, that their words are grouped and quoted unless they say no. In this mode anyone who can edit a page can also take the opt-out category off it again, so a curator's recorded withdrawal is the no that lasts.
 - **A setting that cannot be used stops everything.** An unknown consent mode, a consent, opt-out or proposal category setting that names a page outside the Category namespace or a category without a page, or a list of proposal namespaces that is not a list or names a namespace the wiki does not have, keeps every proposal out of `Special:BenangMerah`, with an error at the top that names the setting, and stops `exportResponses.php` before it reads any proposal, with the same message and a non-zero exit. A typo therefore never leaves the opt-out category empty while the export goes on.
 - **Some proposals are not quoted until a person has read them.** The engine flags what looks like a phone number, an email address, an ID number, a home address or a link, words from the community's needs_care list, and text in a script it cannot check word by word. `Special:BenangMerah` quotes no proposal with such a flag: it shows a short note and a link to the proposal's page instead, so a curator reads it there first. These flags do not judge or score anyone, and the proposal's page is not changed.
-- **Exports stay private.** A file written with `--output` can be read by its owner only.
+- **Exports stay private.** A file written with `--output` can be read by its owner only. [`round.sh`](round/round.sh) keeps the export and the engine's result in a folder that only its user can read, and deletes them as soon as the round ends, whether it succeeded or not.
 - **Nothing leaves the server.** No external fonts, scripts, images, trackers or third-party services; the styles are Codex design tokens from MediaWiki itself.
 - **Test data is synthetic.** The development wiki holds only the synthetic Wikithon from [`data/synthetic`](../data/synthetic) and the examples from [`docs/examples`](../docs/examples), and every response page says so.
 
@@ -334,6 +347,7 @@ The extension reads Semantic MediaWiki properties, so it works with whatever tem
 3. **Semantic annotations in the response namespace.** If responses live in their own namespace, add it to `$smwgNamespacesWithSemanticLinks`, then run `php maintenance/run.php SemanticMediaWiki:rebuildData`, and name it in `$wgBenangMerahProposalNamespaces`, so that Benang Merah reads proposals there and nowhere else.
 4. **A date**, if the engine should know when responses were written: `Creation date` with `$smwgPageSpecialProperties[] = '_CDAT'`, or a Date property of the wiki's own.
 5. **A consent question**, such as a yes or no field in the form whose yes adds the consent category and whose no adds the opt-out category. Create both category pages: a setting that names a category without a page stops the export.
+6. **The question on the Wikithon page**, if the export should write the engine's question file: one property per language, such as `Wikithon question id`, of type Text, set on the page the Wikithon property points to. Map them under `question` in `$wgBenangMerahFieldMap`.
 
 The development wiki is a complete example. Its template stores the fields with `#set`:
 
@@ -347,7 +361,7 @@ The development wiki is a complete example. Its template stores the fields with 
 [[Category:WikithonResponse]]{{#switch:{{lc:{{{consent|}}}}}|yes|ya=[[Category:Benang Merah consent]]|no|tidak=[[Category:Benang Merah opt-out]]}}
 ```
 
-and its namespaces, properties and settings are in [`dev/LocalSettings.dev.php`](dev/LocalSettings.dev.php) and [`dev/make_seed.py`](dev/make_seed.py).
+Its Wikithon pages store their question the same way, with `{{#set:Wikithon question id=...}}`, and its namespaces, properties and settings are in [`dev/LocalSettings.dev.php`](dev/LocalSettings.dev.php) and [`dev/make_seed.py`](dev/make_seed.py).
 
 ## What is checked on save
 
@@ -369,6 +383,7 @@ An XML import (`Special:Import`, `importDump.php`) stores revisions without thes
 ```sh
 bash mediawiki/dev/setup.sh      # build the wiki in mediawiki/dev/.work
 bash mediawiki/dev/smoke.sh      # check it end to end
+bash mediawiki/dev/smoke_round.sh   # check the one command for a round on it
 php -S 127.0.0.1:8080 -t mediawiki/dev/.work/mediawiki   # browse it
 ```
 
@@ -386,6 +401,8 @@ php -S 127.0.0.1:8080 -t mediawiki/dev/.work-1.47/mediawiki
 
 `smoke.sh` starts PHP's web server on a free port and checks, over HTTP: that the wiki runs the extension, with Semantic MediaWiki on 1.43 and without it on 1.47; the list and result views in English and Indonesian, and the styles they load; that the wide tables, the list of results and the table of groups, sit in a box that scrolls on a narrow screen, with `role="region"`, a tab stop and a name, and that this check fails when the box loses any of them; that `Special:BenangMerah` quotes a proposal as its page holds it, original words first (on 1.47, links to it instead); that the result page itself shows its groups and quotes nobody, and that both result pages keep pointers and none of the words, in the API and the raw view; that an edit that puts the words back is refused, and so is `importTextFiles.php`, while an XML import drops them, even from next to a pointer to a neighbour; curator actions with login and CSRF token, through the form and through the API, each making a new revision with the right summary, user and tag; that a stale base revision is refused and an undo works; that a reader without the right is refused; that the issue page follows a priority decision once the job queue has run; that once a quoted proposal is opted out, and once its page is deleted, `Special:BenangMerah` says it was withdrawn, without its words or its name, a curator action then makes a revision whose content, diff, raw view and API answers hold none of the words, nor does the page that embeds the result, and the proposal comes back when it is restored; and that no revision of either result page ever held a proposal's words. On the engine's result for the synthetic Wikithon it checks that every synthetic response is placed exactly once and that the wiki keeps the closest proposals in other languages that the engine found, as pointers, then merges the smallest group into the largest through the link under the group and its merge page, after checking that the page has one required menu that starts empty and that a merge without a chosen group saves nothing, and undoes it with Undo merge: each step is a tagged revision by the curator with its edit summary, the merge changes nothing but the merged group's status, readers see the merged group inside the one it joined, and after the undo the result is exactly as before. These checks pick their groups from the result and never expect a number of groups, because that number depends on the CPU. Then it runs `exportResponses.php` and checks that the 72 synthetic responses come back, valid against the schema, with the same Wikithon, titles, texts and times as `data/synthetic/responses.jsonl`, and that the page that says no is left out and only counted. On 1.47 it checks instead that `exportResponses.php` says it needs Semantic MediaWiki and writes nothing. Then, on a proposal that `Writer` writes and a result that quotes it, it checks consent: the proposal is shown once its author says yes, and withdrawn at once when the author takes the yes back, when `Classmate` says yes on the author's page, or when the author says no; in opt-out mode it is shown without the author's yes; only a curator can record consent on `Special:BenangMerahConsent`, in a log that readers cannot see, and a recorded withdrawal wins over the author's yes; a moved proposal is followed, with and without a redirect; and a consent mode it does not know, a category without a page or a page outside the Category namespace keeps every proposal out of the view, with an error that names the setting. On 1.43 it also checks that the export agrees in each case, and that it stops, writes nothing and exits with an error while a setting cannot be used. Then it checks which pages are proposals: a page in `Writer`'s user space that uses the response template, in a result next to a proposal, is neither quoted, linked nor named, while the proposal is named, and the export leaves it out and only counts it; it is used once the setting names the User namespace too, by number; with a category the proposal is not in, neither page is used; and a namespace the wiki does not have, a setting that is not a list or a category without a page keeps every proposal out, with an error that names the setting. Then reviewed revisions, on a proposal that Approved Revs reviews: it reads as withdrawn until an administrator approves it through the API, is quoted once approved, reads as withdrawn as soon as its author changes it, is quoted again when the change is undone, and is quoted with its new words once the change is approved (on 1.43, once Semantic MediaWiki has also rebuilt the page's data; see [Known limits](#known-limits)). On 1.43 the export agrees each time, counting the proposal as not reviewed yet or changed since its last review when it leaves it out. The other settings go in `consent-settings.json` in the work folder, which `LocalSettings.dev.php` reads and the smoke test removes again. Then direction controls: on a proposal whose words, Indonesian version and title hold them, and a result whose question, label, keyword, note and flag detail hold the rest of the twelve, no view shows one (the result view, the curator view, the page of a group's proposals, the result page, the page that embeds it and the list of results), each text shows as stored without them, in an element of its own with `dir="auto"` or in `<bdi>`, and a curator's label and note are saved without them, as is the edit summary. Then the borderline mark: on the engine's own result each group shows the marks this CPU gave it, and on a copy with marks chosen by the test (`split`, `join` and both, the last on a priority group) the result view, the page of a group's proposals, its merge page, the merge menu, the table of groups on the result page and the embed mark exactly those groups and say what to check, in English and Indonesian, while the groups keep their order; a schema 1.0 result, without the field, shows no mark. Then it measures the views at scale and checks their paging and the page size limit (see [Measured at scale](#measured-at-scale)). Last, it checks that the extension raised no PHP warning or deprecation notice since `setup.sh` started; `LocalSettings.dev.php` has MediaWiki log both to `logs/error.log` in the work folder.
 
+`smoke_round.sh` runs the one command for a grouping round, [`round/round.sh`](round/round.sh), as a wiki admin would, and checks on the wiki what each round did. On 1.43: that `exportResponses.php --question-output` writes the synthetic Wikithon's id, its question in Indonesian, Javanese and English from the Wikithon page, and the page's address, and leaves out `source`; that `--check` finds what a round needs; that a round with `OFFLINE=yes` and the question file from `data/synthetic`, written by hand, saves a new result that keeps its question and stays marked synthetic; that a dry run with the question from the wiki saves nothing; that a round does not start while another holds the lock, and takes over a lock left by a round that is gone; that a result with a curator's note is not replaced until `--force`; that a round for a Wikithon without proposals stops after the export; that each round leaves only its log in its work folder, and no proposal's words in it; and that no round made the extension raise a PHP warning or deprecation notice. On 1.47, a round stops at the export, which needs Semantic MediaWiki, and saves nothing. `python3 mediawiki/round/test_round.py` tests the rest of `round.sh` without a wiki, with fake PHP and engine programs: its settings, the order of the steps, the lock, a stop at each step or by a signal, the log, and what reaches the engine.
+
 `screenshots.sh <path to chrome-headless-shell>` takes the pictures in `docs/img` with Playwright and a headless Chromium in a throwaway profile, after `smoke.sh` has left a priority decision on the example result for the list to show. Each picture is reduced to 256 colours.
 
 The extension's own checks run from its folder, on PHP 8.1 or newer like the extension:
@@ -396,7 +413,7 @@ composer install
 composer test   # php -l, MediaWiki code style, file modes, unit tests
 ```
 
-The CI workflow [`mediawiki.yml`](../.github/workflows/mediawiki.yml) runs `php -l` on every PHP file, and the code style and unit tests on PHP 8.1 with `justinrainbow/json-schema` 5.3.4, as MediaWiki 1.43 ships it, and on PHP 8.3 with 6.14.0, as 1.47 ships it. It builds the full development wiki and runs the smoke test on MediaWiki 1.43 with PHP 8.1, and on MediaWiki 1.47 with PHP 8.3.
+The CI workflow [`mediawiki.yml`](../.github/workflows/mediawiki.yml) runs `php -l` on every PHP file, and the code style and unit tests on PHP 8.1 with `justinrainbow/json-schema` 5.3.4, as MediaWiki 1.43 ships it, and on PHP 8.3 with 6.14.0, as 1.47 ships it. It builds the full development wiki and runs the smoke test and `smoke_round.sh` on MediaWiki 1.43 with PHP 8.1, and on MediaWiki 1.47 with PHP 8.3. It also runs ShellCheck on `round.sh` and its tests under dash, the `/bin/sh` of Debian and Ubuntu, and under bash, and checks that the example systemd units load.
 
 ### Reviewed revisions with FlaggedRevs
 

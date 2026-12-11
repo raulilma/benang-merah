@@ -37,9 +37,12 @@ require_once "$IP/maintenance/Maintenance.php";
  * reads any page.
  *
  * The records go to standard output or --output; everything else goes to
- * standard error, so the two never mix.
+ * standard error, so the two never mix. With --question-output, the export also
+ * writes the question file that the engine reads with --wikithon, from the
+ * Wikithon page, so that nobody has to write it by hand.
  *
  * Usage: php maintenance/run.php BenangMerah:exportResponses --wikithon Wikithon:Example --output responses.jsonl
+ *   [--question-output wikithon.json]
  */
 class ExportResponses extends Maintenance {
 
@@ -53,6 +56,8 @@ class ExportResponses extends Maintenance {
 		$this->addOption( 'wikithon', 'Only export responses to this Wikithon, for example ' .
 			'"Wikithon:Sampah_Upacara" (default: every Wikithon)', false, true );
 		$this->addOption( 'output', 'Write the records to this file instead of standard output', false, true );
+		$this->addOption( 'question-output', 'Also write the Wikithon\'s question to this file, as the engine ' .
+			'reads it with --wikithon (wikithon.json). Needs --wikithon', false, true );
 		$this->addOption( 'verbose', 'Also list the titles of the pages that were left out, and why' );
 		$this->requireExtension( 'BenangMerah' );
 		$this->requireExtension( 'SemanticMediaWiki' );
@@ -60,6 +65,10 @@ class ExportResponses extends Maintenance {
 
 	/** @inheritDoc */
 	public function execute() {
+		$questionOutput = $this->getOption( 'question-output' );
+		if ( $questionOutput !== null && $this->getOption( 'wikithon' ) === null ) {
+			$this->fatalError( '--question-output needs --wikithon: a question file is for one Wikithon.' );
+		}
 		$config = $this->getConfig();
 		try {
 			$fieldMap = new FieldMap( (array)$config->get( 'BenangMerahFieldMap' ) );
@@ -85,6 +94,9 @@ class ExportResponses extends Maintenance {
 		$wikithon = $this->getOption( 'wikithon' );
 		try {
 			$result = $exporter->export( $wikithon === null ? null : trim( $wikithon ) );
+			[ $question, $questionWarnings ] = $questionOutput === null
+				? [ null, [] ]
+				: $exporter->describeWikithon( trim( $wikithon ) );
 		} catch ( ExportException $e ) {
 			$this->fatalError( $e->getMessage() );
 		}
@@ -106,6 +118,13 @@ class ExportResponses extends Maintenance {
 		}
 
 		$output = $this->getOption( 'output' );
+		if ( $question !== null ) {
+			$json = FormatJson::encode( $question, '  ', FormatJson::ALL_OK );
+			if ( $json === false ) {
+				$this->fatalError( 'The question file could not be written as JSON.' );
+			}
+			$this->writeFile( $questionOutput, $json . "\n" );
+		}
 		if ( $output === null ) {
 			print $lines;
 		} else {
@@ -123,6 +142,14 @@ class ExportResponses extends Maintenance {
 		$this->report( 'Records with each field: ' . implode( ', ', $fields ) );
 		foreach ( $result->warnings as $warning ) {
 			$this->report( "Warning: $warning" );
+		}
+		if ( $question !== null ) {
+			$languages = array_keys( (array)$question->question );
+			$this->report( 'Question: ' . ( $languages ? 'in ' . implode( ', ', $languages ) : 'none' ) .
+				", written to $questionOutput" );
+			foreach ( $questionWarnings as $warning ) {
+				$this->report( "Warning: $warning" );
+			}
 		}
 	}
 

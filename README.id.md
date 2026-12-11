@@ -72,7 +72,7 @@ Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md). Hanya bat
 | [`site/`](site/) | Situs demo publik |
 | [`data/synthetic/`](data/synthetic/) | Wikithon sintetis untuk pengujian dan demo |
 | [`schema/`](schema/) | JSON Schema untuk masukan dan hasil |
-| [`docs/`](docs/) | [Format data](docs/data-format.md), [prinsip](docs/principles.id.md), [peta jalan](docs/roadmap.id.md), [catatan keputusan](docs/decisions/README.id.md), [evaluasi](docs/evaluation.md), [karya terkait](docs/related-work.id.md), [daftar periksa untuk wiki tuan rumah](docs/compatibility.id.md) |
+| [`docs/`](docs/) | [Format data](docs/data-format.md), [prinsip](docs/principles.id.md), [peta jalan](docs/roadmap.id.md), [catatan keputusan](docs/decisions/README.id.md), [evaluasi](docs/evaluation.md), [karya terkait](docs/related-work.id.md), [daftar periksa untuk wiki tuan rumah](docs/compatibility.id.md), [panduan menjalankan di wiki](docs/runbook.id.md) |
 | [`tools/`](tools/) | Pemeriksaan repositori, [pemeriksaan situs](tools/site-check/), dan skrip yang mengambil gambar demo di atas |
 
 ## Data

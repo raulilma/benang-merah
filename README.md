@@ -74,7 +74,7 @@ The full text is in [docs/principles.md](docs/principles.md). Only its short saf
 | [`site/`](site/) | Public demo site |
 | [`data/synthetic/`](data/synthetic/) | Synthetic Wikithon for tests and the demo |
 | [`schema/`](schema/) | JSON Schemas for the input and the result |
-| [`docs/`](docs/) | [Data format](docs/data-format.md), [principles](docs/principles.md), [roadmap](docs/roadmap.md), [decision records](docs/decisions/README.md), [evaluation](docs/evaluation.md), [related work](docs/related-work.md), [checklist for a host wiki](docs/compatibility.md) |
+| [`docs/`](docs/) | [Data format](docs/data-format.md), [principles](docs/principles.md), [roadmap](docs/roadmap.md), [decision records](docs/decisions/README.md), [evaluation](docs/evaluation.md), [related work](docs/related-work.md), [checklist for a host wiki](docs/compatibility.md), [runbook for the wiki's team](docs/runbook.md) |
 | [`tools/`](tools/) | Repository checks, the [site check](tools/site-check/) and the script that takes the demo picture above |
 
 ## Data

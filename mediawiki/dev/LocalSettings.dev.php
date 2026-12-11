@@ -82,10 +82,12 @@ if ( is_dir( "$IP/extensions/ApprovedRevs" ) ) {
 wfLoadExtension( 'BenangMerah' );
 // Proposals are the pages in the WikithonResponse namespace.
 $wgBenangMerahProposalNamespaces = [ NS_WIKITHONRESPONSE ];
-// The synthetic answers include Javanese, which the defaults do not map.
+// The synthetic answers, and the question of the synthetic Wikithon, include
+// Javanese, which the defaults do not map.
 $wgBenangMerahFieldMap = [
 	'title' => [ 'jv' => 'Response title jv' ],
 	'text' => [ 'jv' => 'Response text jv' ],
+	'question' => [ 'jv' => 'Wikithon question jv' ],
 ];
 
 // The smoke test tries other settings for which proposals are used, such as

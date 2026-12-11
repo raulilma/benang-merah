@@ -89,12 +89,26 @@ def property_pages() -> list[tuple[str, str]]:
                     "\n\n[[Has type::Text]]",
                 )
             )
+        pages.append(
+            (
+                f"Property:Wikithon question {code}",
+                f"The question of a Wikithon in {name}, on the Wikithon's own page. Benang Merah's "
+                "export writes it to the question file for the engine.\n\n[[Has type::Text]]",
+            )
+        )
     return pages
 
 
 def wikithon_page(question: dict[str, str]) -> str:
+    for code, text in question.items():
+        if code not in LANGUAGES or any(mark in text for mark in ("|", "{{", "}}", "[[", "]]")):
+            raise SystemExit(f"the question in {code} has no property or holds wiki markup")
+    # The question in each language, as properties that the export reads into
+    # the question file for the engine.
+    stored = "".join(f"|Wikithon question {code}={text}" for code, text in question.items())
     lines = [
         "A synthetic Wikithon: the question and every policy proposal were written for testing.",
+        "{{#ifexist:Special:Ask|{{#set:" + stored[1:] + "}}}}",
         "",
         "== Question ==",
     ]
