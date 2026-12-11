@@ -5,7 +5,8 @@
 # free localhost port, run smoke.py against it (reader views, curator actions
 # with login and token, embed refresh, a merge and its undo on the engine's
 # result, result pages that keep no proposal's words, withdrawal after an
-# opt-out and after a deletion, exportResponses.php, no PHP warnings or
+# opt-out and after a deletion, exportResponses.php, consent in both modes
+# with a moved proposal and a yes added by another user, no PHP warnings or
 # deprecation notices from the extension), and stop the server again, whether
 # the checks pass or not.
 #
