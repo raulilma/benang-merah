@@ -16,19 +16,26 @@ The rules are deliberately simple, so a curator can predict them:
 ``field_mismatch``
     An Indonesian, Javanese or English field reads as one of the other two,
     judged by counting short function words. Other languages are not checked.
+``personal_data``, ``link``, ``needs_care``
+    Found by the screening rules in ``screen.py``: what looks like personal
+    data, a web address, or a word from the community's needs_care list. They
+    keep words from being quoted before a person has read the proposal.
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from difflib import SequenceMatcher
 
 from .responses import Response
+from .screen import PERSONAL_DATA, WordList, screen, starting_list
 from .textutil import MARKED_LANGUAGES, marker_counts, normalise, words
 
-REASONS = ("empty", "too_short", "placeholder", "duplicate", "field_mismatch")
+SCREENING = ("personal_data", "link", "needs_care")
+"""Flags that keep words from being quoted before a person has read them."""
+REASONS = ("empty", "too_short", "placeholder", "duplicate", "field_mismatch", *SCREENING)
 LANGUAGE_NAMES = {"id": "Indonesian", "jv": "Javanese", "en": "English"}
 
 
@@ -60,6 +67,20 @@ DEFAULT_PLACEHOLDERS: frozenset[str] = frozenset(
         "Write your answer here",
         "Your answer",
         "Your answer here",
+        # The same defaults on a form that asks for a policy proposal.
+        "Judul Usulan",
+        "Usulan",
+        "Usulan Wikithon",
+        "Usulan Saya",
+        "Tulis usulan di sini",
+        "Tulis usulanmu di sini",
+        "Tuliskan usulan di sini",
+        "Tuliskan usulanmu di sini",
+        "Isi usulan di sini",
+        "Proposal title",
+        "Write your proposal here",
+        "Your proposal",
+        "Your proposal here",
         # Filler typed to try the form.
         "tes",
         "test",
@@ -88,6 +109,9 @@ class FlagRules:
     mismatch_ratio: float = 3.0
     """How many times more function words the other language needs than the field's own."""
     placeholders: frozenset[str] = field(default=DEFAULT_PLACEHOLDERS)
+    needs_care: WordList = field(default_factory=starting_list)
+    """Words and phrases for the needs_care flag: the starting list unless a
+    community gives its own."""
 
     def settings(self) -> dict[str, object]:
         return {
@@ -96,17 +120,15 @@ class FlagRules:
             "mismatch_min_words": self.mismatch_min_words,
             "mismatch_ratio": self.mismatch_ratio,
             "placeholders": len(self.placeholders),
+            "needs_care": self.needs_care.settings(),
         }
 
     def with_placeholders(self, extra: Iterable[str]) -> FlagRules:
         keys = {placeholder_key(text) for text in extra} - {""}
-        return FlagRules(
-            self.min_words,
-            self.duplicate_similarity,
-            self.mismatch_min_words,
-            self.mismatch_ratio,
-            self.placeholders | keys,
-        )
+        return replace(self, placeholders=self.placeholders | keys)
+
+    def with_needs_care(self, words: WordList) -> FlagRules:
+        return replace(self, needs_care=words)
 
 
 @dataclass
@@ -203,6 +225,29 @@ def flag_responses(responses: Sequence[Response], rules: FlagRules) -> dict[str,
                     "field_mismatch",
                     f"The {lang} field reads as {LANGUAGE_NAMES[other]}.",
                 )
+        _screen(flag, texts.values(), rules)
         if flag.reasons:
             flags[response.id] = flag
     return flags
+
+
+def _plural(count: int, one: str, many: str) -> str:
+    return f"{count} {one if count == 1 else many}"
+
+
+def _screen(flag: Flag, texts: Iterable[str], rules: FlagRules) -> None:
+    """Add the screening flags. The details never repeat what was found."""
+    found: dict[str, list[str]] = {}
+    for text in texts:
+        for reason, spans in screen(text, rules.needs_care).items():
+            found.setdefault(reason, []).extend(span.kind for span in spans)
+    if "personal_data" in found:
+        kinds = [PERSONAL_DATA[kind] for kind in PERSONAL_DATA if kind in found["personal_data"]]
+        listed = ", ".join(kinds[:-1]) + " and " + kinds[-1] if len(kinds) > 1 else kinds[0]
+        flag.add("personal_data", f"Has what looks like {listed}, masked in quotes.")
+    if "link" in found:
+        links = _plural(len(found["link"]), "link", "links")
+        flag.add("link", f"Has {links}, masked in quotes.")
+    if "needs_care" in found:
+        matches = _plural(len(found["needs_care"]), "word or phrase", "words or phrases")
+        flag.add("needs_care", f"Has {matches} from the needs_care list, masked in quotes.")

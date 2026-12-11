@@ -11,6 +11,9 @@
 import { LANG, h, num, fixed, threshold, isNumber, bar, langName, shortId, announce, truncate, dateFormat, timeFormat } from "./lib.js";
 import { T } from "./strings.js";
 
+/* Flags that hide words in quotes until a person has read the proposal. */
+const SCREENING = ["personal_data", "link", "needs_care"];
+
 function syntheticTag() {
   return h("span", { class: "tag tag--synthetic" }, T.synthetic);
 }
@@ -31,6 +34,9 @@ function excerptView(excerpt) {
       h("p", { class: "gloss__label" }, label),
       h("p", { class: "gloss__text", lang: excerpt.gloss.lang }, excerpt.gloss.text)));
   }
+  /* Where the engine hid words or cut the quote short; the page has the full text. */
+  const notes = ["masked", "truncated"].filter((key) => excerpt[key] === true).map((key) => T[key]);
+  if (notes.length) parts.push(h("p", { class: "excerpt__note" }, notes.join(" ")));
   return parts;
 }
 
@@ -123,7 +129,7 @@ export function createWikithon(doc, wikithonRoot, curatorRoot) {
 
   function rename(id, text) {
     const old = labelOf(layerGroup(id).label).text;
-    commit(T.edits.rename(id, old, text), (groups) => {
+    commit(old ? T.edits.rename(id, old, text) : T.edits.name(id, text), (groups) => {
       const target = groups.find((x) => x.id === id);
       target.label.text[LANG] = text;
       target.label.source = "curator";
@@ -269,8 +275,11 @@ export function createWikithon(doc, wikithonRoot, curatorRoot) {
         h("summary", null,
           h("span", { class: "group__head" },
             h("span", { class: "group__id" }, lg.id),
-            h("span", { class: "group__label", lang: label.lang }, label.text),
-            h("span", { class: "group__source" }, lg.label.source === "curator" ? T.labelCurator : T.labelAuto),
+            label.text
+              ? h("span", { class: "group__label", lang: label.lang }, label.text)
+              : h("span", { class: "group__label group__label--none" }, T.labelNone),
+            h("span", { class: "group__source" },
+              lg.label.source === "curator" ? T.labelCurator : label.text ? T.labelAuto : T.labelNoneSource),
             badges.length ? h("span", { class: "badges" }, badges) : null),
           h("span", { class: "group__size" },
             bar(size / most, "group__bar"),
@@ -316,6 +325,7 @@ export function createWikithon(doc, wikithonRoot, curatorRoot) {
     const used = new Set(doc.flags.flatMap((f) => f.reasons));
     block.append(h("ul", { class: "legend-list" },
       Object.keys(T.reasons).filter((r) => used.has(r)).map((r) => h("li", null, h("b", null, T.reasons[r][0]), `: ${T.reasons[r][1]}.`))));
+    if (!SCREENING.some((r) => used.has(r))) block.append(h("p", { class: "small soft run" }, T.screenedNone));
     block.append(h("ul", { class: "flags" },
       doc.flags.map((f) => {
         let where = T.whereNone;
@@ -353,7 +363,9 @@ export function createWikithon(doc, wikithonRoot, curatorRoot) {
       const row = h("li", { class: merged ? "row--merged" : selected ? "is-selected" : null },
         h("div", { class: "row__top" },
           h("div", { class: "row__text" },
-            h("span", { class: "row__label", lang: label.lang }, label.text),
+            label.text
+              ? h("span", { class: "row__label", lang: label.lang }, label.text)
+              : h("span", { class: "row__label row__label--none" }, T.labelNone),
             h("span", { class: "row__meta" }, meta.join(" · "))),
           merged
             ? h("button", { type: "button", "data-key": `${lg.id}:unmerge`, onclick: () => unmerge(lg.id) }, T.unmerge)
@@ -379,7 +391,10 @@ export function createWikithon(doc, wikithonRoot, curatorRoot) {
         const selectId = `merge-${lg.id}`;
         const select = h("select", { id: selectId, "data-key": `${lg.id}:target` },
           h("option", { value: "" }, T.mergeChoose),
-          targets.map((t) => h("option", { value: t.id }, `${t.id}: ${truncate(labelOf(t.label).text, 28)}`)));
+          targets.map((t) => {
+            const name = labelOf(t.label).text;
+            return h("option", { value: t.id }, name ? `${t.id}: ${truncate(name, 28)}` : t.id);
+          }));
         row.append(h("div", { class: "row__actions", id: actionsId },
           h("button", { type: "button", "data-key": `${lg.id}:rename`, onclick: () => { state.editing = lg.id; state.error = ""; render(); } }, T.rename),
           h("button", { type: "button", "aria-pressed": String(lg.curation.status === "confirmed"), "data-key": `${lg.id}:confirm`, onclick: () => toggleConfirm(lg.id) }, T.confirm),

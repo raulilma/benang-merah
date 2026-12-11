@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use or adapt Benang Merah, please cite it as below."
+type: software
+title: "Benang Merah"
+abstract: >-
+  An open source prototype that groups policy proposals written by young
+  people in Indonesian and local languages by idea, inside MediaWiki, with a
+  small multilingual model on an ordinary CPU. It keeps every voice, shows
+  the authors' own words first, and leaves decisions to people.
+authors:
+  - given-names: "Raul Ilma"
+    family-names: "Rajasa"
+repository-code: "https://github.com/raulilma/benang-merah"
+url: "https://raulilma.github.io/benang-merah/"
+license:
+  - Apache-2.0
+  - GPL-2.0-or-later
+  - CC-BY-SA-4.0
+version: 0.1.0
+date-released: 2026-12-03
+keywords:
+  - MediaWiki
+  - multilingual
+  - languages of Indonesia
+  - civic participation
+  - youth
+  - sentence embeddings
+  - clustering
