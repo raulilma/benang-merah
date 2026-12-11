@@ -207,6 +207,51 @@ class ClustersDocumentTest extends TestCase {
 		$this->assertSame( json_encode( $data ), json_encode( $kept ) );
 	}
 
+	public function testNeighbours() {
+		$this->assertSame( [], self::fixture()->getNeighbours(), 'a result without them has none' );
+		$data = self::fixture()->getData();
+		$close = (object)[ 'response_id' => 'WikithonResponse:Uji_04', 'lang' => 'id', 'similarity' => 0.412 ];
+		$data->neighbours = (object)[
+			'WikithonResponse:Uji_01' => [ $close, 'not a pointer' ],
+			'WikithonResponse:Uji_08' => [],
+			'WikithonResponse:Uji_06' => 'not a list',
+		];
+		$this->assertSame( [
+			'WikithonResponse:Uji_01' => [ $close ],
+			'WikithonResponse:Uji_08' => [],
+			'WikithonResponse:Uji_06' => [],
+		], ( new ClustersDocument( $data ) )->getNeighbours() );
+	}
+
+	public function testWithoutWordsKeepsNeighboursAsPointers() {
+		$data = self::fixture()->getData();
+		$data->neighbours = (object)[
+			'WikithonResponse:Uji_01' => [
+				(object)[ 'response_id' => 'WikithonResponse:Uji_04', 'lang' => 'id', 'similarity' => 0.412 ],
+			],
+			'WikithonResponse:Uji/04' => [
+				(object)[ 'response_id' => 'WikithonResponse:Uji_01', 'lang' => 'jv', 'similarity' => 0.412 ],
+			],
+		];
+		$kept = ClustersDocument::withoutWords( $data );
+		$this->assertSame( json_encode( $data->neighbours ), json_encode( $kept->neighbours ),
+			'pointers to neighbours carry no words, so they stay as they are' );
+
+		// The engine writes no words there and the schema refuses them, but an
+		// XML import is not checked, so they are taken out there too.
+		$data->neighbours->{'WikithonResponse:Uji/04'}[0]->text = 'Aku pengin ruang BK sing kepenak';
+		$this->assertSame( [
+			'/groups/0/representatives/0', '/groups/1/representatives/0', '/groups/2/representatives/0',
+			'/unique/0', '/neighbours/WikithonResponse:Uji~104/0',
+		], ( new ClustersDocument( $data ) )->getWordPaths() );
+		$kept = ClustersDocument::withoutWords( $data );
+		$this->assertEquals(
+			(object)[ 'response_id' => 'WikithonResponse:Uji_01', 'lang' => 'jv', 'similarity' => 0.412 ],
+			$kept->neighbours->{'WikithonResponse:Uji/04'}[0]
+		);
+		$this->assertSame( [], ( new ClustersDocument( $kept ) )->getWordPaths() );
+	}
+
 	public function testWithoutWordsKeepsAUrl() {
 		$data = self::fixture()->getData();
 		$data->unique[0]->url = 'https://wiki.example.org/wiki/WikithonResponse:Uji_08';

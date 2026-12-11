@@ -16,14 +16,16 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
 - that an issue page with {{#benangmerah:}} follows a curator decision once
   the job queue has run;
 - on the engine's result for the synthetic Wikithon: that it accounts for
-  every response, that a merge through the merge page of Special:BenangMerah
-  needs a chosen group and changes nothing but the merged group's status, and
-  that Undo merge brings the result back exactly. Groups near the threshold differ between CPUs, so
+  every response, that the wiki keeps the closest proposals in other
+  languages that the engine found, as pointers, that a merge through the
+  merge page of Special:BenangMerah needs a chosen group and changes nothing
+  but the merged group's status, and that Undo merge brings the result back
+  exactly. Groups near the threshold differ between CPUs, so
   these checks pick their groups from the result and never expect a count;
 - that the result pages point to proposals and keep none of their words,
   however a result arrives: importClusters.php leaves the words out, an edit
   that puts them back is refused, so is importTextFiles.php, and an XML
-  import drops them;
+  import drops them, even from next to a pointer to a neighbour;
 - that once a quoted proposal is opted out, and once its page is deleted,
   Special:BenangMerah shows that it was withdrawn, without its words or its
   name, and that no new revision, raw view, diff or API answer carries the
@@ -374,12 +376,21 @@ def run_maintenance(mw: Path, *args: str) -> subprocess.CompletedProcess:
 
 
 def words_in(document: dict) -> list[str]:
-    """Where a result carries proposals' words: each excerpt with text or a reading aid."""
-    excerpts = [
-        (f"/groups/{g}/representatives/{r}", excerpt)
-        for g, entry in enumerate(document.get("groups", []))
-        for r, excerpt in enumerate(entry.get("representatives", []))
-    ] + [(f"/unique/{u}", excerpt) for u, excerpt in enumerate(document.get("unique", []))]
+    """Where a result carries proposals' words: each excerpt, or pointer to a
+    neighbour, with text or a reading aid."""
+    excerpts = (
+        [
+            (f"/groups/{g}/representatives/{r}", excerpt)
+            for g, entry in enumerate(document.get("groups", []))
+            for r, excerpt in enumerate(entry.get("representatives", []))
+        ]
+        + [(f"/unique/{u}", excerpt) for u, excerpt in enumerate(document.get("unique", []))]
+        + [
+            (f"/neighbours/{rid}/{n}", pointer)
+            for rid, pointers in document.get("neighbours", {}).items()
+            for n, pointer in enumerate(pointers)
+        ]
+    )
     return [path for path, excerpt in excerpts if "text" in excerpt or "gloss" in excerpt]
 
 
@@ -690,6 +701,16 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
         and data["summary"] == engine["summary"],
         "the wiki holds the groups and counts the engine wrote for the synthetic Wikithon",
     )
+    check(
+        any(engine.get("neighbours", {}).values())
+        and data.get("neighbours") == engine["neighbours"]
+        and all(
+            set(pointer) == {"response_id", "lang", "similarity"}
+            for pointers in data["neighbours"].values()
+            for pointer in pointers
+        ),
+        "the wiki keeps the closest proposals in other languages the engine found, as pointers",
+    )
     placed = (
         [member for g in data["groups"] for member in g["members"]]
         + [u["response_id"] for u in data["unique"]]
@@ -875,9 +896,15 @@ def check_pointers_only(
         said[-400:],
     )
 
-    # An XML import skips the checks on save, so the words are dropped on the way in.
+    # An XML import skips the checks on save, so the words are dropped on the way in,
+    # wherever they are, even next to a pointer to a neighbour.
     imported = json.loads(json.dumps(example))
     imported["wikithon"]["id"] = IMPORTED_WIKITHON
+    first, second = imported["groups"][0]["members"][:2]
+    imported["neighbours"] = {
+        first: [{"response_id": second, "lang": "id", "similarity": 0.5, "text": QUOTED_WORDS}],
+        second: [],
+    }
     dump = work / "smoke-import.xml"
     dump.write_text(
         result_dump(
@@ -896,6 +923,7 @@ def check_pointers_only(
     for excerpt in expected["unique"]:
         excerpt.pop("text", None)
         excerpt.pop("gloss", None)
+    expected["neighbours"][first][0].pop("text")
     check(
         revision["data"] == expected and not quotes(revision["slots"]["main"]["content"]),
         "an XML import keeps a result's pointers and drops the proposals' words",

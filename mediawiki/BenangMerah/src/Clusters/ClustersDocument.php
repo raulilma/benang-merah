@@ -18,6 +18,10 @@ use stdClass;
  * "merged" and a "merged_into" pointer. Readers show it inside the group it was
  * merged into, and every response is still listed exactly once.
  *
+ * Since schema 1.1 a result can also list, for each proposal, its closest
+ * proposals in other languages ("neighbours"). They are pointers too: id,
+ * language and similarity, never words.
+ *
  * The groups are indexed once, when the document is made: by id, which groups
  * are not merged, and which groups are merged into each group. So every lookup
  * costs the same however many groups a result has, and a view of all groups
@@ -322,6 +326,23 @@ class ClustersDocument {
 	}
 
 	/**
+	 * @return array<string,stdClass[]> For each proposal the engine compared, by its
+	 *  response id, its closest proposals in other languages, closest first: pointers
+	 *  with response_id, lang and similarity (since schema 1.1). Empty for a result
+	 *  without them.
+	 */
+	public function getNeighbours(): array {
+		$out = [];
+		$neighbours = $this->data->neighbours ?? null;
+		if ( $neighbours instanceof stdClass ) {
+			foreach ( get_object_vars( $neighbours ) as $responseId => $pointers ) {
+				$out[(string)$responseId] = self::objectList( $pointers );
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * @return array<string,true> Ids of the responses the engine flagged for words
 	 *  that a person should read before they are quoted (SCREENING)
 	 */
@@ -381,12 +402,13 @@ class ClustersDocument {
 	}
 
 	/**
-	 * @return string[] JSON Pointers to the excerpts that still carry a proposal's
-	 *  words, such as /groups/0/representatives/1, in document order
+	 * @return string[] JSON Pointers to the excerpts, or the pointers to neighbours,
+	 *  that still carry a proposal's words, such as /groups/0/representatives/1, in
+	 *  document order
 	 */
 	public function getWordPaths(): array {
 		$paths = [];
-		foreach ( self::excerptsByPath( $this->data ) as $path => $excerpt ) {
+		foreach ( self::pointersByPath( $this->data ) as $path => $excerpt ) {
 			foreach ( self::WORD_KEYS as $key ) {
 				if ( property_exists( $excerpt, $key ) ) {
 					$paths[] = $path;
@@ -398,15 +420,15 @@ class ClustersDocument {
 	}
 
 	/**
-	 * The result as the wiki keeps it: every excerpt points to its proposal
-	 * and carries none of its words.
+	 * The result as the wiki keeps it: every excerpt, and every pointer to a
+	 * neighbour, points to its proposal and carries none of its words.
 	 *
 	 * @param stdClass $data Decoded clusters.json; not changed
-	 * @return stdClass A copy without the excerpts' text and gloss
+	 * @return stdClass A copy without the text and gloss of excerpts and neighbours
 	 */
 	public static function withoutWords( stdClass $data ): stdClass {
 		$copy = json_decode( json_encode( $data, JSON_THROW_ON_ERROR ), false, 512, JSON_THROW_ON_ERROR );
-		foreach ( self::excerptsByPath( $copy ) as $excerpt ) {
+		foreach ( self::pointersByPath( $copy ) as $excerpt ) {
 			foreach ( self::WORD_KEYS as $key ) {
 				unset( $excerpt->$key );
 			}
@@ -440,6 +462,32 @@ class ClustersDocument {
 			}
 		}
 		return $excerpts;
+	}
+
+	/**
+	 * Every excerpt, then every pointer to a neighbour: the places where a
+	 * result could carry a proposal's words. The engine writes none into the
+	 * pointers to neighbours, and the schema allows none, but an XML import is
+	 * not checked, so they are looked at too. Skips what is not shaped as the
+	 * schema says, like excerptsByPath().
+	 *
+	 * @param stdClass $data
+	 * @return array<string,stdClass> Excerpts and pointers by JSON Pointer
+	 */
+	private static function pointersByPath( stdClass $data ): array {
+		$pointers = self::excerptsByPath( $data );
+		$neighbours = $data->neighbours ?? null;
+		if ( $neighbours instanceof stdClass ) {
+			foreach ( get_object_vars( $neighbours ) as $responseId => $list ) {
+				$key = strtr( (string)$responseId, [ '~' => '~0', '/' => '~1' ] );
+				foreach ( is_array( $list ) ? $list : [] as $n => $pointer ) {
+					if ( $pointer instanceof stdClass ) {
+						$pointers["/neighbours/$key/$n"] = $pointer;
+					}
+				}
+			}
+		}
+		return $pointers;
 	}
 
 	/**

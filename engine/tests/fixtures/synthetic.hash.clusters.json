@@ -55,6 +55,11 @@
       },
       "dictionary_signal": false,
       "batch_size": 1,
+      "neighbours": {
+        "most": 3,
+        "floor": 0.13,
+        "applied": true
+      },
       "dictionary": {
         "entries": 165,
         "sha256": "d88ed4b5f04e47367e96a760872b67e179d1844604afe68872c2f83f585e714d"
@@ -1345,5 +1350,389 @@
       ],
       "detail": "The title matches a form default or filler. The text is a form default or filler."
     }
-  ]
+  ],
+  "neighbours": {
+    "WikithonResponse:Sintetis_001": [
+      {
+        "response_id": "WikithonResponse:Sintetis_002",
+        "lang": "jv",
+        "similarity": 0.244
+      }
+    ],
+    "WikithonResponse:Sintetis_002": [
+      {
+        "response_id": "WikithonResponse:Sintetis_001",
+        "lang": "id",
+        "similarity": 0.244
+      }
+    ],
+    "WikithonResponse:Sintetis_003": [],
+    "WikithonResponse:Sintetis_004": [
+      {
+        "response_id": "WikithonResponse:Sintetis_011",
+        "lang": "jv",
+        "similarity": 0.187
+      }
+    ],
+    "WikithonResponse:Sintetis_005": [
+      {
+        "response_id": "WikithonResponse:Sintetis_053",
+        "lang": "id",
+        "similarity": 0.137
+      }
+    ],
+    "WikithonResponse:Sintetis_006": [],
+    "WikithonResponse:Sintetis_007": [],
+    "WikithonResponse:Sintetis_008": [
+      {
+        "response_id": "WikithonResponse:Sintetis_059",
+        "lang": "en",
+        "similarity": 0.133
+      }
+    ],
+    "WikithonResponse:Sintetis_009": [],
+    "WikithonResponse:Sintetis_010": [
+      {
+        "response_id": "WikithonResponse:Sintetis_011",
+        "lang": "jv",
+        "similarity": 0.426
+      },
+      {
+        "response_id": "WikithonResponse:Sintetis_071",
+        "lang": "jv",
+        "similarity": 0.171
+      }
+    ],
+    "WikithonResponse:Sintetis_011": [
+      {
+        "response_id": "WikithonResponse:Sintetis_010",
+        "lang": "id",
+        "similarity": 0.426
+      },
+      {
+        "response_id": "WikithonResponse:Sintetis_004",
+        "lang": "id",
+        "similarity": 0.187
+      },
+      {
+        "response_id": "WikithonResponse:Sintetis_025",
+        "lang": "id",
+        "similarity": 0.13
+      }
+    ],
+    "WikithonResponse:Sintetis_012": [],
+    "WikithonResponse:Sintetis_013": [],
+    "WikithonResponse:Sintetis_014": [],
+    "WikithonResponse:Sintetis_015": [],
+    "WikithonResponse:Sintetis_016": [
+      {
+        "response_id": "WikithonResponse:Sintetis_017",
+        "lang": "jv",
+        "similarity": 0.236
+      }
+    ],
+    "WikithonResponse:Sintetis_017": [
+      {
+        "response_id": "WikithonResponse:Sintetis_016",
+        "lang": "id",
+        "similarity": 0.236
+      },
+      {
+        "response_id": "WikithonResponse:Sintetis_022",
+        "lang": "id",
+        "similarity": 0.152
+      },
+      {
+        "response_id": "WikithonResponse:Sintetis_036",
+        "lang": "id",
+        "similarity": 0.15
+      }
+    ],
+    "WikithonResponse:Sintetis_018": [
+      {
+        "response_id": "WikithonResponse:Sintetis_020",
+        "lang": "jv",
+        "similarity": 0.164
+      }
+    ],
+    "WikithonResponse:Sintetis_019": [
+      {
+        "response_id": "WikithonResponse:Sintetis_020",
+        "lang": "jv",
+        "similarity": 0.146
+      }
+    ],
+    "WikithonResponse:Sintetis_020": [
+      {
+        "response_id": "WikithonResponse:Sintetis_018",
+        "lang": "id",
+        "similarity": 0.164
+      },
+      {
+        "response_id": "WikithonResponse:Sintetis_019",
+        "lang": "en",
+        "similarity": 0.146
+      }
+    ],
+    "WikithonResponse:Sintetis_021": [],
+    "WikithonResponse:Sintetis_022": [
+      {
+        "response_id": "WikithonResponse:Sintetis_017",
+        "lang": "jv",
+        "similarity": 0.152
+      }
+    ],
+    "WikithonResponse:Sintetis_023": [],
+    "WikithonResponse:Sintetis_024": [
+      {
+        "response_id": "WikithonResponse:Sintetis_017",
+        "lang": "jv",
+        "similarity": 0.14
+      }
+    ],
+    "WikithonResponse:Sintetis_025": [
+      {
+        "response_id": "WikithonResponse:Sintetis_011",
+        "lang": "jv",
+        "similarity": 0.13
+      }
+    ],
+    "WikithonResponse:Sintetis_026": [],
+    "WikithonResponse:Sintetis_027": [
+      {
+        "response_id": "WikithonResponse:Sintetis_033",
+        "lang": "id",
+        "similarity": 0.165
+      }
+    ],
+    "WikithonResponse:Sintetis_028": [],
+    "WikithonResponse:Sintetis_029": [
+      {
+        "response_id": "WikithonResponse:Sintetis_031",
+        "lang": "jv",
+        "similarity": 0.176
+      }
+    ],
+    "WikithonResponse:Sintetis_030": [],
+    "WikithonResponse:Sintetis_031": [
+      {
+        "response_id": "WikithonResponse:Sintetis_029",
+        "lang": "id",
+        "similarity": 0.176
+      }
+    ],
+    "WikithonResponse:Sintetis_032": [],
+    "WikithonResponse:Sintetis_033": [
+      {
+        "response_id": "WikithonResponse:Sintetis_034",
+        "lang": "jv",
+        "similarity": 0.245
+      },
+      {
+        "response_id": "WikithonResponse:Sintetis_027",
+        "lang": "jv",
+        "similarity": 0.165
+      }
+    ],
+    "WikithonResponse:Sintetis_034": [
+      {
+        "response_id": "WikithonResponse:Sintetis_033",
+        "lang": "id",
+        "similarity": 0.245
+      }
+    ],
+    "WikithonResponse:Sintetis_035": [
+      {
+        "response_id": "WikithonResponse:Sintetis_070",
+        "lang": "id",
+        "similarity": 0.151
+      }
+    ],
+    "WikithonResponse:Sintetis_036": [
+      {
+        "response_id": "WikithonResponse:Sintetis_017",
+        "lang": "jv",
+        "similarity": 0.15
+      }
+    ],
+    "WikithonResponse:Sintetis_037": [
+      {
+        "response_id": "WikithonResponse:Sintetis_038",
+        "lang": "jv",
+        "similarity": 0.142
+      }
+    ],
+    "WikithonResponse:Sintetis_038": [
+      {
+        "response_id": "WikithonResponse:Sintetis_070",
+        "lang": "id",
+        "similarity": 0.143
+      },
+      {
+        "response_id": "WikithonResponse:Sintetis_037",
+        "lang": "id",
+        "similarity": 0.142
+      }
+    ],
+    "WikithonResponse:Sintetis_039": [
+      {
+        "response_id": "WikithonResponse:Sintetis_041",
+        "lang": "jv",
+        "similarity": 0.262
+      }
+    ],
+    "WikithonResponse:Sintetis_040": [
+      {
+        "response_id": "WikithonResponse:Sintetis_041",
+        "lang": "jv",
+        "similarity": 0.211
+      }
+    ],
+    "WikithonResponse:Sintetis_041": [
+      {
+        "response_id": "WikithonResponse:Sintetis_039",
+        "lang": "id",
+        "similarity": 0.262
+      },
+      {
+        "response_id": "WikithonResponse:Sintetis_043",
+        "lang": "id",
+        "similarity": 0.213
+      },
+      {
+        "response_id": "WikithonResponse:Sintetis_040",
+        "lang": "id",
+        "similarity": 0.211
+      }
+    ],
+    "WikithonResponse:Sintetis_042": [],
+    "WikithonResponse:Sintetis_043": [
+      {
+        "response_id": "WikithonResponse:Sintetis_041",
+        "lang": "jv",
+        "similarity": 0.213
+      },
+      {
+        "response_id": "WikithonResponse:Sintetis_052",
+        "lang": "jv",
+        "similarity": 0.156
+      }
+    ],
+    "WikithonResponse:Sintetis_044": [],
+    "WikithonResponse:Sintetis_045": [],
+    "WikithonResponse:Sintetis_046": [],
+    "WikithonResponse:Sintetis_047": [],
+    "WikithonResponse:Sintetis_048": [
+      {
+        "response_id": "WikithonResponse:Sintetis_051",
+        "lang": "id",
+        "similarity": 0.146
+      }
+    ],
+    "WikithonResponse:Sintetis_049": [],
+    "WikithonResponse:Sintetis_050": [],
+    "WikithonResponse:Sintetis_051": [
+      {
+        "response_id": "WikithonResponse:Sintetis_048",
+        "lang": "jv",
+        "similarity": 0.146
+      },
+      {
+        "response_id": "WikithonResponse:Sintetis_052",
+        "lang": "jv",
+        "similarity": 0.13
+      }
+    ],
+    "WikithonResponse:Sintetis_052": [
+      {
+        "response_id": "WikithonResponse:Sintetis_043",
+        "lang": "id",
+        "similarity": 0.156
+      },
+      {
+        "response_id": "WikithonResponse:Sintetis_051",
+        "lang": "id",
+        "similarity": 0.13
+      }
+    ],
+    "WikithonResponse:Sintetis_053": [
+      {
+        "response_id": "WikithonResponse:Sintetis_005",
+        "lang": "jv",
+        "similarity": 0.137
+      }
+    ],
+    "WikithonResponse:Sintetis_054": [
+      {
+        "response_id": "WikithonResponse:Sintetis_057",
+        "lang": "id",
+        "similarity": 0.138
+      }
+    ],
+    "WikithonResponse:Sintetis_055": [],
+    "WikithonResponse:Sintetis_056": [],
+    "WikithonResponse:Sintetis_057": [
+      {
+        "response_id": "WikithonResponse:Sintetis_054",
+        "lang": "jv",
+        "similarity": 0.138
+      }
+    ],
+    "WikithonResponse:Sintetis_058": [],
+    "WikithonResponse:Sintetis_059": [
+      {
+        "response_id": "WikithonResponse:Sintetis_008",
+        "lang": "id",
+        "similarity": 0.133
+      }
+    ],
+    "WikithonResponse:Sintetis_060": [],
+    "WikithonResponse:Sintetis_061": [
+      {
+        "response_id": "WikithonResponse:Sintetis_071",
+        "lang": "jv",
+        "similarity": 0.142
+      }
+    ],
+    "WikithonResponse:Sintetis_062": [],
+    "WikithonResponse:Sintetis_063": [],
+    "WikithonResponse:Sintetis_068": [
+      {
+        "response_id": "WikithonResponse:Sintetis_020",
+        "lang": "jv",
+        "similarity": 0.145
+      }
+    ],
+    "WikithonResponse:Sintetis_069": [
+      {
+        "response_id": "WikithonResponse:Sintetis_070",
+        "lang": "id",
+        "similarity": 0.151
+      }
+    ],
+    "WikithonResponse:Sintetis_070": [
+      {
+        "response_id": "WikithonResponse:Sintetis_035",
+        "lang": "en",
+        "similarity": 0.151
+      },
+      {
+        "response_id": "WikithonResponse:Sintetis_038",
+        "lang": "jv",
+        "similarity": 0.143
+      }
+    ],
+    "WikithonResponse:Sintetis_071": [
+      {
+        "response_id": "WikithonResponse:Sintetis_010",
+        "lang": "id",
+        "similarity": 0.171
+      },
+      {
+        "response_id": "WikithonResponse:Sintetis_061",
+        "lang": "id",
+        "similarity": 0.142
+      }
+    ]
+  }
 }
