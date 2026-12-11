@@ -1,0 +1,184 @@
+/*
+  Every text the loom shows, in both languages. The page reads it to label the
+  loom and its cards; tools/site_loom.mjs reads it to write the legend, the
+  summary and the description of the static pictures into both pages. A change
+  here goes into both halves.
+*/
+
+const lists = {};
+const listOf = (locale, items) => {
+  lists[locale] ||= new Intl.ListFormat(locale, { type: "conjunction" });
+  return lists[locale].format(items);
+};
+const numbers = {};
+const numberOf = (locale, n) => {
+  numbers[locale] ||= new Intl.NumberFormat(locale);
+  return numbers[locale].format(n);
+};
+
+const id = {
+  locale: "id-ID",
+  langs: {
+    id: "Indonesia", jv: "Jawa", en: "Inggris", su: "Sunda", ban: "Bali", bjn: "Banjar", bug: "Bugis",
+    mad: "Madura", mak: "Makassar", sas: "Sasak", ace: "Aceh", min: "Minangkabau", bbc: "Batak Toba",
+    nij: "Ngaju", und: "bahasa yang tidak diketahui",
+  },
+  synthetic: "Sintetis",
+  num(n) {
+    return numberOf(this.locale, n);
+  },
+  langName(code) {
+    return this.langs[code] || code;
+  },
+  /* "39 berbahasa Indonesia, 20 berbahasa Jawa, dan 11 berbahasa Inggris" */
+  byLang(entries) {
+    return listOf(this.locale, entries.map(([code, n]) => `${this.num(n)} berbahasa ${this.langName(code)}`));
+  },
+  /* "3 Indonesia, 2 Jawa" */
+  mix(entries) {
+    return entries.map(([code, n]) => `${this.num(n)} ${this.langName(code)}`).join(", ");
+  },
+  art(c) {
+    const lone = c.unique ? ` ${this.num(c.unique)} usulan lain tetap menjadi benang tunggal: suara unik.` : "";
+    return `Tenunan ${this.num(c.woven)} usulan sintetis, satu benang untuk setiap usulan: ${this.byLang(c.byLang)}. ` +
+      `Benang merah mengikat ${this.num(c.grouped)} usulan menjadi ${this.num(c.groups)} kelompok.${lone}`;
+  },
+  question: "Sebuah Wikithon sintetis bertanya:",
+  legendLead: "Satu benang untuk setiap usulan, berwarna dan berpola menurut bahasa aslinya.",
+  legendKnot: "Kelompok saran mesin, diikat simpul merah",
+  legendSingle: "Suara unik, benang tunggal yang tetap tampil",
+  received(c) {
+    const rest = c.empty ? `; ${this.num(c.empty)} lainnya kosong dan ditandai.` : ".";
+    return `Wikithon sintetis ini menerima ${this.num(c.total)} usulan. Sebanyak ${this.num(c.woven)} berisi teks dan ditenun di sini: ${this.byLang(c.byLang)}${rest}`;
+  },
+  grouped(c) {
+    const lone = c.unique
+      ? ` Sisanya, ${this.num(c.unique)} usulan, tidak masuk kelompok mana pun dan tetap tampil sebagai suara unik.`
+      : " Tidak ada usulan yang tersisa sebagai suara unik.";
+    return `Mesin menyarankan ${this.num(c.groups)} kelompok yang mengikat ${this.num(c.grouped)} usulan.${lone}`;
+  },
+  groupsTitle: (c) => `${c.groups} kelompok yang disarankan mesin, dari yang terbesar`,
+  groupSize(g) {
+    return `${this.num(g.threads.length)} usulan (${this.mix(g.mix)})`;
+  },
+  uniqueLine(c) {
+    return `Suara unik: ${this.num(c.unique)} usulan (${this.mix(c.uniqueByLang)}).`;
+  },
+  noLabel: "tanpa label",
+
+  /* The live loom */
+  keys: "Benang dan simpul pada tenunan",
+  hint: "Arahkan kursor atau ketuk sebuah benang untuk membaca usulannya. Dengan keyboard, tombol panah kiri dan kanan berpindah benang, atas dan bawah berpindah kelompok, dan Enter pada simpul membuka kelompoknya.",
+  threadName(t, total) {
+    const where = t.group ? `kelompok ${this.num(t.group.n)} dari ${this.num(total)}` : "suara unik";
+    return `${t.short}, bahasa ${this.langName(t.lang)}, ${where}`;
+  },
+  knotName(g, total) {
+    const label = g.label ? `: ${g.label.text}` : "";
+    return `Kelompok ${this.num(g.n)} dari ${this.num(total)}${label}. ${this.num(g.threads.length)} usulan.`;
+  },
+  words(code) {
+    return `Kata-kata penulis, bahasa ${this.langName(code)}`;
+  },
+  noWords: "Kata-kata penulis tidak ada di data halaman ini.",
+  groupOf(g, total) {
+    return `Kelompok ${this.num(g.n)} dari ${this.num(total)}`;
+  },
+  labelNote: "label saran mesin",
+  single: "Suara unik: tidak masuk kelompok mana pun, tetap tampil.",
+  open: "Pilih simpul ini untuk membuka kelompoknya di demo saat ini.",
+  flagged(reasons) {
+    return `Ditandai untuk dicek: ${listOf(this.locale, reasons)}.`;
+  },
+  reasons: {
+    empty: () => "kosong",
+    placeholder: () => "teks bawaan formulir",
+    too_short: () => "sangat pendek",
+    duplicate: (t) => (t.duplicateOf ? `hampir sama dengan ${t.duplicateOf}` : "hampir sama dengan usulan lain"),
+    field_mismatch: () => "bahasanya tidak cocok dengan kolomnya",
+  },
+};
+
+const en = {
+  locale: "en-GB",
+  langs: {
+    id: "Indonesian", jv: "Javanese", en: "English", su: "Sundanese", ban: "Balinese", bjn: "Banjar",
+    bug: "Buginese", mad: "Madurese", mak: "Makassarese", sas: "Sasak", ace: "Acehnese", min: "Minangkabau",
+    bbc: "Toba Batak", nij: "Ngaju", und: "an unknown language",
+  },
+  synthetic: "Synthetic",
+  num(n) {
+    return numberOf(this.locale, n);
+  },
+  langName(code) {
+    return this.langs[code] || code;
+  },
+  /* "39 in Indonesian, 20 in Javanese and 11 in English" */
+  byLang(entries) {
+    return listOf(this.locale, entries.map(([code, n]) => `${this.num(n)} in ${this.langName(code)}`));
+  },
+  /* "3 Indonesian, 2 Javanese" */
+  mix(entries) {
+    return entries.map(([code, n]) => `${this.num(n)} ${this.langName(code)}`).join(", ");
+  },
+  art(c) {
+    const lone = c.unique ? ` The other ${this.num(c.unique)} stay single threads: unique voices.` : "";
+    return `A weave of ${this.num(c.woven)} synthetic proposals, one thread for each: ${this.byLang(c.byLang)}. ` +
+      `The red thread ties ${this.num(c.grouped)} proposals into ${this.num(c.groups)} groups.${lone}`;
+  },
+  question: "A synthetic Wikithon asked:",
+  legendLead: "One thread for each proposal, dyed and patterned by the language it was written in.",
+  legendKnot: "Groups the engine suggests, tied by a red knot",
+  legendSingle: "Unique voices, single threads that stay",
+  received(c) {
+    const rest = c.empty ? `; the other ${this.num(c.empty)} are empty and flagged.` : ".";
+    return `This synthetic Wikithon received ${this.num(c.total)} proposals. The ${this.num(c.woven)} with text are woven here: ${this.byLang(c.byLang)}${rest}`;
+  },
+  grouped(c) {
+    const lone = c.unique
+      ? ` The other ${this.num(c.unique)} join no group and stay visible as unique voices.`
+      : " No proposal is left as a unique voice.";
+    return `The engine suggests ${this.num(c.groups)} groups that tie ${this.num(c.grouped)} proposals together.${lone}`;
+  },
+  groupsTitle: (c) => `The ${c.groups} groups the engine suggests, largest first`,
+  groupSize(g) {
+    return `${this.num(g.threads.length)} proposals (${this.mix(g.mix)})`;
+  },
+  uniqueLine(c) {
+    return `Unique voices: ${this.num(c.unique)} proposals (${this.mix(c.uniqueByLang)}).`;
+  },
+  noLabel: "no label",
+
+  keys: "Threads and knots of the loom",
+  hint: "Point at or tap a thread to read its proposal. With a keyboard, the left and right arrows move between threads, up and down between groups, and Enter on a knot opens its group.",
+  threadName(t, total) {
+    const where = t.group ? `group ${this.num(t.group.n)} of ${this.num(total)}` : "unique voice";
+    return `${t.short}, ${this.langName(t.lang)}, ${where}`;
+  },
+  knotName(g, total) {
+    const label = g.label ? `: ${g.label.text}` : "";
+    return `Group ${this.num(g.n)} of ${this.num(total)}${label}. ${this.num(g.threads.length)} proposals.`;
+  },
+  words(code) {
+    return `The author's words, in ${this.langName(code)}`;
+  },
+  noWords: "The author's words are not in this page's data.",
+  groupOf(g, total) {
+    return `Group ${this.num(g.n)} of ${this.num(total)}`;
+  },
+  labelNote: "label suggested by the engine",
+  single: "A unique voice: in no group, kept on the loom.",
+  open: "Choose this knot to open its group in the current demo.",
+  flagged(reasons) {
+    return `Flagged for a look: ${listOf(this.locale, reasons)}.`;
+  },
+  reasons: {
+    empty: () => "empty",
+    placeholder: () => "form placeholder text",
+    too_short: () => "very short",
+    duplicate: (t) => (t.duplicateOf ? `nearly the same as ${t.duplicateOf}` : "nearly the same as another proposal"),
+    field_mismatch: () => "its language does not match its field",
+  },
+};
+
+export const STRINGS = { id, en };

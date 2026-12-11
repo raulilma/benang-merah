@@ -28,6 +28,32 @@ The interactive parts take every number they show from these files:
 
 When the engine or the evaluation changes, update these files in the same pull request, so the site never shows a number that the repository cannot reproduce. When the synthetic result changes, also take the [pictures in the READMEs](#pictures-in-the-readmes) again.
 
+## The new design at /next/
+
+[`next/`](next/) holds the pages of the new design, Tenun Suara (a weave of voices), in Indonesian ([`next/index.html`](next/index.html)) and English ([`next/en/index.html`](next/en/index.html)). They are built step by step under [#58](https://github.com/raulilma/benang-merah/issues/58), keep a `noindex` robots tag until they replace the pages above, and link nowhere from them yet.
+
+Their hero is a loom drawn from the engine's synthetic result: each proposal is a thread, dyed and patterned by its original language; the red thread ties the proposals of each suggested group into a knot, with the group's label on a tag where it fits; unique voices stay single threads, each with a small knot at its end. Pointing at a thread, tapping it or reaching it with the keyboard shows the start of its author's words with the Synthetic tag, and a knot leads to its group in the current demo. Without JavaScript, or until it runs, the page shows the same loom as a static picture, and a text summary of the groups is always there.
+
+| Path | What |
+|---|---|
+| `next/index.html`, `next/en/index.html` | The two pages. |
+| `next/assets/tokens.css` | The design tokens: colour, type, space and motion, light and dark. |
+| `next/assets/site.css` | Styles of the /next/ pages. |
+| `next/assets/icons.svg` | The icons drawn for the project. Open the file in a browser to see them all. |
+| `next/assets/weave.js` | Lays the loom out from the result, for the page and for the tool below. |
+| `next/assets/loom.js` | Draws the live loom, weaves it once on load and answers pointer, touch and keyboard. |
+| `next/assets/strings.js` | Every text of the loom, in both languages. |
+| `next/assets/woven/` | The loom's end state as static pictures in one, two and three rows. Written by the tool below. |
+| `next/data/synthetic.proposals.json` | The original language and first words of each synthetic proposal, for the cards. Written by the tool below. |
+
+[`tools/site_loom.mjs`](../tools/site_loom.mjs) writes the generated files, and the question, legend and text summary between the `loom:start` and `loom:end` markers of both pages, from `data/synthetic.clusters.json` and [`data/synthetic/responses.jsonl`](../data/synthetic/responses.jsonl), with the same layout code as the page. After a change to either file, or to `weave.js`, `strings.js`, `tokens.css` or the picture's rules in `site.css`, run it from the repository root and commit what it writes:
+
+```sh
+node tools/site_loom.mjs
+```
+
+The site workflow runs it with `--check`, which fails when a file is out of date.
+
 ## Preview it
 
 The pages load their data and scripts over HTTP, so open them through a local server rather than from disk. From the repository root:
@@ -36,17 +62,18 @@ The pages load their data and scripts over HTTP, so open them through a local se
 python3 -m http.server --directory site 8000
 ```
 
-Then open http://localhost:8000/ for Indonesian or http://localhost:8000/en/ for English.
+Then open http://localhost:8000/ for Indonesian or http://localhost:8000/en/ for English, and http://localhost:8000/next/ or http://localhost:8000/next/en/ for the new design.
 
 ## Check it
 
-[`tools/site-check/`](../tools/site-check/) loads both pages in a headless Chromium, in light and dark, at 320 px and 1280 px, first as loaded and then with every disclosure open and a toggle pressed in each interactive part. In the curator that toggle saves a revision, so the history shows its restore button. It fails when:
+[`tools/site-check/`](../tools/site-check/) loads both pages and both /next/ pages in a headless Chromium, in light and dark, at 320 px and 1280 px, first as loaded and then with every disclosure open and a toggle pressed in each interactive part. In the curator that toggle saves a revision, so the history shows its restore button; on a /next/ page the first thread of the loom takes the focus, so its card shows. It fails when:
 
 - axe-core finds a WCAG 2.0, 2.1 or 2.2 violation at level A or AA;
 - text has less contrast than WCAG AA asks for: 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold);
 - a page logs a console error or throws an error;
 - a page requests anything from outside the site;
-- a page is wider than the window, so it scrolls sideways.
+- a page is wider than the window, so it scrolls sideways;
+- a /next/ page has no `noindex` robots tag, or loads more than 250 KB on first load, or more than 40 KB of scripts, gzipped as GitHub Pages serves them.
 
 [`.github/workflows/site.yml`](../.github/workflows/site.yml) runs it on every pull request that changes `site/`. To run it yourself you need Node.js 20 or newer, and Python 3 to serve the site. From the repository root:
 
