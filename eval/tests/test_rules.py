@@ -86,6 +86,15 @@ def test_a_resample_counts_every_pair_of_two_proposals_but_none_of_one_with_itse
             assert found["f1"][row] == pytest.approx(2 * hits / (shared + linked))
 
 
+def test_a_score_no_resample_defines_has_no_interval() -> None:
+    truth = ["a", "a", "b", "c"]
+    alone = rules.pair_scores(truth, np.arange(4), np.ones((3, 4)))
+    assert np.isnan(alone["precision"]).all() and rules.interval(alone["precision"]) is None
+    assert rules.defined(alone["precision"]) is None
+    assert rules.defined(alone["recall"]) == 0.0
+    assert rules.interval(alone["f1"]) == [0.0, 0.0]
+
+
 def test_the_poisson_tail() -> None:
     assert rules.poisson_tail(0, 3.0) == 1.0
     assert rules.poisson_tail(1, 1.0) == pytest.approx(1 - math.exp(-1))

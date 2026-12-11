@@ -566,11 +566,20 @@ def pair_scores(truth: Sequence[str], labels: np.ndarray, counts: np.ndarray) ->
     return {"precision": precision, "recall": recall, "f1": f1, "ari": ari}
 
 
-def interval(values: np.ndarray) -> list[float]:
-    """The middle :data:`CONFIDENCE` of the resampled values that are defined."""
+def interval(values: np.ndarray) -> list[float] | None:
+    """The middle :data:`CONFIDENCE` of the resampled values that are defined, or None
+    when none is (pair precision, when a rule puts no two scored proposals together)."""
     tail = (1.0 - CONFIDENCE) / 2.0
     kept = values[~np.isnan(values)]
+    if not kept.size:
+        return None
     return [float(v) for v in np.quantile(kept, [tail, 1.0 - tail])]
+
+
+def defined(values: np.ndarray) -> float | None:
+    """The score of the whole set, or None when it is not defined."""
+    value = float(values[0])
+    return None if math.isnan(value) else value
 
 
 def sizes_of(labels: np.ndarray) -> dict[str, int]:
@@ -733,15 +742,14 @@ def run_synthetic(
         drawn[name] = {
             **used,
             **sizes_of(labels),
-            **{key: float(values[0]) for key, values in point.items()},
+            **{key: defined(values) for key, values in point.items()},
         }
     shipped = resampled[SHIPPED]["f1"]
     for name, found in drawn.items():
         for key in ("precision", "recall", "f1", "ari"):
             found[f"{key}_interval"] = interval(resampled[name][key])
-        difference = resampled[name]["f1"] - shipped
         found["f1_minus_shipped"] = found["f1"] - drawn[SHIPPED]["f1"]
-        found["f1_minus_shipped_interval"] = interval(difference)
+        found["f1_minus_shipped_interval"] = interval(resampled[name]["f1"] - shipped)
     sweep = []
     for threshold in GRID:
         labels = np.asarray(group(case.vectors, float(threshold), None, copies=case.copies).labels)
@@ -750,7 +758,7 @@ def run_synthetic(
             {
                 "threshold": float(threshold),
                 **sizes_of(labels),
-                **{key: float(values[0]) for key, values in point.items()},
+                **{key: defined(values) for key, values in point.items()},
             }
         )
     f1 = {name: found["f1"] for name, found in resampled.items()}
@@ -784,13 +792,13 @@ def verdicts(
         )
         second = all(all(found["rules"][name]["together"]) for found in copies.values())
         third = nusax[name]["ari"] >= bar - 1e-12
-        low, _ = synthetic[name]["f1_minus_shipped_interval"]
+        difference = synthetic[name]["f1_minus_shipped_interval"]
         out[name] = {
             "no_structure": first,
             "copies": second,
             "nusax": third,
             "meets_1_to_3": first and second and third,
-            "beats_shipped": name != SHIPPED and low > 0,
+            "beats_shipped": name != SHIPPED and difference is not None and difference[0] > 0,
         }
     better = [
         name for name in CANDIDATES if out[name]["meets_1_to_3"] and out[name]["beats_shipped"]
@@ -801,9 +809,9 @@ def verdicts(
         if chosen == SHIPPED:
             chosen = name
             continue
-        low, high = interval(f1[name] - f1[chosen])
-        compared.append({"rule": name, "against": chosen, "f1_difference_interval": [low, high]})
-        if low > 0:
+        found = interval(f1[name] - f1[chosen])
+        compared.append({"rule": name, "against": chosen, "f1_difference_interval": found})
+        if found is not None and found[0] > 0:
             chosen = name
     return {
         "rules": out,
