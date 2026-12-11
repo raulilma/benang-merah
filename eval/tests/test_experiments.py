@@ -14,11 +14,13 @@ from benang_merah.grouping import centre_by_language
 
 from benang_merah_eval import (
     ablation,
+    aksara,
     cost,
     engine,
     explorer,
     grouping,
     loraxbench,
+    neighbours,
     retrieval,
     stress,
     summary,
@@ -27,7 +29,14 @@ from benang_merah_eval import (
 )
 from benang_merah_eval.embeddings import cached_vectors, encode_split
 from benang_merah_eval.jsonio import dumps, rounded
-from benang_merah_eval.metrics import retrieval_ranks
+from benang_merah_eval.metrics import (
+    CONFIDENCE,
+    RESAMPLES,
+    bootstrap_counts,
+    bootstrap_interval,
+    per_query,
+    retrieval_ranks,
+)
 from benang_merah_eval.nusax import LANGUAGES, PIVOT, SETTINGS, Split, load_sentiment, load_split
 from benang_merah_eval.texts import Item, by_language, item_vectors, items, rendering_transform
 
@@ -119,7 +128,7 @@ def test_centred_vectors_are_the_engines(test_split: Split, hashing: Embedder) -
 
 
 def test_retrieval_reports_raw_and_centred(test_split: Split, hashing: Embedder) -> None:
-    result = retrieval.run(hashing, test_split)
+    result = retrieval.run(hashing, test_split, seed=1)
     for variant in ("raw", "centred"):
         found = result[variant]
         assert set(found["languages"]) == set(LANGUAGES) - {"id"}
@@ -127,6 +136,38 @@ def test_retrieval_reports_raw_and_centred(test_split: Split, hashing: Embedder)
             macro = found["macro"][group]
             assert 0.0 <= macro["to_id"]["top1"] <= macro["to_id"]["top5"] <= 1.0
     assert result["raw"]["macro"]["focus"] != result["centred"]["macro"]["focus"]
+
+
+def test_nusax_retrieval_has_an_interval_for_every_score_by_language(
+    test_split: Split, hashing: Embedder
+) -> None:
+    result = retrieval.run(hashing, test_split, seed=1)
+    counts = bootstrap_counts(len(test_split), RESAMPLES, seed=1)
+    for variant in ("raw", "centred"):
+        vectors = by_language(hashing, test_split, test_split.languages, variant)
+        plain = retrieval.evaluate(vectors, test_split.languages)
+        found = result[variant]
+        for lang, ways in found["languages"].items():
+            assert "top1_interval" not in plain["languages"][lang]["mean"]
+            for way in ("to_id", "from_id", "mean"):
+                for metric in ("top1", "top5", "mrr"):
+                    low, high = ways[way][f"{metric}_interval"]
+                    assert 0.0 <= low <= ways[way][metric] <= high <= 1.0
+                    # The interval sits next to the score, which stays exactly as before.
+                    assert ways[way][metric] == plain["languages"][lang][way][metric]
+        assert found["macro"] == plain["macro"]
+        # Each resample draws the same sentences for every direction and variant, and
+        # the mean of both directions is resampled sentence by sentence.
+        to_id = per_query(retrieval_ranks(vectors["bug"], vectors["id"]))
+        from_id = per_query(retrieval_ranks(vectors["id"], vectors["bug"]))
+        both = (to_id["mrr"] + from_id["mrr"]) / 2
+        bug = found["languages"]["bug"]
+        assert bug["to_id"]["top1_interval"] == list(
+            bootstrap_interval(to_id["top1"], counts, CONFIDENCE)
+        )
+        assert bug["mean"]["mrr_interval"] == list(bootstrap_interval(both, counts, CONFIDENCE))
+    assert retrieval.run(hashing, test_split, seed=1) == result
+    assert retrieval.run(hashing, test_split, seed=2) != result
 
 
 def test_loraxbench_retrieval_has_an_interval_for_every_score(hashing: Embedder) -> None:
@@ -145,6 +186,43 @@ def test_loraxbench_retrieval_has_an_interval_for_every_score(hashing: Embedder)
             assert ways["mean"]["top1"] == pytest.approx(both)
     assert result["raw"] != result["centred"]
     assert loraxbench.run(hashing, split, seed=1) == result
+
+
+def test_sentences_in_script_are_script_and_read_back_close_to_the_latin() -> None:
+    split = loraxbench.load()
+    found = aksara.forms(split)
+    assert list(found) == list(aksara.IN_SCRIPT)
+    for lang, forms in found.items():
+        assert forms["latin"] == split.texts[lang]
+        assert forms["unread"] == forms["script"]
+        for text in forms["script"]:
+            assert not any(c.isascii() and c.isalpha() for c in text), (lang, text)
+        # Without spaces only the punctuation still divides the reading.
+        for spaced, unspaced in zip(forms["read"], forms["read_unspaced"], strict=True):
+            assert len(unspaced.split()) <= spaced.count(".") + spaced.count(",") + 1
+        kept = aksara.words_read_back(forms["latin"], forms["read"])
+        # Balinese and Javanese script hold every sound of the Latin spelling
+        # but h as a seat and some vowel glides; Lontara and Makasar drop
+        # final and doubled consonants, so far fewer words come back whole.
+        assert kept > 0.85 if aksara.IN_SCRIPT[lang] in ("bali", "jawa") else 0.2 < kept < 0.6
+
+
+def test_words_read_back_counts_words_in_order() -> None:
+    assert aksara.words_read_back(("Taun iki, Hasan!",), ("taun iki asan",)) == pytest.approx(2 / 3)
+    assert aksara.words_read_back(("",), ("",)) == 1.0
+
+
+def test_script_retrieval_has_an_interval_for_every_form(hashing: Embedder) -> None:
+    split = loraxbench.load()
+    result = aksara.run(hashing, split, seed=1)
+    assert result["sentences"] == 250
+    assert list(result["languages"]) == list(aksara.IN_SCRIPT)
+    for entry in result["languages"].values():
+        assert tuple(entry["to_id"]) == aksara.FORMS
+        for score in entry["to_id"].values():
+            low, high = score["top1_interval"]
+            assert 0.0 <= low <= score["top1"] <= high <= 1.0
+    assert aksara.run(hashing, split, seed=1) == result
 
 
 def test_scores_of_a_perfect_grouping_and_of_no_grouping() -> None:
@@ -208,13 +286,17 @@ def test_grouping_reports_settings_variants_and_modes(test_split: Split, hashing
             assert len(fixed["runs"]) == 5
             assert {run["threshold"] for run in fixed["runs"]} == {THRESHOLDS[variant]}
             assert -1.0 <= fixed["mean"]["ari"] <= 1.0
-    # Auto starts as the engine ships, from the data, never from the translation threshold.
+    # Auto starts as the engine ships, from the data, never from the translation
+    # threshold, and never goes below the model's floor.
     sample = items(test_split, grouping.partition(400, seed=2)[0], SETTINGS["focus"])
     for variant in ("raw", "centred"):
         vectors = item_vectors(hashing, sample, variant)
-        _, expected = engine.cluster(vectors, "auto")
+        floor = engine.group_floor(hashing, variant)
+        assert floor is not None
+        _, expected = engine.cluster(vectors, "auto", floor=floor)
         first = found["settings"]["focus"][variant]["auto"]["runs"][0]
-        assert first["threshold"] == expected
+        assert first["threshold"] == expected >= floor
+        assert first["floor"] == floor
     assert set(found["pairs_with_id"]) == set(LANGUAGES) - {PIVOT}
 
 
@@ -338,6 +420,53 @@ def test_synthetic_check_scores_both_starts_against_the_intended_ideas(
         assert start["grouped_responses"] + start["unique"] <= 72
     assert engine.with_threshold(hashing, 0.4).spec.threshold == 0.4
     assert hashing.spec.threshold is None
+
+
+def test_neighbour_shares_count_translations_by_sentence() -> None:
+    found = [[(1, 0.5), (2, 0.4)], [(0, 0.5)], [], []]
+    alone = [[(2, 0.4)], [], [], []]  # the same, with each translation taken out
+    shares = neighbours._shares(found, alone, ["s1", "s1", "s2", "s3"], range(4))
+    assert shares == {
+        "texts": 4,
+        "found": 0.5,
+        "first": 0.5,
+        "none": 0.5,
+        "precision": pytest.approx(2 / 3),
+        "mean_neighbours": 0.75,
+        "alone": 0.75,
+    }
+
+
+def test_neighbours_step_scores_the_engines_own_choice(
+    test_split: Split, valid_split: Split, hashing: Embedder
+) -> None:
+    found = neighbours.run(hashing, test_split, valid_split, hashing)
+    floor = hashing.spec.neighbour_floor
+    assert found["most"] == 3 and found["floor"]["value"] == floor
+    langs = SETTINGS["focus"]
+    stats = threshold.pair_statistics(by_language(hashing, valid_split, langs, "centred"), langs)
+    p99 = stats["pairs"]["other_cross_language"]["p99"]
+    assert found["floor"]["other_cross_language_p99"] == p99
+    assert found["floor"]["other_cross_language_at_or_above"] <= 0.02
+    assert set(found["with_id"]["languages"]) == set(LANGUAGES) - {PIVOT}
+    for entry in found["with_id"]["languages"].values():
+        both, to_id, from_id = entry["both"], entry["to_id"], entry["from_id"]
+        assert both["texts"] == 2 * to_id["texts"] == 2 * from_id["texts"] == 2 * len(test_split)
+        assert both["found"] == pytest.approx((to_id["found"] + from_id["found"]) / 2)
+        assert 0.0 <= both["first"] <= both["found"] <= 1.0
+        # Taking the translation out can only leave more texts without a neighbour.
+        assert both["none"] <= both["alone"] <= 1.0
+        assert both["mean_neighbours"] <= 3
+    assert set(found["with_id"]["macro"]) == {"focus", "local"}
+    for name, setting in found["together"].items():
+        assert setting["languages"] == list(SETTINGS[name])
+        assert setting["all"]["texts"] == len(SETTINGS[name]) * len(test_split)
+        assert setting["all"]["none"] <= setting["all"]["alone"]
+    lonely = found["synthetic"]
+    assert lonely["floor"] == floor and lonely["compared"] == 67 and lonely["scored"] == 63
+    assert lonely["idea_in_another_language"] + lonely["idea_nowhere_else"] == 63
+    assert lonely["idea_nowhere_else"] == 6  # data/synthetic/README.md
+    assert lonely["same_idea"] <= lonely["neighbours"] and lonely["found"] <= 57
 
 
 def test_synthetic_score_counts_responses_left_alone_as_groups_of_one() -> None:

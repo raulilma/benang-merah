@@ -27,6 +27,9 @@ $wgCacheDirectory = "$benangMerahDevWork/cache";
 // for any that the extension caused: what this release deprecates, a later
 // one removes.
 $wgDebugLogGroups['error'] = "$benangMerahDevWork/logs/error.log";
+// Exceptions, with their traces, go to a log of their own, which CI prints
+// when a check fails.
+$wgDebugLogGroups['exception'] = "$benangMerahDevWork/logs/exception.log";
 
 // Jobs run only when smoke.sh or a person runs runJobs.php, so every check
 // sees a known state.
@@ -64,9 +67,44 @@ if ( is_dir( "$IP/extensions/SemanticMediaWiki" ) ) {
 
 wfLoadExtension( 'PageForms' );
 
+// Approved Revs, so that the smoke test can check that Benang Merah uses only
+// what a reviewer accepted on a wiki that reviews its pages. It reviews only
+// the proposals the smoke test writes for that check; every other page, the
+// templates included, works as it would without it.
+if ( is_dir( "$IP/extensions/ApprovedRevs" ) ) {
+	wfLoadExtension( 'ApprovedRevs' );
+	$wgHooks['ApprovedRevsPageIsApprovable'][] = static function ( $title, &$isApprovable ) {
+		$isApprovable = str_starts_with( $title->getPrefixedDBkey(), 'WikithonResponse:Smoke_test_reviewed' );
+		return false;
+	};
+}
+
 wfLoadExtension( 'BenangMerah' );
-// The synthetic answers include Javanese, which the defaults do not map.
+// Proposals are the pages in the WikithonResponse namespace.
+$wgBenangMerahProposalNamespaces = [ NS_WIKITHONRESPONSE ];
+// The synthetic answers, and the question of the synthetic Wikithon, include
+// Javanese, which the defaults do not map.
 $wgBenangMerahFieldMap = [
 	'title' => [ 'jv' => 'Response title jv' ],
 	'text' => [ 'jv' => 'Response text jv' ],
+	'question' => [ 'jv' => 'Wikithon question jv' ],
 ];
+
+// The smoke test tries other settings for which proposals are used, such as
+// opt-out mode or a category that has no page, by writing them to this file,
+// and removes it again. Only those five settings are read from it.
+$benangMerahDevConsent = "$benangMerahDevWork/consent-settings.json";
+if ( is_file( $benangMerahDevConsent ) ) {
+	$benangMerahDevSettings = json_decode( (string)file_get_contents( $benangMerahDevConsent ), true );
+	foreach ( [
+		'BenangMerahProposalNamespaces',
+		'BenangMerahProposalCategory',
+		'BenangMerahConsentMode',
+		'BenangMerahConsentCategory',
+		'BenangMerahOptOutCategory',
+	] as $name ) {
+		if ( is_array( $benangMerahDevSettings ) && array_key_exists( $name, $benangMerahDevSettings ) ) {
+			$GLOBALS["wg$name"] = $benangMerahDevSettings[$name];
+		}
+	}
+}

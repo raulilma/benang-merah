@@ -104,7 +104,8 @@ class Curation {
 	}
 
 	/**
-	 * Clean label input: trim, collapse runs of white space, drop empty ones.
+	 * Clean label input: leave out direction controls (see DirectionControls),
+	 * trim, collapse runs of white space, drop empty ones.
 	 *
 	 * @param array $labels Language code to text
 	 * @return array<string,string>
@@ -117,7 +118,7 @@ class Curation {
 			if ( !preg_match( '/^[a-z]{2,3}$/', $lang ) ) {
 				throw new CurationException( 'benangmerah-error-label-lang', [ $lang ] );
 			}
-			$text = trim( (string)preg_replace( '/\s+/u', ' ', (string)$text ) );
+			$text = trim( (string)preg_replace( '/\s+/u', ' ', DirectionControls::strip( (string)$text ) ) );
 			if ( $text === '' ) {
 				continue;
 			}
@@ -160,7 +161,7 @@ class Curation {
 	 * @return CurationChange
 	 */
 	private static function note( stdClass $copy, stdClass $group, string $note ): CurationChange {
-		$note = trim( str_replace( [ "\r\n", "\r" ], "\n", $note ) );
+		$note = trim( str_replace( [ "\r\n", "\r" ], "\n", DirectionControls::strip( $note ) ) );
 		if ( mb_strlen( $note ) > self::MAX_NOTE_LENGTH ) {
 			throw new CurationException( 'benangmerah-error-note-long', [ self::MAX_NOTE_LENGTH ] );
 		}
@@ -189,6 +190,10 @@ class Curation {
 		stdClass $copy, ClustersDocument $doc, stdClass $group, string $into
 	): CurationChange {
 		$groupId = (string)$group->id;
+		if ( $into === '' ) {
+			// The merge menu's first choice is empty, so that nothing is merged by accident.
+			throw new CurationException( 'benangmerah-error-merge-choose', [ $groupId ] );
+		}
 		$target = $doc->getGroup( $into );
 		if ( !$target ) {
 			throw new CurationException( 'benangmerah-error-nogroup', [ $into ] );

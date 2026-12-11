@@ -1,10 +1,11 @@
 # Data format
 
-Benang Merah has one input format and one output format. Both are defined as JSON Schema (draft 2020-12) in [`schema/`](../schema/), and every example in this repository is validated against them.
+Benang Merah has one input format and one output format. Both are defined as JSON Schema (draft 2020-12) in [`schema/`](../schema/), and every example in this repository is validated against them. The engine also reads the question the proposals answer, written like the `wikithon` object of the output, and checks it when it reads it.
 
 | File | Schema | Written by | Read by |
 |---|---|---|---|
 | `responses.jsonl` | [`responses.schema.json`](../schema/responses.schema.json) | `exportResponses.php`, or any script | the engine |
+| `wikithon.json` | the `wikithon` object of [`clusters.schema.json`](../schema/clusters.schema.json) | `exportResponses.php --question-output`, or by hand | the engine |
 | `clusters.json` | [`clusters.schema.json`](../schema/clusters.schema.json) | the engine, then curators through the wiki | `Special:BenangMerah`, the demo site |
 
 ## Language codes
@@ -37,7 +38,7 @@ Save the file as UTF-8; a byte order mark at the start is fine, and so is UTF-16
 |---|---|---|
 | `id` | yes | Stable identifier, normally the wiki page title. Read in Unicode NFC without spaces around it, as a wiki reads titles, and unique after that. It must not be only spaces or hold control or invisible characters. |
 | `wikithon` | yes | The Wikithon the proposal was written for. |
-| `text` | yes | The proposal, per language. Empty strings are allowed: they are flagged, never dropped. |
+| `text` | yes | The proposal, per language, in any script. The language key names the language, not the script: Javanese in Javanese script is still `jv`. Empty strings are allowed: they are flagged, never dropped. |
 | `title` | no | The author's title, per language. It may be empty or a form default. |
 | `created` | no | RFC 3339 timestamp. |
 | `url` | no | Link back to the response page on its wiki: a full `http` or `https` address, without spaces, quotes or the brackets `<>[]{}`. Anything else is left out, with a warning. |
@@ -51,19 +52,39 @@ A response can carry the same proposal in several languages, for example the aut
 
 This is an assumption about how wiki forms are used, not a fact about every proposal. A curator can always open the response page on its wiki.
 
+## Input: the question, `wikithon.json`
+
+The engine also reads the question the proposals answer, as one JSON object written like the `wikithon` object of `clusters.json` (see below), and copies it into the result:
+
+```json
+{
+  "id": "Wikithon:Sintetis_Berani_Bercerita_di_Sekolah",
+  "question": {
+    "id": "Apa yang bisa dilakukan sekolah supaya siswa berani bercerita saat sedang tidak baik-baik saja?",
+    "jv": "Apa sing isa ditindakake sekolah ben siswa wani crita nalika atine lagi ora kepenak?",
+    "en": "What can schools do so that students feel able to speak up when they are not okay?"
+  },
+  "source": "synthetic"
+}
+```
+
+`id` must be the Wikithon that every proposal names in its `wikithon` field. On a wiki, `exportResponses.php --question-output` writes this file from the Wikithon's page, with its `url` and without `source`, which the wiki cannot know ([how](../mediawiki/README.md#1-export-the-responses)). A file written by hand works as well. The example is [`data/synthetic/wikithon.json`](../data/synthetic/wikithon.json).
+
 ## Output: `clusters.json`
 
 One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.json).
 
 | Field | Meaning |
 |---|---|
-| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds three flag reasons (`personal_data`, `link`, `needs_care`) and the `masked` and `truncated` marks on excerpts. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
-| `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. |
+| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline` to groups, five flag reasons (`personal_data`, `link`, `needs_care`, `unscreened_script`, `unreadable_script`), the `masked` and `truncated` marks on excerpts, `neighbours` and `glosses`. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
+| `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. `settings.threshold` records how the threshold was chosen and the model's `floor`, below which no two proposals share a group (`null` when the model has none). With an ONNX model, `settings.machine` records the CPU, the vector instructions it offers and the ONNX Runtime version: the 8-bit models round a little differently on different CPUs, so two results can only be compared knowing where each was made. |
 | `wikithon` | The question, in the languages it was asked in, and `source`: `synthetic`, `nusax` or `wiki`. |
 | `summary` | Counts: total, grouped, unique, flagged, and proposals per original language. |
 | `groups` | Proposals that share an idea (see below). |
 | `unique` | One excerpt for each proposal that joined no group. These are kept on purpose: a single voice can matter. |
 | `flags` | Proposals that need a human look, with reasons. |
+| `neighbours` | For each proposal the engine compared, up to three proposals in other languages that are closest to it, as pointers (see below). Left out when none are recorded. |
+| `glosses` | With a dictionary, its word glosses for every proposal that may be quoted, quoted in the file or not (see [Glosses for every proposal](#glosses-for-every-proposal)). Words, not pointers, so a wiki leaves the field out. |
 
 ### Accounting
 
@@ -72,7 +93,7 @@ Every response is accounted for exactly once:
 - a response with text is either a member of one group or listed in `unique`;
 - a response with no text in any language appears only in `flags`, with the reason `empty`.
 
-So `responses_total` equals `responses_grouped + responses_unique` plus the number of responses flagged `empty`. A flagged response that has text is still grouped or listed as unique.
+So `responses_total` equals `responses_grouped + responses_unique` plus the number of responses flagged `empty`. A flagged response that has text is still grouped or listed as unique. Every proposal in `neighbours`, as a key or as a neighbour, is grouped or listed as unique too, and none is its own neighbour or named twice in one list. Every proposal in `glosses` is grouped or listed as unique as well, and none is flagged `personal_data`, `link`, `needs_care` or `unscreened_script`.
 
 ### Groups
 
@@ -80,10 +101,11 @@ So `responses_total` equals `responses_grouped + responses_unique` plus the numb
 |---|---|
 | `id` | `g1`, `g2`, and so on. Stable once written, so curator edits can refer to it. |
 | `label` | A short label per language. `source` is `auto` when the engine suggested it from the authors' words, `curator` once a person has changed it. The engine suggests a label only for a group of three or more whose members share words; otherwise `text` is empty until a curator names the group. |
-| `keywords` | Words and phrases that are frequent in this group and rare in others. Each is used by at least two members. Proposals flagged `duplicate`, `personal_data`, `link` or `needs_care` give no words, and words written like names are left out. |
+| `keywords` | Words and phrases that are frequent in this group and rare in others. Each is used by at least two members. Proposals flagged `duplicate`, `personal_data`, `link`, `needs_care` or `unscreened_script` give no words, and words written like names are left out. |
 | `size`, `languages` | Number of members, and members per original language. |
 | `cohesion` | Mean cosine similarity of members to the group centre: a hint for curators, never a score for any person. |
-| `representatives` | A few proposals that show the group well, each in its original language first. A proposal flagged `duplicate`, `field_mismatch`, `personal_data`, `link` or `needs_care` is picked only when no other member can be. |
+| `borderline` | Whether the group sits at the edge of the threshold. `split` is true when a threshold 0.01 higher would split it, `join` when a threshold 0.01 lower would put more proposals in it, from another group or from the unique voices. Either one means the group is less certain than it looks: another CPU, or a small change in the proposals, can draw it differently. Written by the engine since schema 1.1. |
+| `representatives` | A few proposals that show the group well, each in its original language first. A proposal flagged `duplicate`, `field_mismatch`, `personal_data`, `link`, `needs_care` or `unscreened_script` is picked only when no other member can be. |
 | `members` | Response ids. |
 | `curation` | `status` (`auto`, `confirmed`, `merged`, `rejected`), `priority`, `note`, and `merged_into` when merged. |
 
@@ -100,8 +122,51 @@ A gloss is never presented as the author's words, and machine translation is not
 
 Two marks say when the engine's quote differs from the proposal's page:
 
-- `"masked": true`: words that look like personal data or a link, or that are on the needs_care list, are replaced by `[…]`, in the original and in the gloss. A wiki keeps the mark but not the words, and `Special:BenangMerah` quotes no proposal flagged `personal_data`, `link` or `needs_care`;
+- `"masked": true`: words that look like personal data or a link, or that are on the needs_care list, are replaced by `[…]`, in the original and in the gloss. When they were found only in the Latin reading of a text in Balinese, Javanese, Lontara or Makasar script, the engine cannot point to them in the script, so `text` is `[…]` alone and there is no `gloss`, as for a proposal flagged `unscreened_script`. A wiki keeps the mark but not the words, and `Special:BenangMerah` quotes no proposal flagged `personal_data`, `link`, `needs_care` or `unscreened_script`. The /next/ pages of the demo site quote neither those proposals nor one with a masked quote, by [one rule](../site/README.md#what-may-be-quoted) for every part that shows words;
 - `"truncated": true`: the quote was cut after about 1,000 characters and ends with `…`. The model reads only the start of a long proposal, so a quote never shows text it did not read. `Special:BenangMerah` cuts the words it reads from a page the same way.
+
+The engine also leaves the direction controls (U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069) out of `text` and `gloss`, without a mark. They change only the order in which a text is shown, so the quote shows its characters in the order the screening rules read them.
+
+### Glosses for every proposal
+
+Excerpts quote only a few proposals of each group. So that whoever shows any proposal can show its reading aid too, the engine also writes `glosses` when it runs with a dictionary: for each proposal that may be quoted, keyed by its response id, the gloss its excerpt would carry.
+
+```json
+"glosses": {
+  "WikithonResponse:Sintetis_023": {
+    "lang": "id",
+    "text": "becike: sebaiknya; nyedhiyani: menyediakan; kothak: kotak; layang: surat; ora usah: tidak usah; nulis: menulis; jeneng: nama; mengko: nanti; mbales: membalas; ing: di",
+    "source": "dictionary"
+  }
+}
+```
+
+- A proposal may be quoted when it has text and no flag `personal_data`, `link`, `needs_care` or `unscreened_script`. A proposal with one of those flags gets no gloss, as it gets no quote. A proposal the export leaves out, because its author has not said yes or has said no, never reaches the engine.
+- A proposal gets an entry when its original is not in Indonesian, its author wrote no Indonesian version, and the dictionary knows some of its words. When the author wrote an Indonesian version, that version is the reading aid, and whoever shows the proposal reads it where it reads the proposal's words.
+- An entry is written and cut as an excerpt's gloss is, and the two are the same for a proposal that has both. `source` is always `dictionary`.
+- Without a dictionary the field is left out. An empty object means that the dictionary knows no word of any proposal that would get one.
+- Glosses are words, not pointers. Each headword repeats the proposal's own words, in order, so together they rebuild much of what it says. A wiki keeps none of them: `importClusters.php` leaves the field out with the excerpts' words, an XML import drops it, and any other save that carries it is refused. On a wiki, a proposal's reading aid is its author's own Indonesian version, read from its page each time.
+
+### Closest proposals in other languages
+
+`neighbours` lists, for each proposal the engine compared, the proposals in other languages that are closest to it: at most three, closest first.
+
+```json
+"neighbours": {
+  "WikithonResponse:Sintetis_001": [
+    {"response_id": "WikithonResponse:Sintetis_002", "lang": "jv", "similarity": 0.416},
+    {"response_id": "WikithonResponse:Sintetis_007", "lang": "jv", "similarity": 0.343}
+  ],
+  "WikithonResponse:Sintetis_009": []
+}
+```
+
+- `lang` is the neighbour's original language, never the proposal's own. `similarity` is the cosine similarity of the two vectors, centred by language as the grouping compares them, to 3 decimals. On equal similarities the earlier proposal comes first.
+- Every neighbour is at least as similar as the model's floor, which `generator.settings.neighbours` records with the most kept: `{"most": 3, "floor": 0.28, "applied": true}` for `e5-small`. Only one in a hundred pairs of different NusaX sentences in different languages is that similar. An empty list means that no proposal in another language comes that close. The [evaluation](evaluation.md#closest-proposals-in-other-languages) explains the floor and measures how often the neighbours hold a translation.
+- Only proposals the engine compared have an entry, and only they can be neighbours: an empty proposal, one too short to carry an idea, one that is only filler, and one in a script the model cannot read have none. A proposal flagged `duplicate` is nobody's neighbour when the proposal it repeats was compared, so the same words do not take two places; it still gets neighbours of its own. A proposal with another flag can be a neighbour, as a pointer.
+- A neighbour never carries words, in the engine's output either. Whoever shows it reads the words where it reads the excerpts', so on a wiki a proposal whose author opts out is no longer quoted next to another. Proposals whose authors opted out before the export never reach the engine.
+- The floor was measured on centred vectors. Without centring (`--no-centre`, or fewer than 20 proposals), the engine records no neighbours and leaves the field out, as it does for a model without a floor.
+- Neighbours help a reader who does not know a proposal's language find proposals to read next to it. They do not say that two proposals share an idea, and they take no part in the grouping.
 
 ### Flags
 
@@ -115,8 +180,10 @@ Two marks say when the engine's quote differs from the proposal's page:
 | `personal_data` | Something looks like a phone number, an email address, a social media handle, a long ID number or a home address (since 1.1). |
 | `link` | A web address, a bare domain or a short link (since 1.1). |
 | `needs_care` | A word or phrase from the community's needs_care list (since 1.1). |
+| `unscreened_script` | A text has script that screening cannot read word by word: Lontara or Makasar, whose reading loses final consonants, or Balinese or Javanese written without spaces between words. The proposal is grouped as usual, but none of its words are quoted (since 1.1). |
+| `unreadable_script` | Every text is in a script the matching model cannot read, even after the engine has written the scripts it knows in Latin letters, so the proposal is listed in `unique` for a person to read (since 1.1). |
 
-Flags are suggestions for a human, not judgements, and nothing is deleted because of them. The last three do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` says what kind of thing was found and never repeats it.
+Flags are suggestions for a human, not judgements, and nothing is deleted because of them. `personal_data`, `link`, `needs_care` and `unscreened_script` do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` says what kind of thing was found, and whether only the Latin reading of a traditional script showed it, or which script could not be read word by word, and never repeats it. `unreadable_script` says nothing about the writer or the script either, only about the model.
 
 ## Licence
 

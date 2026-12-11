@@ -12,11 +12,14 @@ describes.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from benang_merah_eval import loraxbench
+from benang_merah import models as registry
+
+from benang_merah_eval import aksara, loraxbench
 from benang_merah_eval.engine import default_model, in_registry_order
 from benang_merah_eval.jsonio import read_json
 from benang_merah_eval.nusax import FOCUS, LANGUAGE_NAMES, LANGUAGES, PIVOT
@@ -41,6 +44,11 @@ def load() -> Results:
     lorax = read_json(RESULTS_DIR / "loraxbench.json")
     found["loraxbench"] = lorax["models"]
     found["loraxbench_data"] = lorax["data"]
+    found["aksara"] = read_json(RESULTS_DIR / "aksara.json")["models"]
+    path = RESULTS_DIR / "neighbours.json"
+    found["neighbours"] = read_json(path)["models"] if path.exists() else {}
+    path = RESULTS_DIR / "methods.json"
+    found["methods"] = read_json(path)["models"] if path.exists() else {}
     return found
 
 
@@ -67,6 +75,11 @@ def _share(value: float | None) -> str:
 
 def _pair(centred: float | None, raw: float | None) -> str:
     return f"{_share(centred)} ({_share(raw)})"
+
+
+def _interval(score: Mapping[str, Any], metric: str = "top1") -> str:
+    low, high = score[f"{metric}_interval"]
+    return f"{score[metric]:.3f} ({low:.3f} to {high:.3f})"
 
 
 def _mb(value: float | None) -> str:
@@ -136,6 +149,27 @@ def retrieval_language_table(results: Results) -> str:
                     found["raw"]["languages"][lang]["mean"]["top1"],
                 )
             )
+        name_en = LANGUAGE_NAMES[lang]["en"]
+        rows.append([f"**{name_en}**" if lang in FOCUS else name_en, *cells])
+    return _table(["Language", *[f"`{name}`" for name in names]], rows)
+
+
+def _has_intervals(results: Results, name: str) -> bool:
+    found = results["retrieval"][name]["result"]["centred"]["languages"]
+    return all("top1_interval" in ways["mean"] for ways in found.values())
+
+
+def retrieval_interval_table(results: Results) -> str:
+    """Centred top 1 by language with its interval, for the models whose results have one."""
+    names = [name for name in models(results) if _has_intervals(results, name)]
+    rows = []
+    for lang in LANGUAGES:
+        if lang == PIVOT:
+            continue
+        cells = [
+            _interval(results["retrieval"][name]["result"]["centred"]["languages"][lang]["mean"])
+            for name in names
+        ]
         name_en = LANGUAGE_NAMES[lang]["en"]
         rows.append([f"**{name_en}**" if lang in FOCUS else name_en, *cells])
     return _table(["Language", *[f"`{name}`" for name in names]], rows)
@@ -235,6 +269,275 @@ def synthetic_table(results: Results) -> str:
         "Pair precision",
     ]
     return _table(header, rows, left=2)
+
+
+def _measured_neighbours(results: Results) -> dict[str, Any] | None:
+    """The neighbours step of the engine's default model, the only one it was run for."""
+    entry = results["neighbours"].get(default_model())
+    return entry["result"] if entry else None
+
+
+def neighbour_floor_table(results: Results) -> str:
+    """Each model's floor, from the 99th percentile that experiment b measured."""
+    rows = []
+    for name in models(results):
+        pairs = results["threshold"][name]["result"]["settings"]["focus"]["centred"]["pairs"]
+        floor = registry.get_model(name).neighbour_floor
+        rows.append(
+            [
+                _label(results, name),
+                f"{pairs['other_cross_language']['p99']:.4f}",
+                "none" if floor is None else f"{floor:.2f}",
+            ]
+        )
+    header = ["Model", "99th percentile, different sentences", "Floor"]
+    return _table(header, rows)
+
+
+def neighbours_table(results: Results) -> str:
+    """Each language with Indonesian, both directions together, for the default model."""
+    found = _measured_neighbours(results)
+    rows = []
+    if found is not None:
+        entries = [
+            (LANGUAGE_NAMES[lang]["en"], lang in FOCUS, data["both"])
+            for lang, data in found["with_id"]["languages"].items()
+        ]
+        entries += [
+            ("Focus languages, mean", True, found["with_id"]["macro"]["focus"]),
+            ("All local languages, mean", False, found["with_id"]["macro"]["local"]),
+        ]
+        for label, bold, data in entries:
+            rows.append(
+                [
+                    f"**{label}**" if bold else label,
+                    _share(data["found"]),
+                    _share(data["first"]),
+                    _share(data["none"]),
+                    _share(data["alone"]),
+                ]
+            )
+    header = [
+        "Language",
+        "Translation found",
+        "Translation first",
+        "No neighbour",
+        "No neighbour, translation taken out",
+    ]
+    return _table(header, rows)
+
+
+def neighbours_together_table(results: Results) -> str:
+    found = _measured_neighbours(results)
+    rows = []
+    if found is not None:
+        for name, label in (("focus", "Focus languages and Indonesian"), ("all", "All twelve")):
+            data = found["together"][name]["all"]
+            rows.append(
+                [
+                    label,
+                    str(data["texts"]),
+                    _share(data["found"]),
+                    _share(data["precision"]),
+                    f"{data['mean_neighbours']:.2f}",
+                    _share(data["alone"]),
+                ]
+            )
+    header = [
+        "Languages",
+        "Texts",
+        "A translation found",
+        "Neighbours that are translations",
+        "Neighbours per text",
+        "No neighbour, translations taken out",
+    ]
+    return _table(header, rows)
+
+
+def neighbours_synthetic_table(results: Results) -> str:
+    found = _measured_neighbours(results)
+    rows = []
+    if found is not None:
+        data = found["synthetic"]
+        rows.append(
+            [
+                f"{data['floor']:.2f}",
+                str(data["scored"]),
+                str(data["with_neighbours"]),
+                str(data["neighbours"]),
+                str(data["same_idea"]),
+                f"{data['found']} of {data['idea_in_another_language']}",
+                f"{data['nowhere_else_with_neighbours']} of {data['idea_nowhere_else']}",
+            ]
+        )
+    header = [
+        "Floor",
+        "Proposals",
+        "With a neighbour",
+        "Neighbours",
+        "Same intended idea",
+        "Idea also in another language: one found",
+        "Idea nobody else wrote: given a neighbour",
+    ]
+    return _table(header, rows)
+
+
+METHOD_ROWS: tuple[tuple[str, str, str], ...] = (
+    ("engine", "Engine", "as it ships: `auto`, from the data"),
+    ("engine_translation_threshold", "Engine", "translation threshold, NusaX validation"),
+    ("engine_best", "Engine", "best on this set, with the answers"),
+    ("hdbscan_defaults", "HDBSCAN", "scikit-learn's defaults"),
+    ("hdbscan_silhouette", "HDBSCAN", "highest silhouette"),
+    ("hdbscan_validation", "HDBSCAN", "best on NusaX validation"),
+    ("hdbscan_best", "HDBSCAN", "best on this set, with the answers"),
+    ("kmeans_silhouette", "k-means", "highest silhouette"),
+    ("kmeans_best", "k-means", "best on this set, with the answers"),
+)
+"""The rows of the method tables: the key in ``methods.json``, the method, how
+its settings were chosen."""
+
+
+def _measured_methods(results: Results) -> dict[str, Any] | None:
+    """The methods step of the engine's default model, the only one it was run for."""
+    entry = results["methods"].get(default_model())
+    return entry["result"] if entry else None
+
+
+def _span(values: Sequence[float], digits: int = 2) -> str:
+    low, high = f"{min(values):.{digits}f}", f"{max(values):.{digits}f}"
+    return low if low == high else f"{low} to {high}"
+
+
+def _count(value: float) -> str:
+    return f"{value:.0f}" if float(value).is_integer() else f"{value:.1f}"
+
+
+def _method_settings(entry: Mapping[str, Any]) -> str:
+    """The settings a method used, on every set it ran on."""
+    runs = entry["runs"]
+    if entry["method"] == "engine":
+        return f"threshold {_span([run['threshold'] for run in runs])}"
+    if entry["method"] == "kmeans":
+        return f"k = {_span([run['k'] for run in runs], 0)}"
+    found = Counter((run["min_cluster_size"], run["min_samples"], run["selection"]) for run in runs)
+    if len(found) == 1:
+        return "({}, {}, {})".format(*next(iter(found)))
+    return ", ".join(
+        "({}, {}, {}) in {} of {}".format(*setting, count, len(runs))
+        for setting, count in found.most_common()
+    )
+
+
+def _method_rows(
+    data: Mapping[str, Any],
+    runs: int,
+    ari: Callable[[Mapping[str, Any]], list[str]],
+    left_out: int = 0,
+) -> list[list[str]]:
+    """One row per method. ``left_out`` proposals were never grouped, by any method:
+    they are unique voices too, as the engine lists them."""
+    rows = []
+    for key, name, chosen in METHOD_ROWS:
+        entry = data["methods"][key]
+        runs_left_out = entry["left_out"]
+        above = "n/a" if key == "engine" else str(round(runs_left_out["above_engine"] * runs))
+        rows.append(
+            [
+                f"**{name}**" if key == "engine" else name,
+                chosen,
+                _method_settings(entry),
+                *ari(entry),
+                _count(entry["groups"]),
+                _count(entry["unique"] + left_out),
+                f"{runs_left_out['stability']:.2f}",
+                above,
+            ]
+        )
+    return rows
+
+
+def methods_nusax_table(results: Results) -> str:
+    """Every method on the five NusaX samples, focus languages, centred."""
+    found = _measured_methods(results)
+    rows = []
+    if found is not None:
+        data = found["nusax"]
+        runs = found["leave_out"]["runs"]["nusax"] * len(data["samples"])
+
+        def ari(entry: Mapping[str, Any]) -> list[str]:
+            low, high = entry["ari_min"], entry["ari_max"]
+            return [f"{entry['ari']:.2f} ({low:.2f} to {high:.2f})"]
+
+        rows = _method_rows(data, runs, ari)
+    header = [
+        "Method",
+        "Settings chosen",
+        "Settings",
+        "ARI (lowest to highest sample)",
+        "Groups",
+        "Unique voices",
+        "Stability",
+        "Runs above the engine",
+    ]
+    return _table(header, rows, left=3)
+
+
+def methods_synthetic_table(results: Results) -> str:
+    """Every method on the synthetic Wikithon."""
+    found = _measured_methods(results)
+    rows = []
+    if found is not None:
+        data = found["synthetic"]
+        runs = found["leave_out"]["runs"]["synthetic"]
+
+        def ari(entry: Mapping[str, Any]) -> list[str]:
+            low, high = entry["left_out"]["ari_middle_95"]
+            return [f"{entry['ari']:.2f}", f"{low:.2f} to {high:.2f}"]
+
+        rows = _method_rows(data, runs, ari, data["left_out"])
+    header = [
+        "Method",
+        "Settings chosen",
+        "Settings",
+        "ARI",
+        "ARI with a tenth left out (middle 95%)",
+        "Groups",
+        "Unique voices",
+        "Stability",
+        "Runs above the engine",
+    ]
+    return _table(header, rows, left=3)
+
+
+def methods_sweep_table(results: Results) -> str:
+    """HDBSCAN's ARI by smallest group size, with ``eom`` as BERTopic and scikit-learn use it."""
+    found = _measured_methods(results)
+    rows = []
+    if found is not None:
+        sweeps = {
+            data: {
+                (row["min_cluster_size"], row["min_samples"], row["selection"]): row
+                for row in found[data]["sweeps"]["hdbscan"]["settings"]
+            }
+            for data in ("nusax", "synthetic")
+        }
+        left_out = found["synthetic"]["left_out"]
+        for size in found["sweep"]["min_cluster_size"]:
+            cells = [str(size)]
+            for samples in (1, size):
+                for data in ("nusax", "synthetic"):
+                    row = sweeps[data][(size, samples, "eom")]
+                    unique = row["unique"] + (left_out if data == "synthetic" else 0)
+                    cells.append(f"{row['ari']:.2f} ({_count(unique)})")
+            rows.append(cells)
+    header = [
+        "`min_cluster_size`",
+        "NusaX, `min_samples` 1",
+        "Synthetic, `min_samples` 1",
+        "NusaX, `min_samples` the same",
+        "Synthetic, `min_samples` the same",
+    ]
+    return _table(header, rows)
 
 
 def _check(value: bool | None) -> str:
@@ -412,11 +715,6 @@ def cost_table(results: Results) -> str:
     return _table(header, rows)
 
 
-def _interval(score: Mapping[str, Any], metric: str = "top1") -> str:
-    low, high = score[f"{metric}_interval"]
-    return f"{score[metric]:.3f} ({low:.3f} to {high:.3f})"
-
-
 def _variety(lang: str, data: Mapping[str, Any]) -> str:
     name = loraxbench.LANGUAGE_NAMES[lang]["en"]
     if data["checks"]["function_words"][lang]["matches_label"] is False:
@@ -455,7 +753,8 @@ def loraxbench_nusax_table(results: Results) -> str:
         for name in names:
             nusax = results["retrieval"][name]["result"]["centred"]["languages"][code]["mean"]
             lorax = results["loraxbench"][name]["result"]["centred"]["languages"][lang]["mean"]
-            cells += [f"{nusax['top1']:.3f}", _interval(lorax)]
+            shown = _interval(nusax) if "top1_interval" in nusax else f"{nusax['top1']:.3f}"
+            cells += [shown, _interval(lorax)]
         rows.append([loraxbench.LANGUAGE_NAMES[lang]["en"], *cells])
     header = ["Language"]
     for name in names:
@@ -486,10 +785,52 @@ def loraxbench_checks_table(results: Results) -> str:
     return _table(header, rows)
 
 
+SCRIPT_NAMES = {"bali": "Balinese", "jawa": "Javanese", "lontara": "Lontara", "makasar": "Makasar"}
+
+
+def _script_variety(lang: str, results: Results) -> str:
+    name = loraxbench.LANGUAGE_NAMES[lang]["en"]
+    if results["loraxbench_data"]["checks"]["function_words"][lang]["matches_label"] is False:
+        return f"{name} as labelled, its words Buginese"
+    return name
+
+
+def aksara_table(results: Results) -> str:
+    """Top 1 to Indonesian for each variety in each form, for the default model."""
+    found = results["aksara"][default_model()]["result"]["languages"]
+    rows = []
+    for lang in aksara.IN_SCRIPT:
+        entry = found[lang]
+        name = _script_variety(lang, results)
+        cells = [_interval(entry["to_id"][form]) for form in aksara.FORMS]
+        rows.append([f"{name}, in {SCRIPT_NAMES[entry['script']]} script", *cells])
+    header = [
+        "Sentences",
+        "Latin, as translated",
+        "Script, read back",
+        "Script without spaces, read back",
+        "Script, not read",
+    ]
+    return _table(header, rows)
+
+
+def aksara_words_table(results: Results) -> str:
+    found = results["aksara"][default_model()]["result"]["languages"]
+    rows = [
+        [
+            f"{_script_variety(lang, results)}, in {SCRIPT_NAMES[found[lang]['script']]} script",
+            f"{found[lang]['words_read_back']:.3f}",
+        ]
+        for lang in aksara.IN_SCRIPT
+    ]
+    return _table(["Sentences", "Words that come back as written"], rows)
+
+
 TABLES: dict[str, Callable[[Results], str]] = {
     "models": model_table,
     "retrieval": retrieval_table,
     "retrieval_by_language": retrieval_language_table,
+    "retrieval_intervals": retrieval_interval_table,
     "threshold": threshold_table,
     "grouping": grouping_table,
     "grouping_by_language": grouping_language_table,
@@ -502,6 +843,15 @@ TABLES: dict[str, Callable[[Results], str]] = {
     "loraxbench": loraxbench_table,
     "loraxbench_nusax": loraxbench_nusax_table,
     "loraxbench_checks": loraxbench_checks_table,
+    "neighbour_floor": neighbour_floor_table,
+    "neighbours": neighbours_table,
+    "neighbours_together": neighbours_together_table,
+    "neighbours_synthetic": neighbours_synthetic_table,
+    "methods_nusax": methods_nusax_table,
+    "methods_synthetic": methods_synthetic_table,
+    "methods_sweep": methods_sweep_table,
+    "aksara": aksara_table,
+    "aksara_words": aksara_words_table,
 }
 
 

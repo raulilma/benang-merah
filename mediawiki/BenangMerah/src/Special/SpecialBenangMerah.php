@@ -4,13 +4,16 @@
 namespace MediaWiki\Extension\BenangMerah\Special;
 
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
+use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
 use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\LoadedResult;
-use MediaWiki\Extension\BenangMerah\OptOut;
 use MediaWiki\Extension\BenangMerah\ProposalLookup;
+use MediaWiki\Extension\BenangMerah\ProposalPolicy;
 use MediaWiki\Extension\BenangMerah\ProposalSet;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Extension\BenangMerah\View\CurationForms;
+use MediaWiki\Extension\BenangMerah\View\Slice;
 use MediaWiki\Extension\BenangMerah\WikithonPages;
 use MediaWiki\Html\Html;
 use MediaWiki\Languages\LanguageNameUtils;
@@ -31,16 +34,33 @@ use stdClass;
  * This is the only view that quotes proposals. Their words are read from the
  * proposal pages on every view (see ProposalLookup), never from the result,
  * and the page is not cached, so a withdrawn proposal leaves it at once.
+ *
+ * Long lists are shown a page at a time, and only the proposals a page names
+ * or quotes are looked up, so a view of a large Wikithon costs about what a
+ * view of a small one does: the list of results (bm-offset), the groups
+ * (bm-groups), the unique voices (bm-unique) and the flagged proposals
+ * (bm-flags) of a result, and the proposals of one group, on a page of their
+ * own (bm-members, bm-offset).
+ * Merging a group (bm-merge) has a page of its own too.
  */
 class SpecialBenangMerah extends SpecialPage {
 
 	private const HELP_URL = 'https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md';
 
+	/** Unique voices on one page of a result. */
+	private const UNIQUE_PER_PAGE = 50;
+
+	/** Flagged proposals on one page of a result. */
+	private const FLAGS_PER_PAGE = 50;
+
+	/** Proposals on one page of the list of a group's proposals. */
+	private const MEMBERS_PER_PAGE = 500;
+
 	private WikithonPages $pages;
 
 	private CurationService $curation;
 
-	private OptOut $optOut;
+	private ProposalPolicy $policy;
 
 	private ProposalLookup $proposalLookup;
 
@@ -51,7 +71,7 @@ class SpecialBenangMerah extends SpecialPage {
 	/**
 	 * @param WikithonPages $pages
 	 * @param CurationService $curation
-	 * @param OptOut $optOut
+	 * @param ProposalPolicy $policy
 	 * @param ProposalLookup $proposalLookup
 	 * @param LanguageNameUtils $languageNameUtils
 	 * @param RevisionLookup $revisionLookup
@@ -59,7 +79,7 @@ class SpecialBenangMerah extends SpecialPage {
 	public function __construct(
 		WikithonPages $pages,
 		CurationService $curation,
-		OptOut $optOut,
+		ProposalPolicy $policy,
 		ProposalLookup $proposalLookup,
 		LanguageNameUtils $languageNameUtils,
 		RevisionLookup $revisionLookup
@@ -67,7 +87,7 @@ class SpecialBenangMerah extends SpecialPage {
 		parent::__construct( 'BenangMerah' );
 		$this->pages = $pages;
 		$this->curation = $curation;
-		$this->optOut = $optOut;
+		$this->policy = $policy;
 		$this->proposalLookup = $proposalLookup;
 		$this->languageNameUtils = $languageNameUtils;
 		$this->revisionLookup = $revisionLookup;
@@ -91,6 +111,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$this->outputHeader();
 		$this->addHelpLink( self::HELP_URL, true );
 		$this->getOutput()->addModuleStyles( [ 'ext.benangMerah.styles' ] );
+		$this->getOutput()->addHTML( $this->settingsProblems() );
 
 		$subPage = trim( (string)$subPage );
 		if ( $subPage === '' ) {
@@ -152,6 +173,10 @@ class SpecialBenangMerah extends SpecialPage {
 			return $status;
 		}
 		$revision = $status->getValue()['revision'];
+		if ( $op === 'merge' && $revision ) {
+			// The merged group now shows inside the group it joined, next to Undo merge.
+			$groupId = $args['into'];
+		}
 		$query = [ 'bm-group' => $groupId ];
 		if ( $revision ) {
 			$query['bm-saved'] = $revision->getId();
@@ -165,27 +190,29 @@ class SpecialBenangMerah extends SpecialPage {
 	}
 
 	/**
-	 * The list of results.
+	 * The list of results, a page at a time.
 	 */
 	private function showList(): void {
 		$out = $this->getOutput();
 		$authority = $this->getAuthority();
-		$results = array_filter(
-			$this->pages->listResults(),
-			static fn ( LoadedResult $result ) => $authority->probablyCan( 'read', $result->title )
+		$slice = new Slice(
+			$this->pages->countResults(), $this->getRequest()->getInt( 'bm-offset' ), WikithonPages::LIST_LIMIT
 		);
-		if ( !$results ) {
+		$renderer = $this->newRenderer( null );
+		$rows = '';
+		foreach ( $this->pages->listResults( $slice->offset, $slice->limit ) as $result ) {
+			if ( $authority->probablyCan( 'read', $result->title ) ) {
+				$rows .= $this->listRow( $result, $renderer );
+			}
+		}
+		if ( $rows === '' && !$slice->isPaged() ) {
 			$out->addHTML( Html::noticeBox(
 				$this->msg( 'benangmerah-list-empty' )->parse(), 'ext-benangmerah-empty'
 			) );
 			$out->addHTML( $this->optOutNote() );
 			return;
 		}
-		$renderer = $this->newRenderer( null );
-		$rows = '';
-		foreach ( $results as $result ) {
-			$rows .= $this->listRow( $result, $renderer );
-		}
+		$pager = $renderer->pager( $slice, 'results', $this->getPageTitle(), [], 'bm-offset' );
 		$headers = '';
 		foreach ( [ 'wikithon', 'responses', 'groups', 'unique', 'flagged', 'priority', 'changed' ] as $column ) {
 			// Messages: benangmerah-list-wikithon, benangmerah-list-responses, benangmerah-list-groups,
@@ -194,6 +221,7 @@ class SpecialBenangMerah extends SpecialPage {
 		}
 		$caption = 'ext-benangmerah-list-caption';
 		$out->addHTML( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ],
+			$pager .
 			ClustersRenderer::scrollBox(
 				Html::rawElement( 'table', [ 'class' => 'wikitable ext-benangmerah-list' ],
 					Html::element( 'caption', [ 'id' => $caption ], $this->msg( 'benangmerah-list-caption' )->text() ) .
@@ -202,6 +230,7 @@ class SpecialBenangMerah extends SpecialPage {
 				),
 				[ 'aria-labelledby' => $caption ]
 			) .
+			$pager .
 			$this->optOutNote()
 		) );
 	}
@@ -215,10 +244,10 @@ class SpecialBenangMerah extends SpecialPage {
 		$doc = $result->document;
 		$linkRenderer = $this->getLinkRenderer();
 		$wikithonId = $this->pages->getWikithonId( $result->title );
-		$question = ClustersDocument::pick( $doc->getQuestion(), [ $this->getLanguage()->getCode(), 'id', 'en' ] );
+		$question = $renderer->pickText( $doc->getQuestion() );
 		$name = Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-list-name' ],
 			$linkRenderer->makeKnownLink(
-				$this->getPageTitle( $wikithonId ), str_replace( '_', ' ', $wikithonId )
+				$this->getPageTitle( $wikithonId ), self::wikithonName( $wikithonId ), [ 'dir' => 'auto' ]
 			) .
 			( in_array( $doc->getSource(), [ 'synthetic', 'nusax' ], true )
 				? ' ' . Html::rawElement( 'span', [ 'class' => 'cdx-info-chip ext-benangmerah-chip' ],
@@ -228,8 +257,11 @@ class SpecialBenangMerah extends SpecialPage {
 				: '' )
 		);
 		if ( $question ) {
-			$name .= Html::element( 'div', [ 'class' => 'ext-benangmerah-list-question', 'lang' => $question[0] ],
-				$question[1] );
+			$name .= Html::element( 'div', [
+				'class' => 'ext-benangmerah-list-question',
+				'lang' => $question[0],
+				'dir' => 'auto',
+			], $question[1] );
 		}
 		$groups = array_filter(
 			$doc->getTopLevelGroups(),
@@ -268,7 +300,9 @@ class SpecialBenangMerah extends SpecialPage {
 	}
 
 	/**
-	 * One result in full.
+	 * One result: its groups and unique voices, a page of each at a time, or,
+	 * when asked, the page that merges one group or the page that lists the
+	 * proposals of one group.
 	 *
 	 * @param Title $title
 	 * @param StatusValue|null $error A failed curator action to report
@@ -278,69 +312,248 @@ class SpecialBenangMerah extends SpecialPage {
 		$request = $this->getRequest();
 		$wikithonId = $this->pages->getWikithonId( $title );
 		$out->setPageTitleMsg(
-			$this->msg( 'benangmerah-result-title' )->plaintextParams( str_replace( '_', ' ', $wikithonId ) )
+			$this->msg( 'benangmerah-result-title' )->plaintextParams( self::wikithonName( $wikithonId ) )
 		);
-		$out->addBacklinkSubtitle( $this->getPageTitle() );
 
 		$result = $this->pages->loadLatest( $title );
 		if ( !$result ) {
+			$out->addBacklinkSubtitle( $this->getPageTitle() );
 			$out->setStatusCode( 404 );
 			$out->addHTML( Html::errorBox(
-				$this->msg( 'benangmerah-error-noresult' )->plaintextParams( $title->getPrefixedText() )->parse()
+				$this->msg( 'benangmerah-error-noresult' )
+					->plaintextParams( DirectionControls::strip( $title->getPrefixedText() ) )->parse()
 			) );
 			return;
 		}
+		// The view quotes proposals as they are now, for this reader: it must not
+		// be kept by the browser either.
+		$out->disableClientCache();
+		$doc = $result->document;
+		$authority = $this->getAuthority();
+		$canCurate = $authority->isAllowed( CurationService::RIGHT ) && $authority->probablyCan( 'edit', $title );
+
+		// A merge that failed goes back to the page it was sent from.
+		$mergeId = $error && $request->getRawVal( 'bm-op' ) === 'merge'
+			? (string)$request->getRawVal( 'bm-group' )
+			: (string)$request->getRawVal( 'bm-merge' );
+		if ( $mergeId !== '' && $canCurate ) {
+			$group = $doc->getGroup( $mergeId );
+			if ( $group && ClustersDocument::getStatus( $group ) !== 'merged' ) {
+				$this->showMerge( $result, $group, $error );
+				return;
+			}
+			$error ??= $this->noSuchGroup( $doc, $mergeId );
+		}
+		$membersId = (string)$request->getRawVal( 'bm-members' );
+		if ( $membersId !== '' ) {
+			$group = $doc->getGroup( $membersId );
+			if ( $group ) {
+				$this->showMembers( $result, $group );
+				return;
+			}
+			$error ??= $this->noSuchGroup( $doc, $membersId );
+		}
+		$this->showGroups( $result, $error, $canCurate );
+	}
+
+	/**
+	 * @param ClustersDocument $doc
+	 * @param string $groupId A group that cannot be merged, or does not exist
+	 * @return StatusValue Why
+	 */
+	private function noSuchGroup( ClustersDocument $doc, string $groupId ): StatusValue {
+		$group = $doc->getGroup( $groupId );
+		return $group
+			? StatusValue::newFatal(
+				'benangmerah-error-merged', $groupId, (string)( $group->curation->merged_into ?? '' )
+			)
+			: StatusValue::newFatal( 'benangmerah-error-nogroup', $groupId );
+	}
+
+	/**
+	 * The result with a page of its groups and a page of its unique voices. A
+	 * group named in bm-group, as after a curator action, is on the page shown.
+	 *
+	 * @param LoadedResult $result
+	 * @param StatusValue|null $error A failed curator action to report
+	 * @param bool $canCurate Whether to show the curator controls
+	 */
+	private function showGroups( LoadedResult $result, ?StatusValue $error, bool $canCurate ): void {
+		$out = $this->getOutput();
+		$request = $this->getRequest();
+		$doc = $result->document;
+		$wikithonId = $this->pages->getWikithonId( $result->title );
+		$out->addBacklinkSubtitle( $this->getPageTitle() );
 		if ( $error ) {
 			$out->addHTML( Html::errorBox( $this->statusHtml( $error ) ) );
 		} else {
 			$out->addHTML( $this->savedNotice( $result ) );
 		}
 
-		$doc = $result->document;
-		// The view quotes proposals as they are now, for this reader: it must not
-		// be kept by the browser either.
-		$out->disableClientCache();
-		$authority = $this->getAuthority();
-		$renderer = $this->newRenderer(
-			$this->proposalLookup->load( $authority, $doc->getResponseIds(), $doc->getQuotedIds() )
-		);
-		$forms = null;
-		if ( $authority->isAllowed( CurationService::RIGHT ) && $authority->probablyCan( 'edit', $title ) ) {
-			$forms = new CurationForms(
-				$this->getContext(),
-				$renderer,
-				$this->getPageTitle( $wikithonId ),
-				$this->getContext()->getCsrfTokenSet()->getToken()->toString(),
-				$result->revision->getId()
-			);
-		}
-
-		$html = $renderer->renderSourceNotice( $doc ) . $renderer->renderIntro( $doc, $title );
-		$html .= $renderer->heading( 'h2', 'benangmerah-heading-summary' ) . $renderer->renderSummary( $doc );
-
-		$html .= $renderer->heading( 'h2', 'benangmerah-heading-groups' ) .
-			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
-				$this->msg( 'benangmerah-groups-intro' )->text() );
 		$groups = $doc->getTopLevelGroups();
 		$openGroup = (string)$request->getRawVal( 'bm-group' );
-		foreach ( $groups as $group ) {
+		$shown = $openGroup !== '' ? $doc->getShownGroup( $openGroup ) : null;
+		$index = $shown ? array_search( $shown, $groups, true ) : false;
+		$groupSlice = $index !== false
+			? Slice::containing( count( $groups ), $index, ClustersRenderer::GROUPS_PER_PAGE )
+			: new Slice( count( $groups ), $request->getInt( 'bm-groups' ), ClustersRenderer::GROUPS_PER_PAGE );
+		$unique = $doc->getUnique();
+		$uniqueSlice = new Slice( count( $unique ), $request->getInt( 'bm-unique' ), self::UNIQUE_PER_PAGE );
+		$flags = $doc->getFlags();
+		$flagSlice = new Slice( count( $flags ), $request->getInt( 'bm-flags' ), self::FLAGS_PER_PAGE );
+		$pageGroups = $groupSlice->items( $groups );
+
+		// Only the proposals this page names or quotes are looked up.
+		$named = $doc->getFlaggedIds( $flagSlice->items( $flags ) );
+		$quoted = [];
+		foreach ( $pageGroups as $group ) {
+			array_push( $named,
+				...array_slice( $doc->getCombinedMembers( $group ), 0, ClustersRenderer::GROUP_MEMBERS ) );
+			foreach ( $doc->getCombinedRepresentatives( $group ) as $excerpt ) {
+				$quoted[] = (string)( $excerpt->response_id ?? '' );
+			}
+		}
+		foreach ( $uniqueSlice->items( $unique ) as $excerpt ) {
+			$quoted[] = (string)( $excerpt->response_id ?? '' );
+		}
+		$renderer = $this->newRenderer( $this->proposalLookup->load( $this->getAuthority(), $named, $quoted ) );
+		$forms = $canCurate ? $this->newForms( $result, $renderer ) : null;
+
+		$html = $renderer->renderSourceNotice( $doc ) . $renderer->renderIntro( $doc, $result->title );
+		$html .= $renderer->heading( 'h2', 'benangmerah-heading-summary' ) . $renderer->renderSummary( $doc );
+
+		$page = $this->getPageTitle( $wikithonId );
+		// Each pager keeps where the other lists stand.
+		$keep = array_filter( [
+			'bm-groups' => $groupSlice->offset,
+			'bm-unique' => $uniqueSlice->offset,
+			'bm-flags' => $flagSlice->offset,
+		] );
+		$groupsPager = $renderer->pager( $groupSlice, 'groups', $page,
+			array_diff_key( $keep, [ 'bm-groups' => true ] ), 'bm-groups', 'ext-benangmerah-groups' );
+		$html .= $renderer->heading( 'h2', 'benangmerah-heading-groups', [ 'id' => 'ext-benangmerah-groups' ] ) .
+			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
+				$this->msg( 'benangmerah-groups-intro' )->text() ) .
+			$groupsPager;
+		foreach ( $pageGroups as $group ) {
 			$html .= $renderer->renderGroup( $doc, $group, $forms, $openGroup === $group->id );
 		}
+		$html .= $groupsPager;
 		if ( !$groups ) {
 			$html .= Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
 				$this->msg( 'benangmerah-groups-none' )->text() );
 		}
 
-		$html .= $renderer->heading( 'h2', 'benangmerah-heading-unique' ) .
+		$uniquePager = $renderer->pager( $uniqueSlice, 'unique', $page,
+			array_diff_key( $keep, [ 'bm-unique' => true ] ), 'bm-unique', 'ext-benangmerah-unique' );
+		$html .= $renderer->heading( 'h2', 'benangmerah-heading-unique', [ 'id' => 'ext-benangmerah-unique' ] ) .
 			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
 				$this->msg( 'benangmerah-unique-intro' )->text() ) .
-			$renderer->renderUnique( $doc );
-		$html .= $renderer->heading( 'h2', 'benangmerah-heading-flags' ) .
+			$uniquePager . $renderer->renderUnique( $doc, $uniqueSlice ) . $uniquePager;
+		$flagsPager = $renderer->pager( $flagSlice, 'flags', $page,
+			array_diff_key( $keep, [ 'bm-flags' => true ] ), 'bm-flags', 'ext-benangmerah-flags' );
+		$html .= $renderer->heading( 'h2', 'benangmerah-heading-flags', [ 'id' => 'ext-benangmerah-flags' ] ) .
 			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
 				$this->msg( 'benangmerah-flags-intro' )->text() ) .
-			$renderer->renderFlags( $doc );
+			$flagsPager . $renderer->renderFlags( $doc, $flagSlice ) . $flagsPager;
 		$html .= $this->optOutNote();
 		$out->addHTML( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ], $html ) );
+	}
+
+	/**
+	 * The second step of a merge: the page with the menu of groups that the
+	 * given group can be merged into. It names no proposal, only groups.
+	 *
+	 * @param LoadedResult $result
+	 * @param stdClass $group A group that is not merged into another
+	 * @param StatusValue|null $error A failed merge to report
+	 */
+	private function showMerge( LoadedResult $result, stdClass $group, ?StatusValue $error ): void {
+		$out = $this->getOutput();
+		$doc = $result->document;
+		$id = (string)$group->id;
+		$wikithonId = $this->pages->getWikithonId( $result->title );
+		$out->setPageTitleMsg(
+			$this->msg( 'benangmerah-merge-title' )->plaintextParams( $id, self::wikithonName( $wikithonId ) )
+		);
+		$this->addResultBacklink( $wikithonId, $id );
+		if ( $error ) {
+			$out->addHTML( Html::errorBox( $this->statusHtml( $error ) ) );
+		}
+		$renderer = $this->newRenderer( null );
+		$forms = $this->newForms( $result, $renderer );
+		$size = $doc->getCombinedSize( $group );
+		$label = $renderer->labelOrNull( $group );
+		$described = $label === null
+			? $this->msg( 'benangmerah-merged-item-unlabelled', $id )->numParams( $size )->escaped()
+			: $this->msg( 'benangmerah-merged-item' )->rawParams(
+				htmlspecialchars( $id ), $renderer->renderLabel( $group, 'span' )
+			)->numParams( $size )->escaped();
+		$out->addHTML( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ],
+			$renderer->renderSourceNotice( $doc ) .
+			Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-merge-group' ], $described ) .
+			$renderer->renderBorderline( $group ) .
+			$forms->mergeForm( $doc, $group )
+		) );
+	}
+
+	/**
+	 * Every proposal of one group, and of the groups merged into it, a page at a time.
+	 *
+	 * @param LoadedResult $result
+	 * @param stdClass $group
+	 */
+	private function showMembers( LoadedResult $result, stdClass $group ): void {
+		$out = $this->getOutput();
+		$doc = $result->document;
+		$id = (string)$group->id;
+		$wikithonId = $this->pages->getWikithonId( $result->title );
+		$out->setPageTitleMsg(
+			$this->msg( 'benangmerah-members-title' )->plaintextParams( $id, self::wikithonName( $wikithonId ) )
+		);
+		$this->addResultBacklink( $wikithonId, $id );
+		$members = $doc->getCombinedMembers( $group );
+		$slice = new Slice( count( $members ), $this->getRequest()->getInt( 'bm-offset' ), self::MEMBERS_PER_PAGE );
+		$shown = $slice->items( $members );
+		$renderer = $this->newRenderer( $this->proposalLookup->load( $this->getAuthority(), $shown, [] ) );
+		$pager = $renderer->pager( $slice, 'members', $this->getPageTitle( $wikithonId ),
+			[ 'bm-members' => $id ], 'bm-offset' );
+		$out->addHTML( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ],
+			$renderer->renderSourceNotice( $doc ) .
+			$renderer->renderLabel( $group, 'h2' ) .
+			Html::element( 'p', [], $this->msg( 'benangmerah-members' )->numParams( count( $members ) )->text() ) .
+			$renderer->renderBorderline( $group ) .
+			$pager . $renderer->renderMemberList( $shown, $slice->first() ) . $pager .
+			$this->optOutNote()
+		) );
+	}
+
+	/**
+	 * A link back to the result, at the given group.
+	 *
+	 * @param string $wikithonId
+	 * @param string $groupId
+	 */
+	private function addResultBacklink( string $wikithonId, string $groupId ): void {
+		$this->getOutput()->addBacklinkSubtitle(
+			SpecialPage::getTitleFor( 'BenangMerah', $wikithonId, ClustersRenderer::anchor( $groupId ) ),
+			[ 'bm-group' => $groupId ]
+		);
+	}
+
+	/**
+	 * @param LoadedResult $result
+	 * @param ClustersRenderer $renderer
+	 * @return CurationForms The curator controls for the shown revision of the result
+	 */
+	private function newForms( LoadedResult $result, ClustersRenderer $renderer ): CurationForms {
+		return new CurationForms(
+			$this->getContext(),
+			$renderer,
+			$this->getPageTitle( $this->pages->getWikithonId( $result->title ) ),
+			$this->getContext()->getCsrfTokenSet()->getToken()->toString(),
+			$result->revision->getId()
+		);
 	}
 
 	/**
@@ -375,25 +588,64 @@ class SpecialBenangMerah extends SpecialPage {
 			);
 		}
 		return Html::successBox(
-			$this->msg( 'benangmerah-saved' )->plaintextParams( $comment ? $comment->text : '' )->escaped() . ' ' .
+			$this->msg( 'benangmerah-saved' )
+				->plaintextParams( $comment ? DirectionControls::strip( $comment->text ) : '' )->escaped() . ' ' .
 				$this->getLanguage()->pipeList( $links ),
 			'ext-benangmerah-saved'
 		);
 	}
 
 	/**
-	 * @return string HTML that tells readers how contributors opt out
+	 * @return string HTML that tells readers which proposals are shown: in opt-in
+	 *  mode, those whose authors said yes; in opt-out mode, all but those that opted out
 	 */
 	private function optOutNote(): string {
-		$category = $this->optOut->getCategory();
-		if ( !$category ) {
+		$policy = $this->policy->getConsent();
+		$consent = $policy->getConsentCategory();
+		$optOut = $policy->getOptOutCategory();
+		if ( $this->policy->getProblems() || !$consent || !$optOut ) {
+			// settingsProblems() says what is wrong, at the top of the page.
 			return '';
 		}
-		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-optout-note' ],
-			$this->msg( 'benangmerah-optout-note' )->rawParams(
-				$this->getLinkRenderer()->makeLink( $category, $category->getText() )
-			)->escaped()
+		$linkRenderer = $this->getLinkRenderer();
+		$message = $policy->getMode() === ConsentRule::OPT_OUT
+			? $this->msg( 'benangmerah-optout-note' )->rawParams(
+				$linkRenderer->makeLink( $optOut, $optOut->getText() ) )
+			: $this->msg( 'benangmerah-consent-note' )->rawParams(
+				$linkRenderer->makeLink( $consent, $consent->getText() ),
+				$linkRenderer->makeLink( $optOut, $optOut->getText() ) );
+		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-optout-note' ], $message->escaped() );
+	}
+
+	/**
+	 * While a setting that decides which proposals may be used is not usable, no
+	 * proposal is named or quoted, and this says why, so that an administrator
+	 * can fix it.
+	 *
+	 * @return string HTML error box, or an empty string when the settings are fine
+	 */
+	private function settingsProblems(): string {
+		$problems = $this->policy->getProblems();
+		if ( !$problems ) {
+			return '';
+		}
+		$items = '';
+		foreach ( $problems as $problem ) {
+			$items .= Html::element( 'li', [], $this->msg( $problem )->text() );
+		}
+		return Html::errorBox(
+			$this->msg( 'benangmerah-settings-error-views' )->escaped() . Html::rawElement( 'ul', [], $items ),
+			'',
+			'ext-benangmerah-settings-error'
 		);
+	}
+
+	/**
+	 * @param string $wikithonId
+	 * @return string The Wikithon's name as text, with spaces and without direction controls
+	 */
+	private static function wikithonName( string $wikithonId ): string {
+		return DirectionControls::strip( str_replace( '_', ' ', $wikithonId ) );
 	}
 
 	/**

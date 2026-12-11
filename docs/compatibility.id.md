@@ -1,0 +1,112 @@
+# Daftar periksa untuk wiki tuan rumah
+
+[English](compatibility.md)
+
+Benang Merah dimaksudkan untuk berjalan di dalam wiki yang sudah dipakai sebuah komunitas, tetapi bisa tidaknya bergantung pada wiki itu: rilis MediaWiki-nya, ekstensinya, siapa yang bisa bekerja di servernya, dan di mana sebuah program Python kecil bisa dijalankan. Halaman ini untuk diisi bersama tuan rumah dalam sekali duduk. Tabelnya adalah daftar periksanya. Catatan di bawahnya menjelaskan, untuk setiap baris, kenapa itu penting, apa yang terjadi tanpanya, dan jalan keluarnya bila ada. Setiap fakta di sini berasal dari dokumen proyek sendiri, kebanyakan dari [README ekstensi](../mediawiki/README.md) dan [README mesin](../engine/README.md), yang ditautkan di tempat fakta itu dipakai. Keduanya, juga evaluasinya, berbahasa Inggris.
+
+## Daftar periksa
+
+| | Tanyakan ke tuan rumah | Cocok tanpa perubahan | Jawaban |
+|---|---|---|---|
+| 1 | Rilis MediaWiki dan versi PHP mana yang dipakai wiki ini, dan apakah rilis itu masih mendapat perbaikan keamanan? | MediaWiki 1.43, PHP 8.1 atau yang lebih baru | |
+| 2 | Apakah kolom-kolom usulan disimpan dengan Semantic MediaWiki, dengan Cargo, atau tanpa keduanya? | Semantic MediaWiki | |
+| 3 | Bagaimana anak muda menulis usulannya: dengan Page Forms, formulir lain, atau lewat editor? | Cara apa pun yang membuat setiap usulan punya halaman sendiri | |
+| 4 | Apakah suntingan ditinjau dulu sebelum dilihat pembaca, dengan FlaggedRevs atau Approved Revs? | Keduanya cocok: tanpa peninjauan, atau dengan salah satunya | |
+| 5 | Siapa yang bisa memasang ekstensi dan menjalankan skrip pemeliharaan di server wiki? | Orang yang sudah ditunjuk, untuk setiap Wikithon | |
+| 6 | Di mana mesinnya bisa berjalan: di server wiki, atau di komputer lain yang dikelola tuan rumah sendiri? | Komputer yang dikelola tuan rumah sendiri, dengan Python 3.11 atau yang lebih baru | |
+| 7 | Berapa memori dan ruang disk yang masih kosong di sana? | Memori 1 GB selama mesin berjalan, dan tempat untuk model 135 MB | |
+| 8 | Bisakah komputer itu tersambung ke internet sekali saja, atau salinan modelnya akan dibawa masuk? | Keduanya bisa | |
+| 9 | Mode persetujuan mana yang cocok untuk Wikithon ini, dan siapa yang menulis teks persetujuannya? | Opt-in, dengan teks dari tuan rumah dan panel anak muda | |
+| 10 | Berapa banyak usulan yang masuk dalam satu Wikithon? | Sampai 1.000 untuk mesin dan 3.000 untuk wiki, sesuai yang sudah diukur | |
+
+## Catatan
+
+### 1. Rilis MediaWiki dan masa dukungannya
+
+- **Kenapa penting.** Ekstensi ini membutuhkan MediaWiki 1.43 atau yang lebih baru dan PHP 8.1 atau yang lebih baru (8.3 di MediaWiki 1.47, yang memang membutuhkannya). CI menguji kedua rilis dukungan jangka panjang: 1.43, yang mendapat dukungan keamanan sampai Desember 2027, dan 1.47, yang dirilis 30 November 2026 ([versi yang diuji](../mediawiki/README.md#tested-versions)). Rilis yang tidak lagi mendapat perbaikan keamanan adalah risiko tersendiri di wiki tempat anak muda menulis.
+- **Tanpanya.** MediaWiki tidak mau memuat ekstensi ini di rilis yang lebih lama dari 1.43. Rilis di antara 1.43 dan 1.47 tidak diuji. Di 1.47 semuanya berjalan kecuali ekspor, dan `Special:BenangMerah` menautkan usulan alih-alih mengutipnya, karena Semantic MediaWiki belum mendukung 1.47 (catatan 2). Jadi wiki yang ingin mendapat kelompok dari mesin tetap di 1.43 untuk sementara.
+- **Jalan keluar.** Naik versi ke 1.43, direncanakan bersama tim wiki dan dicoba di salinan staging lebih dulu, seperti yang direncanakan [peta jalan](roadmap.id.md#risiko). Kenaikan versi itu juga mengembalikan wiki ke masa dukungan keamanan.
+
+### 2. Semantic MediaWiki atau Cargo
+
+- **Kenapa penting.** `exportResponses.php` mencari usulan-usulan sebuah Wikithon dengan kueri Semantic MediaWiki dan membaca setiap kolomnya dari sebuah properti ([pemetaan](../mediawiki/README.md#mapping-onto-a-semantic-mediawiki-and-page-forms-wiki)). `Special:BenangMerah` membaca kata-kata yang dikutipnya dengan cara yang sama, setiap kali halaman itu dibuka. Keduanya diuji dengan Semantic MediaWiki 7.4.1 di MediaWiki 1.43.
+- **Tanpanya.** Ekspor berhenti dengan pesan bahwa ia membutuhkan Semantic MediaWiki dan tidak menulis apa pun, jadi mesin tidak punya apa-apa untuk dikelompokkan. `Special:BenangMerah` menautkan setiap usulan alih-alih mengutipnya. Mengimpor hasil, mengkurasinya, persetujuan, dan `{{#benangmerah:}}` tetap berjalan. Benang Merah tidak membaca tabel Cargo, jadi wiki yang hanya memakai Cargo sama posisinya dengan wiki yang tidak memakai keduanya.
+- **Jalan keluar.** Pasang Semantic MediaWiki di 1.43 dan simpan setiap kolom usulan sebagai properti, seperti dijelaskan di bagian pemetaan: templat yang sudah ada tetap memakai kolomnya dan cukup ditambah panggilan `#set`, seperti templat wiki pengembangan. Belum ada ekspor tanpa Semantic MediaWiki. Berkas yang ditulis dengan cara lain harus mengikuti [format data](data-format.md) dan harus sendiri menyisihkan setiap usulan yang persetujuannya tidak dihitung (catatan 9), hal yang sekarang dikerjakan `exportResponses.php`.
+
+### 3. Page Forms
+
+- **Kenapa penting.** Formulir adalah cara termudah bagi anak muda untuk mengisi setiap kolom usulan, termasuk jawaban atas pertanyaan persetujuan (catatan 9). Wiki pengembangan memakai Page Forms 6.0.11 untuk menulis usulan.
+- **Tanpanya.** Tidak ada bagian Benang Merah yang membutuhkan Page Forms. Ekspor membaca properti halaman usulan, bagaimanapun properti itu disimpan. Halaman usulan adalah halaman di ruang nama yang disebut `$wgBenangMerahProposalNamespaces`, secara bawaan ruang nama utama; usulan yang disimpan di tempat lain, misalnya di halaman pengguna, tidak dibaca ([konfigurasi](../mediawiki/README.md#wgbenangmerahproposalnamespaces)).
+- **Jalan keluar.** Penulis mengisi kolom-kolom templat usulan lewat editor, termasuk jawaban persetujuannya.
+
+### 4. FlaggedRevs atau Approved Revs
+
+- **Kenapa penting.** Wiki tempat orang di bawah 18 tahun menulis bisa saja meninjau suntingan sebelum pembaca melihatnya. Kalau begitu, kata-kata yang dikelompokkan dan dikutip Benang Merah semestinya yang sudah ditinjau.
+- **Tanpanya.** Tidak ada yang berubah: Benang Merah tidak membutuhkan keduanya. Kalau salah satunya terpasang, usulan di halaman yang ditinjaunya hanya dipakai selama halaman itu berisi apa yang sudah diterima peninjau. Usulan yang suntingannya masih menunggu tinjauan tidak ikut diekspor tetapi dihitung, dan tampil sebagai ditarik di `Special:BenangMerah` sampai suntingan itu diterima ([privasi](../mediawiki/README.md#privacy)). CI memeriksanya dengan Approved Revs 2.4.2; FlaggedRevs diperiksa [secara manual](../mediawiki/README.md#reviewed-revisions-with-flaggedrevs).
+- **Jalan keluar.** Tidak perlu. Dengan Approved Revs dan Semantic MediaWiki, bangun ulang data halaman setelah menyetujui suntingan yang disimpan lebih dulu; sampai itu dilakukan, kata-kata yang disetujui sebelumnya tetap dipakai ([batasan yang diketahui](../mediawiki/README.md#known-limits)).
+
+### 5. Memasang ekstensi dan menjalankan skrip pemeliharaan
+
+- **Kenapa penting.** Memasang ekstensi berarti menaruh foldernya di `extensions/` dan menambah satu baris di `LocalSettings.php` ([pemasangan](../mediawiki/README.md#install)). Setiap Wikithon lalu membutuhkan dua skrip pemeliharaan yang dijalankan di server wiki: `exportResponses.php` sebelum pengelompokan dan `importClusters.php` sesudahnya ([cara memakai](../mediawiki/README.md#using-it)). Satu perintah, `round.sh`, menjalankan keduanya dengan mesin di antaranya, dengan tangan atau setiap malam, dan [panduan menjalankannya](runbook.id.md) menuntun tim wiki langkah demi langkah. Bila usulan disimpan di ruang nama sendiri, `rebuildData` dari Semantic MediaWiki juga dijalankan sekali. Hasil memakai nomor ruang nama 2440 dan 2441, dan wiki yang sudah memakai nomor itu bisa memilih nomor lain ([ruang nama](../mediawiki/README.md#namespace)).
+- **Tanpanya.** Ekstensi tidak bisa dipasang, dan tidak ada usulan yang bisa diekspor. Kurator tidak pernah perlu menyentuh server: pekerjaan mereka ada di `Special:BenangMerah`.
+- **Jalan keluar.** Tidak ada di Benang Merah. Wiki yang layanan hostingnya tidak mengizinkan komunitas menambah ekstensi atau menjalankan skrip harus meminta kepada pengelola hosting itu.
+
+### 6. Tempat mesin berjalan
+
+- **Kenapa penting.** Mesin Benang Merah adalah program Python, dipasang dengan uv, yang hanya berjalan saat sebuah Wikithon dikelompokkan: ia membaca `responses.jsonl`, menulis `clusters.json`, lalu berhenti ([pemasangan](../engine/README.md#install)). Berkas ekspor memuat kata-kata setiap usulan di dalamnya, dan [prinsip-prinsip](principles.id.md#4-tetap-di-rumah-sendiri) proyek ini menjaga pemrosesan tetap di server milik organisasi sendiri, tanpa layanan AI pihak ketiga. Setiap komputer memberi hasil yang persis sama, bita demi bita, setiap kali dijalankan, tetapi CPU lain bisa menempatkan beberapa usulan yang berada di dekat ambang secara berbeda ([hasil di CPU lain](../engine/README.md#results-on-other-cpus)), jadi sebaiknya tetap memakai satu komputer.
+- **Tanpanya.** Paket hosting yang menjalankan PHP tetapi tidak Python bisa menampung wikinya, tetapi tidak mesinnya.
+- **Jalan keluar.** Jalankan mesin di komputer lain yang dikelola tuan rumah sendiri. Hanya `responses.jsonl` dan pertanyaannya, `wikithon.json`, yang dibawa ke sana, dan `clusters.json` dibawa kembali. Pindahkan berkas ekspor dengan cara tuan rumah memindahkan berkas pribadi lainnya, dan hapus setelah mesin selesai. `round.sh` membutuhkan mesin di server wiki, jadi dengan cara ini ketiga langkahnya dijalankan dengan tangan.
+
+### 7. Memori dan ruang disk
+
+- **Kenapa penting.** Satu kali jalan penuh memakai memori puncak 556 sampai 685 MB di setiap komputer yang diukur, dan anggaran evaluasi untuk server kecil adalah kurang dari 1 GB ([server terkecil](#server-terkecil-untuk-mesin)). Memori itu hanya dibutuhkan selama mesin berjalan, yang hanya beberapa detik. Di disk, model bawaan memakan 135 MB, ditambah lingkungan Python yang dibuat `uv sync`. Ukuran lingkungan itu belum diterbitkan; setelah `uv sync`, `du -sh engine/.venv` menunjukkannya.
+- **Tanpanya.** Belum ada yang diukur di bawah angka itu.
+- **Jalan keluar.** Jalankan mesin di komputer lain yang dikelola tuan rumah sendiri (catatan 6).
+
+### 8. Internet sekali, atau salinan luring
+
+- **Kenapa penting.** Saat pertama dijalankan, mesin mengunduh model bawaan, 135 MB, dari Hugging Face, yang dikunci pada satu commit dan dicocokkan dengan SHA-256-nya ([berkas model](../engine/README.md#model-files)). `uv sync` juga mengunduh paket-paket Python mesin sekali. Di luar unduhan itu, mesin tidak memakai jaringan dan tidak mengirim telemetri, termasuk telemetri ONNX Runtime sendiri, yang dimatikannya. Ekstensi tidak memuat apa pun dari luar wiki.
+- **Tanpanya.** Mesin yang tidak bisa mendapatkan modelnya berhenti dengan kode keluar 3 dan satu baris yang menjelaskan apa yang salah dan apa yang perlu dilakukan.
+- **Jalan keluar.** Unduh modelnya di komputer lain dengan `uv run benang-merah models --fetch e5-small`, salin folder modelnya, arahkan `BENANG_MERAH_CACHE` ke folder itu, dan pasang `BENANG_MERAH_OFFLINE=1` supaya mesin tidak pernah mencoba memakai jaringan. Berkas yang disalin dicocokkan dengan SHA-256-nya saat pertama kali dipakai. `HF_ENDPOINT` mengambil unduhan dari mirror. Dengan `round.sh`, `--fetch-model` mengunduh modelnya lebih dulu, dan `OFFLINE=yes` menjaga setiap putaran tidak memakai jaringan ([panduan](runbook.id.md#6-unduh-modelnya-sekali)). Repositori ini belum punya cara memasang paket Python tanpa internet.
+
+### 9. Mode persetujuan dan teks persetujuan
+
+- **Kenapa penting.** Benang Merah hanya memakai usulan yang punya persetujuan ([privasi](../mediawiki/README.md#privacy)). Dalam mode opt-in, yang menjadi bawaan, artinya "ya" dari penulisnya sendiri, yang ia simpan dalam suntingannya sendiri, atau persetujuan yang diberikan di luar wiki, misalnya dari orang tua atau wali, yang dicatat kurator di `Special:BenangMerahConsent`. Jawaban "tidak" selalu menang. Mode opt-out hanya untuk Wikithon yang semua penulisnya dewasa dan sudah tahu sebelum menulis bahwa kata-kata mereka dikelompokkan dan dikutip kecuali mereka menyatakan tidak ([mode persetujuan](../mediawiki/README.md#wgbenangmerahconsentmode)). Teks persetujuan ditulis oleh tuan rumah dan panel anak muda, dalam bahasa Indonesia dan bahasa daerah ([prinsip 7](principles.id.md#7-persetujuan-dan-hak-untuk-tidak-diikutkan)). Kalimat di wiki pengembangan hanyalah pengganti sementara, yang ditandai sebagai rancangan.
+- **Tanpanya.** Tanpa pertanyaan persetujuan, tidak ada penulis yang bisa menyatakan "ya", jadi mode opt-in hanya memakai usulan yang persetujuannya dicatat kurator. Kategori persetujuan atau kategori pilihan keluar yang belum punya halaman, atau mode yang tidak dikenal ekstensi, menghentikan ekspor dan membuat semua usulan tidak ditampilkan di `Special:BenangMerah`, dengan pesan galat yang menyebut pengaturannya.
+- **Jalan keluar.** Untuk usulan yang ditulis sebelum pertanyaan itu ada, penulisnya menambahkan "ya" dalam suntingannya sendiri, atau kurator mencatat persetujuan yang diberikan di luar wiki. Halaman yang diketikkan orang lain, misalnya guru, juga membutuhkan catatan kurator, karena penulisnya adalah akun yang membuat halaman itu. Lindungi templatnya, supaya hanya pengurus yang bisa mengubah jawaban mana yang menambahkan kategori mana.
+
+### 10. Banyaknya usulan
+
+- **Kenapa penting.** Satu hasil adalah satu halaman wiki, sekitar 300 sampai 700 bita per usulan, dan MediaWiki membatasi ukuran halaman dengan `$wgMaxArticleSize`, bawaannya 2 MiB: cukup untuk kira-kira 3.000 sampai 7.500 usulan ([mengimpor hasil](../mediawiki/README.md#3-import-the-result)). Ekspor membaca paling banyak `$smwgQMaxLimit` usulan dalam sekali jalan, bawaannya 10.000. Tampilan wiki sudah diukur sampai 3.000 usulan dan menampilkan daftar panjang 50 butir per halaman, kecuali dua daftar: dengan 3.000 usulan, daftar usulan bertanda di `Special:BenangMerah` berisi 375 baris dan tabel kelompok di halaman hasil 790 baris ([diukur pada skala besar](../mediawiki/README.md#measured-at-scale)). Mesin sudah diukur sampai 1.000 usulan.
+- **Tanpanya.** Hasil yang melewati batas ditolak, juga dengan `--force`, dan tidak ada yang disimpan; skripnya menyebut berapa besar hasil itu dan berapa batasnya. Bila usulannya lebih banyak dari `$smwgQMaxLimit`, ekspor memberi tahu.
+- **Jalan keluar.** Naikkan `$wgMaxArticleSize`, yang berlaku untuk setiap halaman wiki, atau `$smwgQMaxLimit`.
+
+## Server terkecil untuk mesin
+
+Mesin ini belum pernah dijalankan di server kecil khusus. Berikut pengukuran yang sudah diterbitkan untuk menakar server seperti itu:
+
+| | Yang dibutuhkan | Yang diukur |
+|---|---|---|
+| Prosesor | 2 thread CPU, tanpa GPU | Setiap pengukuran memakai 2 thread: di Apple M3 Pro (arm64), dan di runner x86_64 GitHub dengan CPU AMD EPYC dan Intel Xeon ([kecepatan dan memori](../engine/README.md#speed-and-memory), [di x86](../engine/README.md#on-x86)) |
+| Memori | 1 GB yang kosong selama mesin berjalan | Puncak 556 sampai 685 MB untuk satu kali jalan penuh, dengan 72 atau 1.000 usulan. [Evaluasi](evaluation.md#choosing-the-default-model) menetapkan kurang dari 1 GB sebagai anggaran untuk server dengan 2 vCPU |
+| Disk | 135 MB untuk model bawaan, ditambah lingkungan Python | Ukuran unduhan model ([model embedding](../engine/README.md#embedding-models)); lingkungannya belum diukur |
+| Perangkat lunak | Python 3.11 atau yang lebih baru, dan uv | [Pemasangan](../engine/README.md#install) |
+| Waktu | Hitungan detik | 1.000 usulan dalam 4,3 sampai 12,1 detik di runner x86 dan 7,6 detik di Mac; 72 usulan sintetis dalam kurang dari 2 detik |
+
+Jadi pengukuran ini mengarah ke server dengan 2 vCPU dan memori kosong 1 GB untuk mesin. Yang belum tercakup:
+
+- **Server kecil khusus.** Mac itu dipakai bersamaan untuk pekerjaan lain, dan runner cloud bersama bukan server kecil, jadi anggap angka waktunya sebagai perkiraan kasar.
+- **Lebih dari 1.000 usulan.** Belum ada masukan yang lebih besar yang diukur, dan 1.000 usulan itu adalah kalimat-kalimat dari usulan sintetis yang disusun ulang.
+- **Usulan panjang.** Memori bertambah seiring panjang teks. Evaluasi mengukurnya untuk modelnya saja: 100 paragraf yang masing-masing sekitar 360 token, satu per satu, mencapai puncak 681 MB ([biaya](evaluation.md#cost)).
+
+Uji yang sebenarnya adalah jalan pertama di komputer tuan rumah sendiri, dan `generator.settings.machine` dalam hasilnya mencatat CPU yang dipakai. Di server wiki, ekstensi ini tidak menambah tabel basis data ataupun layanan sendiri.
+
+## Membaca jawabannya
+
+- Baris 1, 2, dan 5 menentukan apakah wiki bisa menjalankan ekstensinya, dan baris 6, 7, dan 8 apakah tuan rumah bisa menjalankan mesinnya di komputer miliknya sendiri.
+- Baris 9 diselesaikan sebelum usulan asli mana pun diekspor. Uji coba pertama di Wikithon sungguhan menunggu sampai tuan rumah menyetujuinya dan panel anak muda meninjau teks persetujuan dan pilihan keluar ([tata kelola](../GOVERNANCE.id.md#yang-berlaku-sekarang-selama-panel-belum-ada)).
+- Baris yang belum cocok, dan tidak punya jalan keluar yang bisa diterima tuan rumah, layak dijadikan issue di repositori ini.
+
+## Lisensi
+
+Dokumen ini berlisensi [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt).

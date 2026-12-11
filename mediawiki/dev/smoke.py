@@ -16,14 +16,16 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
 - that an issue page with {{#benangmerah:}} follows a curator decision once
   the job queue has run;
 - on the engine's result for the synthetic Wikithon: that it accounts for
-  every response, that a merge through the form on Special:BenangMerah
-  changes nothing but the merged group's status, and that Undo merge brings
-  the result back exactly. Groups near the threshold differ between CPUs, so
+  every response, that the wiki keeps the closest proposals in other
+  languages that the engine found, as pointers, that a merge through the
+  merge page of Special:BenangMerah needs a chosen group and changes nothing
+  but the merged group's status, and that Undo merge brings the result back
+  exactly. Groups near the threshold differ between CPUs, so
   these checks pick their groups from the result and never expect a count;
 - that the result pages point to proposals and keep none of their words,
   however a result arrives: importClusters.php leaves the words out, an edit
   that puts them back is refused, so is importTextFiles.php, and an XML
-  import drops them;
+  import drops them, even from next to a pointer to a neighbour;
 - that once a quoted proposal is opted out, and once its page is deleted,
   Special:BenangMerah shows that it was withdrawn, without its words or its
   name, and that no new revision, raw view, diff or API answer carries the
@@ -31,8 +33,60 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   revision of either result page ever held them;
 
 and on the command line, that exportResponses.php writes one valid record per
-synthetic response, skips the response in the opt-out category and only counts
-it, and gives back the same text and dates as data/synthetic/responses.jsonl.
+synthetic response, leaves out the response that says no and only counts it,
+and gives back the same text and dates as data/synthetic/responses.jsonl.
+
+Then consent, on a proposal that the Writer account writes and a result that
+quotes it: it is used once its author says yes, and withdrawn at once when the
+author takes the yes back, when the Classmate account says yes on the
+author's page, or when the author says no; in opt-out mode it is used without
+the author's yes; only a curator can record consent given outside the wiki,
+on Special:BenangMerahConsent, in a log that readers cannot see, and a
+recorded withdrawal wins over the author's yes; a moved proposal is followed,
+with or without a redirect; and a consent setting that cannot be used keeps
+every proposal out of the views and stops the export, saying why. With
+Semantic MediaWiki, the export is checked to agree in each mode.
+
+Then which pages are proposals: a page in Writer's user space that uses the
+response template, in a result next to a proposal, is neither quoted, linked
+nor named, and the export leaves it out and only counts it, until the setting
+names the User namespace too; a category narrows the proposal pages down; and
+a namespace or category setting that cannot be used keeps every proposal out
+and stops the export. Then reviewed revisions, on a proposal that Approved
+Revs reviews: it is withdrawn until an administrator approves it, withdrawn
+as soon as its author changes it, back when the change is undone, and quoted
+with its new words once the change is approved and Semantic MediaWiki has
+rebuilt the page's data. Other settings go in a file that LocalSettings.dev.php
+reads, removed again whether the checks pass or not.
+
+Then direction controls, on a proposal whose words, Indonesian version and
+title hold them, and a result whose question, label, keyword, note and flag
+detail do: every one of the twelve is somewhere, and none shows on the result
+view, the curator view, the page of a group's proposals, the result page, the
+page that embeds it or the list of results. Each text shows as stored without
+them, in an element of its own with dir="auto" or in bdi, and a curator's
+label and note are saved without them, as is the edit summary.
+
+Then the borderline mark: on the engine's own result, each group shows the
+marks this CPU gave it; on a copy with marks chosen by the test (split, join
+and both, the last on a priority group), the result view, the page of a
+group's proposals, its merge page, the merge menu, the table of groups on the
+result page and the embed mark exactly those groups and say what to check,
+in English and Indonesian, and the groups keep their order; a schema 1.0
+result, without the field, shows no mark.
+
+Then it measures the result views at scale: make_scale.py writes 3,000
+synthetic proposal pages and results for 72, 1,000 and 3,000 of them, which
+are imported; the reader and curator views of each, the page that merges a
+group, the result page, one curator action, the list of results, and an
+import above the page size limit are timed on a web server of their own, and
+the table is printed, kept as bench.md in the work folder and added to the
+summary of a GitHub Actions run. With those results it checks that the
+groups, the unique voices and the flagged proposals of a result, the table of
+groups on its result page, the proposals of a long group and the list of
+results come a page at a time, each page saying what it shows, and that a result larger than a page of the
+wiki may be is refused, by importClusters.php and by a curator action.
+
 Last, that neither these checks nor setup.sh made the extension raise a PHP
 warning or a deprecation notice, since what one release deprecates, a later
 one removes.
@@ -50,9 +104,13 @@ Needs the jsonschema package: uv run --no-project --with jsonschema
 from __future__ import annotations
 
 import argparse
+import hashlib
 import http.cookiejar
 import json
+import os
 import re
+import socket
+import statistics
 import subprocess
 import sys
 import time
@@ -60,10 +118,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+import make_scale
 from jsonschema import Draft202012Validator, FormatChecker
 
 EXAMPLE = "Wikithon:Contoh_Kesehatan_Mental_di_Sekolah"
@@ -86,6 +146,69 @@ ELSEWHERE = "Read the author's own words on the proposal's page."
 # A result brought in by an XML import, and taken out again afterwards.
 IMPORTED_WIKITHON = "Wikithon:Smoke_test_import"
 IMPORTED_PAGE = f"BenangMerah:{IMPORTED_WIKITHON}"
+# A Wikithon that the consent checks make a result for, a proposal that Writer
+# writes for it, and the titles it is moved to. No title is part of another,
+# so names() tells them apart.
+CONSENT_WIKITHON = "Wikithon:Smoke_test_consent"
+CONSENT_RESULT_PAGE = f"BenangMerah:{CONSENT_WIKITHON}"
+WRITER_PAGE = "WikithonResponse:Smoke_test_proposal_by_Writer"
+MOVED_PAGE = "WikithonResponse:Smoke_test_proposal_moved"
+RENAMED_PAGE = "WikithonResponse:Smoke_test_proposal_renamed"
+# Its synthetic words in Javanese, and its author's own Indonesian version.
+WRITER_WORDS = "Iki usulan sintetis kanggo nguji persetujuan"
+WRITER_GLOSS = "Ini usulan sintetis untuk menguji persetujuan"
+# The file in the work folder where LocalSettings.dev.php finds other settings
+# for which proposals are used, and what the views say about consent.
+CONSENT_SETTINGS = "consent-settings.json"
+CONSENT_NOTE = "only with consent"
+OPT_OUT_NOTE = "are left out of every export"
+SETTINGS_ERROR = "ext-benangmerah-settings-error"
+# A Wikithon that the checks of proposal pages make a result for: a proposal
+# in the WikithonResponse namespace, and a page in Writer's user space that
+# uses the same template, with words of its own. The result quotes the user
+# page and names both.
+PAGES_WIKITHON = "Wikithon:Smoke_test_pages"
+PAGES_RESULT_PAGE = f"BenangMerah:{PAGES_WIKITHON}"
+SCOPE_PAGE = "WikithonResponse:Smoke_test_scope_proposal"
+SCOPE_WORDS = "Usulan sintetis di halaman usulan"
+USER_WORDS = "Usulan sintetis di halaman pengguna"
+# A Wikithon that the checks of reviews make a result for, and a proposal on
+# a page that Approved Revs reviews, as LocalSettings.dev.php has it review
+# only pages whose titles start like this one. The words of each version.
+REVIEW_WIKITHON = "Wikithon:Smoke_test_review"
+REVIEW_RESULT_PAGE = f"BenangMerah:{REVIEW_WIKITHON}"
+REVIEWED_PAGE = "WikithonResponse:Smoke_test_reviewed_proposal"
+FIRST_WORDS = "Versi pertama usulan sintetis yang ditinjau"
+SECOND_WORDS = "Versi kedua usulan sintetis yang ditinjau"
+# A Wikithon whose result, and a proposal whose page and title, hold the
+# direction controls, which no view shows; and a page that embeds the result.
+# A title can hold only the isolates and U+061C: MediaWiki leaves the others out.
+DIRECTION_CONTROLS = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+DIRECTION_WIKITHON = "Wikithon:Smoke_test_direction"
+DIRECTION_RESULT_PAGE = f"BenangMerah:{DIRECTION_WIKITHON}"
+DIRECTION_PAGE = "WikithonResponse:Smoke_test_direction_\u2067kanan\u2069_\u061ckiri"
+DIRECTION_ISSUE_PAGE = "Smoke_test_direction_issue"
+# The proposal's synthetic words in Javanese, and its author's own Indonesian version.
+DIRECTION_WORDS = "Usulan sintetis kanggo nguji arah tulisan, kelas 12"
+DIRECTION_GLOSS = "Usulan sintetis untuk menguji arah tulisan, kelas 12"
+# A copy of the engine's synthetic result with borderline marks chosen by the
+# test, a page that embeds it, and the example result as schema 1.0, which
+# has no marks. What the views say for each kind of mark.
+BORDERLINE_WIKITHON = "Wikithon:Smoke_test_borderline"
+BORDERLINE_RESULT_PAGE = f"BenangMerah:{BORDERLINE_WIKITHON}"
+BORDERLINE_ISSUE_PAGE = "Smoke_test_borderline_issue"
+SCHEMA_10_WIKITHON = "Wikithon:Smoke_test_schema_1_0"
+SCHEMA_10_RESULT_PAGE = f"BenangMerah:{SCHEMA_10_WIKITHON}"
+BORDERLINE_CHIP = "ext-benangmerah-chip--borderline"
+BORDERLINE_SAYS = {
+    "split": "this group would split",
+    "join": "more proposals would join",
+    "hint": "The mark is a hint about the grouping",
+    "embed": "may draw this group differently",
+    "legend": "sit at the edge of the engine's threshold",
+    "option": ", borderline</option>",
+    "id": "Di ambang batas",
+}
 # The tables with too many columns for a narrow screen, which scroll in a box.
 WIDE_TABLES = ("ext-benangmerah-list", "ext-benangmerah-grouptable")
 SCROLL_BOX = re.compile(r"<div\b[^>]*\bclass=[\"']?ext-benangmerah-scroll\b[^>]*>")
@@ -109,8 +232,9 @@ def check(condition: bool, what: str, detail: str = "") -> None:
 class Session:
     """A browser-like client with its own cookies."""
 
-    def __init__(self, base: str) -> None:
+    def __init__(self, base: str, timeout: float = 60) -> None:
         self.base = base
+        self.timeout = timeout
         self.opener = urllib.request.build_opener(
             urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
         )
@@ -127,7 +251,7 @@ class Session:
 
     def _open(self, request: urllib.request.Request) -> tuple[int, str, str]:
         try:
-            with self.opener.open(request, timeout=60) as response:
+            with self.opener.open(request, timeout=self.timeout) as response:
                 return response.status, response.geturl(), response.read().decode("utf-8")
         except urllib.error.HTTPError as error:
             return error.code, error.geturl(), error.read().decode("utf-8")
@@ -305,10 +429,48 @@ def submit(session: Session, base: str, form: dict, **values: str) -> tuple[int,
     return session.post(action[len(base) + 1 :], {**form["fields"], **values})
 
 
+def link(html: str, text: str) -> str | None:
+    """Where the link with this text leads, if the page has one."""
+    found = re.search(rf'<a href="([^"]*)"[^>]*>{re.escape(text)}</a>', html)
+    return unescape(found.group(1)) if found else None
+
+
+def follow(session: Session, base: str, href: str | None) -> tuple[int, str, str]:
+    """Open a link of a page as a browser would, or answer 0 without one."""
+    if href is None:
+        return 0, "", ""
+    url = urllib.parse.urljoin(base + "/", href)
+    return session.get(url[len(base) + 1 :])
+
+
 def section(html: str, group_id: str) -> str:
     """The HTML of one group's section on a result view, or "" without one."""
     start = html.find(f'id="ext-benangmerah-{group_id}"')
     return "" if start < 0 else html[start : html.find("</section>", start)]
+
+
+def result_dump(pages: list[tuple[str, dict]], comment: str) -> str:
+    """An XML dump of result pages, each a title and its result, as importDump.php reads it."""
+    timestamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return (
+        '<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/"'
+        ' version="0.11" xml:lang="en">\n'
+        + "".join(
+            "  <page>\n"
+            f"    <title>{escape(title)}</title>\n"
+            "    <revision>\n"
+            f"      <timestamp>{timestamp}</timestamp>\n"
+            "      <contributor><username>Smoke test</username></contributor>\n"
+            f"      <comment>{escape(comment)}</comment>\n"
+            "      <model>BenangMerahClusters</model>\n"
+            "      <format>application/json</format>\n"
+            f'      <text xml:space="preserve">{escape(json.dumps(data, ensure_ascii=False))}</text>\n'
+            "    </revision>\n"
+            "  </page>\n"
+            for title, data in pages
+        )
+        + "</mediawiki>\n"
+    )
 
 
 def run_maintenance(mw: Path, *args: str) -> subprocess.CompletedProcess:
@@ -318,13 +480,23 @@ def run_maintenance(mw: Path, *args: str) -> subprocess.CompletedProcess:
 
 
 def words_in(document: dict) -> list[str]:
-    """Where a result carries proposals' words: each excerpt with text or a reading aid."""
-    excerpts = [
-        (f"/groups/{g}/representatives/{r}", excerpt)
-        for g, entry in enumerate(document.get("groups", []))
-        for r, excerpt in enumerate(entry.get("representatives", []))
-    ] + [(f"/unique/{u}", excerpt) for u, excerpt in enumerate(document.get("unique", []))]
-    return [path for path, excerpt in excerpts if "text" in excerpt or "gloss" in excerpt]
+    """Where a result carries proposals' words: each excerpt, or pointer to a
+    neighbour, with text or a reading aid, and the dictionary glosses."""
+    excerpts = (
+        [
+            (f"/groups/{g}/representatives/{r}", excerpt)
+            for g, entry in enumerate(document.get("groups", []))
+            for r, excerpt in enumerate(entry.get("representatives", []))
+        ]
+        + [(f"/unique/{u}", excerpt) for u, excerpt in enumerate(document.get("unique", []))]
+        + [
+            (f"/neighbours/{rid}/{n}", pointer)
+            for rid, pointers in document.get("neighbours", {}).items()
+            for n, pointer in enumerate(pointers)
+        ]
+    )
+    found = [path for path, excerpt in excerpts if "text" in excerpt or "gloss" in excerpt]
+    return found + (["/glosses"] if "glosses" in document else [])
 
 
 def quotes(text: str) -> bool:
@@ -634,6 +806,20 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
         and data["summary"] == engine["summary"],
         "the wiki holds the groups and counts the engine wrote for the synthetic Wikithon",
     )
+    check(
+        any(engine.get("neighbours", {}).values())
+        and data.get("neighbours") == engine["neighbours"]
+        and all(
+            set(pointer) == {"response_id", "lang", "similarity"}
+            for pointers in data["neighbours"].values()
+            for pointer in pointers
+        ),
+        "the wiki keeps the closest proposals in other languages the engine found, as pointers",
+    )
+    check(
+        bool(engine.get("glosses")) and "glosses" not in data,
+        "the wiki leaves out the engine's dictionary glosses, which repeat proposals' words",
+    )
     placed = (
         [member for g in data["groups"] for member in g["members"]]
         + [u["response_id"] for u in data["unique"]]
@@ -652,23 +838,45 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
         "the result view shows every group of the engine's result",
     )
 
-    # Merge the smallest group into the largest through the form, as a
-    # curator would. The engine lists groups from largest to smallest.
+    # Merge the smallest group into the largest, as a curator would: the
+    # group's controls link to a page with the merge form. The engine lists
+    # groups from largest to smallest.
     target, merged_id = groups[0]["id"], groups[-1]["id"]
     _, _, html = curator.get("index.php", title=path, uselang="en", **{"bm-group": merged_id})
-    merge = form_for(html, "merge", merged_id)
+    href = link(html, f"Merge group {merged_id} into another group")
     check(
-        merge is not None
-        and sorted(merge["menus"].get("bm-into", []))
-        == sorted(g["id"] for g in groups if g["id"] != merged_id and status_of(g) != "rejected"),
-        f"the merge control of {merged_id} offers every other group",
+        href is not None and 'name="bm-into"' not in html,
+        f"the controls of {merged_id} link to a merge page, and the result view has no merge menu",
+    )
+    status, _, html = follow(curator, base, href)
+    merge = form_for(html, "merge", merged_id)
+    menu = merge["menus"].get("bm-into", []) if merge else []
+    check(
+        status == 200
+        and menu[:1] == [""]
+        and sorted(menu[1:])
+        == sorted(g["id"] for g in groups if g["id"] != merged_id and status_of(g) != "rejected")
+        and re.search(r'<select\b[^>]*\bname="bm-into"[^>]*\brequired', html) is not None,
+        f"the merge page of {merged_id} has one required menu of every other group,"
+        " with an empty first choice",
     )
     assert merge is not None
+    status, _, html = submit(curator, base, merge, **{"bm-into": ""})
+    check(
+        status == 200
+        and f"Choose the group that group {merged_id} should be merged into." in html
+        and form_for(html, "merge", merged_id) is not None
+        and latest_revision(curator, SYNTHETIC_RESULT_PAGE)["revid"] == before["revid"],
+        "a merge without a chosen group saves nothing, and the merge page says why",
+    )
     status, final_url, html = submit(curator, base, merge, **{"bm-into": target})
     merged = latest_revision(curator, SYNTHETIC_RESULT_PAGE)
     check(
-        status == 200 and "bm-saved=" in final_url and merged["revid"] > before["revid"],
-        f"merging {merged_id} into {target} saves a new revision",
+        status == 200
+        and "bm-saved=" in final_url
+        and f"bm-group={target}" in final_url
+        and merged["revid"] > before["revid"],
+        f"merging {merged_id} into {target} saves a new revision and shows the group it joined",
     )
     check(
         merged["comment"] == f"Benang Merah: merged group {merged_id} into group {target}"
@@ -797,26 +1005,20 @@ def check_pointers_only(
         said[-400:],
     )
 
-    # An XML import skips the checks on save, so the words are dropped on the way in.
+    # An XML import skips the checks on save, so the words are dropped on the way in,
+    # wherever they are, even next to a pointer to a neighbour.
     imported = json.loads(json.dumps(example))
     imported["wikithon"]["id"] = IMPORTED_WIKITHON
+    first, second = imported["groups"][0]["members"][:2]
+    imported["neighbours"] = {
+        first: [{"response_id": second, "lang": "id", "similarity": 0.5, "text": QUOTED_WORDS}],
+        second: [],
+    }
     dump = work / "smoke-import.xml"
-    content = escape(json.dumps(imported, ensure_ascii=False))
     dump.write_text(
-        '<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/"'
-        ' version="0.11" xml:lang="en">\n'
-        "  <page>\n"
-        f"    <title>{escape(IMPORTED_PAGE)}</title>\n"
-        "    <revision>\n"
-        f"      <timestamp>{datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ')}</timestamp>\n"
-        "      <contributor><username>Smoke test</username></contributor>\n"
-        "      <comment>Smoke test: a result that still quotes proposals</comment>\n"
-        "      <model>BenangMerahClusters</model>\n"
-        "      <format>application/json</format>\n"
-        f'      <text xml:space="preserve">{content}</text>\n'
-        "    </revision>\n"
-        "  </page>\n"
-        "</mediawiki>\n",
+        result_dump(
+            [(IMPORTED_PAGE, imported)], "Smoke test: a result that still quotes proposals"
+        ),
         encoding="utf-8",
     )
     run_maintenance(mw, "importDump", "--username-prefix=smoke", str(dump))
@@ -830,6 +1032,7 @@ def check_pointers_only(
     for excerpt in expected["unique"]:
         excerpt.pop("text", None)
         excerpt.pop("gloss", None)
+    expected["neighbours"][first][0].pop("text")
     check(
         revision["data"] == expected and not quotes(revision["slots"]["main"]["content"]),
         "an XML import keeps a result's pointers and drops the proposals' words",
@@ -1018,8 +1221,8 @@ def check_export(mw: Path, root: Path, work: Path) -> None:
         "Exported responses: 72" in report, "exportResponses.php exports the 72 synthetic responses"
     )
     check(
-        "Skipped, opted out: 1 " in report,
-        "exportResponses.php skips the response in the opt-out category",
+        "Consent mode: opt-in." in report and "Left out: 1 (opted out: 1, " in report,
+        "exportResponses.php leaves out the response that says no, and counts it",
     )
     check(OPTED_OUT_PAGE not in report, "without --verbose, the opted-out title is not printed")
     check(output.stat().st_mode & 0o077 == 0, "the export file is readable by its owner only")
@@ -1027,7 +1230,10 @@ def check_export(mw: Path, root: Path, work: Path) -> None:
     verbose = run_maintenance(
         mw, "BenangMerah:exportResponses", "--wikithon", SYNTHETIC, "--verbose"
     )
-    check(OPTED_OUT_PAGE in verbose.stderr, "with --verbose, the opted-out title is listed")
+    check(
+        f"opted out: {OPTED_OUT_PAGE}" in verbose.stderr,
+        "with --verbose, the opted-out title is listed, with the reason",
+    )
     check(
         verbose.stdout == output.read_text(encoding="utf-8"),
         "standard output carries the same records",
@@ -1078,13 +1284,1078 @@ def check_export(mw: Path, root: Path, work: Path) -> None:
     )
 
 
+def check_consent(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
+    """Benang Merah uses a proposal only with its author's own yes, or a curator's record."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    classmate = Session(base)
+    classmate.login(credentials["CLASSMATE_USER"], credentials["CLASSMATE_PASS"])
+    anon = Session(base)
+    path = f"Special:BenangMerah/{CONSENT_WIKITHON}"
+    settings = work / CONSENT_SETTINGS
+    titles = (WRITER_PAGE, MOVED_PAGE, RENAMED_PAGE)
+
+    def use_settings(values: dict[str, str] | None) -> None:
+        """Other consent settings, which LocalSettings.dev.php reads; None for the defaults."""
+        if values is None:
+            settings.unlink(missing_ok=True)
+        else:
+            settings.write_text(json.dumps(values), encoding="utf-8")
+
+    def clean_up() -> None:
+        use_settings(None)
+        for title in (*titles, CONSENT_RESULT_PAGE):
+            admin.api(
+                action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
+            )
+
+    def write(session: Session, title: str, consent: str, summary: str) -> int:
+        params = {
+            "wikithon": CONSENT_WIKITHON,
+            "title_jv": "Usulan sintetis",
+            "text_jv": f"{WRITER_WORDS}.",
+            "title_id": "Usulan sintetis",
+            "text_id": f"{WRITER_GLOSS}.",
+            "consent": consent,
+            "synthetic": "yes",
+        }
+        text = "{{WikithonResponse\n" + "".join(f"|{k}={v}\n" for k, v in params.items()) + "}}"
+        answer = session.api(
+            action="edit", title=title, text=text, summary=summary, token=session.token()
+        )
+        if "newrevid" not in answer.get("edit", {}):
+            raise SystemExit(f"FAILED: {summary}: {answer}")
+        return int(answer["edit"]["pageid"])
+
+    def view() -> str:
+        status, _, html = anon.get("index.php", title=path, uselang="en")
+        if status != 200:
+            raise SystemExit(f"FAILED: {path} answered {status}")
+        return html
+
+    def shown(title: str, when: str) -> str:
+        html = view()
+        if smw:
+            ok = WRITER_WORDS in html and WRITER_GLOSS in html
+        else:
+            ok = ELSEWHERE in html and WRITER_WORDS not in html
+        check(
+            ok and names(html, title) and WITHDRAWN not in html,
+            f"{when}, Special:BenangMerah "
+            + ("quotes the proposal" if smw else "links to the proposal"),
+        )
+        return html
+
+    def withdrawn(when: str) -> str:
+        html = view()
+        check(
+            WITHDRAWN in html
+            and WRITER_WORDS not in html
+            and WRITER_GLOSS not in html
+            and not any(names(html, title) for title in titles),
+            f"{when}, Special:BenangMerah says the proposal was withdrawn, "
+            "without its words or its name",
+        )
+        return html
+
+    def export(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["php", "maintenance/run.php", "BenangMerah:exportResponses"]
+            + ["--wikithon", CONSENT_WIKITHON, *args],
+            cwd=mw,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def records(session: Session) -> list[dict]:
+        """The log entries about the proposal that a user may see, newest first, by page id."""
+        answer = session.api(
+            action="query",
+            list="logevents",
+            letype="benangmerah",
+            leprop="ids|title|type|comment",
+            lelimit="50",
+        )
+        return [entry for entry in answer["query"]["logevents"] if entry["logpage"] == page_id]
+
+    def record(title: str, kind: str, reason: str) -> None:
+        """A curator records consent or its withdrawal through Special:BenangMerahConsent."""
+        status, _, html = curator.get("index.php", title=f"Special:BenangMerahConsent/{title}")
+        form = next((f for f in forms_of(html) if "wpReason" in f["fields"]), None)
+        filled = form["fields"].get("wpPage", "") if form else None
+        content = html[max(html.find('id="firstHeading"'), html.find("<body"), 0) :]
+        check(
+            status == 200
+            and filled is not None
+            and filled.replace("_", " ") == title.replace("_", " "),
+            "a curator gets the form on Special:BenangMerahConsent, with the page filled in",
+            f"HTTP {status}, page field {filled!r}: "
+            + " ".join(re.sub(r"<[^>]+>", " ", content).split())[:800],
+        )
+        assert form is not None
+        _, _, html = submit(curator, base, form, wpRecord=kind, wpReason=reason)
+        check("ext-benangmerah-consent-saved" in html, f"the curator records {kind}, with a reason")
+
+    def moved(source: str, target: str, redirect: bool) -> None:
+        params = {"action": "move", "from": source, "to": target, "token": admin.token()}
+        params["reason"] = "Smoke test: move a proposal"
+        if not redirect:
+            params["noredirect"] = "1"
+        answer = admin.api(**params)
+        if "move" not in answer:
+            raise SystemExit(f"FAILED: could not move {source}: {answer}")
+        if smw:
+            run_maintenance(mw, "SemanticMediaWiki:rebuildData", f"--page={target}")
+        run_maintenance(mw, "runJobs")
+
+    page_id = 0
+    clean_up()
+    try:
+        # Writer writes a proposal and says yes; a result quotes it.
+        page_id = write(writer, WRITER_PAGE, "yes", "Smoke test: write a proposal and say yes")
+        run_maintenance(mw, "runJobs")
+        example = (root / "docs/examples/clusters.json").read_text(encoding="utf-8")
+        result = json.loads(example.replace(QUOTED_RESPONSE, WRITER_PAGE))
+        result["wikithon"]["id"] = CONSENT_WIKITHON
+        result_file = work / "consent.clusters.json"
+        result_file.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+        run_maintenance(mw, "BenangMerah:importClusters", str(result_file))
+        result_file.unlink()
+        run_maintenance(mw, "runJobs")
+        html = shown(WRITER_PAGE, "once its author says yes")
+        check(CONSENT_NOTE in html, "the note on the result says that consent is needed")
+
+        # No job runs between an edit and the view that follows it: a change of
+        # mind counts at once.
+        write(writer, WRITER_PAGE, "", "Smoke test: take the yes back")
+        withdrawn("as soon as its author takes the yes back")
+        write(classmate, WRITER_PAGE, "yes", "Smoke test: say yes on someone else's page")
+        withdrawn("when another user says yes on the author's page")
+        if smw:
+            answer = export("--verbose")
+            check(
+                answer.returncode == 0
+                and "Exported responses: 0 (" in answer.stderr
+                and "Consent mode: opt-in." in answer.stderr
+                and "Left out: 1 (" in answer.stderr
+                and f"consent not given by the author: {WRITER_PAGE}" in answer.stderr,
+                "exportResponses.php leaves it out too, as consent not given by the author",
+                answer.stderr.strip()[-300:],
+            )
+
+        # An adult-only Wikithon may run in opt-out mode instead.
+        use_settings({"BenangMerahConsentMode": "opt-out"})
+        html = shown(WRITER_PAGE, "in opt-out mode, without its author's yes")
+        check(OPT_OUT_NOTE in html, "in opt-out mode, the note says which proposals are left out")
+        if smw:
+            answer = export()
+            check(
+                "Exported responses: 1 (" in answer.stderr
+                and "Consent mode: opt-out." in answer.stderr,
+                "in opt-out mode, exportResponses.php exports it",
+                answer.stderr.strip()[-300:],
+            )
+        write(writer, WRITER_PAGE, "no", "Smoke test: say no")
+        withdrawn("in opt-out mode, once its author says no")
+        use_settings(None)
+        write(writer, WRITER_PAGE, "yes", "Smoke test: say yes again")
+        shown(WRITER_PAGE, "back in opt-in mode, once its author says yes again")
+
+        # Only a curator records consent given outside the wiki.
+        write(classmate, WRITER_PAGE, "", "Smoke test: take someone else's yes away")
+        withdrawn("once another user takes the author's yes away")
+        form_page = f"Special:BenangMerahConsent/{WRITER_PAGE}"
+        _, _, html = classmate.get("index.php", title=form_page)
+        offered = any("wpReason" in f["fields"] for f in forms_of(html))
+        classmate.post(
+            "index.php",
+            {
+                "title": "Special:BenangMerahConsent",
+                "wpPage": WRITER_PAGE,
+                "wpRecord": "consent",
+                "wpReason": "Smoke test: not a curator",
+                "wpEditToken": classmate.token(),
+            },
+        )
+        check(
+            not offered and not records(curator),
+            "a user without the curator right gets no consent form, and a post records nothing",
+        )
+        record(WRITER_PAGE, "consent", "Smoke test: a guardian's consent, given on paper")
+        shown(WRITER_PAGE, "once a curator records consent given outside the wiki")
+        entries = records(curator)
+        check(
+            len(entries) == 1
+            and entries[0]["action"] == "consent"
+            and "guardian" in entries[0].get("comment", ""),
+            "the record is in the Benang Merah log, with its reason",
+        )
+        check(not records(anon), "readers without the curator right do not see the log")
+
+        # A moved proposal is followed, with or without a redirect.
+        moved(WRITER_PAGE, MOVED_PAGE, redirect=True)
+        shown(MOVED_PAGE, "once the proposal is moved, leaving a redirect")
+        moved(MOVED_PAGE, RENAMED_PAGE, redirect=False)
+        shown(RENAMED_PAGE, "once it is moved again, without a redirect")
+
+        # The author's no wins over any record; a recorded withdrawal over any yes.
+        write(writer, RENAMED_PAGE, "no", "Smoke test: say no")
+        withdrawn("once its author says no, whatever a curator recorded")
+        write(writer, RENAMED_PAGE, "yes", "Smoke test: say yes again")
+        shown(RENAMED_PAGE, "once its author says yes again")
+
+        # A consent setting that cannot be used stops the export and keeps every
+        # proposal out of the views, saying why; a namespace prefix is fine.
+        for values, problem in (
+            ({"BenangMerahConsentMode": "opt-maybe"}, "which is not a consent mode"),
+            (
+                {"BenangMerahConsentCategory": "Smoke test category without a page"},
+                "which has no page on this wiki",
+            ),
+            (
+                {"BenangMerahOptOutCategory": "Help:Benang Merah opt-out"},
+                "which is not the name of a category",
+            ),
+        ):
+            [(name, value)] = values.items()
+            setting = f"$wg{name}"
+            use_settings(values)
+            html = withdrawn(f"while {setting} is {value}")
+            check(
+                SETTINGS_ERROR in html and setting in html and problem in html,
+                f"Special:BenangMerah says that {setting} is not usable",
+            )
+            if smw:
+                output = work / "consent-export.jsonl"
+                answer = export("--output", str(output))
+                check(
+                    answer.returncode != 0
+                    and not answer.stdout.strip()
+                    and not output.exists()
+                    and "The export stopped before reading any proposal" in answer.stderr
+                    and setting in answer.stderr
+                    and problem in answer.stderr,
+                    f"exportResponses.php stops, writes nothing and says {setting} is not usable",
+                    answer.stderr.strip()[-300:],
+                )
+        use_settings({"BenangMerahConsentCategory": "Category:Benang Merah consent"})
+        html = shown(RENAMED_PAGE, "with the consent category named with its namespace")
+        check(SETTINGS_ERROR not in html, "a namespace prefix in the setting is not an error")
+        use_settings(None)
+
+        record(RENAMED_PAGE, "withdraw", "Smoke test: the author asked to withdraw it")
+        withdrawn("once a curator records that consent was withdrawn, though the author says yes")
+        entries = records(curator)
+        check(
+            [entry["action"] for entry in entries] == ["withdraw", "consent"],
+            "both records are in the log, under the page however it moved",
+        )
+    finally:
+        try:
+            clean_up()
+        except SystemExit:
+            pass  # A failure above is the one to report.
+
+
+def other_settings(work: Path, values: dict | None) -> None:
+    """Settings for which proposals are used, which LocalSettings.dev.php reads
+    instead of its own; None for its own."""
+    path = work / CONSENT_SETTINGS
+    if values is None:
+        path.unlink(missing_ok=True)
+    else:
+        path.write_text(json.dumps(values), encoding="utf-8")
+
+
+def write_proposal(session: Session, title: str, wikithon: str, words: str, summary: str) -> int:
+    """A proposal in Indonesian whose writer says yes; the id of the revision it makes."""
+    params = {
+        "wikithon": wikithon,
+        "title_id": "Usulan sintetis",
+        "text_id": f"{words}.",
+        "consent": "yes",
+        "synthetic": "yes",
+    }
+    text = "{{WikithonResponse\n" + "".join(f"|{k}={v}\n" for k, v in params.items()) + "}}"
+    answer = session.api(
+        action="edit", title=title, text=text, summary=summary, token=session.token()
+    )
+    if "newrevid" not in answer.get("edit", {}):
+        raise SystemExit(f"FAILED: {summary}: {answer}")
+    return int(answer["edit"]["newrevid"])
+
+
+def import_result(
+    mw: Path, root: Path, work: Path, wikithon: str, proposals: dict[str, str]
+) -> None:
+    """The example result, made over for another Wikithon and other proposals."""
+    example = (root / "docs/examples/clusters.json").read_text(encoding="utf-8")
+    for old, new in proposals.items():
+        example = example.replace(old, new)
+    result = json.loads(example)
+    result["wikithon"]["id"] = wikithon
+    path = work / "smoke.clusters.json"
+    path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+    run_maintenance(mw, "BenangMerah:importClusters", str(path))
+    path.unlink()
+    run_maintenance(mw, "runJobs")
+
+
+def export_wikithon(mw: Path, wikithon: str, *args: str) -> subprocess.CompletedProcess:
+    """exportResponses.php for one Wikithon, which may fail."""
+    return subprocess.run(
+        ["php", "maintenance/run.php", "BenangMerah:exportResponses", "--wikithon", wikithon]
+        + list(args),
+        cwd=mw,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def records_of(answer: subprocess.CompletedProcess) -> list[dict]:
+    """The records an export wrote to standard output."""
+    return [json.loads(line) for line in answer.stdout.splitlines() if line.strip()]
+
+
+def check_proposal_pages(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
+    """Only proposal pages are proposals: a user page that carries the Wikithon
+    property is neither exported, named nor quoted."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    anon = Session(base)
+    user_page = f"User:{credentials['WRITER_USER']}/Smoke_test_user_proposal"
+    path = f"Special:BenangMerah/{PAGES_WIKITHON}"
+
+    def clean_up() -> None:
+        other_settings(work, None)
+        for title in (SCOPE_PAGE, user_page, PAGES_RESULT_PAGE):
+            admin.api(
+                action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
+            )
+
+    def view() -> str:
+        status, _, html = anon.get("index.php", title=path, uselang="en")
+        if status != 200:
+            raise SystemExit(f"FAILED: {path} answered {status}")
+        return html
+
+    clean_up()
+    try:
+        write_proposal(
+            writer, SCOPE_PAGE, PAGES_WIKITHON, SCOPE_WORDS, "Smoke test: write a proposal"
+        )
+        write_proposal(
+            writer,
+            user_page,
+            PAGES_WIKITHON,
+            USER_WORDS,
+            "Smoke test: use the response template on a user page",
+        )
+        run_maintenance(mw, "runJobs")
+        import_result(
+            mw,
+            root,
+            work,
+            PAGES_WIKITHON,
+            {QUOTED_RESPONSE: user_page, "WikithonResponse:Contoh_konselor_teman": SCOPE_PAGE},
+        )
+        html = view()
+        check(
+            WITHDRAWN in html
+            and USER_WORDS not in html
+            and not names(html, user_page)
+            and names(html, SCOPE_PAGE),
+            "Special:BenangMerah neither quotes nor names a user page that carries the Wikithon"
+            " property, and names the proposal next to it",
+        )
+        if smw:
+            answer = export_wikithon(mw, PAGES_WIKITHON, "--verbose")
+            check(
+                answer.returncode == 0
+                and [record["id"] for record in records_of(answer)] == [SCOPE_PAGE]
+                and "Proposal pages: the pages in WikithonResponse." in answer.stderr
+                and "Other pages that carry the Wikithon property, not read: 1" in answer.stderr
+                and f"not a proposal page: {user_page}" in answer.stderr,
+                "exportResponses.php exports the proposal, and leaves the user page out and"
+                " only counts it",
+                answer.stderr.strip()[-400:],
+            )
+
+        # A wiki says which namespaces hold its proposals, by name or by number.
+        other_settings(work, {"BenangMerahProposalNamespaces": ["WikithonResponse", 2]})
+        html = view()
+        check(
+            (USER_WORDS in html if smw else ELSEWHERE in html)
+            and names(html, user_page)
+            and names(html, SCOPE_PAGE)
+            and WITHDRAWN not in html,
+            "once the setting names the User namespace too, by its number, Special:BenangMerah "
+            + ("quotes" if smw else "links to")
+            + " the user page",
+        )
+        if smw:
+            answer = export_wikithon(mw, PAGES_WIKITHON)
+            check(
+                sorted(record["id"] for record in records_of(answer))
+                == sorted([SCOPE_PAGE, user_page])
+                and "Other pages that carry the Wikithon property, not read: 0" in answer.stderr,
+                "and exportResponses.php exports it",
+                answer.stderr.strip()[-400:],
+            )
+
+        # A category narrows the namespaces down. The template puts every page
+        # that uses it in Category:WikithonResponse; no proposal is in Category:Wikithon.
+        other_settings(work, {"BenangMerahProposalCategory": "Category:WikithonResponse"})
+        html = view()
+        check(
+            names(html, SCOPE_PAGE) and not names(html, user_page) and SETTINGS_ERROR not in html,
+            "with the category the template adds, Special:BenangMerah still names the proposal,"
+            " and still not the user page, though the template put it in that category too",
+        )
+        other_settings(work, {"BenangMerahProposalCategory": "Wikithon"})
+        html = view()
+        check(
+            not names(html, SCOPE_PAGE) and not names(html, user_page) and SCOPE_WORDS not in html,
+            "with a category the proposal is not in, Special:BenangMerah does not name it",
+        )
+        if smw:
+            answer = export_wikithon(mw, PAGES_WIKITHON)
+            check(
+                answer.returncode == 0
+                and not records_of(answer)
+                and "Proposal pages: the pages in WikithonResponse that are in Category:Wikithon."
+                in answer.stderr
+                and "Other pages that carry the Wikithon property, not read: 2" in answer.stderr,
+                "nor does exportResponses.php export it: it counts both pages as not read",
+                answer.stderr.strip()[-400:],
+            )
+
+        # A setting that cannot be used keeps every proposal out and stops the
+        # export, saying why, as a consent setting does.
+        for values, problem in (
+            (
+                {"BenangMerahProposalNamespaces": ["WikithonResponse", "Usulan"]},
+                "which is not a namespace on this wiki",
+            ),
+            (
+                {"BenangMerahProposalNamespaces": 3002},
+                "must list the namespaces that hold proposal pages",
+            ),
+            (
+                {"BenangMerahProposalCategory": "Smoke test category without a page"},
+                "which has no page on this wiki",
+            ),
+        ):
+            [(name, value)] = values.items()
+            setting = f"$wg{name}"
+            other_settings(work, values)
+            html = view()
+            check(
+                SETTINGS_ERROR in html
+                and setting in html
+                and problem in html
+                and not names(html, SCOPE_PAGE)
+                and SCOPE_WORDS not in html,
+                f"while {setting} is {json.dumps(value)}, Special:BenangMerah names no proposal"
+                " and says the setting is not usable",
+            )
+            if smw:
+                output = work / "pages-export.jsonl"
+                answer = export_wikithon(mw, PAGES_WIKITHON, "--output", str(output))
+                check(
+                    answer.returncode != 0
+                    and not answer.stdout.strip()
+                    and not output.exists()
+                    and "The export stopped before reading any proposal" in answer.stderr
+                    and setting in answer.stderr
+                    and problem in answer.stderr,
+                    f"exportResponses.php stops, writes nothing and says {setting} is not usable",
+                    answer.stderr.strip()[-300:],
+                )
+    finally:
+        try:
+            clean_up()
+        except SystemExit:
+            pass  # A failure above is the one to report.
+
+
+def check_reviewed(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
+    """Where Approved Revs reviews a proposal's page, Benang Merah uses the
+    proposal only while what its page says now is what a reviewer accepted."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    anon = Session(base)
+    path = f"Special:BenangMerah/{REVIEW_WIKITHON}"
+
+    def clean_up() -> None:
+        for title in (REVIEWED_PAGE, REVIEW_RESULT_PAGE):
+            admin.api(
+                action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
+            )
+
+    def write(words: str, summary: str) -> int:
+        return write_proposal(writer, REVIEWED_PAGE, REVIEW_WIKITHON, words, summary)
+
+    def approve(revision: int) -> None:
+        """Admin, who has the approverevisions right, approves a revision."""
+        answer = admin.api(action="approve", revid=str(revision), token=admin.token())
+        check(
+            answer.get("approve", {}).get("result") == "Revision was successfully approved.",
+            "an administrator approves the revision through Approved Revs' API",
+            json.dumps(answer)[:300],
+        )
+        run_maintenance(mw, "runJobs")
+
+    def view() -> str:
+        status, _, html = anon.get("index.php", title=path, uselang="en")
+        if status != 200:
+            raise SystemExit(f"FAILED: {path} answered {status}")
+        return html
+
+    def shown(words: str, when: str) -> None:
+        html = view()
+        check(
+            (words in html if smw else ELSEWHERE in html)
+            and names(html, REVIEWED_PAGE)
+            and WITHDRAWN not in html,
+            f"{when}, Special:BenangMerah "
+            + ("quotes the words a reviewer accepted" if smw else "links to the proposal"),
+        )
+
+    def withdrawn(when: str) -> None:
+        html = view()
+        check(
+            WITHDRAWN in html
+            and FIRST_WORDS not in html
+            and SECOND_WORDS not in html
+            and not names(html, REVIEWED_PAGE),
+            f"{when}, Special:BenangMerah says the proposal was withdrawn, without its words"
+            " or its name",
+        )
+
+    def exported(words: str, when: str) -> None:
+        answer = export_wikithon(mw, REVIEW_WIKITHON)
+        records = records_of(answer)
+        check(
+            answer.returncode == 0
+            and [record["id"] for record in records] == [REVIEWED_PAGE]
+            and records[0]["text"].get("id") == f"{words}."
+            and "Reviewed revisions, through Approved Revs:" in answer.stderr,
+            f"{when}, exportResponses.php exports the words a reviewer accepted",
+            answer.stderr.strip()[-300:],
+        )
+
+    def left_out(reason: str, when: str) -> None:
+        answer = export_wikithon(mw, REVIEW_WIKITHON, "--verbose")
+        check(
+            answer.returncode == 0
+            and not answer.stdout.strip()
+            and "Left out: 1 (" in answer.stderr
+            and f"{reason}: {REVIEWED_PAGE}" in answer.stderr,
+            f"{when}, exportResponses.php leaves the proposal out, as {reason}",
+            answer.stderr.strip()[-300:],
+        )
+
+    clean_up()
+    try:
+        first = write(FIRST_WORDS, "Smoke test: write a proposal that a reviewer has to accept")
+        run_maintenance(mw, "runJobs")
+        import_result(mw, root, work, REVIEW_WIKITHON, {QUOTED_RESPONSE: REVIEWED_PAGE})
+        withdrawn("before a reviewer accepts it")
+        if smw:
+            left_out("not reviewed yet", "before a reviewer accepts it")
+
+        approve(first)
+        shown(FIRST_WORDS, "once a reviewer accepts it")
+        if smw:
+            exported(FIRST_WORDS, "once a reviewer accepts it")
+
+        # No job runs between an edit and the view that follows it: a change
+        # waits for a reviewer at once.
+        write(SECOND_WORDS, "Smoke test: change the proposal")
+        withdrawn("as soon as its author changes it, until a reviewer accepts the change")
+        if smw:
+            left_out("changed since its last review", "while the change waits for a reviewer")
+
+        write(FIRST_WORDS, "Smoke test: undo the change")
+        run_maintenance(mw, "runJobs")
+        shown(FIRST_WORDS, "once the change is undone, back to the words a reviewer accepted")
+        if smw:
+            exported(FIRST_WORDS, "once the change is undone")
+
+        second = write(SECOND_WORDS, "Smoke test: change the proposal again")
+        withdrawn("when its author changes it again")
+        approve(second)
+        if smw:
+            # Semantic MediaWiki skips the update that Approved Revs makes when it
+            # approves a revision saved earlier, since it already stored data for
+            # that revision: the words approved before. Those are quoted until its
+            # data for the page is rebuilt; words nobody accepted never are.
+            html = view()
+            check(
+                (FIRST_WORDS in html or SECOND_WORDS in html)
+                and names(html, REVIEWED_PAGE)
+                and WITHDRAWN not in html,
+                "once a reviewer accepts the change, Special:BenangMerah quotes words a reviewer"
+                " accepted",
+            )
+            run_maintenance(mw, "SemanticMediaWiki:rebuildData", f"--page={REVIEWED_PAGE}")
+            run_maintenance(mw, "runJobs")
+        shown(
+            SECOND_WORDS,
+            "once a reviewer accepts the change"
+            + (" and Semantic MediaWiki rebuilds the page's data" if smw else ""),
+        )
+        if smw:
+            exported(SECOND_WORDS, "after the rebuild")
+    finally:
+        try:
+            clean_up()
+        except SystemExit:
+            pass  # A failure above is the one to report.
+
+
+def with_controls(text: str, first: str, last: str = "") -> str:
+    """The text with a direction control inside its first word, and another
+    inside its last word or number."""
+    words = list(re.finditer(r"\w{2,}", text))
+    head, tail = words[0].start() + 1, words[-1].start() + 1
+    if not last:
+        return text[:head] + first + text[head:]
+    return text[:head] + first + text[head:tail] + last + text[tail:]
+
+
+def content_of(html: str) -> str:
+    """The part of a page that MediaWiki fills with the page's content."""
+    start = max(html.find('id="mw-content-text"'), 0)
+    end = html.find('class="printfooter"', start)
+    return html[start : end if end > 0 else len(html)]
+
+
+def check_direction_controls(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
+    """No view shows a direction control from a proposal's page or a result, so a
+    right to left override cannot show a word or a number backwards; each such
+    text is isolated from the words around it; and a curator's label or note is
+    saved without them, as is the edit summary."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    anon = Session(base)
+    controls = list(DIRECTION_CONTROLS)
+    shown_title = "".join(ch for ch in DIRECTION_PAGE if ch not in DIRECTION_CONTROLS)
+    shown_title = shown_title.replace("_", " ")
+
+    def clean_up() -> None:
+        for title in (DIRECTION_PAGE, DIRECTION_RESULT_PAGE, DIRECTION_ISSUE_PAGE):
+            admin.api(
+                action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
+            )
+
+    def view(session: Session, title: str, **params: str) -> str:
+        status, _, html = session.get("index.php", title=title, uselang="en", **params)
+        if status != 200:
+            raise SystemExit(f"FAILED: {title} answered {status}")
+        return content_of(html)
+
+    clean_up()
+    try:
+        # The author's own words and Indonesian version, each with controls inside a
+        # word and a number, on a page whose title holds controls too.
+        params = {
+            "wikithon": DIRECTION_WIKITHON,
+            "title_jv": "Usulan sintetis",
+            "text_jv": with_controls(DIRECTION_WORDS, "\u202e", "\u2066"),
+            "title_id": "Usulan sintetis",
+            "text_id": with_controls(DIRECTION_GLOSS, "\u200f", "\u2068"),
+            "consent": "yes",
+            "synthetic": "yes",
+        }
+        text = "{{WikithonResponse\n" + "".join(f"|{k}={v}\n" for k, v in params.items()) + "}}"
+        answer = writer.api(
+            action="edit",
+            title=DIRECTION_PAGE,
+            text=text,
+            summary="Smoke test: a proposal with direction controls",
+            token=writer.token(),
+        )
+        if "newrevid" not in answer.get("edit", {}):
+            raise SystemExit(f"FAILED: could not write {DIRECTION_PAGE}: {answer}")
+
+        # A result edited by hand, with controls in its question, a label, a keyword,
+        # a note and a flag's detail. Every one of the twelve is somewhere.
+        example = json.loads((root / "docs/examples/clusters.json").read_text(encoding="utf-8"))
+        result = json.loads(json.dumps(example).replace(QUOTED_RESPONSE, DIRECTION_PAGE))
+        result["wikithon"]["id"] = DIRECTION_WIKITHON
+        question = dict(result["wikithon"]["question"])
+        result["wikithon"]["question"] = {
+            "en": with_controls(question["en"], "\u202b", "\u202c"),
+            "id": with_controls(question["id"], "\u202d", "\u2067"),
+        }
+        entry = result["groups"][0]
+        label = entry["label"]["text"]["id"]
+        entry["label"]["text"]["id"] = with_controls(label, "\u202a", "\u2069")
+        keyword = entry["keywords"][0]
+        entry["keywords"][0] = with_controls(keyword, "\u200e")
+        note = "Catatan sintetis untuk kelas 24"
+        entry["curation"] = {
+            "status": "auto",
+            "priority": True,
+            "note": with_controls(note, "\u061c"),
+        }
+        detail = result["flags"][0]["detail"]
+        result["flags"][0]["detail"] = with_controls(detail, "\u202e")
+        stored = json.dumps(result, ensure_ascii=False)
+        check(
+            all(control in stored + text + DIRECTION_PAGE for control in controls),
+            "the proposal and the result hold each of the twelve direction controls",
+        )
+        result_file = work / "direction.clusters.json"
+        result_file.write_text(stored, encoding="utf-8")
+        run_maintenance(mw, "BenangMerah:importClusters", str(result_file))
+        result_file.unlink()
+        answer = admin.api(
+            action="edit",
+            title=DIRECTION_ISSUE_PAGE,
+            text=f"{{{{#benangmerah:{DIRECTION_WIKITHON}}}}}\n\nEverything here is synthetic.",
+            summary="Smoke test: embed a result with direction controls",
+            token=admin.token(),
+        )
+        if "newrevid" not in answer.get("edit", {}):
+            raise SystemExit(f"FAILED: could not write {DIRECTION_ISSUE_PAGE}: {answer}")
+        run_maintenance(mw, "runJobs")
+
+        path = f"Special:BenangMerah/{DIRECTION_WIKITHON}"
+        pages = {
+            "the result view": view(anon, path),
+            "the curator view": view(curator, path),
+            "the page of the group's proposals": view(anon, path, **{"bm-members": "g1"}),
+            "the result page": view(anon, DIRECTION_RESULT_PAGE),
+            "the page that embeds the result": view(anon, DIRECTION_ISSUE_PAGE),
+            "the list of results": view(anon, "Special:BenangMerah"),
+        }
+        for what, html in pages.items():
+            found = sorted({f"U+{ord(ch):04X}" for ch in html if ch in DIRECTION_CONTROLS})
+            check(not found, f"{what} shows no direction control", ", ".join(found))
+
+        reader = unescape(pages["the result view"])
+        texts = {
+            "the question": question["en"],
+            "its other language": question["id"],
+            "the label": label,
+            "the keyword": keyword,
+            "the note": note,
+            "the flag's detail": detail,
+            "the proposal's title": shown_title,
+        }
+        missing = [what for what, value in texts.items() if value not in reader]
+        check(
+            not missing,
+            "the result view shows the question, label, keyword, note, flag detail and"
+            " proposal title as stored, in the same order, without the controls",
+            ", ".join(missing),
+        )
+        isolated = {
+            "the question": f'<q lang="en" dir="auto">{question["en"]}</q>',
+            "the label": f'<span lang="id" dir="auto">{label}</span>',
+            "the keyword": f"<bdi>{keyword}</bdi>",
+            "the note": f'<span class="ext-benangmerah-note-text" dir="auto">{note}</span>',
+            "the flag's detail": f"<bdi>{detail}</bdi>",
+        }
+        missing = [what for what, value in isolated.items() if value not in reader]
+        if not re.search(rf'<a [^>]*dir="auto"[^>]*>{re.escape(shown_title)}</a>', reader):
+            missing.append("the proposal's title")
+        check(
+            not missing,
+            "each text from the result or a page is isolated, in an element of its own with"
+            ' dir="auto" or in bdi',
+            ", ".join(missing),
+        )
+        if smw:
+            check(
+                DIRECTION_WORDS in reader and DIRECTION_GLOSS in reader,
+                "the proposal is quoted, with its author's Indonesian version, in the order its"
+                " page stores them, without the controls",
+            )
+        else:
+            check(
+                ELSEWHERE in reader and DIRECTION_WORDS not in reader,
+                "without Semantic MediaWiki, the view links to the proposal instead",
+            )
+        check(
+            label in unescape(pages["the result page"])
+            and label in unescape(pages["the page that embeds the result"])
+            and note in unescape(pages["the page that embeds the result"])
+            and question["en"] in unescape(pages["the list of results"])
+            and shown_title in unescape(pages["the page of the group's proposals"]),
+            "the result page, the embed, the list of results and the page of a group's"
+            " proposals show the same texts without the controls",
+        )
+        forms = unescape(pages["the curator view"])
+        check(
+            f'value="{label}"' in forms and f">{note}</textarea>" in forms,
+            "the curator's form shows the label and the note as the view does",
+        )
+
+        # A curator's label and note are saved without the controls.
+        before = latest_revision(curator, DIRECTION_RESULT_PAGE)
+        renamed = with_controls("arah tulisan sintetis", "\u202e", "\u2067")
+        curator.api(
+            action="benangmerah",
+            wikithon=DIRECTION_WIKITHON,
+            op="rename",
+            group="g1",
+            lang="id",
+            label=renamed,
+            baserevid=str(before["revid"]),
+            token=curator.token(),
+        )
+        after = latest_revision(curator, DIRECTION_RESULT_PAGE)
+        check(
+            after["revid"] > before["revid"]
+            and group(after, "g1")["label"]["text"] == {"id": "arah tulisan sintetis"}
+            and "arah tulisan sintetis" in after["comment"]
+            and not any(ch in DIRECTION_CONTROLS for ch in after["comment"]),
+            "a curator's label is saved without the controls, and so is the edit summary",
+            json.dumps(group(after, "g1").get("label"), ensure_ascii=False),
+        )
+        curator.api(
+            action="benangmerah",
+            wikithon=DIRECTION_WIKITHON,
+            op="note",
+            group="g1",
+            note=with_controls("Baca lagi kelas 24", "\u2067", "\u202e"),
+            baserevid=str(after["revid"]),
+            token=curator.token(),
+        )
+        noted = latest_revision(curator, DIRECTION_RESULT_PAGE)
+        check(
+            group(noted, "g1").get("curation", {}).get("note") == "Baca lagi kelas 24",
+            "a curator's note is saved without the controls",
+            json.dumps(group(noted, "g1").get("curation"), ensure_ascii=False),
+        )
+    finally:
+        try:
+            clean_up()
+        except SystemExit:
+            pass  # A failure above is the one to report.
+
+
+def marks(entry: dict) -> set[str]:
+    """The borderline marks of a group in a result: split, join, both or none."""
+    found = entry.get("borderline", {})
+    return {kind for kind in ("split", "join") if found.get(kind) is True}
+
+
+def said_marks(html: str) -> set[str]:
+    """The borderline marks that a part of a view explains."""
+    return {kind for kind in ("split", "join") if BORDERLINE_SAYS[kind] in html}
+
+
+def check_borderline(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str]
+) -> None:
+    """Every view that lists or shows a group shows the engine's borderline mark,
+    in words, with what to check, and hides, moves or changes no group because
+    of it. A result without the field (schema 1.0) shows no mark."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    anon = Session(base)
+
+    def clean_up() -> None:
+        for title in (BORDERLINE_RESULT_PAGE, SCHEMA_10_RESULT_PAGE, BORDERLINE_ISSUE_PAGE):
+            admin.api(
+                action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
+            )
+
+    def view(session: Session, title: str, lang: str = "en", **params: str) -> str:
+        status, _, html = session.get("index.php", title=title, uselang=lang, **params)
+        if status != 200:
+            raise SystemExit(f"FAILED: {title} answered {status}")
+        return html
+
+    def rows(html: str) -> dict[str, str]:
+        """Each row of the table of groups on a result page, by group id."""
+        return dict(re.findall(r"<tr><td>(g\d+)</td>(.*?)</tr>", html, re.DOTALL))
+
+    def head(html: str, gid: str) -> str:
+        """The head of a group's card: its label and its status chips, without
+        the groups merged into it, which carry marks of their own."""
+        card = section(html, gid)
+        return card[: card.find("</ul>")]
+
+    def options(html: str) -> dict[str, str]:
+        """Each choice of the merge menu, by group id, with its end tag."""
+        return {
+            gid: text + "</option>"
+            for gid, text in re.findall(r'<option value="(g\d+)">(.*?)</option>', html)
+        }
+
+    # The engine's own result: whatever this CPU marked, each group shows its marks.
+    engine = latest_revision(anon, SYNTHETIC_RESULT_PAGE)["data"]
+    top = [entry for entry in engine["groups"] if status_of(entry) != "merged"]
+    html = view(anon, f"Special:BenangMerah/{SYNTHETIC}")
+    wrong = [
+        entry["id"]
+        for entry in top[:50]
+        if said_marks(section(html, entry["id"])) != marks(entry)
+        or (BORDERLINE_CHIP in head(html, entry["id"])) != bool(marks(entry))
+    ]
+    check(
+        not wrong,
+        f"each group of the engine's result shows the borderline marks this CPU gave it"
+        f" ({sum(1 for entry in top if marks(entry))} of {len(top)} marked)",
+        ", ".join(wrong),
+    )
+
+    clean_up()
+    try:
+        # A copy of it with chosen marks and no curator decisions: none on the
+        # first group, then split, join, and both on the only priority group,
+        # which the embed shows.
+        data = json.loads(json.dumps(engine))
+        data["wikithon"]["id"] = BORDERLINE_WIKITHON
+        top = data["groups"]
+        chosen = {1: {"split"}, 2: {"join"}, 3: {"split", "join"}}
+        for index, entry in enumerate(top):
+            kinds = chosen.get(index, set())
+            entry["borderline"] = {"split": "split" in kinds, "join": "join" in kinds}
+            entry["curation"] = {"status": "auto", "priority": index == 3}
+        path = work / "borderline.clusters.json"
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        run_maintenance(mw, "BenangMerah:importClusters", str(path))
+        path.unlink()
+        answer = admin.api(
+            action="edit",
+            title=BORDERLINE_ISSUE_PAGE,
+            text=f"{{{{#benangmerah:{BORDERLINE_WIKITHON}}}}}\n\nEverything here is synthetic.",
+            summary="Smoke test: embed a result with borderline groups",
+            token=admin.token(),
+        )
+        if "newrevid" not in answer.get("edit", {}):
+            raise SystemExit(f"FAILED: could not write {BORDERLINE_ISSUE_PAGE}: {answer}")
+        run_maintenance(mw, "runJobs")
+        ids = [entry["id"] for entry in top]
+        marked = {entry["id"]: marks(entry) for entry in top}
+        special = f"Special:BenangMerah/{BORDERLINE_WIKITHON}"
+
+        html = view(anon, special)
+        wrong = [
+            gid
+            for gid in ids[:50]
+            if said_marks(section(html, gid)) != marked[gid]
+            or (BORDERLINE_CHIP in head(html, gid)) != bool(marked[gid])
+            or (BORDERLINE_SAYS["hint"] in section(html, gid)) != bool(marked[gid])
+        ]
+        check(
+            not wrong,
+            "the result view marks exactly the borderline groups, says for each whether it"
+            " would split or take in more proposals and what to check, and that it is a hint",
+            ", ".join(wrong),
+        )
+        check(
+            shown_groups(html) == ids[:50],
+            "the marks hide and move no group: the view shows the groups in the result's order",
+        )
+        check(
+            BORDERLINE_SAYS["id"] in view(anon, special, lang="id"),
+            "the mark speaks Indonesian with uselang=id",
+        )
+
+        page = view(anon, BORDERLINE_RESULT_PAGE)
+        table = rows(page)
+        check(
+            list(table) == ids
+            and all((BORDERLINE_CHIP in table[gid]) == bool(marked[gid]) for gid in ids)
+            and BORDERLINE_SAYS["legend"] in page,
+            "the table of groups on the result page keeps every group in order, marks the"
+            " borderline ones and says what the mark means",
+        )
+
+        both = ids[3]
+        members = view(anon, special, **{"bm-members": both})
+        merge = view(curator, special, **{"bm-merge": ids[0]})
+        menu = options(merge)
+        check(
+            said_marks(members) == {"split", "join"}
+            and all(
+                (BORDERLINE_SAYS["option"] in menu.get(gid, "")) == bool(marked[gid])
+                for gid in ids[1:]
+            ),
+            "the page of a group's proposals explains its mark, and the merge menu marks the"
+            " borderline groups in words",
+            json.dumps({gid: menu.get(gid) for gid in ids[1:5]}, ensure_ascii=False),
+        )
+        merge = view(curator, special, **{"bm-merge": both})
+        check(
+            said_marks(merge) == {"split", "join"},
+            "the merge page of a borderline group explains its mark",
+        )
+        embed = view(anon, BORDERLINE_ISSUE_PAGE)
+        check(
+            embed.count(BORDERLINE_SAYS["embed"]) == 1,
+            "the embed says that its borderline priority group may be drawn differently",
+        )
+
+        # The example result as schema 1.0, without the field: no group is marked.
+        example = json.loads((root / "docs/examples/clusters.json").read_text(encoding="utf-8"))
+        example["schema_version"] = "1.0"
+        example["wikithon"]["id"] = SCHEMA_10_WIKITHON
+        for entry in example["groups"]:
+            entry.pop("borderline", None)
+        path = work / "schema-1.0.clusters.json"
+        path.write_text(json.dumps(example, ensure_ascii=False), encoding="utf-8")
+        run_maintenance(mw, "BenangMerah:importClusters", str(path))
+        path.unlink()
+        shown = view(anon, f"Special:BenangMerah/{SCHEMA_10_WIKITHON}")
+        page = view(anon, SCHEMA_10_RESULT_PAGE)
+        check(
+            'id="ext-benangmerah-g1"' in shown
+            and "ext-benangmerah-borderline" not in shown + page
+            and BORDERLINE_CHIP not in shown + page,
+            "a schema 1.0 result, which has no borderline field, shows its groups without a mark",
+        )
+    finally:
+        try:
+            clean_up()
+        except SystemExit:
+            pass  # A failure above is the one to report.
+
+
 def check_extensions(anon: Session, smw: bool) -> None:
-    """The wiki runs Benang Merah, with or without Semantic MediaWiki as expected."""
+    """The wiki runs Benang Merah and Approved Revs, with or without Semantic
+    MediaWiki as expected."""
     extensions = anon.api(action="query", meta="siteinfo", siprop="extensions")
     names = {extension.get("name") for extension in extensions["query"]["extensions"]}
     check(
-        "BenangMerah" in names and ("SemanticMediaWiki" in names) == smw,
-        "the wiki runs Benang Merah " + ("with" if smw else "without") + " Semantic MediaWiki",
+        "BenangMerah" in names
+        and "Approved Revs" in names
+        and ("SemanticMediaWiki" in names) == smw,
+        "the wiki runs Benang Merah and Approved Revs "
+        + ("with" if smw else "without")
+        + " Semantic MediaWiki",
     )
 
 
@@ -1157,6 +2428,481 @@ def check_notices(mw: Path, work: Path) -> None:
     )
 
 
+# Sizes of the synthetic Wikithons the measurements use, in proposals, and of
+# one more whose result is larger than MediaWiki's default page size limit.
+SCALE_SIZES = (72, 1000, 3000)
+SCALE_OVER_LIMIT = 8000
+# PHP stops a request of the measurements after this many seconds.
+BENCH_TIME_LIMIT = 120
+
+
+class BenchServer:
+    """PHP's web server for the measurements, with a time limit on each request.
+
+    The server that smoke.sh starts has none, so one slow view would hold up
+    every request after it; this one gives up after BENCH_TIME_LIMIT seconds.
+    """
+
+    def __init__(self, mw: Path, log: Path) -> None:
+        self.mw = mw
+        self.log = log
+        self.process: subprocess.Popen | None = None
+
+    def __enter__(self) -> str:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        base = f"http://127.0.0.1:{port}"
+        with self.log.open("a") as log:
+            self.process = subprocess.Popen(
+                ["php", "-d", f"max_execution_time={BENCH_TIME_LIMIT}"]
+                + ["-S", f"127.0.0.1:{port}", "-t", str(self.mw)],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
+        for _ in range(100):
+            try:
+                urllib.request.urlopen(
+                    f"{base}/api.php?action=query&format=json", timeout=5
+                ).close()
+                return base
+            except OSError:
+                time.sleep(0.2)
+        raise SystemExit("FAILED: the web server for the measurements did not start")
+
+    def __exit__(self, *_: object) -> None:
+        if self.process:
+            self.process.kill()
+            self.process.wait()
+
+
+def php_problem(body: str) -> str:
+    """Why PHP stopped a request, when it says so."""
+    if "Allowed memory size" in body:
+        return "out of memory"
+    if "Maximum execution time" in body:
+        return f"stopped after {BENCH_TIME_LIMIT} s"
+    return ""
+
+
+def measure(session: Session, title: str, **params: str) -> dict:
+    """Status, size and time of one view: the median of three runs, or one run
+    when it fails or takes more than ten seconds."""
+    times: list[float] = []
+    status, body = 0, ""
+    for _ in range(3):
+        start = time.perf_counter()
+        try:
+            status, _, body = session.get("index.php", title=title, uselang="en", **params)
+        except OSError:
+            seconds = time.perf_counter() - start
+            return {
+                "status": 0,
+                "bytes": 0,
+                "seconds": seconds,
+                "problem": "no answer",
+                "quotes": 0,
+            }
+        times.append(time.perf_counter() - start)
+        if status != 200 or times[-1] > 10:
+            break
+    return {
+        "status": status,
+        "bytes": len(body.encode("utf-8")),
+        "seconds": statistics.median(times),
+        "problem": "" if status == 200 else php_problem(body) or f"HTTP {status}",
+        "quotes": body.count('class="ext-benangmerah-original"'),
+    }
+
+
+def page_info(session: Session, *titles: str) -> list[dict]:
+    pages = session.api(action="query", prop="info", titles="|".join(titles))["query"]["pages"]
+    by_title = {page["title"].replace(" ", "_"): page for page in pages}
+    return [by_title[title.replace(" ", "_")] for title in titles]
+
+
+def stored(data: dict) -> int:
+    """Bytes of a result as the wiki stores it: JSON indented with tabs, as
+    MediaWiki's FormatJson writes it, without the proposals' words."""
+    return len(json.dumps(data, ensure_ascii=False, indent="\t").encode("utf-8"))
+
+
+def amount(count: int) -> str:
+    return f"{count / 1e6:.1f} MB" if count >= 1e6 else f"{count / 1e3:.0f} kB"
+
+
+def duration(seconds: float) -> str:
+    return f"{seconds:.2f} s" if seconds < 10 else f"{seconds:.0f} s"
+
+
+def view_cell(view: dict) -> str:
+    if view["status"] == 200:
+        return f"{amount(view['bytes'])} in {duration(view['seconds'])}"
+    return f"failed ({view['problem']}) after {duration(view['seconds'])}"
+
+
+def shown_groups(html: str) -> list[str]:
+    """The ids of the groups a result view shows, in order."""
+    return re.findall(r'id="ext-benangmerah-(g\d+)"', html)
+
+
+def flag_rows(html: str) -> int:
+    """How many flagged proposals the table of flags on a result view lists."""
+    found = re.search(
+        r'<table class="wikitable ext-benangmerah-flags">(.*?)</table>', html, re.DOTALL
+    )
+    return found.group(1).count("<tr>") - 1 if found else 0
+
+
+def member_count(html: str) -> int:
+    """How many proposals the page that lists a group's proposals shows."""
+    found = re.search(r'<ol class="ext-benangmerah-member-list"[^>]*>(.*?)</ol>', html, re.DOTALL)
+    return found.group(1).count("<li>") if found else 0
+
+
+def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) -> None:
+    """Measure the result views for 72, 1,000 and 3,000 synthetic proposals,
+    then check that long lists come a page at a time and that a result too
+    large for a page of the wiki is refused.
+
+    The proposals are pages on the wiki, so the views link to them and quote
+    them as on a real Wikithon. Each size is imported with importClusters.php,
+    then viewed by a reader and by a curator, the page that merges a group and
+    the result page are viewed, and one curator action is timed. Then the list of results, and an
+    import of a result above the page size limit. The table is printed, kept as
+    bench.md in the work folder, and added to the summary of a GitHub Actions run.
+    """
+    scale = work / "scale"
+    scale.mkdir(exist_ok=True)
+    largest = max(SCALE_SIZES)
+    pages = scale / "pages.xml"
+    pages.write_text(make_scale.pages_xml(largest), encoding="utf-8")
+    imported = work / "state" / f"scale-{hashlib.sha256(pages.read_bytes()).hexdigest()[:16]}"
+    if not imported.exists():
+        start = time.perf_counter()
+        run_maintenance(mw, "importDump", "--username-prefix=scale", str(pages))
+        run_maintenance(mw, "runJobs")
+        took = duration(time.perf_counter() - start)
+        print(f"[bench] Imported {largest:,} synthetic proposal pages in {took}")
+        imported.touch()
+
+    rows = []
+    with BenchServer(mw, work / "logs" / "bench-server.log") as base:
+        anon = Session(base, timeout=BENCH_TIME_LIMIT + 60)
+        curator = Session(base, timeout=BENCH_TIME_LIMIT + 60)
+        curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+        general = anon.api(action="query", meta="siteinfo", siprop="general")["query"]["general"]
+        for proposals in SCALE_SIZES:
+            data = make_scale.result(proposals)
+            path = scale / f"clusters-{proposals}.json"
+            path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            wikithon = data["wikithon"]["id"]
+            start = time.perf_counter()
+            run_maintenance(mw, "BenangMerah:importClusters", "--force", str(path))
+            import_seconds = time.perf_counter() - start
+            view = f"Special:BenangMerah/{wikithon}"
+            if smw and proposals == SCALE_SIZES[0]:
+                # Semantic MediaWiki may keep the data of imported pages for its
+                # rebuild; the views only quote what it holds.
+                _, _, html = anon.get("index.php", title=view, uselang="en")
+                if 'class="ext-benangmerah-original"' not in html:
+                    first, last = page_info(
+                        anon, make_scale.page_title(1), make_scale.page_title(largest)
+                    )
+                    run_maintenance(
+                        mw,
+                        "SemanticMediaWiki:rebuildData",
+                        "-s",
+                        str(first["pageid"]),
+                        "-e",
+                        str(last["pageid"]),
+                    )
+                    run_maintenance(mw, "runJobs")
+            reader = measure(anon, view)
+            if smw and proposals == SCALE_SIZES[0]:
+                check(
+                    reader["quotes"] > 0, f"the view of {proposals} synthetic proposals quotes them"
+                )
+            curating = measure(curator, view)
+            merging = measure(curator, view, **{"bm-merge": "g2"})
+            result_page = measure(anon, f"BenangMerah:{wikithon}")
+            length = page_info(anon, f"BenangMerah:{wikithon}")[0]["length"]
+            token = curator.token()
+            start = time.perf_counter()
+            status, _, body = curator.post(
+                "api.php",
+                {
+                    "action": "benangmerah",
+                    "format": "json",
+                    "wikithon": wikithon,
+                    "op": "confirm",
+                    "group": "g1",
+                    "token": token,
+                },
+            )
+            action_seconds = time.perf_counter() - start
+            acted = status == 200 and '"result":"Success"' in body.replace(" ", "")
+            rows.append(
+                {
+                    "proposals": proposals,
+                    "groups": len(data["groups"]),
+                    "unique": len(data["unique"]),
+                    "stored": length,
+                    "import_seconds": import_seconds,
+                    "reader": reader,
+                    "curator": curating,
+                    "merge": merging,
+                    "page": result_page,
+                    "action_seconds": action_seconds if acted else None,
+                }
+            )
+        listing = measure(anon, "Special:BenangMerah")
+
+        over = make_scale.result(SCALE_OVER_LIMIT)
+        over_page = f"BenangMerah:{over['wikithon']['id']}"
+        path = scale / f"clusters-{SCALE_OVER_LIMIT}.json"
+        path.write_text(json.dumps(over, ensure_ascii=False), encoding="utf-8")
+        kept = page_info(anon, over_page)[0].get("lastrevid")
+        answer = subprocess.run(
+            ["php", "maintenance/run.php", "BenangMerah:importClusters", "--force", str(path)],
+            cwd=mw,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        refused = answer.returncode != 0
+        report(work, general, smw, rows, listing, over, "refused it" if refused else "saved anyway")
+
+        check(
+            all(
+                row[name]["status"] == 200 and row[name]["bytes"] < 1e6
+                for row in rows
+                for name in ("reader", "curator", "merge", "page")
+            ),
+            f"the reader, curator and merge views and the result page answer, under 1 MB,"
+            f" up to {largest:,} proposals",
+        )
+        check(
+            refused
+            and "so it was not saved" in answer.stderr
+            and page_info(anon, over_page)[0].get("lastrevid") == kept,
+            f"importClusters.php refuses a result of {SCALE_OVER_LIMIT:,} proposals, larger than"
+            " a page of the wiki may be, says why, and saves nothing",
+            answer.stderr.strip()[:300],
+        )
+        check_paging(mw, scale, base, anon)
+        check_action_size_limit(mw, curator, over)
+
+
+def report(
+    work: Path,
+    general: dict,
+    smw: bool,
+    rows: list[dict],
+    listing: dict,
+    over: dict,
+    outcome: str,
+) -> None:
+    """Print the measurements as a table, keep it as bench.md and bench.json in
+    the work folder, and add it to the summary of a GitHub Actions run."""
+    lines = [
+        f"### Scale: {general['generator']}, PHP {general['phpversion']}"
+        + (", Semantic MediaWiki" if smw else ", no Semantic MediaWiki"),
+        "",
+        (
+            "| Proposals | Groups | Unique voices | Stored result | Import | Reader view "
+            "| Curator view | Merge page | Result page view | Curator action |"
+        ),
+        "|---:|---:|---:|---:|---:|---|---|---|---|---:|",
+    ]
+    for row in rows:
+        action = duration(row["action_seconds"]) if row["action_seconds"] is not None else "failed"
+        lines.append(
+            f"| {row['proposals']:,} | {row['groups']:,} | {row['unique']:,} "
+            f"| {amount(row['stored'])} | {duration(row['import_seconds'])} "
+            f"| {view_cell(row['reader'])} | {view_cell(row['curator'])} "
+            f"| {view_cell(row['merge'])} | {view_cell(row['page'])} | {action} |"
+        )
+    lines += [
+        "",
+        f"List of results (Special:BenangMerah): {view_cell(listing)}.",
+        (
+            f"A result of {SCALE_OVER_LIMIT:,} proposals ({amount(stored(over))}, above the "
+            f"default limit of 2 MiB): importClusters.php {outcome}."
+        ),
+        "",
+    ]
+    table = "\n".join(lines)
+    print(table)
+    (work / "bench.md").write_text(table, encoding="utf-8")
+    (work / "bench.json").write_text(
+        json.dumps({"rows": rows, "list": listing, "over_limit": outcome}, indent=1),
+        encoding="utf-8",
+    )
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as out:
+            out.write(table + "\n")
+
+
+def check_paging(mw: Path, scale: Path, base: str, anon: Session) -> None:
+    """Long lists come a page at a time, and each page says what it shows: the
+    groups, the unique voices and the flagged proposals of a result, the table
+    of groups on the result page, the proposals of a group, and the list of
+    results."""
+    data = make_scale.result(1000)
+    groups, unique, flags = len(data["groups"]), len(data["unique"]), len(data["flags"])
+    view = f"Special:BenangMerah/{data['wikithon']['id']}"
+    _, _, html = anon.get("index.php", title=view, uselang="en")
+    check(
+        shown_groups(html) == [f"g{n}" for n in range(1, 51)]
+        and f"Showing groups 1 to 50 of {groups}." in html
+        and f"Showing unique voices 1 to 50 of {unique}." in html,
+        f"a result with {groups} groups and {unique} unique voices shows 50 of each, and says so",
+    )
+    _, _, page = follow(anon, base, link(html, "Next 50 groups"))
+    check(
+        shown_groups(page) == [f"g{n}" for n in range(51, 101)]
+        and f"Showing groups 51 to 100 of {groups}." in page
+        and f"Showing unique voices 1 to 50 of {unique}." in page
+        and link(page, "Previous 50 groups") is not None,
+        "Next 50 groups shows groups 51 to 100, and the unique voices stay where they were",
+    )
+    _, _, page = follow(anon, base, link(html, "Next 50 unique voices"))
+    check(
+        f"Showing unique voices 51 to 100 of {unique}." in page
+        and '<ol class="ext-benangmerah-excerpts" start="51">' in page
+        and shown_groups(page) == [f"g{n}" for n in range(1, 51)],
+        "Next 50 unique voices shows the next 50, numbered on from 51",
+    )
+    last = groups - (groups - 1) % 50
+    _, _, page = anon.get("index.php", title=view, uselang="en", **{"bm-groups": "100000"})
+    check(
+        shown_groups(page) == [f"g{n}" for n in range(last, groups + 1)]
+        and f"Showing groups {last} to {groups} of {groups}." in page
+        and re.search(r">Next [^<]*groups?</a>", page) is None,
+        "an offset past the end shows the last page of groups, with no link to a next one",
+    )
+    _, _, page = anon.get("index.php", title=view, uselang="en", **{"bm-group": "g120"})
+    check(
+        "g120" in shown_groups(page) and f"Showing groups 101 to 150 of {groups}." in page,
+        "a link to group g120 opens the page of groups that holds it",
+    )
+
+    # The flagged proposals, and the table of groups on the result page.
+    check(
+        flag_rows(html) == 50 and f"Showing flagged proposals 1 to 50 of {flags}." in html,
+        f"a result with {flags} flagged proposals lists 50 of them, and says so",
+    )
+    _, _, page = follow(anon, base, link(html, "Next 50 flagged proposals"))
+    check(
+        flag_rows(page) == 50
+        and f"Showing flagged proposals 51 to 100 of {flags}." in page
+        and f"Showing groups 1 to 50 of {groups}." in page
+        and f"Showing unique voices 1 to 50 of {unique}." in page
+        and link(page, "Previous 50 flagged proposals") is not None,
+        "Next 50 flagged proposals shows 51 to 100, and the groups and unique voices stay"
+        " where they were",
+    )
+    _, _, page = follow(anon, base, link(html, "Next 50 groups"))
+    _, _, page = follow(anon, base, link(page, "Next 50 flagged proposals"))
+    check(
+        f"Showing flagged proposals 51 to 100 of {flags}." in page
+        and shown_groups(page) == [f"g{n}" for n in range(51, 101)],
+        "the flagged proposals move on from the second page of groups, which stays",
+    )
+    _, _, page = anon.get("index.php", title=f"BenangMerah:{data['wikithon']['id']}", uselang="en")
+    _, _, more = follow(anon, base, link(page, "Next 50 groups"))
+    check(
+        re.findall(r"<tr><td>(g\d+)</td>", page) == [f"g{n}" for n in range(1, 51)]
+        and page.count(f"Showing groups 1 to 50 of {groups}.") == 2
+        and shown_groups(more) == [f"g{n}" for n in range(51, 101)]
+        and f"Showing groups 51 to 100 of {groups}." in more,
+        f"the table on the result page lists the first 50 of {groups} groups, says so above"
+        " and below it, and links to the next 50 on Special:BenangMerah",
+    )
+
+    # A group too long to list in full on the result view.
+    one = make_scale.one_group(1000)
+    size = one["groups"][0]["size"]
+    path = scale / "clusters-1000-one-group.json"
+    path.write_text(json.dumps(one, ensure_ascii=False), encoding="utf-8")
+    run_maintenance(mw, "BenangMerah:importClusters", "--force", str(path))
+    _, _, html = anon.get(
+        "index.php", title=f"Special:BenangMerah/{one['wikithon']['id']}", uselang="en"
+    )
+    card = section(html, "g1")
+    _, _, page = follow(anon, base, link(card, f"All {size} proposals of group g1"))
+    check(
+        f"Showing proposals 1 to 50 of {size} in this group." in card
+        and f"Proposals in group g1 of {one['wikithon']['id'].replace('_', ' ')}" in page
+        and f"Showing proposals 1 to 500 of {size} in this group." in page
+        and member_count(page) == 500,
+        f"a group of {size} proposals lists 50 on the result view, and links to a page"
+        " that lists 500 at a time",
+    )
+    _, _, page = follow(anon, base, link(page, f"Next {size - 500} proposals"))
+    check(
+        f"Showing proposals 501 to {size} of {size} in this group." in page
+        and 'start="501"' in page
+        and member_count(page) == size - 500,
+        f"the next page lists proposals 501 to {size}, numbered on",
+    )
+
+    # More results than the list shows at a time.
+    small = make_scale.result(3)
+    results = []
+    for number in range(1, 51):
+        entry = json.loads(json.dumps(small))
+        entry["wikithon"]["id"] = f"{make_scale.WIKITHON_PREFIX}daftar_{number:02d}"
+        results.append((f"BenangMerah:{entry['wikithon']['id']}", entry))
+    dump = scale / "results.xml"
+    dump.write_text(result_dump(results, "Smoke test: one of many results"), encoding="utf-8")
+    run_maintenance(mw, "importDump", "--username-prefix=smoke", str(dump))
+    _, _, html = anon.get("index.php", title="Special:BenangMerah", uselang="en")
+    found = re.search(r"Showing results 1 to 50 of (\d+)\.", html)
+    total = int(found.group(1)) if found else 0
+    more = total - 50
+    _, _, page = follow(
+        anon, base, link(html, f"Next {more} results" if more > 1 else "Next result")
+    )
+    check(
+        total > 50
+        and html.count('class="ext-benangmerah-list-name"') == 50
+        and f"Showing results 51 to {total} of {total}." in page
+        and page.count('class="ext-benangmerah-list-name"') == more,
+        f"the list of {total} results shows 50 at a time, and says so",
+    )
+
+
+def check_action_size_limit(mw: Path, curator: Session, over: dict) -> None:
+    """A curator action on a result larger than a page of the wiki may be saves
+    nothing, and says why. Such a page can only come from outside the
+    extension: edit.php, for one, does not check the limit."""
+    wikithon = over["wikithon"]["id"]
+    title = f"BenangMerah:{wikithon}"
+    subprocess.run(
+        ["php", "maintenance/run.php", "edit", "--summary", "Smoke test: above the limit", title],
+        cwd=mw,
+        input=json.dumps(over, ensure_ascii=False, indent="\t"),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    saved = page_info(curator, title)[0]
+    answer = curator.api(
+        action="benangmerah", wikithon=wikithon, op="confirm", group="g1", token=curator.token()
+    )
+    codes = [error["code"] for error in answer.get("errors", [])]
+    check(
+        saved.get("length", 0) > 2 * 1024 * 1024
+        and "benangmerah-error-toolarge" in codes
+        and page_info(curator, title)[0].get("lastrevid") == saved.get("lastrevid"),
+        "a curator action on a result larger than a page may be saves nothing, and says why",
+        json.dumps(answer)[:300],
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
@@ -1196,6 +2942,12 @@ def main() -> None:
         check_export(args.mw, args.root, args.work)
     else:
         check_export_needs_smw(args.mw)
+    check_consent(args.base, args.mw, args.root, args.work, credentials, args.smw)
+    check_proposal_pages(args.base, args.mw, args.root, args.work, credentials, args.smw)
+    check_reviewed(args.base, args.mw, args.root, args.work, credentials, args.smw)
+    check_direction_controls(args.base, args.mw, args.root, args.work, credentials, args.smw)
+    check_borderline(args.base, args.mw, args.root, args.work, credentials)
+    bench_scale(args.mw, args.work, credentials, args.smw)
     check_notices(args.mw, args.work)
     print(f"All {checks} checks passed.")
 

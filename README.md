@@ -1,6 +1,6 @@
 # Benang Merah
 
-**Find the common threads in what young people write, across Indonesia's local languages, inside the wiki they already use.**
+**Find the common threads in what young people write, across Indonesia's local languages, inside the wiki they already use, if that wiki can run it.**
 
 [![checks](https://github.com/raulilma/benang-merah/actions/workflows/checks.yml/badge.svg)](https://github.com/raulilma/benang-merah/actions/workflows/checks.yml)
 
@@ -10,7 +10,7 @@
 
 > **Status: early prototype, started December 2026.** This is an independent open source project. It is not affiliated with or endorsed by any wiki, organisation or funder named here. The repository holds no real policy proposals from young people: tests and demos use a synthetic dataset written for this project, and the evaluation uses an openly licensed research corpus.
 
-**Try it.** The [demo site](https://raulilma.github.io/benang-merah/en/) shows what a curator would see for a synthetic Wikithon: 72 invented proposals in Indonesian, Javanese and English, grouped by idea. How well the engine matches the same sentence across twelve languages, and in Sasak, and what that costs on an ordinary CPU, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the same result in the wiki, where curators confirm, rename and merge groups as ordinary edits.
+**Try it.** The [demo site](https://raulilma.github.io/benang-merah/en/) shows what a curator would see for a synthetic Wikithon: 72 invented proposals in Indonesian, Javanese and English, grouped by idea. How well the engine matches the same sentence across twelve languages, and in Sasak, and what that costs on an ordinary CPU, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the same result in the wiki, where curators confirm, rename and merge groups as ordinary edits. Whether a given wiki can run it, and what it would need, is a [checklist](docs/compatibility.md) to fill in with the host.
 
 ![The demo site on the synthetic Wikithon: the question, how many proposals fell into groups or stood alone, and the largest group with its languages, keywords and the authors' own words](docs/img/site-en.png)
 
@@ -23,14 +23,16 @@ Reading all of them by hand is slow, so the usual path is to choose a small set 
 1. **Shared concerns.** An idea that forty young people raised in different words, and in different languages, can look smaller than one well-written winning proposal.
 2. **Local language voices.** A proposal written only in a local language reaches fewer readers than one written in Indonesian, so it is easier to overlook.
 
+**Assumptions to test.** This description does not cite a public source yet, so read these parts of it as assumptions, not facts: which languages proposals are written in, that one Wikithon can draw hundreds of them, that the usual path is a shortlist turned into a policy brief, and that shared concerns and local language voices get lost on the way. Quarter 1 of the [roadmap](docs/roadmap.md#quarter-1-june-to-august-2027-understand-and-co-design) starts by mapping the real path with staff, facilitators and juries, and this section will change with what they say.
+
 Benang Merah helps the people who read these proposals (fellow contributors, staff and juries) see the whole picture: which ideas come up again and again, how many people raised them, in which languages, and which voices stand alone.
 
 ## What it does
 
-- **Groups proposals by idea, across languages.** A small multilingual model, running on an ordinary CPU server, places proposals that mean the same thing close together even when they are written in different languages.
+- **Groups proposals by idea, across languages.** A small multilingual model, running on an ordinary CPU server, places proposals that mean the same thing close together even when they are written in different languages. Proposals in Balinese, Javanese, Lontara or Makasar script are read in Latin letters by fixed rules, for matching and screening only.
 - **Keeps every voice.** Proposals that join no group are listed as unique voices. Nothing is dropped.
 - **Shows original words first.** Any reading aid, either the author's own text in another language or a word-level gloss from a community dictionary, is labelled as such and never presented as the author's words.
-- **Flags entries for a human look.** Empty proposals, very short ones, placeholder titles, near duplicates and text typed into the wrong language field are flagged, never deleted. So are proposals with what looks like personal data, a link, or a word from the community's needs_care list; those words are hidden in quotes until a person has read the proposal.
+- **Flags entries for a human look.** Empty proposals, very short ones, placeholder titles, near duplicates and text typed into the wrong language field are flagged, never deleted. So are proposals with what looks like personal data, a link, or a word from the community's needs_care list; those words are hidden in quotes until a person has read the proposal. A proposal in a script the engine cannot check word by word is flagged too, and grouped but not quoted; one in a script the model cannot read is flagged and listed as a unique voice.
 - **Keeps decisions with people, in the wiki.** Curators rename groups, confirm or merge them, mark priorities and add notes. Each action is an ordinary wiki edit, so it has history and can be reverted.
 
 ## How it works
@@ -50,7 +52,7 @@ flowchart LR
 3. The result is stored on the wiki as a JSON page, so every change to it has history.
 4. Curators review the groups on `Special:BenangMerah`. Priority groups can be embedded on the page that tracks the issue.
 
-How this compares with Pol.is, Talk to the City, Jigsaw's sensemaking tools and Decidim is in [docs/related-work.md](docs/related-work.md).
+How this compares with nearby tools, from Pol.is and Decidim to U-Report and Wikimedia's MinT, and with methods such as BERTopic, is in [docs/related-work.md](docs/related-work.md).
 
 ## Principles
 
@@ -60,7 +62,7 @@ How this compares with Pol.is, Talk to the City, Jigsaw's sensemaking tools and 
 - **Ideas, not people.** The tool groups ideas. It does not score, rank or profile anyone. Age band and school never reach the results. Keywords and labels use only words that at least two people in a group wrote, and leave out words written like names.
 - **Small and cheap.** No GPU. Grouping 1,000 short proposals took 4.3 to 12.1 seconds on a two-thread x86 cloud runner, depending on the CPU it got, with a peak memory of about 600 MB ([measurements](engine/README.md#on-x86)).
 
-The full text is in [docs/principles.md](docs/principles.md).
+The full text is in [docs/principles.md](docs/principles.md). Only its short safety floor is fixed; the rest is a draft until the host wiki and a youth panel ratify it.
 
 ## Repository
 
@@ -72,7 +74,7 @@ The full text is in [docs/principles.md](docs/principles.md).
 | [`site/`](site/) | Public demo site |
 | [`data/synthetic/`](data/synthetic/) | Synthetic Wikithon for tests and the demo |
 | [`schema/`](schema/) | JSON Schemas for the input and the result |
-| [`docs/`](docs/) | [Data format](docs/data-format.md), [principles](docs/principles.md), [roadmap](docs/roadmap.md), [evaluation](docs/evaluation.md), [related work](docs/related-work.md) |
+| [`docs/`](docs/) | [Data format](docs/data-format.md), [principles](docs/principles.md), [roadmap](docs/roadmap.md), [decision records](docs/decisions/README.md), [evaluation](docs/evaluation.md), [related work](docs/related-work.md), [checklist for a host wiki](docs/compatibility.md), [runbook for the wiki's team](docs/runbook.md) |
 | [`tools/`](tools/) | Repository checks, the [site check](tools/site-check/) and the script that takes the demo picture above |
 
 ## Data
@@ -84,7 +86,7 @@ The full text is in [docs/principles.md](docs/principles.md).
 
 ## What comes next
 
-The plan for the next twelve months, including who decides what, is in [docs/roadmap.md](docs/roadmap.md). Its first step is to put the prototype in front of young contributors, staff and juries and let them reshape it.
+The plan for the next twelve months is in [docs/roadmap.md](docs/roadmap.md). Its first step is to put the prototype in front of young contributors, staff and juries and let them reshape it. Who decides what, how a youth panel can block a change, and how decisions are written down is in [GOVERNANCE.md](GOVERNANCE.md).
 
 ## Licence
 

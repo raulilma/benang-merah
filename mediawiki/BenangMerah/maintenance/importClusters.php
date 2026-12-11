@@ -22,10 +22,13 @@ require_once "$IP/maintenance/Maintenance.php";
  * Save a grouping result (clusters.json) on the wiki, as the page
  * BenangMerah:<Wikithon id>. The file is checked before anything is saved, and
  * a result that curators have already worked on is only replaced with --force.
+ * A result larger than a page of the wiki may be ($wgMaxArticleSize) is not
+ * saved, even with --force.
  *
  * The page keeps a pointer to each quoted proposal and none of its words: the
- * excerpts' text and reading aids are left out, and Special:BenangMerah reads
- * the words from the proposal pages when it shows them.
+ * excerpts' text and reading aids are left out, and so are the dictionary
+ * glosses, and Special:BenangMerah reads the words from the proposal pages when
+ * it shows them.
  *
  * Usage: php maintenance/run.php BenangMerah:importClusters path/to/clusters.json
  */
@@ -73,9 +76,20 @@ class ImportClusters extends Maintenance {
 		if ( !$title ) {
 			$this->fatalError( "No valid page title can be made from the Wikithon id \"{$doc->getWikithonId()}\"." );
 		}
-		$quoted = count( $doc->getWordPaths() );
+		$words = $doc->getWordPaths();
+		$fields = array_map( static fn ( string $field ): string => "/$field", ClustersDocument::WORD_FIELDS );
+		$glossed = array_intersect( $words, $fields );
+		$quoted = count( $words ) - count( $glossed );
 		// What the page will hold: the result without the proposals' words.
 		$doc = new ClustersDocument( ClustersDocument::withoutWords( $doc->getData() ) );
+		$curation = $services->get( 'BenangMerah.CurationService' );
+		$size = $curation->checkSize( $curation->newContent( $doc->getData() ) );
+		if ( !$size->isOK() ) {
+			foreach ( $size->getMessages() as $message ) {
+				$this->error( "$path: " . wfMessage( $message )->text() );
+			}
+			$this->fatalError( 'Nothing was saved.' );
+		}
 		$current = $pages->loadLatest( $title );
 		$encode = static fn ( $data ) => FormatJson::encode( $data, "\t", FormatJson::UTF8_OK );
 		if ( $current && $encode( $current->document->getData() ) === $encode( $doc->getData() ) ) {
@@ -97,13 +111,16 @@ class ImportClusters extends Maintenance {
 				( $quoted === 1 ? 'the quoted proposal' : "the $quoted quoted proposals" ) .
 				'; Special:BenangMerah reads them from the proposal pages.' . "\n" );
 		}
+		if ( $glossed ) {
+			$this->output( 'The dictionary glosses in the file are left out too: ' .
+				'they repeat the proposals\' words, and the wiki does not show them.' . "\n" );
+		}
 		if ( $this->hasOption( 'dry-run' ) ) {
 			$this->output( 'Dry run: would ' . ( $current ? 'update' : 'create' ) .
 				" {$title->getPrefixedText()} ($counts).\n" );
 			return;
 		}
 
-		$curation = $services->get( 'BenangMerah.CurationService' );
 		$generator = $doc->getGenerator();
 		$summary = $this->getOption( 'summary' ) ?? $curation->format( 'benangmerah-editsummary-import', [
 			$doc->getCount( 'responses_total' ),

@@ -4,30 +4,24 @@
   It reads the engine's result and the proposals' own words, draws the loom
   with weave.js for the width of its stage, weaves it once when it comes into
   view (unless the reader asks for less motion), and then answers the pointer,
-  touch and the keyboard: a thread shows its author's words, a knot leads to
-  its group. Without this script, or if the data cannot be read, the page
-  keeps its static picture and its text summary.
+  touch and the keyboard: a thread shows its author's words, or a note when
+  they may not be quoted (quoting.js), and a knot leads to its group.
+  Without this script, or if the data cannot be read, the page keeps its
+  static picture and its text summary.
 
   Text from the data files is always inserted as text, never as HTML.
 */
 
 import { buildModel, drawLoom, layout, threadPath, threadX } from "./weave.js";
 import { STRINGS } from "./strings.js";
+import { result } from "./result.js";
 
 const LANG = document.documentElement.lang === "en" ? "en" : "id";
 const S = STRINGS[LANG];
 const SVG = "http://www.w3.org/2000/svg";
-const CLUSTERS = new URL("../../data/synthetic.clusters.json", import.meta.url);
-const PROPOSALS = new URL("../data/synthetic.proposals.json", import.meta.url);
 const ICONS = new URL("icons.svg", import.meta.url).href;
 const KNOWN = ["id", "jv", "en"];
 const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
-
-async function load(url) {
-  const response = await fetch(url, { credentials: "same-origin" });
-  if (!response.ok) throw new Error(`${url.pathname}: HTTP ${response.status}`);
-  return response.json();
-}
 
 /* An element from a weave.js tree. */
 function svg(node) {
@@ -310,9 +304,10 @@ function weave(figure, model) {
     if (item.kind === "thread") {
       const t = item.thread;
       const lang = known(t.lang);
-      const words = t.words
+      /* A proposal that may not be quoted shows a note in place of its words, under its id. */
+      const words = t.quoted && t.words
         ? h("blockquote", { class: "loom-card__words", lang: t.lang === "und" ? null : t.lang }, h("p", null, `“${t.words}${t.cut ? "…" : ""}”`))
-        : h("p", { class: "loom-card__note" }, S.noWords);
+        : h("p", { class: "loom-card__note" }, t.quoted ? S.noWords : S.notQuoted);
       const flags = t.flags.length
         ? h("p", { class: "loom-card__note" }, S.flagged(t.flags.map((r) => (S.reasons[r] ? S.reasons[r](t) : r))))
         : null;
@@ -490,7 +485,7 @@ async function start() {
   if (!figure) return;
   const stage = figure.querySelector("[data-loom-stage]");
   try {
-    const [doc, book] = await Promise.all([load(CLUSTERS), load(PROPOSALS).catch(() => ({}))]);
+    const [doc, book] = await result();
     const model = buildModel(doc, book && book.proposals, LANG);
     if (!model.threads.length) throw new Error("no proposals to weave");
     weave(figure, model);

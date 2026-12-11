@@ -18,24 +18,51 @@ The rules are deliberately simple, so a curator can predict them:
     judged by counting short function words. Other languages are not checked.
 ``personal_data``, ``link``, ``needs_care``
     Found by the screening rules in ``screen.py``: what looks like personal
-    data, a web address, or a word from the community's needs_care list. They
-    keep words from being quoted before a person has read the proposal.
+    data, a web address, or a word from the community's needs_care list, in
+    a text as written or in the Latin reading of its script. They keep words
+    from being quoted before a person has read the proposal.
+``unscreened_script``
+    A text has script that screening cannot read word by word
+    (:func:`benang_merah.screen.unscreened`): Lontara or Makasar, whose
+    reading loses final consonants, or Balinese or Javanese written without
+    spaces between words. No word of the proposal is quoted, as above.
+``unreadable_script``
+    The model can read none of the text fields, even after the scripts it can
+    be taught are written in Latin letters (``matching.py``). It depends on
+    the model, so the pipeline adds it, not :func:`flag_responses`.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from difflib import SequenceMatcher
 
+from .aksara import SCRIPTS
 from .responses import Response
-from .screen import PERSONAL_DATA, WordList, screen, starting_list
+from .screen import (
+    OPEN_SYLLABLES,
+    PERSONAL_DATA,
+    WordList,
+    screen,
+    screen_reading,
+    starting_list,
+    unscreened,
+)
 from .textutil import MARKED_LANGUAGES, marker_counts, normalise, words
 
-SCREENING = ("personal_data", "link", "needs_care")
+SCREENING = ("personal_data", "link", "needs_care", "unscreened_script")
 """Flags that keep words from being quoted before a person has read them."""
-REASONS = ("empty", "too_short", "placeholder", "duplicate", "field_mismatch", *SCREENING)
+REASONS = (
+    "empty",
+    "too_short",
+    "placeholder",
+    "duplicate",
+    "field_mismatch",
+    *SCREENING,
+    "unreadable_script",
+)
 LANGUAGE_NAMES = {"id": "Indonesian", "jv": "Javanese", "en": "English"}
 
 
@@ -195,6 +222,30 @@ def find_duplicates(responses: Sequence[Response], rules: FlagRules) -> dict[str
     return found
 
 
+def copy_sets(ids: Sequence[str], flags: Mapping[str, Flag]) -> list[list[int]]:
+    """Positions in ``ids`` of proposals that repeat one another, one list per set, in order.
+
+    A duplicate and the proposal it repeats are copies, and so is a copy of a
+    copy, even when the proposal they all repeat is not in ``ids``."""
+    parent: dict[str, str] = {}
+
+    def root(key: str) -> str:
+        while parent.get(key, key) != key:
+            key = parent[key]
+        return key
+
+    for key in ids:
+        flag = flags.get(key)
+        if flag is not None and flag.duplicate_of is not None:
+            first, second = root(key), root(flag.duplicate_of)
+            if first != second:
+                parent[first] = second
+    sets: dict[str, list[int]] = {}
+    for position, key in enumerate(ids):
+        sets.setdefault(root(key), []).append(position)
+    return [positions for positions in sets.values() if len(positions) > 1]
+
+
 def flag_responses(responses: Sequence[Response], rules: FlagRules) -> dict[str, Flag]:
     """Flags by response id, only for responses with at least one reason."""
     flags: dict[str, Flag] = {}
@@ -235,19 +286,52 @@ def _plural(count: int, one: str, many: str) -> str:
     return f"{count} {one if count == 1 else many}"
 
 
+def _script_names(keys: Iterable[str]) -> str:
+    names = [SCRIPTS[key].name for key in SCRIPTS if key in set(keys)]
+    return " and ".join(names)
+
+
 def _screen(flag: Flag, texts: Iterable[str], rules: FlagRules) -> None:
     """Add the screening flags. The details never repeat what was found."""
     found: dict[str, list[str]] = {}
+    in_reading: list[str] = []  # reasons found only in the Latin reading of a script
+    unread: set[str] = set()  # scripts that cannot be read word by word
     for text in texts:
+        unread.update(unscreened(text))
         for reason, spans in screen(text, rules.needs_care).items():
             found.setdefault(reason, []).extend(span.kind for span in spans)
+        for reason, spans in screen_reading(text, rules.needs_care).items():
+            found.setdefault(reason, []).extend(span.kind for span in spans)
+            in_reading.append(reason)
+    masked = "" if in_reading or unread else ", masked in quotes"
     if "personal_data" in found:
         kinds = [PERSONAL_DATA[kind] for kind in PERSONAL_DATA if kind in found["personal_data"]]
         listed = ", ".join(kinds[:-1]) + " and " + kinds[-1] if len(kinds) > 1 else kinds[0]
-        flag.add("personal_data", f"Has what looks like {listed}, masked in quotes.")
+        flag.add("personal_data", f"Has what looks like {listed}{masked}.")
     if "link" in found:
         links = _plural(len(found["link"]), "link", "links")
-        flag.add("link", f"Has {links}, masked in quotes.")
+        flag.add("link", f"Has {links}{masked}.")
     if "needs_care" in found:
         matches = _plural(len(found["needs_care"]), "word or phrase", "words or phrases")
-        flag.add("needs_care", f"Has {matches} from the needs_care list, masked in quotes.")
+        flag.add("needs_care", f"Has {matches} from the needs_care list{masked}.")
+    if in_reading:
+        flag.add(
+            in_reading[0],
+            "Some of this was found only in the Latin reading of its script, "
+            "so none of its words are quoted.",
+        )
+    open_syllables = unread & set(OPEN_SYLLABLES)
+    if open_syllables:
+        flag.add(
+            "unscreened_script",
+            f"Has {_script_names(open_syllables)} script, whose Latin reading loses final "
+            "consonants, so screening cannot read it word by word and none of its words "
+            "are quoted.",
+        )
+    if unread - open_syllables:
+        flag.add(
+            "unscreened_script",
+            f"Has {_script_names(unread - open_syllables)} script written without spaces "
+            "between words, which screening cannot read word by word, so none of its "
+            "words are quoted.",
+        )

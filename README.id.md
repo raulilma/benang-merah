@@ -1,6 +1,6 @@
 # Benang Merah
 
-**Menemukan benang merah dari tulisan anak muda, lintas bahasa daerah di Indonesia, langsung di wiki yang sudah mereka pakai.**
+**Menemukan benang merah dari tulisan anak muda, lintas bahasa daerah di Indonesia, langsung di wiki yang sudah mereka pakai, bila wiki itu bisa menjalankannya.**
 
 [![checks](https://github.com/raulilma/benang-merah/actions/workflows/checks.yml/badge.svg)](https://github.com/raulilma/benang-merah/actions/workflows/checks.yml)
 
@@ -8,7 +8,7 @@
 
 > **Status: prototipe awal, dimulai Desember 2026.** Ini proyek open source independen, tidak berafiliasi dengan dan tidak didukung oleh wiki, organisasi, atau penyandang dana mana pun yang disebut di sini. Repositori ini tidak memuat usulan kebijakan asli dari anak muda: pengujian dan demo memakai dataset sintetis yang ditulis khusus untuk proyek ini, dan evaluasinya memakai korpus riset berlisensi terbuka.
 
-**Coba sendiri.** [Situs demo](https://raulilma.github.io/benang-merah/) menunjukkan apa yang dilihat kurator untuk Wikithon sintetis: 72 usulan rekaan dalam bahasa Indonesia, Jawa, dan Inggris, dikelompokkan menurut gagasan. Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, juga dalam bahasa Sasak, dan berapa biayanya di CPU biasa, ada di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris). [Ekstensi MediaWiki](mediawiki/), yang diuji di rilis dukungan jangka panjang 1.43 dan 1.47, menyimpan hasil yang sama di wiki, tempat kurator mengonfirmasi, mengganti nama, dan menggabungkan kelompok sebagai suntingan biasa.
+**Coba sendiri.** [Situs demo](https://raulilma.github.io/benang-merah/) menunjukkan apa yang dilihat kurator untuk Wikithon sintetis: 72 usulan rekaan dalam bahasa Indonesia, Jawa, dan Inggris, dikelompokkan menurut gagasan. Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, juga dalam bahasa Sasak, dan berapa biayanya di CPU biasa, ada di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris). [Ekstensi MediaWiki](mediawiki/), yang diuji di rilis dukungan jangka panjang 1.43 dan 1.47, menyimpan hasil yang sama di wiki, tempat kurator mengonfirmasi, mengganti nama, dan menggabungkan kelompok sebagai suntingan biasa. Bisa tidaknya sebuah wiki menjalankannya, dan apa yang dibutuhkan, ada di [daftar periksa](docs/compatibility.id.md) yang diisi bersama tuan rumah.
 
 ![Situs demo dengan Wikithon sintetis: pertanyaannya, berapa usulan yang masuk kelompok atau berdiri sendiri, dan kelompok terbesar dengan bahasa, kata kunci, dan kata-kata penulisnya sendiri](docs/img/site-id.png)
 
@@ -21,14 +21,16 @@ Membaca semuanya satu per satu butuh waktu lama, jadi biasanya dipilih sejumlah 
 1. **Kepedulian bersama.** Gagasan yang diangkat empat puluh anak muda dengan kata dan bahasa yang berbeda bisa terlihat lebih kecil daripada satu usulan pemenang yang ditulis dengan baik.
 2. **Suara berbahasa daerah.** Usulan yang hanya ditulis dalam bahasa daerah dibaca lebih sedikit orang daripada usulan berbahasa Indonesia, sehingga lebih mudah terlewat.
 
+**Asumsi yang perlu diuji.** Gambaran ini belum mengutip sumber publik, jadi bagian-bagian berikut sebaiknya dibaca sebagai asumsi, bukan fakta: dalam bahasa apa saja usulan ditulis, bahwa satu Wikithon bisa mendapat ratusan usulan, bahwa biasanya dipilih sejumlah kecil usulan untuk dirangkum menjadi policy brief, dan bahwa kepedulian bersama dan suara berbahasa daerah hilang di sepanjang jalan itu. Kuartal 1 [peta jalan](docs/roadmap.id.md#kuartal-1-juni-sampai-agustus-2027-memahami-dan-merancang-bersama) dimulai dengan memetakan alur yang sebenarnya bersama staf, fasilitator, dan juri, dan bagian ini akan diubah sesuai yang mereka sampaikan.
+
 Benang Merah membantu orang yang membaca usulan-usulan ini (sesama kontributor, staf, dan juri) melihat gambaran utuhnya: gagasan mana yang muncul berulang kali, berapa banyak orang yang mengangkatnya, dalam bahasa apa saja, dan suara mana yang berdiri sendiri.
 
 ## Yang dilakukan
 
-- **Mengelompokkan usulan berdasarkan gagasan, lintas bahasa.** Model multibahasa yang kecil, berjalan di server CPU biasa, menempatkan usulan yang bermakna sama secara berdekatan walaupun ditulis dalam bahasa berbeda.
+- **Mengelompokkan usulan berdasarkan gagasan, lintas bahasa.** Model multibahasa yang kecil, berjalan di server CPU biasa, menempatkan usulan yang bermakna sama secara berdekatan walaupun ditulis dalam bahasa berbeda. Usulan beraksara Bali, Jawa, Lontara, atau Makasar dibaca dalam huruf Latin dengan aturan tetap, hanya untuk pencocokan dan pemeriksaan sebelum dikutip.
 - **Menjaga setiap suara.** Usulan yang tidak masuk kelompok mana pun ditampilkan sebagai suara unik. Tidak ada yang dibuang.
 - **Kata-kata asli lebih dulu.** Alat bantu baca, entah teks penulis sendiri dalam bahasa lain atau glosa per kata dari kamus komunitas, selalu diberi label dan tidak pernah disajikan sebagai kata-kata penulis.
-- **Menandai entri yang perlu dicek manusia.** Usulan kosong, terlalu pendek, judul templat, duplikat, dan teks yang masuk ke kolom bahasa yang salah diberi tanda, bukan dihapus. Begitu juga usulan yang memuat sesuatu yang tampak seperti data pribadi, tautan, atau kata dari daftar needs_care milik komunitas; kata-kata itu disembunyikan dalam kutipan sampai ada orang yang membaca usulannya.
+- **Menandai entri yang perlu dicek manusia.** Usulan kosong, terlalu pendek, judul templat, duplikat, dan teks yang masuk ke kolom bahasa yang salah diberi tanda, bukan dihapus. Begitu juga usulan yang memuat sesuatu yang tampak seperti data pribadi, tautan, atau kata dari daftar needs_care milik komunitas; kata-kata itu disembunyikan dalam kutipan sampai ada orang yang membaca usulannya. Usulan dengan aksara yang tidak bisa diperiksa mesin kata demi kata juga ditandai, tetap dikelompokkan, tetapi tidak dikutip; usulan dengan aksara yang tidak bisa dibaca model ditandai dan ditampilkan sebagai suara unik.
 - **Keputusan tetap di tangan manusia, di dalam wiki.** Kurator mengganti nama kelompok, mengonfirmasi atau menggabungkan kelompok, menandai prioritas, dan menambah catatan. Setiap tindakan adalah suntingan wiki biasa, jadi punya riwayat dan bisa dibatalkan.
 
 ## Cara kerja
@@ -48,7 +50,7 @@ flowchart LR
 3. Hasilnya disimpan di wiki sebagai halaman JSON, sehingga setiap perubahan punya riwayat.
 4. Kurator meninjau kelompok di `Special:BenangMerah`. Kelompok prioritas bisa disematkan di halaman yang memantau isu tersebut.
 
-Perbandingan dengan Pol.is, Talk to the City, sensemaking tools dari Jigsaw, dan Decidim ada di [docs/related-work.md](docs/related-work.md) (bahasa Inggris).
+Perbandingan dengan alat-alat sejenis, dari Pol.is dan Decidim sampai U-Report dan MinT milik Wikimedia, juga dengan metode seperti BERTopic, ada di [docs/related-work.id.md](docs/related-work.id.md).
 
 ## Prinsip
 
@@ -58,7 +60,7 @@ Perbandingan dengan Pol.is, Talk to the City, sensemaking tools dari Jigsaw, dan
 - **Gagasan, bukan orang.** Alat ini mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, atau memprofilkan siapa pun. Rentang usia dan sekolah tidak pernah masuk ke hasil. Kata kunci dan label hanya memakai kata yang ditulis sedikitnya dua orang dalam satu kelompok, dan tidak memakai kata yang ditulis seperti nama orang.
 - **Kecil dan murah.** Tanpa GPU. Mengelompokkan 1.000 usulan pendek butuh 4,3 sampai 12,1 detik di runner cloud x86 dengan dua thread, tergantung CPU yang didapat, dengan memori puncak sekitar 600 MB ([pengukuran, dalam bahasa Inggris](engine/README.md#on-x86)).
 
-Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md).
+Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md). Hanya batas aman singkat di bagian atasnya yang tetap; selebihnya masih rancangan sampai wiki tuan rumah dan panel anak muda mengesahkannya.
 
 ## Isi repositori
 
@@ -70,7 +72,7 @@ Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md).
 | [`site/`](site/) | Situs demo publik |
 | [`data/synthetic/`](data/synthetic/) | Wikithon sintetis untuk pengujian dan demo |
 | [`schema/`](schema/) | JSON Schema untuk masukan dan hasil |
-| [`docs/`](docs/) | [Format data](docs/data-format.md), [prinsip](docs/principles.id.md), [peta jalan](docs/roadmap.id.md), [evaluasi](docs/evaluation.md), [karya terkait](docs/related-work.md) |
+| [`docs/`](docs/) | [Format data](docs/data-format.md), [prinsip](docs/principles.id.md), [peta jalan](docs/roadmap.id.md), [catatan keputusan](docs/decisions/README.id.md), [evaluasi](docs/evaluation.md), [karya terkait](docs/related-work.id.md), [daftar periksa untuk wiki tuan rumah](docs/compatibility.id.md), [panduan menjalankan di wiki](docs/runbook.id.md) |
 | [`tools/`](tools/) | Pemeriksaan repositori, [pemeriksaan situs](tools/site-check/), dan skrip yang mengambil gambar demo di atas |
 
 ## Data
@@ -82,7 +84,7 @@ Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md).
 
 ## Langkah berikutnya
 
-Rencana dua belas bulan ke depan, termasuk siapa yang memutuskan apa, ada di [docs/roadmap.id.md](docs/roadmap.id.md). Langkah pertamanya adalah membawa prototipe ini ke hadapan kontributor muda, staf, dan juri, lalu membiarkan mereka membentuknya ulang.
+Rencana dua belas bulan ke depan ada di [docs/roadmap.id.md](docs/roadmap.id.md). Langkah pertamanya adalah membawa prototipe ini ke hadapan kontributor muda, staf, dan juri, lalu membiarkan mereka membentuknya ulang. Siapa memutuskan apa, bagaimana panel anak muda bisa menahan sebuah perubahan, dan bagaimana keputusan dicatat ada di [GOVERNANCE.id.md](GOVERNANCE.id.md).
 
 ## Lisensi
 

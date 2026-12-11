@@ -224,12 +224,24 @@ def cmd_group(args: argparse.Namespace) -> int:
     embedder = load_embedder(args.model, args.cache_dir, threads=args.threads)
     doc = build_document(responses, wikithon, embedder, options, generated_at=generated_at)
     _write(_dumps(doc), args.output)
+    used = doc["generator"]["settings"]["threshold"]
+    if isinstance(args.threshold, float) and used["value"] > args.threshold:
+        log.warning(
+            "threshold %s is below the floor of %s, %s: proposals that far apart are no "
+            "closer than unrelated sentences, so they were grouped at %s",
+            args.threshold,
+            args.model,
+            used["floor"],
+            used["value"],
+        )
     summary = doc["summary"]
+    borderline = sum(1 for g in doc["groups"] if any(g["borderline"].values()))
     log.info(
-        "%d proposals: %d in %d groups, %d unique, %d flagged (threshold %s)",
+        "%d proposals: %d in %d groups (%d borderline), %d unique, %d flagged (threshold %s)",
         summary["responses_total"],
         summary["responses_grouped"],
         len(doc["groups"]),
+        borderline,
         summary["responses_unique"],
         summary["responses_flagged"],
         doc["generator"]["settings"]["threshold"].get("value"),

@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Settings for round.sh, one grouping round of Benang Merah.
+# Copy this file to /etc/benang-merah/round.conf and fill it in.
+#
+# One setting per line, as NAME=value. Lines that start with # are notes.
+# Paths are full paths, starting with /. The file is only read, never run.
+# The runbook explains every setting: docs/runbook.md, or in Indonesian
+# docs/runbook.id.md.
+
+# The MediaWiki folder: the one that holds LocalSettings.php. Required.
+WIKI=/var/www/mediawiki
+
+# The Wikithon to group, as its page title on the wiki. Required.
+WIKITHON=Wikithon:Sampah_Upacara
+
+# A folder for the round's files, its log (round.log) and the engine's model.
+# round.sh creates it, readable by the user who runs the round only. Required.
+WORK=/var/lib/benang-merah
+
+# The engine: the benang-merah program in the engine folder of this checkout,
+# after "uv sync --locked" there.
+ENGINE=/opt/benang-merah/engine/.venv/bin/benang-merah
+
+# yes: a round never uses the network. Fetch the model first, once, with
+#   sh round.sh --config /etc/benang-merah/round.conf --fetch-model
+# no: when the model is missing, the first round downloads it (135 MB).
+OFFLINE=yes
+
+# Optional. A question file written by hand, used instead of the one the
+# export writes from the Wikithon page.
+#QUESTION=/etc/benang-merah/wikithon.json
+
+# Optional. The community's word list for reading aids and keywords, and its
+# list of words that need care (see the engine's README).
+#DICTIONARY=/etc/benang-merah/dictionary.tsv
+#NEEDS_CARE=/etc/benang-merah/needs-care.txt
+
+# Optional. Save the result as this wiki user instead of the
+# "Maintenance script" user.
+#SAVE_AS=Benang Merah bot
+
+# Optional. The PHP program (default: php), the engine's model (default:
+# e5-small) and the folder of its files (default: models in WORK).
+#PHP=/usr/bin/php8.1
+#MODEL=e5-small
+#MODELS=/var/lib/benang-merah/models

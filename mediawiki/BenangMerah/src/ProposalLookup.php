@@ -19,11 +19,13 @@ use Wikimedia\Rdbms\IConnectionProvider;
  * result names, and reads the words of the ones it quotes from their pages.
  * A result page keeps pointers only, so this is the one place words come from.
  *
- * A proposal is shown only while its page exists and is not a redirect, the
- * text of its current revision is not hidden, it is not in the opt-out
- * category, and the reader may read it. Otherwise it is withdrawn: not
- * linked, not named and not quoted. A quoted proposal whose page no longer has
- * words in any language is withdrawn too.
+ * A proposal whose page was moved is followed to where it is now (see
+ * MovedPages). It is shown only while its page exists, the text of its
+ * current revision is not hidden, ProposalPolicy says it may be used (it is a
+ * proposal page, its consent counts and, where the wiki reviews pages, what it
+ * says now was accepted), and the reader may read it. Otherwise it is withdrawn: not linked, not named and
+ * not quoted. A quoted proposal whose page no longer has words in any
+ * language is withdrawn too.
  *
  * Words are read through Semantic MediaWiki, with the field map, exactly as
  * exportResponses.php reads them. A wiki without Semantic MediaWiki has no such
@@ -31,7 +33,9 @@ use Wikimedia\Rdbms\IConnectionProvider;
  */
 class ProposalLookup {
 
-	private OptOut $optOut;
+	private ProposalPolicy $policy;
+
+	private MovedPages $movedPages;
 
 	private LinkBatchFactory $linkBatchFactory;
 
@@ -44,7 +48,8 @@ class ProposalLookup {
 	private LoggerInterface $logger;
 
 	/**
-	 * @param OptOut $optOut
+	 * @param ProposalPolicy $policy
+	 * @param MovedPages $movedPages
 	 * @param LinkBatchFactory $linkBatchFactory
 	 * @param IConnectionProvider $dbProvider
 	 * @param TitleFactory $titleFactory
@@ -52,14 +57,16 @@ class ProposalLookup {
 	 * @param LoggerInterface $logger
 	 */
 	public function __construct(
-		OptOut $optOut,
+		ProposalPolicy $policy,
+		MovedPages $movedPages,
 		LinkBatchFactory $linkBatchFactory,
 		IConnectionProvider $dbProvider,
 		TitleFactory $titleFactory,
 		?ResponseExporter $source,
 		LoggerInterface $logger
 	) {
-		$this->optOut = $optOut;
+		$this->policy = $policy;
+		$this->movedPages = $movedPages;
 		$this->linkBatchFactory = $linkBatchFactory;
 		$this->dbProvider = $dbProvider;
 		$this->titleFactory = $titleFactory;
@@ -86,17 +93,18 @@ class ProposalLookup {
 			// One query for every page instead of one per page.
 			$this->linkBatchFactory->newLinkBatch( array_values( $titles ) )->setCaller( __METHOD__ )->execute();
 		}
-		$hidden = $this->revisionsWithHiddenText( $titles );
+		$pages = $this->movedPages->resolve( $titles );
+		$hidden = $this->revisionsWithHiddenText( $pages );
+		$decisions = $this->policy->decide( $pages );
 
 		$shown = [];
-		foreach ( $titles as $id => $title ) {
-			if ( $title->exists()
-				&& !$title->isRedirect()
-				&& !isset( $hidden[$title->getLatestRevID()] )
-				&& !$this->optOut->isOptedOut( $id )
-				&& $reader->definitelyCan( 'read', $title )
+		foreach ( $pages as $id => $page ) {
+			$decision = $decisions[$page->getArticleID()] ?? null;
+			if ( $decision && $decision->used
+				&& !isset( $hidden[$page->getLatestRevID()] )
+				&& $reader->definitelyCan( 'read', $page )
 			) {
-				$shown[$id] = $title;
+				$shown[$id] = $page;
 			}
 		}
 
@@ -128,13 +136,13 @@ class ProposalLookup {
 	}
 
 	/**
-	 * @param Title[] $titles
+	 * @param Title[] $titles Pages that exist
 	 * @return array<int,true> Ids of the current revisions, among those pages, whose text is hidden
 	 */
 	private function revisionsWithHiddenText( array $titles ): array {
 		$latest = [];
 		foreach ( $titles as $title ) {
-			$revId = $title->exists() ? $title->getLatestRevID() : 0;
+			$revId = $title->getLatestRevID();
 			if ( $revId ) {
 				$latest[] = $revId;
 			}

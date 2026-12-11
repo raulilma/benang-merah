@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Build the Benang Merah development wiki: MediaWiki on SQLite with Semantic
-# MediaWiki, Page Forms and ParserFunctions, the BenangMerah extension linked
-# in, the synthetic Wikithon from data/synthetic as WikithonResponse pages,
-# and two grouping results: the example from docs/examples, and the synthetic
-# Wikithon as the engine in engine/ groups it on this machine.
+# MediaWiki, Page Forms, Approved Revs and ParserFunctions, the BenangMerah
+# extension linked in, the synthetic Wikithon from data/synthetic as
+# WikithonResponse pages, and two grouping results: the example from
+# docs/examples, and the synthetic Wikithon as the engine in engine/ groups it
+# on this machine.
 #
 # MediaWiki 1.43 LTS is the default. BENANG_MERAH_MEDIAWIKI=1.47 builds on
 # MediaWiki 1.47 LTS instead, without Semantic MediaWiki, which does not
@@ -61,6 +62,8 @@ mkdir -p "$STATE" "$WORK/data" "$WORK/cache" "$WORK/logs"
 # that MediaWiki logged since this build started; LocalSettings.dev.php sends
 # them here.
 rm -f "$WORK/logs/error.log"
+# Other consent settings that an interrupted smoke test left behind.
+rm -f "$WORK/consent-settings.json"
 
 # 1. MediaWiki, without what the dev wiki does not use.
 if [ ! -f "$STATE/mediawiki-$MW_VERSION" ]; then
@@ -89,21 +92,22 @@ if [ ! -f "$STATE/mediawiki-$MW_VERSION" ]; then
 	touch "$STATE/mediawiki-$MW_VERSION"
 fi
 
-# 2. Semantic MediaWiki, where this MediaWiki has it, and Page Forms, through
-# Composer as their installation guides say.
-composer_state="$STATE/composer-${SMW_VERSION:-none}-$PAGEFORMS_VERSION"
+# 2. Semantic MediaWiki, where this MediaWiki has it, Page Forms and Approved
+# Revs, through Composer as their installation guides say.
+composer_state="$STATE/composer-${SMW_VERSION:-none}-$PAGEFORMS_VERSION-$APPROVEDREVS_VERSION"
 if [ ! -f "$composer_state" ]; then
 	if [ -n "$SMW_VERSION" ]; then
-		log "Installing Semantic MediaWiki $SMW_VERSION and Page Forms $PAGEFORMS_VERSION with Composer"
+		log "Installing Semantic MediaWiki $SMW_VERSION, Page Forms $PAGEFORMS_VERSION and Approved Revs $APPROVEDREVS_VERSION with Composer"
 	else
-		log "Installing Page Forms $PAGEFORMS_VERSION with Composer"
+		log "Installing Page Forms $PAGEFORMS_VERSION and Approved Revs $APPROVEDREVS_VERSION with Composer"
 	fi
 	{
 		printf '{\n\t"require": {\n'
 		if [ -n "$SMW_VERSION" ]; then
 			printf '\t\t"mediawiki/semantic-media-wiki": "%s",\n' "$SMW_VERSION"
 		fi
-		printf '\t\t"mediawiki/page-forms": "%s"\n\t}\n}\n' "$PAGEFORMS_VERSION"
+		printf '\t\t"mediawiki/page-forms": "%s",\n' "$PAGEFORMS_VERSION"
+		printf '\t\t"mediawiki/approved-revs": "%s"\n\t}\n}\n' "$APPROVEDREVS_VERSION"
 	} >"$MW/composer.local.json"
 	if ! (cd "$MW" && COMPOSER_CACHE_DIR="$WORK/composer-cache" composer update --no-dev \
 		--no-interaction --no-progress --prefer-dist) >"$WORK/logs/composer.log" 2>&1; then
@@ -115,19 +119,22 @@ if [ ! -f "$composer_state" ]; then
 	touch "$composer_state"
 fi
 
-# 3. Accounts: an administrator and a curator, with random passwords kept in
-# credentials.env in the work folder.
+# 3. Accounts: an administrator, a curator, and two writers without any
+# special right (the smoke test writes a proposal as Writer and edits it as
+# Classmate), with random passwords kept in credentials.env in the work
+# folder. A work folder from before gets the accounts it lacks.
 if [ ! -f "$WORK/credentials.env" ]; then
-	(
-		umask 077
-		{
-			echo "ADMIN_USER=Admin"
-			echo "ADMIN_PASS=$(php -r 'echo bin2hex(random_bytes(12));')"
-			echo "CURATOR_USER=Curator"
-			echo "CURATOR_PASS=$(php -r 'echo bin2hex(random_bytes(12));')"
-		} >"$WORK/credentials.env"
-	)
+	(umask 077 && : >"$WORK/credentials.env")
 fi
+for account in ADMIN:Admin CURATOR:Curator WRITER:Writer CLASSMATE:Classmate; do
+	key="${account%%:*}"
+	if ! grep -q "^${key}_USER=" "$WORK/credentials.env"; then
+		{
+			echo "${key}_USER=${account#*:}"
+			echo "${key}_PASS=$(php -r 'echo bin2hex(random_bytes(12));')"
+		} >>"$WORK/credentials.env"
+	fi
+done
 # shellcheck source=/dev/null
 . "$WORK/credentials.env"
 
@@ -149,6 +156,8 @@ fi
 log "Updating the database${SMW_VERSION:+ (Semantic MediaWiki tables included)}"
 run update update --quick
 run curator createAndPromote --force --custom-groups benangmerah-curator "$CURATOR_USER" "$CURATOR_PASS"
+run writer createAndPromote --force "$WRITER_USER" "$WRITER_PASS"
+run classmate createAndPromote --force "$CLASSMATE_USER" "$CLASSMATE_PASS"
 
 # 5. Pages: properties (only with Semantic MediaWiki), template, form,
 # Wikithons and responses.

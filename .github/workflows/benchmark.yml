@@ -4,8 +4,11 @@ name: benchmark
 # Linux runner (x86_64), with the same script that produced the Mac numbers in
 # engine/README.md. It also checks the model's vectors against the published
 # reference vectors on this CPU, and groups the synthetic Wikithon so the result
-# can be compared with other machines. Started by hand only; the JSON outputs
-# are kept as an artifact.
+# can be compared with other machines. It also saves the response vectors the
+# engine groups, for the synthetic Wikithon and the 1,000 recombined responses,
+# so a change to the threshold search can be checked against every CPU seen
+# here without running again (scripts/threshold_scan.py compare). Started by
+# hand only; the outputs are kept as an artifact.
 
 on:
   workflow_dispatch:
@@ -69,6 +72,12 @@ jobs:
             --wikithon ../data/synthetic/wikithon.json \
             --dictionary ../data/synthetic/dictionary.tsv \
             --model "$MODEL" --threshold "$THRESHOLD" -o "$RUNNER_TEMP/synthetic.clusters.json"
+      - name: Save the response vectors the engine groups
+        run: |
+          uv run python scripts/threshold_scan.py save --model "$MODEL" \
+            -o "$RUNNER_TEMP/synthetic.vectors.npz"
+          uv run python scripts/threshold_scan.py save --model "$MODEL" --input 1000 \
+            -o "$RUNNER_TEMP/recombined-1000.vectors.npz"
       - name: Run the benchmark
         run: |
           uv run python scripts/benchmark.py --model "$MODEL" --threads "$THREADS" \
@@ -82,6 +91,7 @@ jobs:
           doc = json.load(open(sys.argv[1], encoding="utf-8"))
           machine = doc["machine"]
           print(f"### {doc['model']} on {machine['cpu']}, {machine['threads']} threads\n")
+          print(f"Vector instructions: {' '.join(machine['cpu_features']) or 'none found'}\n")
           print("| Case | Responses | Groups | Unique | Flagged | Wall s | CPU s | Peak MB | Same output |")
           print("|---|---|---|---|---|---|---|---|---|")
           for row in doc["summary"]:
@@ -98,4 +108,5 @@ jobs:
           path: |
             ${{ runner.temp }}/cpu-linux-x86_64.json
             ${{ runner.temp }}/synthetic.clusters.json
+            ${{ runner.temp }}/*.vectors.npz
           if-no-files-found: error

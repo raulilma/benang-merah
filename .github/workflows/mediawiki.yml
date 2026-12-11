@@ -63,13 +63,34 @@ jobs:
         working-directory: mediawiki/BenangMerah
         run: composer test
 
+  round:
+    # The one command for a grouping round, with fake PHP and engine
+    # programs, under dash (the /bin/sh of Debian and Ubuntu) and bash. The
+    # wiki job below runs it against the development wikis.
+    name: One command for a grouping round (round.sh)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: ShellCheck
+        run: |
+          shellcheck -s sh mediawiki/round/round.sh
+          (cd mediawiki/dev && shellcheck -x smoke_round.sh)
+      - name: The example systemd units load
+        run: systemd-analyze verify mediawiki/round/benang-merah-round.service mediawiki/round/benang-merah-round.timer
+      - name: Tests under dash
+        run: ROUND_SHELL=dash python3 mediawiki/round/test_round.py
+      - name: Tests under bash
+        run: ROUND_SHELL="bash --posix" python3 mediawiki/round/test_round.py
+
   wiki:
     # Each MediaWiki release on the oldest PHP it supports; the development
     # Mac runs a newer one. The 1.47 wiki goes without Semantic MediaWiki,
     # which does not support 1.47 yet (see mediawiki/dev/versions.sh).
     name: Development wiki and smoke test (MediaWiki ${{ matrix.mediawiki }}, PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The smoke test ends with measurements on 3,000 synthetic proposal pages.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -101,6 +122,8 @@ jobs:
         run: bash mediawiki/dev/setup.sh
       - name: Smoke test
         run: bash mediawiki/dev/smoke.sh
+      - name: One command for a grouping round (round.sh)
+        run: bash mediawiki/dev/smoke_round.sh
       - name: Logs
         if: failure()
         run: tail -n 40 mediawiki/dev/.work*/logs/*.log

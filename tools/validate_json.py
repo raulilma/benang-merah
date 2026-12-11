@@ -4,7 +4,10 @@ Files named responses*.jsonl are checked line by line against
 schema/responses.schema.json. Files named clusters*.json, or *.clusters.json,
 are checked against schema/clusters.schema.json. Each clusters file is also
 checked for the accounting rule in docs/data-format.md: every response is a
-group member, a unique voice, or flagged empty, exactly once.
+group member, a unique voice, or flagged empty, exactly once. Neighbours, too,
+point only to responses placed in a group or among the unique voices, never to
+the response itself, and to each one once. Dictionary glosses are only for
+responses placed that way that no screening flag keeps from being quoted.
 
 Usage: uv run --with jsonschema --with rfc3339-validator python tools/validate_json.py
 """
@@ -19,6 +22,8 @@ from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 
 ROOT = Path(__file__).resolve().parent.parent
+# Flags that keep a proposal's words from being quoted (docs/data-format.md#flags).
+SCREENING = {"personal_data", "link", "needs_care", "unscreened_script"}
 
 
 def load_validator(name: str) -> Draft202012Validator:
@@ -71,6 +76,23 @@ def accounting_errors(doc: dict) -> list[str]:
     flagged = len({f["response_id"] for f in doc["flags"]})
     if summary["responses_flagged"] != flagged:
         errors.append(f"summary.responses_flagged is {summary['responses_flagged']}, flags name {flagged} responses")
+    for rid, found in doc.get("neighbours", {}).items():
+        if rid not in seen:
+            errors.append(f"neighbours of {rid}, which is neither in a group nor a unique voice")
+        pointed = [n["response_id"] for n in found]
+        for other in pointed:
+            if other not in seen:
+                errors.append(f"neighbours of {rid} name {other}, which is neither in a group nor a unique voice")
+        if rid in pointed:
+            errors.append(f"{rid} is listed as its own neighbour")
+        if len(set(pointed)) != len(pointed):
+            errors.append(f"neighbours of {rid} name a response more than once")
+    screened = {f["response_id"] for f in doc["flags"] if set(f["reasons"]) & SCREENING}
+    for rid in doc.get("glosses", {}):
+        if rid not in seen:
+            errors.append(f"glosses for {rid}, which is neither in a group nor a unique voice")
+        elif rid in screened:
+            errors.append(f"glosses for {rid}, which is flagged so that no word of it is quoted")
     return errors
 
 

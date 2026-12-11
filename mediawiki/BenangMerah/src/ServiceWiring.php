@@ -3,13 +3,21 @@
 
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
 use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
+use MediaWiki\Extension\BenangMerah\Consent\CategorySetting;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentHistory;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentLog;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
 use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\Export\FieldMap;
 use MediaWiki\Extension\BenangMerah\Export\ResponseExporter;
-use MediaWiki\Extension\BenangMerah\OptOut;
+use MediaWiki\Extension\BenangMerah\MovedPages;
 use MediaWiki\Extension\BenangMerah\ProposalLookup;
+use MediaWiki\Extension\BenangMerah\ProposalPages;
+use MediaWiki\Extension\BenangMerah\ProposalPolicy;
+use MediaWiki\Extension\BenangMerah\ReviewedRevisions;
 use MediaWiki\Extension\BenangMerah\WikithonPages;
 use MediaWiki\Logger\LoggerFactory;
+use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Registration\ExtensionRegistry;
 use SMW\StoreFactory;
@@ -20,20 +28,47 @@ return [
 		return new ClustersValidator( new SchemaValidator( dirname( __DIR__ ) . '/schema/clusters.schema.json' ) );
 	},
 
+	'BenangMerah.ConsentLog' => static function ( MediaWikiServices $services ): ConsentLog {
+		return new ConsentLog( $services->getConnectionProvider() );
+	},
+
+	'BenangMerah.ConsentPolicy' => static function ( MediaWikiServices $services ): ConsentPolicy {
+		$config = $services->getMainConfig();
+		return new ConsentPolicy(
+			$config->get( 'BenangMerahConsentMode' ),
+			new CategorySetting(
+				'$wgBenangMerahConsentCategory',
+				$config->get( 'BenangMerahConsentCategory' ),
+				$services->getTitleFactory(),
+				$services->getConnectionProvider(),
+				$services->getLinksMigration()
+			),
+			new CategorySetting(
+				'$wgBenangMerahOptOutCategory',
+				$config->get( 'BenangMerahOptOutCategory' ),
+				$services->getTitleFactory(),
+				$services->getConnectionProvider(),
+				$services->getLinksMigration()
+			),
+			$services->get( 'BenangMerah.ConsentLog' ),
+			new ConsentHistory(
+				$services->getConnectionProvider(),
+				$services->getRevisionLookup(),
+				$services->getRevisionRenderer(),
+				$services->getMainWANObjectCache(),
+				LoggerFactory::getInstance( 'BenangMerah' )
+			)
+		);
+	},
+
 	'BenangMerah.CurationService' => static function ( MediaWikiServices $services ): CurationService {
 		return new CurationService(
 			$services->get( 'BenangMerah.WikithonPages' ),
 			$services->getWikiPageFactory(),
 			$services->getMessageFormatterFactory()->getTextFormatter(
 				$services->getContentLanguage()->getCode()
-			)
-		);
-	},
-
-	'BenangMerah.OptOut' => static function ( MediaWikiServices $services ): OptOut {
-		return new OptOut(
-			(string)$services->getMainConfig()->get( 'BenangMerahOptOutCategory' ),
-			$services->getTitleFactory()
+			),
+			(int)$services->getMainConfig()->get( MainConfigNames::MaxArticleSize )
 		);
 	},
 
@@ -46,7 +81,7 @@ return [
 			try {
 				$source = new ResponseExporter(
 					new FieldMap( (array)$services->getMainConfig()->get( 'BenangMerahFieldMap' ) ),
-					$services->get( 'BenangMerah.OptOut' ),
+					$services->get( 'BenangMerah.ProposalPolicy' ),
 					StoreFactory::getStore(),
 					(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 )
 				);
@@ -55,12 +90,40 @@ return [
 			}
 		}
 		return new ProposalLookup(
-			$services->get( 'BenangMerah.OptOut' ),
+			$services->get( 'BenangMerah.ProposalPolicy' ),
+			new MovedPages( $services->getConnectionProvider(), $services->getTitleFactory() ),
 			$services->getLinkBatchFactory(),
 			$services->getConnectionProvider(),
 			$services->getTitleFactory(),
 			$source,
 			$logger
+		);
+	},
+
+	'BenangMerah.ProposalPolicy' => static function ( MediaWikiServices $services ): ProposalPolicy {
+		$config = $services->getMainConfig();
+		$category = $config->get( 'BenangMerahProposalCategory' );
+		$registry = ExtensionRegistry::getInstance();
+		return new ProposalPolicy(
+			new ProposalPages(
+				$config->get( 'BenangMerahProposalNamespaces' ),
+				// No category, the default, leaves the namespaces to say which pages are proposals.
+				$category === null || $category === false || $category === '' ? null : new CategorySetting(
+					'$wgBenangMerahProposalCategory',
+					$category,
+					$services->getTitleFactory(),
+					$services->getConnectionProvider(),
+					$services->getLinksMigration()
+				),
+				$services->getNamespaceInfo(),
+				$services->getContentLanguage()
+			),
+			$services->get( 'BenangMerah.ConsentPolicy' ),
+			new ReviewedRevisions(
+				array_filter( ReviewedRevisions::EXTENSIONS, [ $registry, 'isLoaded' ] ),
+				$services->getRevisionLookup(),
+				LoggerFactory::getInstance( 'BenangMerah' )
+			)
 		);
 	},
 

@@ -4,7 +4,8 @@
 namespace MediaWiki\Extension\BenangMerah\Export;
 
 use Exception;
-use MediaWiki\Extension\BenangMerah\OptOut;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
+use MediaWiki\Extension\BenangMerah\ProposalPolicy;
 use MediaWiki\Json\FormatJson;
 use MediaWiki\Title\Title;
 use SMW\DataValueFactory;
@@ -29,8 +30,10 @@ use stdClass;
  * record of the responses format (schema/responses.schema.json).
  *
  * The pages are found with the query [[<wikithon property>::<Wikithon id>]],
- * or [[<wikithon property>::+]] for every Wikithon. A page in the opt-out
- * category is skipped before any of its data is read.
+ * or [[<wikithon property>::+]] for every Wikithon. A page that ProposalPolicy
+ * does not let the export use is skipped before any of its data is read, and
+ * only counted, by the reason it was left out: one that is not a proposal page,
+ * such as a user page that carries the property, the same way.
  *
  * Only class names that Semantic MediaWiki 5, 6 and 7 all provide are used.
  */
@@ -38,7 +41,7 @@ class ResponseExporter {
 
 	private FieldMap $fieldMap;
 
-	private OptOut $optOut;
+	private ProposalPolicy $policy;
 
 	private Store $store;
 
@@ -49,13 +52,13 @@ class ResponseExporter {
 
 	/**
 	 * @param FieldMap $fieldMap
-	 * @param OptOut $optOut
+	 * @param ProposalPolicy $policy
 	 * @param Store $store
 	 * @param int $maxResults The most pages one query may return ($smwgQMaxLimit)
 	 */
-	public function __construct( FieldMap $fieldMap, OptOut $optOut, Store $store, int $maxResults ) {
+	public function __construct( FieldMap $fieldMap, ProposalPolicy $policy, Store $store, int $maxResults ) {
 		$this->fieldMap = $fieldMap;
-		$this->optOut = $optOut;
+		$this->policy = $policy;
 		$this->store = $store;
 		$this->maxResults = $maxResults;
 	}
@@ -66,6 +69,10 @@ class ResponseExporter {
 	 * @throws ExportException
 	 */
 	public function export( ?string $wikithon ): ExportResult {
+		if ( $this->policy->getProblems() ) {
+			// exportResponses.php says what is wrong before it gets here.
+			throw new ExportException( 'A setting is not usable, so no response is exported.' );
+		}
 		$wikithonProperty = $this->property( $this->fieldMap->getWikithonProperty() );
 		$wikithonId = null;
 		if ( $wikithon === null ) {
@@ -95,18 +102,24 @@ class ResponseExporter {
 				'with --wikithon.' );
 		}
 
-		$records = [];
-		$optedOut = [];
-		$warnings = [];
-		$counts = array_fill_keys( $this->getFieldNames(), 0 );
+		$pages = [];
 		foreach ( $result->getResults() as $page ) {
 			$title = $page instanceof DIWikiPage ? $page->getTitle() : null;
-			if ( !$title ) {
-				continue;
+			if ( $title ) {
+				$pages[] = [ $page, $title ];
 			}
+		}
+		$decisions = $this->policy->decide( array_column( $pages, 1 ) );
+
+		$records = [];
+		$leftOut = [];
+		$warnings = [];
+		$counts = array_fill_keys( $this->getFieldNames(), 0 );
+		foreach ( $pages as [ $page, $title ] ) {
 			$pageId = $title->getPrefixedDBkey();
-			if ( $this->optOut->isOptedOut( $pageId ) ) {
-				$optedOut[$pageId] = true;
+			$decision = $decisions[$title->getArticleID()] ?? null;
+			if ( !$decision || !$decision->used ) {
+				$leftOut[$decision ? $decision->reason : ConsentRule::LEFT_MISSING][$pageId] = true;
 				continue;
 			}
 			$id = $page->getSubobjectName() === '' ? $pageId : $pageId . '#' . $page->getSubobjectName();
@@ -122,16 +135,19 @@ class ResponseExporter {
 			}
 		}
 		uksort( $records, 'strcmp' );
-		$optedOut = array_keys( $optedOut );
-		sort( $optedOut, SORT_STRING );
-		return new ExportResult( array_values( $records ), $optedOut, $counts, $warnings );
+		foreach ( $leftOut as $reason => $titles ) {
+			$titles = array_map( 'strval', array_keys( $titles ) );
+			sort( $titles, SORT_STRING );
+			$leftOut[$reason] = $titles;
+		}
+		return new ExportResult( array_values( $records ), $leftOut, $counts, $warnings );
 	}
 
 	/**
 	 * The words of one response page, read as an export reads them. This is
 	 * where Special:BenangMerah takes the words it quotes, each time it shows
-	 * them, so a result never needs a copy. It does not look at the opt-out
-	 * category or at who may read the page; the caller does.
+	 * them, so a result never needs a copy. It does not look at whether the page
+	 * may be used or who may read it; the caller does.
 	 *
 	 * @param Title $page A response page, or a subobject of one as "Page#name"
 	 * @return array<string,string> Language code => text, in the order of the
@@ -154,6 +170,50 @@ class ResponseExporter {
 	public function normaliseWikithon( string $wikithon ): string {
 		$property = $this->property( $this->fieldMap->getWikithonProperty() );
 		return self::toText( $this->parseValue( $property, $wikithon ), true );
+	}
+
+	/**
+	 * The question file the engine reads with --wikithon, from what the wiki
+	 * knows about one Wikithon: its id, as the records name it; its question,
+	 * in each language of "question" in the field map that the Wikithon page
+	 * holds; and the address of that page. It leaves out "source": the wiki
+	 * cannot tell a real Wikithon from a test, and a file written by hand can
+	 * say "synthetic".
+	 *
+	 * @param string $wikithon
+	 * @return array{0:stdClass,1:string[]} The question file's object, and
+	 *  warnings about what it lacks
+	 * @throws ExportException When the value does not fit the Wikithon property
+	 */
+	public function describeWikithon( string $wikithon ): array {
+		$item = $this->parseValue( $this->property( $this->fieldMap->getWikithonProperty() ), $wikithon );
+		$id = self::toText( $item, true );
+		$described = (object)[ 'id' => $id, 'question' => (object)[] ];
+		$properties = $this->fieldMap->getQuestionProperties();
+		$title = $item instanceof DIWikiPage ? $item->getTitle() : null;
+		if ( !$title ) {
+			return [ $described, [ "The Wikithon property \"{$this->fieldMap->getWikithonProperty()}\" " .
+				'is not of type Page, so there is no Wikithon page to read the question from, and the ' .
+				'question file holds none. Write the file by hand instead.' ] ];
+		}
+		if ( !$title->exists() ) {
+			return [ $described, [ "There is no page {$title->getPrefixedText()}, so the question file " .
+				'holds no question. Create the page with its question, or write the file by hand.' ] ];
+		}
+		$question = $this->languageTexts( $this->store->getSemanticData( $item ), $properties );
+		$described->question = (object)$question;
+		$described->url = $title->getCanonicalURL();
+		if ( $question ) {
+			return [ $described, [] ];
+		}
+		if ( !$properties ) {
+			return [ $described, [ '"question" in $wgBenangMerahFieldMap names no property, so the question ' .
+				'file holds no question. Name the properties of the Wikithon page that hold it, or write ' .
+				'the file by hand.' ] ];
+		}
+		$names = implode( ', ', array_map( static fn ( $name ) => "\"$name\"", $properties ) );
+		return [ $described, [ "{$title->getPrefixedText()} holds no question in the properties $names, " .
+			'so the question file holds none. Store the question there, or write the file by hand.' ] ];
 	}
 
 	/**

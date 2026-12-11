@@ -1,6 +1,6 @@
 {
-  "schema_version": "1.0",
-  "generated_at": "2026-12-03T18:35:19Z",
+  "schema_version": "1.1",
+  "generated_at": "2026-12-11T15:11:03Z",
   "generator": {
     "name": "benang-merah",
     "version": "0.1.0",
@@ -16,8 +16,19 @@
         "applied": true
       },
       "threshold": {
-        "mode": "fixed",
-        "value": 0.2076
+        "mode": "auto",
+        "value": 0.18,
+        "prior": 0.1781,
+        "prior_source": "quantile",
+        "silhouette": 0.1361,
+        "searched": [
+          0.13,
+          0.23
+        ],
+        "stable": [
+          0.17,
+          0.18
+        ]
       },
       "flags": {
         "min_words": 4,
@@ -32,6 +43,16 @@
         "repo": "Xenova/multilingual-e5-small",
         "revision": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
         "file": "onnx/model_quantized.onnx"
+      },
+      "machine": {
+        "cpu": "AMD EPYC 7763 64-Core Processor",
+        "cpu_features": [
+          "avx",
+          "avx2",
+          "fma",
+          "f16c"
+        ],
+        "onnxruntime": "1.32.0"
       },
       "dictionary": {
         "entries": 165,
@@ -50,8 +71,8 @@
   },
   "summary": {
     "responses_total": 72,
-    "responses_grouped": 50,
-    "responses_unique": 20,
+    "responses_grouped": 56,
+    "responses_unique": 14,
     "responses_flagged": 9,
     "languages": {
       "id": 39,
@@ -64,16 +85,78 @@
       "id": "g1",
       "label": {
         "text": {
-          "id": "kotak, nama, BK"
+          "id": "BK, ruang, dipanggil"
+        },
+        "source": "auto"
+      },
+      "keywords": [
+        "BK",
+        "ruang",
+        "dipanggil",
+        "anak",
+        "nyaman"
+      ],
+      "size": 5,
+      "languages": {
+        "id": 2,
+        "jv": 2,
+        "en": 1
+      },
+      "cohesion": 0.639,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
+      "representatives": [
+        {
+          "response_id": "WikithonResponse:Sintetis_001",
+          "lang": "id",
+          "text": "Selama ini kalau ada yang dipanggil ke ruang BK, satu kelas langsung mikir anak itu bikin masalah. Jadinya siapa pun yang lagi stres malah malu ke sana. Sekolah perlu mengubah citra BK: bikin ruangannya nyaman, pintunya terbuka saat istirahat, dan guru BK menyapa siswa di luar urusan pelanggaran.",
+          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_001"
+        },
+        {
+          "response_id": "WikithonResponse:Sintetis_003",
+          "lang": "en",
+          "text": "At my school the counselling room feels like a detention room. If the BK teachers spent time with us during breaks and the room looked less like an office, more students would walk in before things get bad.",
+          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_003"
+        },
+        {
+          "response_id": "WikithonResponse:Sintetis_002",
+          "lang": "jv",
+          "text": "Saben ana bocah sing dipanggil BK, kanca-kanca langsung nganggep bocah kuwi nakal. Dadine aku lan kanca-kanca isin yen arep crita. Ruang BK kudune dadi panggonan sing kepenak, ora mung kanggo ngurusi bocah sing nglanggar aturan.",
+          "gloss": {
+            "lang": "id",
+            "text": "Setiap ada anak yang dipanggil BK, teman-teman langsung menganggap anak itu nakal. Jadinya aku dan teman-teman malu kalau mau cerita. Ruang BK seharusnya jadi tempat yang nyaman, bukan cuma untuk mengurus anak yang melanggar aturan.",
+            "source": "author"
+          },
+          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_002"
+        }
+      ],
+      "members": [
+        "WikithonResponse:Sintetis_001",
+        "WikithonResponse:Sintetis_002",
+        "WikithonResponse:Sintetis_003",
+        "WikithonResponse:Sintetis_006",
+        "WikithonResponse:Sintetis_007"
+      ],
+      "curation": {
+        "status": "auto"
+      }
+    },
+    {
+      "id": "g2",
+      "label": {
+        "text": {
+          "id": "kotak, nama, dibaca guru"
         },
         "source": "auto"
       },
       "keywords": [
         "kotak",
         "nama",
-        "BK",
         "dibaca guru",
-        "papan pengumuman"
+        "papan pengumuman",
+        "takut ketahuan"
       ],
       "size": 5,
       "languages": {
@@ -81,6 +164,10 @@
         "jv": 2
       },
       "cohesion": 0.709,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_018",
@@ -118,7 +205,7 @@
       }
     },
     {
-      "id": "g2",
+      "id": "g3",
       "label": {
         "text": {
           "id": "melapor, pelapor, antiperundungan"
@@ -138,6 +225,10 @@
         "jv": 1
       },
       "cohesion": 0.7,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_040",
@@ -174,66 +265,6 @@
       }
     },
     {
-      "id": "g3",
-      "label": {
-        "text": {
-          "id": "BK, dipanggil, anak"
-        },
-        "source": "auto"
-      },
-      "keywords": [
-        "BK",
-        "dipanggil",
-        "anak",
-        "nyaman",
-        "langsung"
-      ],
-      "size": 3,
-      "languages": {
-        "jv": 2,
-        "id": 1
-      },
-      "cohesion": 0.746,
-      "representatives": [
-        {
-          "response_id": "WikithonResponse:Sintetis_001",
-          "lang": "id",
-          "text": "Selama ini kalau ada yang dipanggil ke ruang BK, satu kelas langsung mikir anak itu bikin masalah. Jadinya siapa pun yang lagi stres malah malu ke sana. Sekolah perlu mengubah citra BK: bikin ruangannya nyaman, pintunya terbuka saat istirahat, dan guru BK menyapa siswa di luar urusan pelanggaran.",
-          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_001"
-        },
-        {
-          "response_id": "WikithonResponse:Sintetis_007",
-          "lang": "jv",
-          "text": "Arek-arek iku mlebu BK mek pas dipanggil gara-gara salah. Lha yok opo kate wani curhat? Guru BK kudune kerep mlaku-mlaku nang kelas, takon kabar, ben awakdewe kenal.",
-          "gloss": {
-            "lang": "id",
-            "text": "Anak-anak masuk BK cuma waktu dipanggil karena salah. Lha bagaimana mau berani curhat? Guru BK harusnya sering keliling ke kelas, tanya kabar, supaya kita kenal.",
-            "source": "author"
-          },
-          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_007"
-        },
-        {
-          "response_id": "WikithonResponse:Sintetis_002",
-          "lang": "jv",
-          "text": "Saben ana bocah sing dipanggil BK, kanca-kanca langsung nganggep bocah kuwi nakal. Dadine aku lan kanca-kanca isin yen arep crita. Ruang BK kudune dadi panggonan sing kepenak, ora mung kanggo ngurusi bocah sing nglanggar aturan.",
-          "gloss": {
-            "lang": "id",
-            "text": "Setiap ada anak yang dipanggil BK, teman-teman langsung menganggap anak itu nakal. Jadinya aku dan teman-teman malu kalau mau cerita. Ruang BK seharusnya jadi tempat yang nyaman, bukan cuma untuk mengurus anak yang melanggar aturan.",
-            "source": "author"
-          },
-          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_002"
-        }
-      ],
-      "members": [
-        "WikithonResponse:Sintetis_001",
-        "WikithonResponse:Sintetis_002",
-        "WikithonResponse:Sintetis_007"
-      ],
-      "curation": {
-        "status": "auto"
-      }
-    },
-    {
       "id": "g4",
       "label": {
         "text": {
@@ -254,6 +285,10 @@
         "id": 1
       },
       "cohesion": 0.73,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_010",
@@ -297,6 +332,60 @@
       "id": "g5",
       "label": {
         "text": {
+          "id": "minta, psikolog, mental"
+        },
+        "source": "auto"
+      },
+      "keywords": [
+        "minta",
+        "psikolog",
+        "mental",
+        "adults talk",
+        "berarti gila"
+      ],
+      "size": 3,
+      "languages": {
+        "id": 2,
+        "en": 1
+      },
+      "cohesion": 0.701,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
+      "representatives": [
+        {
+          "response_id": "WikithonResponse:Sintetis_013",
+          "lang": "id",
+          "text": "Bikin program duta kesehatan mental dari OSIS. Mereka dilatih oleh psikolog, lalu jadi tempat curhat pertama dan menyebarkan info ke mana harus minta tolong.",
+          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_013"
+        },
+        {
+          "response_id": "WikithonResponse:Sintetis_049",
+          "lang": "en",
+          "text": "Invite psychologists, or young people who have been through hard times, to talk at assemblies. When adults talk openly about mental health, it stops being a taboo.",
+          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_049"
+        },
+        {
+          "response_id": "WikithonResponse:Sintetis_050",
+          "lang": "id",
+          "text": "Masih banyak yang mikir ke psikolog itu berarti gila. Sekolah bisa bikin seminar atau konten di medsos sekolah yang ngejelasin kalau minta bantuan itu normal.",
+          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_050"
+        }
+      ],
+      "members": [
+        "WikithonResponse:Sintetis_013",
+        "WikithonResponse:Sintetis_049",
+        "WikithonResponse:Sintetis_050"
+      ],
+      "curation": {
+        "status": "auto"
+      }
+    },
+    {
+      "id": "g6",
+      "label": {
+        "text": {
           "id": "formulir anonim, anonymous online, can't say"
         },
         "source": "auto"
@@ -314,6 +403,10 @@
         "en": 1
       },
       "cohesion": 0.711,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_019",
@@ -344,7 +437,7 @@
       }
     },
     {
-      "id": "g6",
+      "id": "g7",
       "label": {
         "text": {
           "id": "sekolah, siswa, puskesmas"
@@ -364,6 +457,10 @@
         "jv": 1
       },
       "cohesion": 0.737,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_032",
@@ -388,7 +485,66 @@
       }
     },
     {
-      "id": "g7",
+      "id": "g8",
+      "label": {
+        "text": {
+          "id": "tugas, malam, badan capek"
+        },
+        "source": "auto"
+      },
+      "keywords": [
+        "tugas",
+        "malam",
+        "badan capek",
+        "hari",
+        "butuh waktu"
+      ],
+      "size": 3,
+      "languages": {
+        "id": 2,
+        "jv": 1
+      },
+      "cohesion": 0.722,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
+      "representatives": [
+        {
+          "response_id": "WikithonResponse:Sintetis_034",
+          "lang": "jv",
+          "text": "Saben dina tugase akeh banget, nganti bengi durung rampung. Awake kesel, atine ya kesel. Guru-guru kudune rembugan ben tugase ora numpuk ing dina sing padha.",
+          "gloss": {
+            "lang": "id",
+            "text": "Setiap hari tugasnya banyak sekali, sampai malam belum selesai. Badan capek, hati juga capek. Guru-guru seharusnya berembuk supaya tugasnya tidak menumpuk di hari yang sama.",
+            "source": "author"
+          },
+          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_034"
+        },
+        {
+          "response_id": "WikithonResponse:Sintetis_062",
+          "lang": "id",
+          "text": "Full day school sampai sore terus lanjut les, sampai rumah udah malam. Sekolah perlu mikirin jam belajar yang lebih manusiawi, soalnya kita juga butuh waktu buat diri sendiri.",
+          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_062"
+        },
+        {
+          "response_id": "WikithonResponse:Sintetis_033",
+          "lang": "id",
+          "text": "Kadang yang bikin kita tidak baik-baik saja itu tugas yang numpuk dari semua mata pelajaran di minggu yang sama. Guru perlu koordinasi jadwal tugas dan ujian supaya tidak bertabrakan.",
+          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_033"
+        }
+      ],
+      "members": [
+        "WikithonResponse:Sintetis_033",
+        "WikithonResponse:Sintetis_034",
+        "WikithonResponse:Sintetis_062"
+      ],
+      "curation": {
+        "status": "auto"
+      }
+    },
+    {
+      "id": "g9",
       "label": {
         "text": {
           "en": "announcing class, bottom half, class rankings"
@@ -408,6 +564,10 @@
         "id": 1
       },
       "cohesion": 0.86,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_035",
@@ -432,7 +592,7 @@
       }
     },
     {
-      "id": "g8",
+      "id": "g10",
       "label": {
         "text": {
           "id": "tidur, teman, ulangan"
@@ -452,6 +612,10 @@
         "id": 1
       },
       "cohesion": 0.709,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_038",
@@ -492,7 +656,7 @@
       }
     },
     {
-      "id": "g9",
+      "id": "g11",
       "label": {
         "text": {
           "id": "orang tua, anak, sekolah"
@@ -513,6 +677,10 @@
         "jv": 1
       },
       "cohesion": 0.712,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_055",
@@ -548,50 +716,7 @@
       }
     },
     {
-      "id": "g10",
-      "label": {
-        "text": {
-          "id": "BK teachers, counselling room, ruang"
-        },
-        "source": "auto"
-      },
-      "keywords": [
-        "BK teachers",
-        "counselling room",
-        "ruang",
-        "detention room",
-        "during breaks"
-      ],
-      "size": 2,
-      "languages": {
-        "en": 1,
-        "id": 1
-      },
-      "cohesion": 0.838,
-      "representatives": [
-        {
-          "response_id": "WikithonResponse:Sintetis_003",
-          "lang": "en",
-          "text": "At my school the counselling room feels like a detention room. If the BK teachers spent time with us during breaks and the room looked less like an office, more students would walk in before things get bad.",
-          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_003"
-        },
-        {
-          "response_id": "WikithonResponse:Sintetis_006",
-          "lang": "id",
-          "text": "Jujur ruang BK di sekolahku vibes-nya serem banget, kayak ruang sidang. Coba deh dibikin lebih chill, ada sofa, ada tanaman, guru BK-nya juga gak usah pasang muka galak. Pasti lebih banyak yang mau mampir.",
-          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_006"
-        }
-      ],
-      "members": [
-        "WikithonResponse:Sintetis_003",
-        "WikithonResponse:Sintetis_006"
-      ],
-      "curation": {
-        "status": "auto"
-      }
-    },
-    {
-      "id": "g11",
+      "id": "g12",
       "label": {
         "text": {
           "id": "mendengarkan, cerita, guru"
@@ -611,6 +736,10 @@
         "jv": 1
       },
       "cohesion": 0.824,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_004",
@@ -639,7 +768,47 @@
       }
     },
     {
-      "id": "g12",
+      "id": "g13",
+      "label": {
+        "text": {
+          "id": "activities between, between exams, BK sebaiknya"
+        },
+        "source": "auto"
+      },
+      "keywords": [
+        "activities between",
+        "between exams",
+        "BK sebaiknya",
+        "fun activities",
+        "ikut kegiatan"
+      ],
+      "size": 2,
+      "languages": {
+        "id": 2
+      },
+      "cohesion": 0.768,
+      "borderline": {
+        "split": true,
+        "join": false
+      },
+      "representatives": [
+        {
+          "response_id": "WikithonResponse:Sintetis_009",
+          "lang": "id",
+          "text": "Guru BK sebaiknya ikut kegiatan siswa, misalnya ekskul atau classmeeting, jadi siswa merasa kenal dan tidak canggung saat butuh bantuan.",
+          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_009"
+        }
+      ],
+      "members": [
+        "WikithonResponse:Sintetis_009",
+        "WikithonResponse:Sintetis_070"
+      ],
+      "curation": {
+        "status": "auto"
+      }
+    },
+    {
+      "id": "g14",
       "label": {
         "text": {
           "id": "peer, students, asal tunjuk"
@@ -659,6 +828,10 @@
         "id": 1
       },
       "cohesion": 0.785,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_012",
@@ -682,50 +855,7 @@
       }
     },
     {
-      "id": "g13",
-      "label": {
-        "text": {
-          "id": "mental, adults talk, curhat pertama"
-        },
-        "source": "auto"
-      },
-      "keywords": [
-        "mental",
-        "adults talk",
-        "curhat pertama",
-        "duta kesehatan",
-        "hard times"
-      ],
-      "size": 2,
-      "languages": {
-        "en": 1,
-        "id": 1
-      },
-      "cohesion": 0.806,
-      "representatives": [
-        {
-          "response_id": "WikithonResponse:Sintetis_013",
-          "lang": "id",
-          "text": "Bikin program duta kesehatan mental dari OSIS. Mereka dilatih oleh psikolog, lalu jadi tempat curhat pertama dan menyebarkan info ke mana harus minta tolong.",
-          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_013"
-        },
-        {
-          "response_id": "WikithonResponse:Sintetis_049",
-          "lang": "en",
-          "text": "Invite psychologists, or young people who have been through hard times, to talk at assemblies. When adults talk openly about mental health, it stops being a taboo.",
-          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_049"
-        }
-      ],
-      "members": [
-        "WikithonResponse:Sintetis_013",
-        "WikithonResponse:Sintetis_049"
-      ],
-      "curation": {
-        "status": "auto"
-      }
-    },
-    {
-      "id": "g14",
+      "id": "g15",
       "label": {
         "text": {
           "id": "art studio, corner gives, dilatih tempat"
@@ -745,6 +875,10 @@
         "id": 1
       },
       "cohesion": 0.781,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_016",
@@ -768,7 +902,7 @@
       }
     },
     {
-      "id": "g15",
+      "id": "g16",
       "label": {
         "text": {
           "id": "wali kelas, anak bermasalah, anak keduanya"
@@ -787,6 +921,10 @@
         "id": 2
       },
       "cohesion": 0.798,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_029",
@@ -810,7 +948,7 @@
       }
     },
     {
-      "id": "g16",
+      "id": "g17",
       "label": {
         "text": {
           "id": "diam, guru, anak"
@@ -829,6 +967,10 @@
         "jv": 2
       },
       "cohesion": 0.793,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_031",
@@ -862,54 +1004,6 @@
       }
     },
     {
-      "id": "g17",
-      "label": {
-        "text": {
-          "id": "tugas, badan capek, hari"
-        },
-        "source": "auto"
-      },
-      "keywords": [
-        "tugas",
-        "badan capek",
-        "hari",
-        "capek guru-guru",
-        "capek hati"
-      ],
-      "size": 2,
-      "languages": {
-        "id": 1,
-        "jv": 1
-      },
-      "cohesion": 0.855,
-      "representatives": [
-        {
-          "response_id": "WikithonResponse:Sintetis_033",
-          "lang": "id",
-          "text": "Kadang yang bikin kita tidak baik-baik saja itu tugas yang numpuk dari semua mata pelajaran di minggu yang sama. Guru perlu koordinasi jadwal tugas dan ujian supaya tidak bertabrakan.",
-          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_033"
-        },
-        {
-          "response_id": "WikithonResponse:Sintetis_034",
-          "lang": "jv",
-          "text": "Saben dina tugase akeh banget, nganti bengi durung rampung. Awake kesel, atine ya kesel. Guru-guru kudune rembugan ben tugase ora numpuk ing dina sing padha.",
-          "gloss": {
-            "lang": "id",
-            "text": "Setiap hari tugasnya banyak sekali, sampai malam belum selesai. Badan capek, hati juga capek. Guru-guru seharusnya berembuk supaya tugasnya tidak menumpuk di hari yang sama.",
-            "source": "author"
-          },
-          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_034"
-        }
-      ],
-      "members": [
-        "WikithonResponse:Sintetis_033",
-        "WikithonResponse:Sintetis_034"
-      ],
-      "curation": {
-        "status": "auto"
-      }
-    },
-    {
       "id": "g18",
       "label": {
         "text": {
@@ -930,6 +1024,10 @@
         "id": 1
       },
       "cohesion": 0.814,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_042",
@@ -972,6 +1070,10 @@
         "jv": 2
       },
       "cohesion": 0.828,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
       "representatives": [
         {
           "response_id": "WikithonResponse:Sintetis_048",
@@ -1003,15 +1105,61 @@
       "curation": {
         "status": "auto"
       }
+    },
+    {
+      "id": "g20",
+      "label": {
+        "text": {
+          "id": "cerita, sekolah, bareng ortu"
+        },
+        "source": "auto"
+      },
+      "keywords": [
+        "cerita",
+        "sekolah",
+        "bareng ortu",
+        "bantu menjembatani",
+        "bersama-sama menanam"
+      ],
+      "size": 2,
+      "languages": {
+        "id": 1,
+        "jv": 1
+      },
+      "cohesion": 0.768,
+      "borderline": {
+        "split": true,
+        "join": false
+      },
+      "representatives": [
+        {
+          "response_id": "WikithonResponse:Sintetis_056",
+          "lang": "id",
+          "text": "Kadang yang bikin anak gak berani cerita justru ortunya sendiri, soalnya kalau cerita malah diomelin. Sekolah bisa bantu menjembatani, misalnya lewat sesi bareng ortu dan psikolog.",
+          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_056"
+        },
+        {
+          "response_id": "WikithonResponse:Sintetis_060",
+          "lang": "jv",
+          "text": "Aku ngusulke kebon sekolah sing dirumat bareng-bareng. Nandur lan nyiram tanduran nggawe atiku ayem, lan sok-sok malah dadi wektu kanggo crita karo kanca.",
+          "gloss": {
+            "lang": "id",
+            "text": "Aku mengusulkan kebun sekolah yang dirawat bersama-sama. Menanam dan menyiram tanaman membuat hatiku tenang, dan kadang malah jadi waktu untuk cerita dengan teman.",
+            "source": "author"
+          },
+          "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_060"
+        }
+      ],
+      "members": [
+        "WikithonResponse:Sintetis_056",
+        "WikithonResponse:Sintetis_060"
+      ],
+      "curation": {
+        "status": "auto"
+      }
     }
   ],
   "unique": [
-    {
-      "response_id": "WikithonResponse:Sintetis_009",
-      "lang": "id",
-      "text": "Guru BK sebaiknya ikut kegiatan siswa, misalnya ekskul atau classmeeting, jadi siswa merasa kenal dan tidak canggung saat butuh bantuan.",
-      "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_009"
-    },
     {
       "response_id": "WikithonResponse:Sintetis_017",
       "lang": "jv",
@@ -1077,45 +1225,16 @@
       "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_047"
     },
     {
-      "response_id": "WikithonResponse:Sintetis_050",
-      "lang": "id",
-      "text": "Masih banyak yang mikir ke psikolog itu berarti gila. Sekolah bisa bikin seminar atau konten di medsos sekolah yang ngejelasin kalau minta bantuan itu normal.",
-      "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_050"
-    },
-    {
-      "response_id": "WikithonResponse:Sintetis_056",
-      "lang": "id",
-      "text": "Kadang yang bikin anak gak berani cerita justru ortunya sendiri, soalnya kalau cerita malah diomelin. Sekolah bisa bantu menjembatani, misalnya lewat sesi bareng ortu dan psikolog.",
-      "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_056"
-    },
-    {
       "response_id": "WikithonResponse:Sintetis_058",
       "lang": "id",
       "text": "Sekolah perlu ruang tenang yang boleh dipakai siapa saja saat panik atau kewalahan, tanpa harus izin panjang. Cukup lima belas menit untuk menenangkan diri sebelum kembali ke kelas.",
       "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_058"
     },
     {
-      "response_id": "WikithonResponse:Sintetis_060",
-      "lang": "jv",
-      "text": "Aku ngusulke kebon sekolah sing dirumat bareng-bareng. Nandur lan nyiram tanduran nggawe atiku ayem, lan sok-sok malah dadi wektu kanggo crita karo kanca.",
-      "gloss": {
-        "lang": "id",
-        "text": "Aku mengusulkan kebun sekolah yang dirawat bersama-sama. Menanam dan menyiram tanaman membuat hatiku tenang, dan kadang malah jadi waktu untuk cerita dengan teman.",
-        "source": "author"
-      },
-      "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_060"
-    },
-    {
       "response_id": "WikithonResponse:Sintetis_061",
       "lang": "id",
       "text": "Bagaimana kalau OSIS bikin podcast tentang pengalaman siswa menghadapi masa sulit? Mendengar cerita teman sendiri bisa bikin kita merasa tidak sendirian.",
       "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_061"
-    },
-    {
-      "response_id": "WikithonResponse:Sintetis_062",
-      "lang": "id",
-      "text": "Full day school sampai sore terus lanjut les, sampai rumah udah malam. Sekolah perlu mikirin jam belajar yang lebih manusiawi, soalnya kita juga butuh waktu buat diri sendiri.",
-      "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_062"
     },
     {
       "response_id": "WikithonResponse:Sintetis_066",
@@ -1128,12 +1247,6 @@
       "lang": "id",
       "text": "setuju banget",
       "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_067"
-    },
-    {
-      "response_id": "WikithonResponse:Sintetis_070",
-      "lang": "id",
-      "text": "Schools should add more sports and fun activities between exams so students can let off stress together.",
-      "url": "https://wiki.example.org/wiki/WikithonResponse:Sintetis_070"
     },
     {
       "response_id": "WikithonResponse:Sintetis_072",

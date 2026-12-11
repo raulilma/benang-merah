@@ -9,6 +9,7 @@ from benang_merah.embed import load_embedder
 from benang_merah.pipeline import build_document
 from benang_merah.report import TEXT, _code, _link, _md, render
 from benang_merah.responses import Response
+from benang_merah.textutil import DIRECTION_CONTROLS
 
 
 @pytest.fixture(scope="module")
@@ -103,6 +104,22 @@ def test_only_web_addresses_become_links(doc):
     assert f"[{_md(unique_id)}](https://wiki.example.org/wiki/Ruang_%28SMA_1%29)" in text
     rid = hostile(doc)["groups"][0]["representatives"][0]["response_id"]
     assert f"\n{_code(rid)}\n" in text  # shown, but not as a link
+
+
+def test_direction_controls_are_shown_as_their_codes(doc):
+    """A right to left override in a string edited by hand would turn the rest
+    of its line around unseen; the report writes each control as its code."""
+    edited = copy.deepcopy(doc)
+    edited["wikithon"]["question"]["id"] = "Apa \u202eusulmu?"
+    edited["groups"][0]["label"] = {"text": {"id": "ruang \u2067BK"}, "source": "curator"}
+    edited["groups"][0]["members"][0] = "WikithonResponse:\u202eA"
+    edited["unique"][0]["text"] = "Sekolah perlu \u202eruang BK\u202c nyaman."
+    text = render(edited, "id")
+    assert not DIRECTION_CONTROLS & set(text)
+    assert "Apa \\[U+202E\\]usulmu?" in text
+    assert "ruang \\[U+2067\\]BK" in text
+    assert "`WikithonResponse:[U+202E]A`" in text
+    assert "Sekolah perlu \\[U+202E\\]ruang BK\\[U+202C\\] nyaman." in text
 
 
 def test_hand_edited_fields_do_not_break_the_report(doc):

@@ -112,6 +112,35 @@ class ClustersValidatorTest extends TestCase {
 		$this->assertContains( $expected, self::validate( $data ) );
 	}
 
+	public function testBorderlineMarksFromSchemaOnePointOne() {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->groups[0]->borderline = (object)[ 'split' => true, 'join' => false ];
+		$data->groups[1]->borderline = (object)[ 'split' => false, 'join' => true ];
+		$this->assertSame( [], self::validate( $data ) );
+	}
+
+	public static function provideBrokenBorderlineMarks(): array {
+		return [
+			'a word instead of true or false' => [ [ 'split' => 'yes', 'join' => false ] ],
+			'a side left out' => [ [ 'split' => true ] ],
+			'a side the schema does not know' => [ [ 'split' => true, 'join' => false, 'merge' => true ] ],
+		];
+	}
+
+	/**
+	 * @dataProvider provideBrokenBorderlineMarks
+	 */
+	public function testBrokenBorderlineMarks( array $borderline ) {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->groups[0]->borderline = (object)$borderline;
+		$errors = self::validate( $data );
+		$this->assertNotEmpty( $errors );
+		$this->assertSame( 'benangmerah-validation-schema', $errors[0][0] );
+		$this->assertStringContainsString( 'groups[0].borderline', $errors[0][1][0] );
+	}
+
 	public function testScreeningFromSchemaOnePointOne() {
 		$data = self::fixture();
 		$data->schema_version = '1.1';
@@ -124,6 +153,32 @@ class ClustersValidatorTest extends TestCase {
 		$data->unique[0]->masked = true;
 		$data->groups[0]->representatives[0]->truncated = true;
 		$data->groups[1]->label->text = new stdClass();
+		$this->assertSame( [], self::validate( $data ) );
+	}
+
+	public function testUnreadableScriptFromSchemaOnePointOne() {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->flags[] = (object)[
+			'response_id' => 'WikithonResponse:Uji_08',
+			'reasons' => [ 'unreadable_script' ],
+			'detail' => 'Written in a script the model cannot read, so it is listed on its own.',
+		];
+		$data->summary->responses_flagged = 3;
+		$this->assertSame( [], self::validate( $data ) );
+	}
+
+	public function testUnscreenedScriptFromSchemaOnePointOne() {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->flags[] = (object)[
+			'response_id' => 'WikithonResponse:Uji_08',
+			'reasons' => [ 'unscreened_script' ],
+			'detail' => 'Has Buginese (Lontara) script, whose Latin reading loses final consonants, ' .
+				'so screening cannot read it word by word and none of its words are quoted.',
+		];
+		$data->summary->responses_flagged = 3;
+		$data->unique[0]->masked = true;
 		$this->assertSame( [], self::validate( $data ) );
 	}
 
@@ -161,6 +216,122 @@ class ClustersValidatorTest extends TestCase {
 		$this->assertNotEmpty( $errors );
 		$this->assertSame( 'benangmerah-validation-schema', $errors[0][0] );
 		$this->assertStringContainsString( $path, $errors[0][1][0] );
+	}
+
+	/**
+	 * The fixture with the closest proposals in other languages, as the engine
+	 * writes them since schema 1.1. Uji_08 is compared but has none close enough.
+	 */
+	private static function withNeighbours(): stdClass {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->neighbours = (object)[
+			'WikithonResponse:Uji_01' => [
+				(object)[ 'response_id' => 'WikithonResponse:Uji_04', 'lang' => 'id', 'similarity' => 0.412 ],
+				(object)[ 'response_id' => 'WikithonResponse:Uji_02', 'lang' => 'id', 'similarity' => 0.301 ],
+			],
+			'WikithonResponse:Uji_04' => [
+				(object)[ 'response_id' => 'WikithonResponse:Uji_01', 'lang' => 'jv', 'similarity' => 0.412 ],
+			],
+			'WikithonResponse:Uji_08' => [],
+		];
+		return $data;
+	}
+
+	public function testNeighboursFromSchemaOnePointOne() {
+		$this->assertSame( [], self::validate( self::withNeighbours() ) );
+	}
+
+	public static function provideBrokenNeighbours(): array {
+		return [
+			'a list for a proposal flagged as empty' => [
+				static function ( stdClass $d ) {
+					$d->neighbours->{'WikithonResponse:Uji_09'} = [];
+				},
+				[ 'benangmerah-validation-neighbours-unplaced', [ 'WikithonResponse:Uji_09' ] ],
+			],
+			'a proposal the result does not place' => [
+				static function ( stdClass $d ) {
+					$d->neighbours->{'WikithonResponse:Uji_04'}[0]->response_id = 'WikithonResponse:Uji_09';
+				},
+				[
+					'benangmerah-validation-neighbours-unknown',
+					[ 'WikithonResponse:Uji_04', 'WikithonResponse:Uji_09' ],
+				],
+			],
+			'the proposal itself' => [
+				static function ( stdClass $d ) {
+					$d->neighbours->{'WikithonResponse:Uji_04'}[0]->response_id = 'WikithonResponse:Uji_04';
+				},
+				[ 'benangmerah-validation-neighbours-self', [ 'WikithonResponse:Uji_04' ] ],
+			],
+			'one proposal twice' => [
+				static function ( stdClass $d ) {
+					$d->neighbours->{'WikithonResponse:Uji_01'}[1]->response_id = 'WikithonResponse:Uji_04';
+				},
+				[
+					'benangmerah-validation-neighbours-repeated',
+					[ 'WikithonResponse:Uji_01', 'WikithonResponse:Uji_04' ],
+				],
+			],
+		];
+	}
+
+	/**
+	 * @dataProvider provideBrokenNeighbours
+	 */
+	public function testBrokenNeighbours( callable $break, array $expected ) {
+		$data = self::withNeighbours();
+		$break( $data );
+		$this->assertContains( $expected, self::validate( $data ) );
+	}
+
+	public static function provideNeighboursTheSchemaRefuses(): array {
+		$pointer = static fn ( string $id, float $similarity ) => (object)[
+			'response_id' => "WikithonResponse:$id", 'lang' => 'id', 'similarity' => $similarity,
+		];
+		return [
+			'more than three' => [
+				static function ( stdClass $d ) use ( $pointer ) {
+					$d->neighbours->{'WikithonResponse:Uji_08'} = [
+						$pointer( 'Uji_01', 0.5 ), $pointer( 'Uji_02', 0.4 ), $pointer( 'Uji_04', 0.3 ),
+						$pointer( 'Uji_06', 0.29 ),
+					];
+				},
+			],
+			'a similarity above 1' => [
+				static function ( stdClass $d ) {
+					$d->neighbours->{'WikithonResponse:Uji_04'}[0]->similarity = 1.5;
+				},
+			],
+			'no language' => [
+				static function ( stdClass $d ) {
+					unset( $d->neighbours->{'WikithonResponse:Uji_04'}[0]->lang );
+				},
+			],
+			'the words next to the pointer' => [
+				static function ( stdClass $d ) {
+					$d->neighbours->{'WikithonResponse:Uji_04'}[0]->text = 'Aku pengin ruang BK sing kepenak';
+				},
+			],
+			'one pointer instead of a list' => [
+				static function ( stdClass $d ) use ( $pointer ) {
+					$d->neighbours->{'WikithonResponse:Uji_08'} = $pointer( 'Uji_01', 0.5 );
+				},
+			],
+		];
+	}
+
+	/**
+	 * @dataProvider provideNeighboursTheSchemaRefuses
+	 */
+	public function testNeighboursTheSchemaRefuses( callable $break ) {
+		$data = self::withNeighbours();
+		$break( $data );
+		$errors = self::validate( $data );
+		$this->assertNotEmpty( $errors );
+		$this->assertSame( 'benangmerah-validation-schema', $errors[0][0] );
+		$this->assertStringContainsString( 'neighbours', $errors[0][1][0] );
 	}
 
 	public function testSchemaErrorsComeFirstAndStopTheRules() {
@@ -209,6 +380,23 @@ class ClustersValidatorTest extends TestCase {
 			ClustersValidator::wordErrors( new ClustersDocument( $data ) ),
 			'but the wiki does not'
 		);
+	}
+
+	public function testDictionaryGlossesAreRefusedOnTheWiki() {
+		$data = ClustersDocument::withoutWords( self::fixture() );
+		$data->glosses = (object)[
+			'WikithonResponse:Uji_02' => (object)[
+				'lang' => 'id', 'text' => 'kepenak: nyaman', 'source' => 'dictionary',
+			],
+		];
+		$this->assertSame( [], self::validate( $data ), 'the engine writes them, and the schema allows them' );
+		$this->assertSame(
+			[ [ 'benangmerah-validation-words', [ 1, '/glosses' ] ] ],
+			ClustersValidator::wordErrors( new ClustersDocument( $data ) ),
+			'but the wiki does not keep them'
+		);
+		$data->glosses->{'WikithonResponse:Uji_02'}->source = 'author';
+		$this->assertNotEmpty( self::validate( $data ), 'they come from the dictionary only' );
 	}
 
 	public function testNotAnObject() {

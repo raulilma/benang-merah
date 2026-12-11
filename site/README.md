@@ -15,6 +15,7 @@ The public demo at https://raulilma.github.io/benang-merah/, in Indonesian ([`in
 | `assets/lib.js` | Small helpers the scripts share. |
 | `assets/style.css` | Styles, light and dark. |
 | `data/` | The data the pages read, below. |
+| `share/` | The link preview cards of the /next/ pages, kept outside `next/` (see [Link previews](#link-previews)). |
 
 ## Where the data comes from
 
@@ -25,6 +26,7 @@ The interactive parts take every number they show from these files:
 | `data/synthetic.clusters.json` | The engine on the synthetic Wikithon, with the command under [Group responses](../engine/README.md#group-responses) |
 | `data/evaluation.json` | A copy of [`eval/results/summary.json`](../eval/results/summary.json) |
 | `data/explorer.json` | A copy of [`eval/results/explorer.json`](../eval/results/explorer.json) |
+| `data/layout.json` | [`eval/src/benang_merah_eval/layout.py`](../eval/src/benang_merah_eval/layout.py): positions on a flat picture before and after centring by language, for the language lens ([fields](../eval/README.md#layoutjson)) |
 
 When the engine or the evaluation changes, update these files in the same pull request, so the site never shows a number that the repository cannot reproduce. When the synthetic result changes, also take the [pictures in the READMEs](#pictures-in-the-readmes) again.
 
@@ -32,7 +34,15 @@ When the engine or the evaluation changes, update these files in the same pull r
 
 [`next/`](next/) holds the pages of the new design, Tenun Suara (a weave of voices), in Indonesian ([`next/index.html`](next/index.html)) and English ([`next/en/index.html`](next/en/index.html)). They are built step by step under [#58](https://github.com/raulilma/benang-merah/issues/58), keep a `noindex` robots tag until they replace the pages above, and link nowhere from them yet.
 
-Their hero is a loom drawn from the engine's synthetic result: each proposal is a thread, dyed and patterned by its original language; the red thread ties the proposals of each suggested group into a knot, with the group's label on a tag where it fits; unique voices stay single threads, each with a small knot at its end. Pointing at a thread, tapping it or reaching it with the keyboard shows the start of its author's words with the Synthetic tag, and a knot leads to its group in the current demo. Without JavaScript, or until it runs, the page shows the same loom as a static picture, and a text summary of the groups is always there.
+Their hero is a loom drawn from the engine's synthetic result: each proposal is a thread, dyed and patterned by its original language; the red thread ties the proposals of each suggested group into a knot, with the group's label on a tag where it fits; unique voices stay single threads, each with a small knot at its end. Pointing at a thread, tapping it or reaching it with the keyboard shows the start of its author's words with the Synthetic tag, or a short note under the proposal's id when it [may not be quoted](#what-may-be-quoted), and a knot leads to its group in the current demo. Without JavaScript, or until it runs, the page shows the same loom as a static picture, and a text summary of the groups is always there.
+
+Below it, the language lens shows the step that lets proposals gather by idea rather than by language. Every synthetic proposal the engine embeds is a mark, in its thread's dye and with a shape for its language, on a flat picture of the engine's vectors before and after it subtracts each language's mean vector, from `data/layout.json`; the red thread ties the proposals of each suggested group, so a reader can see where its members sat before the step. A switch moves the marks from one state to the other, at once when the reader asks for less motion, and pointing at a mark, tapping it or reaching it with the keyboard shows the start of its proposal with the Synthetic tag, or the same note as the loom when it may not be quoted, and lights up its group. Beside the picture are the shares of nearest neighbours in the same language before and after, and what chance would give; below it, the same two states for NusaX translations, a caution that a flat picture only approximates the engine's distances, and a table of each picture. Without JavaScript, both states are there as two pictures with all their text.
+
+Below the lens, the proposal reader helps someone read a proposal written in a language they do not read, without putting words in anyone's mouth. It shows one synthetic proposal at a time: the author's words first, with the language named; the author's own versions in other languages, marked as the author's; the engine's dictionary glosses, labelled as a reading aid and never as a translation; then the proposals in other languages that the engine found closest to it (`neighbours`), each in its own author's words, with the similarity and one sentence on what the floor means. Following one makes it the proposal being read. Each proposal has its own link, Back returns to the one read before, and in the list of every proposal the arrow keys, Home and End move between them. A proposal with no close neighbour says so, and one the engine did not compare says why. A proposal that [may not be quoted](#what-may-be-quoted) is quoted nowhere, as on the wiki: a note and its id stand in. Each page opens on a proposal written in another language than the page's, flagged for nothing, whose closest proposals include the most in the page's language, so its reader can read them. Without JavaScript, that proposal is there in full and every other one follows it in the list, read the same way.
+
+After the reader, *Evaluasi* (The evaluation) shows how often the engine's model matches a sentence to its translation, in two charts, NusaX and LoraxBench, with a row per language: the share it matches first among all the candidates, with its interval where the evaluation gives one, and the spelling-only baseline beside it. A language that is not measured gets a row that says why, and a language that only LoraxBench measures carries a caution when spelling alone does as well. Each chart has a table with the same numbers, open when scripts do not run. Then *Lintas bahasa* (Across languages) is the NusaX explorer: one sentence at a time, its translations around the Indonesian original, closer the more alike the model finds them, tied to it by the red thread when the model finds the original first and broken when it finds another sentence first. Its script and data load only when the reader comes near; without them the first sentence stays as a table.
+
+After them, *How it works* follows one synthetic proposal from the wiki and back: written on the wiki, exported without the proposals whose authors opted out, grouped on the organisation's own server, returned as a result page that points to proposals instead of copying them, and reviewed by curators, with the youth panel, once it forms, holding back changes to what contributors see. Each step has an original drawing on the proposal's thread, names the code that does it and links to its docs, and its words say everything the drawing shows. Then *Design questions* shows two views that are not built, one for contributors and one for juries, as pencil sketches on squared paper under a "Sketch, not built" label, drawn from the synthetic result with every proposal tagged Synthetic. Beside each sketch are the questions young people would answer before anything is built, and what is not known yet. Neither section needs JavaScript.
 
 | Path | What |
 |---|---|
@@ -41,14 +51,24 @@ Their hero is a loom drawn from the engine's synthetic result: each proposal is 
 | `next/assets/site.css` | Styles of the /next/ pages. |
 | `next/assets/icons.svg` | The icons drawn for the project. Open the file in a browser to see them all. |
 | `next/assets/weave.js` | Lays the loom out from the result, for the page and for the tool below. |
+| `next/assets/quoting.js` | Decides whether a proposal may be quoted, for the loom, the lens and the tools below. |
 | `next/assets/loom.js` | Draws the live loom, weaves it once on load and answers pointer, touch and keyboard. |
 | `next/assets/strings.js` | Every text of the loom, in both languages. |
+| `next/assets/result.js` | Reads the engine's result and the proposals' first words once, for the loom and the lens. |
 | `next/assets/woven/` | The loom's end state as static pictures in one, two and three rows. Written by the tool below. |
-| `next/data/synthetic.proposals.json` | The original language and first words of each synthetic proposal, for the cards. Written by the tool below. |
-| `next/assets/evidence.css` | Styles of the two evidence sections, below. |
-| `next/assets/evidence.js` | Starts the evidence sections: folds the results tables away and loads the explorer when the reader comes near it. |
+| `next/data/synthetic.proposals.json` | The original language and first words of each synthetic proposal that may be quoted, for the cards. Written by the tool below. |
+| `next/assets/lens.css` | Styles of the language lens. |
+| `next/assets/lens.js` | Makes the lens live: the switch, the move between the two states, and the cards. |
+| `next/assets/lens-strings.js` | Every text of the lens, in both languages. |
+| `next/assets/reader.css` | Styles of the proposal reader. |
+| `next/assets/reader.js` | Shows one proposal of the reader at a time and moves between them. |
+| `next/assets/reader-strings.js` | Every text of the reader, in both languages. Only the tool below reads it: the page shows what the tool wrote. |
+| `next/assets/how.css` | Styles of *How it works* and the design sketches. |
+| `next/assets/how-strings.js` | Every text of both sections, in both languages. No page script loads it; the tool below does. |
+| `next/assets/evidence.css` | Styles of the evaluation and the explorer. |
+| `next/assets/evidence.js` | Starts the evaluation and the explorer: folds the charts' tables away and loads the explorer when the reader comes near it. |
 | `next/assets/across.js` | Draws the live explorer and answers buttons, pointer, touch and keyboard. Loaded only near its section. |
-| `next/assets/evidence-strings.js` | Every text of the evidence sections, in both languages. |
+| `next/assets/evidence-strings.js` | Every text of the evaluation and the explorer, in both languages. |
 | `next/assets/evidence-view.js` | The explorer's sentence, result and table, built the same way for the page and for its tool. |
 
 [`tools/site_loom.mjs`](../tools/site_loom.mjs) writes the generated files, and the question, legend and text summary between the `loom:start` and `loom:end` markers of both pages, from `data/synthetic.clusters.json` and [`data/synthetic/responses.jsonl`](../data/synthetic/responses.jsonl), with the same layout code as the page. After a change to either file, or to `weave.js`, `strings.js`, `tokens.css` or the picture's rules in `site.css`, run it from the repository root and commit what it writes:
@@ -59,7 +79,29 @@ node tools/site_loom.mjs
 
 The site workflow runs it with `--check`, which fails when a file is out of date.
 
-Two sections follow the loom. *Seberapa baik hasilnya* (How well it works) draws the evaluation as two charts, NusaX and LoraxBench, with a row per language: the share of sentences whose right match the engine's model finds first, with its interval where the evaluation gives one, and the spelling-only baseline beside it. A language that is not measured gets a row that says why, and a language that only LoraxBench measures carries a caution when spelling alone does as well. Each chart has a table with the same numbers, open when scripts do not run. *Lintas bahasa* (Across languages) is the NusaX explorer: one sentence at a time, its translations around the Indonesian original, closer the more alike the model finds them, tied to it by the red thread when the model finds the original first and broken when it finds another sentence first. Its script and data load only when the reader comes near; without them the first sentence stays as a table.
+[`tools/site_lens.mjs`](../tools/site_lens.mjs) writes the language lens between the `lens:start` and `lens:end` markers of both pages, from `data/layout.json` and `data/synthetic.clusters.json`: both pictures as inline SVG, the NusaX pictures, the numbers, the legends and the tables. The shares of nearest neighbours by the engine's own distances come from `layout.json`; what chance would give, and the shares on the picture, are computed from the points, and the tool stops if they disagree with what `layout.json` says. After a change to either file, or to `lens-strings.js`, run it the same way and commit what it writes:
+
+```sh
+node tools/site_lens.mjs
+```
+
+The site workflow runs it with `--check` too.
+
+[`tools/site_reader.mjs`](../tools/site_reader.mjs) writes the proposal reader between the `reader:start` and `reader:end` markers of both pages: the words from [`data/synthetic/responses.jsonl`](../data/synthetic/responses.jsonl), and the dictionary glosses of every proposal that may be quoted (`glosses`) and the closest proposals (`neighbours`) from `data/synthetic.clusters.json`. It stops when the two disagree, for example on a proposal's language, on a proposal with text that the result does not place, or on a neighbour in the proposal's own language or below the floor. After a change to either file, or to `reader-strings.js`, run it the same way and commit what it writes:
+
+```sh
+node tools/site_reader.mjs
+```
+
+The site workflow runs it with `--check` like the others.
+
+[`tools/site_how.mjs`](../tools/site_how.mjs) writes *How it works* and the design sketches between the `how:start` and `how:end` markers of both pages, from `data/synthetic.clusters.json`. The proposal that the diagram follows and the contributor sketch shows is one of the largest group, written in a local language, with its author's own Indonesian version where there is one; the jury sketch shows the three largest groups, each with one proposal in its original words first. Only proposals that may be quoted are shown. After a change to that file or to `how-strings.js`, run it the same way and commit what it writes:
+
+```sh
+node tools/site_how.mjs
+```
+
+The site workflow runs it with `--check` as well.
 
 [`tools/site_evidence.mjs`](../tools/site_evidence.mjs) writes the charts, their tables, captions and notes between the `results:start` and `results:end` markers, and the explorer's first sentence between `across:start` and `across:end`, in both pages, from `data/evaluation.json` and `data/explorer.json`. Every number comes from those files, and the sentences of the captions that depend on the numbers (where spelling finds as many, where the model leads most) are decided from them. After a change to either file, to `evidence-strings.js` or `evidence-view.js`, run it from the repository root and commit what it writes:
 
@@ -67,7 +109,34 @@ Two sections follow the loom. *Seberapa baik hasilnya* (How well it works) draws
 node tools/site_evidence.mjs
 ```
 
-The site workflow runs it with `--check` too. The evaluation gives no interval for NusaX yet, so that chart draws none and says so. When it does, as `interval` (or `top1_interval`) next to `top1` in `retrieval_by_language.<language>.centred.mean`, with its confidence in `bootstrap.confidence` at the top of `evaluation.json`, as LoraxBench keeps its own in `loraxbench.bootstrap`, run the tool again: the chart draws them and its caption and table say what they are. The tool stops with a message when the data no longer fits a sentence it writes.
+The site workflow runs it with `--check` too. Both charts draw the model's interval for each language, and the tables give the baseline's as well: for NusaX, `top1_interval` next to `top1` in each model's `retrieval_by_language.<language>.centred.mean`, with its confidence in `bootstrap.confidence` at the top of `evaluation.json`; for LoraxBench, `interval` next to `top1`, with its confidence in `loraxbench.bootstrap`. A chart whose data has no intervals draws none and its caption says so. The tool stops with a message when the data no longer fits a sentence it writes, for example when only some languages have an interval.
+
+### What may be quoted
+
+One function, `mayQuote` in [`next/assets/quoting.js`](next/assets/quoting.js), decides whether a proposal's words may be shown, and everything on the /next/ pages that shows them asks it: the loom's and the lens's cards in the page, and the proposal reader, the design sketches and the loom's data file that the tools below write. A proposal may be quoted when the engine's result places it, in a group or among the unique voices, and holds nothing back: no flag that waits for a person to read the proposal first (`personal_data`, `link`, `needs_care` or `unscreened_script`, see [docs/data-format.md](../docs/data-format.md#flags)) and no masked quote. Otherwise none of its words are shown, not even masked ones: a short note and the proposal's id stand in. The rule reads only the result, so it holds for any result the pages are pointed at. On the cards, the words come only from the proposals' own data, never from the result's quotes, so a proposal whose author opted out after the result was made shows its id and a note that its words are not in the page's data; the reader's tool refuses such a pair of files.
+
+### Link previews
+
+A link to either /next/ page, shared in a chat app, an email or a social post, shows a card: a picture of 1200 by 630 pixels, the page's title and its description. The picture is drawn from the loom: every thread of the engine's synthetic result, dyed and patterned by its original language, the red thread with the knot of each suggested group, and the unique voices with their small knots, under the project's name and one line about what it does. A "Synthetic data" label sits beside the name, and the counts of synthetic proposals, groups and unique voices run along the foot. Each page has its own card, in its own language.
+
+| Path | What |
+|---|---|
+| `share/benang-merah-id.png`, `share/benang-merah-en.png` | The cards: indexed PNGs of at most 256 colours, about 55 KB each. |
+
+[`tools/site_share.mjs`](../tools/site_share.mjs) draws each card as an HTML page, with the loom's own layout code, from `data/synthetic.clusters.json` and `next/data/synthetic.proposals.json`, the colours of `next/assets/tokens.css`, the woven picture's rules in `next/assets/site.css` and the knot of `next/assets/icons.svg`. It renders that page in Google Chrome headless, one pixel per CSS pixel and in sRGB, and stores it as an indexed PNG that carries the SHA-256 of the HTML in a text chunk. It also writes the Open Graph and Twitter card tags between the `share:start` and `share:end` markers in the head of both pages: the title and description repeat the page's own, and the picture's alternative text describes the loom with the same counts as the page. After a change to any of these files, to a page's title or description, or to `weave.js` or `strings.js`, run it from the repository root and commit what it writes. It needs Google Chrome or Chromium, and looks in the usual places unless `CHROME_PATH` names one:
+
+```sh
+node tools/site_share.mjs
+```
+
+The site workflow runs it with `--check`, which needs no browser. The check fails when the tags are out of date; when a card was drawn from other data than its page shows now, which the digest in the card tells; when a tag points to a file that does not exist, that is not the 1200 by 630 pixels the tags say, or that is larger than 100 KB; when `og:url` is not the page's address after the move below; or when a card's address is under `next/`. The browser never reads these tags, only the apps that show link previews do, so the pages still request nothing outside the site.
+
+**Why these addresses.** A link preview needs absolute addresses, and a chat app keeps showing a card for a link long after it was shared. The /next/ pages will replace the current ones by moving from /next/ to /, so every address in the tags is already the one that holds after that move:
+
+- The cards live in `share/`, outside `next/`, so the move leaves them where they are: https://raulilma.github.io/benang-merah/share/benang-merah-id.png and https://raulilma.github.io/benang-merah/share/benang-merah-en.png are right before it and after it.
+- `og:url` names the address each page will have after the move: https://raulilma.github.io/benang-merah/ and https://raulilma.github.io/benang-merah/en/. Until then, an app that follows `og:url`, as Facebook does, shows a link to /next/ as the current page at that address, which has no card; apps that read the tags of the page they fetched show the new card at once.
+
+When the pages move, the paths in the tool change like those in the other tools, and no address in the tags or the cards changes. The titles and descriptions follow whatever the pages say then.
 
 ## Preview it
 
@@ -81,7 +150,7 @@ Then open http://localhost:8000/ for Indonesian or http://localhost:8000/en/ for
 
 ## Check it
 
-[`tools/site-check/`](../tools/site-check/) loads both pages and both /next/ pages in a headless Chromium, in light and dark, at 320 px and 1280 px, first as loaded and then with every disclosure open and a toggle pressed in each interactive part. In the curator that toggle saves a revision, so the history shows its restore button; on a /next/ page the first thread of the loom takes the focus, so its card shows. Before that second run it scrolls to each part that loads only when the reader comes near, such as the explorer (marked `data-lazy`), waits until it is drawn, and steps the explorer to a sentence with a broken thread. It fails when:
+[`tools/site-check/`](../tools/site-check/) loads both pages and both /next/ pages in a headless Chromium, in light and dark, at 320 px and 1280 px, first as loaded and then with every disclosure open and a toggle pressed in each interactive part. In the curator that toggle saves a revision, so the history shows its restore button; on a /next/ page the language lens shows its picture after centring with its first proposal lit, the proposal reader moves to the closest proposal to the one it shows first, and the first thread of the loom takes the focus, so both cards show. Before that second run it scrolls to each part that loads only when the reader comes near, such as the explorer (marked `data-lazy`), waits until it is drawn, and steps the explorer to a sentence with a broken thread. It fails when:
 
 - axe-core finds a WCAG 2.0, 2.1 or 2.2 violation at level A or AA;
 - text has less contrast than WCAG AA asks for: 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold);
@@ -101,6 +170,8 @@ npm run check
 ```
 
 The third command downloads Chromium's headless shell once. To use a Chromium you already have, skip it and set `CHROMIUM_PATH` to its executable. The check lives outside `site/`, so nothing of it is published.
+
+`npm run quoting` checks [what may be quoted](#what-may-be-quoted) on a changed copy of the synthetic data, made in a temporary folder and deleted at the end, so nothing of it is committed. It takes six proposals that the result quotes freely and keeps each back one way: flagged `personal_data`, `link`, `needs_care` or `unscreened_script`, quoted masked, or opted out after the result was made. The first five also get a dictionary gloss. The tools then write the loom's data, the lens, the reader and the sketches into the copy, and the check fails if a word or gloss of those five appears in what they wrote, if the reader does not show each with its id and a note, or if the tools accept proposals without the opted out one. Then, in a headless Chromium and with the loom's data from before the change, it fails if a card of the loom or the lens shows the words of any of the six instead of its id and a note. A proposal that may be quoted must still show its words on both cards and its gloss in the reader. The site workflow runs it after the check above.
 
 axe-core leaves the contrast of text over the decorative layers, like the thread lines and dots, for review. So the check measures the contrast of all text itself: every line of text, SVG text and generated content such as counters and list markers included, against everything painted behind it, semi-transparent backgrounds and the fills of SVG shapes too. A failure names the element, both colours and the ratio. Each run also prints its lowest ratio, and the check ends with the lowest in each colour scheme, so a colour change that brings text close to the line shows before it fails. Borders, box shadows and background images are not part of the measurement; if you put text over one of those, look at its contrast yourself.
 
@@ -127,4 +198,4 @@ uv run --no-project --with playwright==1.64.1 --with pillow==12.3.0 \
 
 ## Licence
 
-The code is under the [Apache License 2.0](../LICENSE) and the text under [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt). The NusaX sentences in `data/explorer.json` and the numbers derived from NusaX keep the CC BY-SA 4.0 licence of NusaX, with the attribution given on the pages. The LoraxBench numbers in `data/evaluation.json` are derived from LoraxBench (CC BY 4.0) and its IndoNLI sentences (CC BY-SA 4.0), and are shared under CC BY-SA 4.0, with the attribution given on the pages.
+The code is under the [Apache License 2.0](../LICENSE) and the text under [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt). The NusaX sentences in `data/explorer.json` and `data/layout.json` and the numbers derived from NusaX keep the CC BY-SA 4.0 licence of NusaX, with the attribution given on the pages. The LoraxBench numbers in `data/evaluation.json` are derived from LoraxBench (CC BY 4.0) and its IndoNLI sentences (CC BY-SA 4.0), and are shared under CC BY-SA 4.0, with the attribution given on the pages.

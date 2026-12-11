@@ -3,6 +3,9 @@
     uv run benang-merah-eval all                      every step, every model in the registry
     uv run benang-merah-eval retrieval --models e5-small
     uv run benang-merah-eval loraxbench --models e5-small,hash
+    uv run benang-merah-eval neighbours --models e5-small
+    uv run benang-merah-eval aksara --models e5-small
+    uv run benang-merah-eval methods --models e5-small
     uv run benang-merah-eval summary                  rebuild summary.json and explorer.json
     uv run benang-merah-eval report                   Markdown tables for docs/evaluation.md
 
@@ -12,11 +15,13 @@ its vectors are missing or its cost is measured. Unless --keep-models is
 given, each model other than the engine's default is deleted from the model
 cache after its run, to keep disk use small.
 
-The grouping, ablation, stress and synthetic steps use the translation
-thresholds that the threshold step found for the same model, so run threshold
-first. The synthetic step runs the engine on the model itself, so the model
-must be in the cache or downloadable. The loraxbench step needs only the
-LoraxBench sentences, so it can run on its own.
+The grouping, ablation, stress, synthetic and methods steps use the
+translation thresholds that the threshold step found for the same model, so
+run threshold first. The synthetic, methods and neighbours steps run the
+engine on the model itself, so the model must be in the cache or
+downloadable. The loraxbench step needs
+only the LoraxBench sentences, so it can run on its own; so does the aksara
+step, which writes some of them in script and reads them back.
 """
 
 from __future__ import annotations
@@ -33,12 +38,15 @@ from benang_merah.embed import Embedder
 
 from benang_merah_eval import (
     ablation,
+    aksara,
     cost,
     engine,
     environment,
     explorer,
     grouping,
     loraxbench,
+    methods,
+    neighbours,
     report,
     retrieval,
 )
@@ -48,6 +56,7 @@ from benang_merah_eval import synthetic as synthetic_step
 from benang_merah_eval import threshold as threshold_step
 from benang_merah_eval.embeddings import Transform, Vectors, cached_vectors, encode_split, texts_for
 from benang_merah_eval.jsonio import read_json, update_model, write_json
+from benang_merah_eval.metrics import CONFIDENCE, RESAMPLES
 from benang_merah_eval.nusax import (
     LOCAL,
     NUSAX_COMMIT,
@@ -67,11 +76,23 @@ MODEL_STEPS = (
     "ablation",
     "stress",
     "synthetic",
+    "methods",
+    "neighbours",
     "loraxbench",
+    "aksara",
     "cost",
 )
 # The steps that read NusaX, through the vector of every NusaX text.
-NUSAX_STEPS = ("retrieval", "threshold", "grouping", "ablation", "stress", "synthetic")
+NUSAX_STEPS = (
+    "retrieval",
+    "threshold",
+    "grouping",
+    "ablation",
+    "stress",
+    "synthetic",
+    "methods",
+    "neighbours",
+)
 # Threads for encoding the accuracy vectors. The count does not change what is
 # measured; a fixed one keeps the run polite on a shared machine. The cost step
 # sets its own thread counts.
@@ -82,18 +103,23 @@ def log(message: str) -> None:
     print(message, flush=True)
 
 
-def header(experiment: str, split: str, description: str) -> dict[str, Any]:
+def header(
+    experiment: str, split: str, description: str, *, bootstrap: bool = False
+) -> dict[str, Any]:
     sums = recorded_checksums()
-    return {
+    found: dict[str, Any] = {
         "experiment": experiment,
         "description": description,
         "split": split,
         "seed": SEED,
-        "data": {
-            "nusax_commit": NUSAX_COMMIT,
-            "sha256": {name: digest for name, digest in sums.items() if name.endswith(".csv")},
-        },
     }
+    if bootstrap:
+        found["bootstrap"] = {"resamples": RESAMPLES, "confidence": CONFIDENCE}
+    found["data"] = {
+        "nusax_commit": NUSAX_COMMIT,
+        "sha256": {name: digest for name, digest in sums.items() if name.endswith(".csv")},
+    }
+    return found
 
 
 HEADERS = {
@@ -102,7 +128,10 @@ HEADERS = {
         "test",
         "For each language and Indonesian, the share of sentences whose translation is the nearest "
         "(top1) or among the five nearest (top5) of the 400 test sentences, in both directions, "
-        "with raw vectors and with vectors centred by language.",
+        "with raw vectors and with vectors centred by language. Where an entry has them, each "
+        f"score by language has a percentile bootstrap interval ({CONFIDENCE:.0%}) over the "
+        "sentences.",
+        bootstrap=True,
     ),
     "threshold": header(
         "b. Translation threshold",
@@ -138,6 +167,25 @@ HEADERS = {
         "The engine's pipeline on the 72 invented proposals of the synthetic Wikithon, starting "
         "its threshold search as it ships and from the translation threshold, scored against "
         "the intended idea of the 63 proposals that are not noise. Not a benchmark.",
+    ),
+    "methods": header(
+        "Grouping methods",
+        "test",
+        "The engine's grouping next to HDBSCAN and k-means from scikit-learn, on the vectors the "
+        "engine groups on (centred by language): the five test samples of experiment c in the "
+        "focus languages, against the sentence ids, and the synthetic Wikithon, against the "
+        "intended ideas. Each method with its settings chosen without the answers, on the "
+        "validation split, or with the answers of the set itself (an upper bound); ARI, groups, "
+        "unique voices, and stability when a random tenth of the proposals is left out.",
+    ),
+    "neighbours": header(
+        "Closest proposals in other languages",
+        "test",
+        "How often the engine records a sentence's translation among its closest proposals in "
+        "other languages (at most three, from the model's floor up, on centred vectors): each "
+        "language with Indonesian, the focus languages and all twelve together, and with the "
+        "translation taken out; the floor's source on the validation split; and the "
+        "neighbours of the synthetic Wikithon against the intended ideas.",
     ),
     "cost": header(
         "e. CPU cost",
@@ -242,10 +290,10 @@ def evaluate_nusax(
     dictionary = ablation.nusax_dictionary()
     embedder = engine.CachedEmbedder(model, text_vectors(model, cache_dir, dictionary))
     if "retrieval" in steps:
-        save("retrieval", retrieval.run(embedder, test))
+        save("retrieval", retrieval.run(embedder, test, SEED))
     if "threshold" in steps:
         save("threshold", threshold_step.run(embedder, valid))
-    if {"grouping", "ablation", "stress", "synthetic"} & set(steps):
+    if {"grouping", "ablation", "stress", "synthetic", "methods"} & set(steps):
         thresholds = thresholds_for(model)
         if "grouping" in steps:
             save("grouping", grouping.run(embedder, test, thresholds, SEED))
@@ -260,6 +308,19 @@ def evaluate_nusax(
             save("synthetic", synthetic_step.run(loaded, thresholds["centred"]))
             del loaded
             gc.collect()
+        if "methods" in steps:
+            log(f"{model}: comparing grouping methods")
+            loaded = engine.load(model, cache_dir, threads=ENCODE_THREADS)
+            found = methods.run(embedder, test, valid, loaded, thresholds["centred"], SEED)
+            save("methods", found)
+            del loaded
+            gc.collect()
+    if "neighbours" in steps:
+        log(f"{model}: recording the closest proposals in other languages")
+        loaded = engine.load(model, cache_dir, threads=ENCODE_THREADS)
+        save("neighbours", neighbours.run(embedder, test, valid, loaded))
+        del loaded
+        gc.collect()
 
 
 def evaluate_model(model: str, steps: Sequence[str], cache_dir: str | None) -> None:
@@ -277,6 +338,13 @@ def evaluate_model(model: str, steps: Sequence[str], cache_dir: str | None) -> N
         split = loraxbench.load()
         embedder = engine.CachedEmbedder(model, loraxbench_vectors(model, cache_dir, split))
         save("loraxbench", loraxbench.run(embedder, split, SEED), loraxbench.header(split, SEED))
+    if "aksara" in steps:
+        log(f"{model}: reading LoraxBench sentences written in script")
+        split = loraxbench.load()
+        loaded = engine.load(model, cache_dir, threads=ENCODE_THREADS)
+        save("aksara", aksara.run(loaded, split, SEED), aksara.header(split, SEED))
+        del loaded
+        gc.collect()
     if "cost" in steps:
         log(f"{model}: measuring cost")
         save("cost", cost.run(model, cache_dir, SEED))

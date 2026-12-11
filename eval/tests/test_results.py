@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import pytest
+from benang_merah import models as registry
 
-from benang_merah_eval import engine, loraxbench, report, summary
+from benang_merah_eval import aksara, engine, loraxbench, report, summary
 from benang_merah_eval.jsonio import read_json, rounded
+from benang_merah_eval.metrics import CONFIDENCE, RESAMPLES
 from benang_merah_eval.paths import EVAL_ROOT, RESULTS_DIR
 from benang_merah_eval.run import SEED
 
@@ -24,6 +26,73 @@ def test_the_registry_holds_no_grouping_threshold() -> None:
     # (docs/evaluation.md), so the engine starts its search from the data.
     for name in engine.evaluated_models():
         assert engine.model_card(name)["registry_threshold"] is None
+
+
+def test_each_neighbour_floor_is_the_99th_percentile_that_experiment_b_measured() -> None:
+    found = read_json(RESULTS_DIR / "threshold.json")["models"]
+    for name in engine.evaluated_models():
+        pairs = found[name]["result"]["settings"]["focus"]["centred"]["pairs"]
+        p99 = pairs["other_cross_language"]["p99"]
+        assert registry.get_model(name).neighbour_floor == round(p99, 2), name
+    measured = read_json(RESULTS_DIR / "neighbours.json")["models"]
+    assert engine.default_model() in measured
+    for name, entry in measured.items():
+        assert entry["model"] == engine.model_card(name)
+        assert entry["environment"]["code_changed_since_commit"] is False
+        floor = entry["result"]["floor"]
+        assert floor["value"] == registry.get_model(name).neighbour_floor
+        pairs = found[name]["result"]["settings"]["focus"]["centred"]["pairs"]
+        assert floor["other_cross_language_p99"] == pytest.approx(
+            pairs["other_cross_language"]["p99"], abs=1e-3
+        )
+
+
+def test_each_group_floor_follows_the_rule_of_the_neighbour_floor() -> None:
+    # The 99th percentile of different sentences in different languages, on
+    # centred and on raw vectors. A model gets a floor once its grouping has
+    # been measured with it, and the grouping results say which floor they used.
+    found = read_json(RESULTS_DIR / "threshold.json")["models"]
+    grouped = read_json(RESULTS_DIR / "grouping.json")["models"]
+    assert registry.get_model(engine.default_model()).group_floor is not None
+    for name in engine.evaluated_models():
+        spec = registry.get_model(name)
+        for variant, floor in (("centred", spec.group_floor), ("raw", spec.raw_group_floor)):
+            if floor is not None:
+                pairs = found[name]["result"]["settings"]["focus"][variant]["pairs"]
+                assert floor == round(pairs["other_cross_language"]["p99"], 2), (name, variant)
+            for setting in grouped[name]["result"]["settings"].values():
+                for run in setting[variant]["auto"]["runs"]:
+                    assert run.get("floor") == floor, (name, variant)
+
+
+def test_the_method_comparison_starts_from_the_engines_own_results() -> None:
+    # methods.json groups the same vectors as grouping.json and synthetic.json,
+    # so its engine rows must give their numbers again, to the last digit.
+    model = engine.default_model()
+    entry = read_json(RESULTS_DIR / "methods.json")["models"][model]
+    assert entry["model"] == engine.model_card(model)
+    assert entry["environment"]["code_changed_since_commit"] is False
+    found = entry["result"]
+    threshold = read_json(RESULTS_DIR / "threshold.json")["models"][model]["result"]
+    assert found["translation_threshold"] == threshold["translation_threshold"]["centred"]
+    # The engine as it ships keeps to its floor here too.
+    floor = registry.get_model(model).group_floor
+    assert found["nusax"]["floor"] == found["synthetic"]["floor"] == floor
+    grouping = read_json(RESULTS_DIR / "grouping.json")["models"][model]["result"]
+    focus = grouping["settings"]["focus"]["centred"]
+    nusax = found["nusax"]["methods"]
+    for key, mode in (("engine", "auto"), ("engine_translation_threshold", "fixed")):
+        assert nusax[key]["ari"] == focus[mode]["mean"]["ari"]
+        assert nusax[key]["groups"] == focus[mode]["mean"]["groups"]
+        assert [run["threshold"] for run in nusax[key]["runs"]] == [
+            run["threshold"] for run in focus[mode]["runs"]
+        ]
+    starts = read_json(RESULTS_DIR / "synthetic.json")["models"][model]["result"]["starts"]
+    shipped = found["synthetic"]["methods"]["engine"]
+    assert shipped["ari"] == starts["data_driven"]["ari"]
+    assert shipped["groups"] == starts["data_driven"]["groups"]
+    assert shipped["unique"] + found["synthetic"]["left_out"] == starts["data_driven"]["unique"]
+    assert shipped["runs"][0]["threshold"] == starts["data_driven"]["threshold"]
 
 
 def test_summary_and_explorer_name_the_translation_threshold() -> None:
@@ -65,6 +134,44 @@ def test_loraxbench_results_name_the_data_and_code_they_come_from() -> None:
         assert environment["repository_commit"]
         assert environment["code_changed_since_commit"] is False
         assert environment["machine"]["cpu"] and environment["software"]["onnxruntime"]
+
+
+def test_script_results_name_the_data_and_code_they_come_from() -> None:
+    found = read_json(RESULTS_DIR / "aksara.json")
+    split = loraxbench.load()
+    assert {key: found[key] for key in ("seed", "data", "method")} == {
+        key: aksara.header(split, SEED)[key] for key in ("seed", "data", "method")
+    }
+    assert engine.default_model() in found["models"]
+    for name, entry in found["models"].items():
+        assert entry["model"] == engine.model_card(name)
+        assert entry["result"]["sentences"] == len(split)
+        environment = entry["environment"]
+        assert environment["repository_commit"]
+        assert environment["code_changed_since_commit"] is False
+
+
+def test_nusax_retrieval_intervals_are_drawn_as_for_loraxbench() -> None:
+    found = read_json(RESULTS_DIR / "retrieval.json")
+    lorax = read_json(RESULTS_DIR / "loraxbench.json")
+    assert found["seed"] == lorax["seed"] == SEED
+    bootstrap = {"resamples": RESAMPLES, "confidence": CONFIDENCE}
+    assert found["bootstrap"] == lorax["bootstrap"] == bootstrap
+    # The default model and the spelling baseline, the two the site draws, have
+    # an interval next to every score by language; the summary passes them on.
+    rows = {row["name"]: row for row in read_json(RESULTS_DIR / "summary.json")["models"]}
+    for name in (engine.default_model(), "hash"):
+        entry = found["models"][name]
+        assert entry["environment"]["code_changed_since_commit"] is False
+        for variant in ("raw", "centred"):
+            for lang, ways in entry["result"][variant]["languages"].items():
+                for way, scores in ways.items():
+                    for metric in ("top1", "top5", "mrr"):
+                        low, high = scores[f"{metric}_interval"]
+                        assert low <= scores[metric] <= high
+                    shown = rows[name]["retrieval_by_language"][lang][variant][way]
+                    assert shown["top1_interval"] == scores["top1_interval"]
+    assert read_json(RESULTS_DIR / "summary.json")["bootstrap"] == bootstrap
 
 
 def test_summary_is_built_from_the_committed_results() -> None:

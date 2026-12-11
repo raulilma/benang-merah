@@ -5,6 +5,7 @@ namespace MediaWiki\Extension\BenangMerah\View;
 
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\Curation;
+use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
 use MediaWiki\Html\Html;
 use MediaWiki\Message\Message;
 use MediaWiki\Title\Title;
@@ -16,6 +17,10 @@ use stdClass;
  * that posts back to the special page with an edit token, the group and the
  * revision the curator was looking at, so it works without JavaScript and a
  * change made by someone else in the meantime is reported, not overwritten.
+ *
+ * Merging takes two steps, so that it costs the same however many groups a
+ * result has: each group has a link to a page of its own, where one menu lists
+ * the groups it can be merged into.
  */
 class CurationForms {
 
@@ -62,7 +67,7 @@ class CurationForms {
 		$body = $this->reviewForm( $group ) .
 			$this->labelForm( $group ) .
 			$this->noteForm( $group ) .
-			$this->mergeForm( $doc, $group );
+			$this->mergeLink( $doc, $group );
 		$attribs = [ 'class' => 'ext-benangmerah-curate' ];
 		if ( $open ) {
 			$attribs['open'] = '';
@@ -130,7 +135,8 @@ class CurationForms {
 	 */
 	private function labelForm( stdClass $group ): string {
 		$id = (string)$group->id;
-		$labels = ClustersDocument::getLabels( $group );
+		// Shown as the view shows them; Curation leaves direction controls out of a saved label too.
+		$labels = DirectionControls::stripAll( ClustersDocument::getLabels( $group ) );
 		$languages = array_values( array_unique( array_merge( self::LABEL_LANGUAGES, array_keys( $labels ) ) ) );
 		$fields = '';
 		foreach ( $languages as $lang ) {
@@ -173,7 +179,7 @@ class CurationForms {
 				$inputId,
 				$this->msg( 'benangmerah-note-field' )->text(),
 				Html::rawElement( 'div', [ 'class' => 'cdx-text-area' ],
-					Html::textarea( 'bm-note', ClustersDocument::getNote( $group ), [
+					Html::textarea( 'bm-note', DirectionControls::strip( ClustersDocument::getNote( $group ) ), [
 						'id' => $inputId,
 						'class' => 'cdx-text-area__textarea',
 						'rows' => 3,
@@ -189,29 +195,52 @@ class CurationForms {
 	}
 
 	/**
+	 * The first step of a merge: a link to the page that holds the merge form.
+	 *
 	 * @param ClustersDocument $doc
 	 * @param stdClass $group
 	 * @return string HTML, empty when there is no group to merge into
 	 */
-	private function mergeForm( ClustersDocument $doc, stdClass $group ): string {
+	private function mergeLink( ClustersDocument $doc, stdClass $group ): string {
+		if ( !$doc->hasMergeTarget( $group ) ) {
+			return '';
+		}
 		$id = (string)$group->id;
-		$options = '';
-		foreach ( $doc->getTopLevelGroups() as $target ) {
-			if ( $target->id === $id || ClustersDocument::getStatus( $target ) === 'rejected' ) {
-				continue;
-			}
+		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-merge-link' ],
+			Html::element( 'a', [ 'href' => $this->action->getLocalURL( [ 'bm-merge' => $id ] ) ],
+				$this->msg( 'benangmerah-merge-link', $id )->text() )
+		);
+	}
+
+	/**
+	 * The second step of a merge: one required menu of the groups the given
+	 * one can be merged into, with an empty first choice, so that nothing is
+	 * merged until a curator picks a group, even without JavaScript.
+	 *
+	 * @param ClustersDocument $doc
+	 * @param stdClass $group A group that is not merged into another
+	 * @return string HTML
+	 */
+	public function mergeForm( ClustersDocument $doc, stdClass $group ): string {
+		$id = (string)$group->id;
+		$targets = $doc->getMergeTargets( $group );
+		if ( !$targets ) {
+			return Html::noticeBox( $this->msg( 'benangmerah-merge-none', $id )->escaped(), 'ext-benangmerah-none' );
+		}
+		$options = Html::element( 'option', [ 'value' => '' ], $this->msg( 'benangmerah-merge-choose' )->text() );
+		foreach ( $targets as $target ) {
 			$label = $this->renderer->labelOrNull( $target );
 			$message = $label === null
 				? $this->msg( 'benangmerah-merge-option-unlabelled', (string)$target->id )
-				: $this->msg( 'benangmerah-merge-option', (string)$target->id, $label );
-			$options .= Html::element( 'option', [ 'value' => (string)$target->id ],
-				$message->numParams( $doc->getCombinedSize( $target ) )->text()
-			);
+				: $this->msg( 'benangmerah-merge-option', (string)$target->id )->plaintextParams( $label );
+			$text = $message->numParams( $doc->getCombinedSize( $target ) )->text();
+			if ( ClustersDocument::getBorderline( $target ) ) {
+				// A menu option holds text only, so the borderline mark is in words.
+				$text = $this->msg( 'benangmerah-merge-option-borderline' )->plaintextParams( $text )->text();
+			}
+			$options .= Html::element( 'option', [ 'value' => (string)$target->id ], $text );
 		}
-		if ( $options === '' ) {
-			return '';
-		}
-		$inputId = "bm-$id-into";
+		$inputId = 'bm-into';
 		return $this->form( 'merge', $id,
 			Html::hidden( 'bm-op', 'merge' ) .
 			$this->field(
@@ -221,12 +250,21 @@ class CurationForms {
 					'id' => $inputId,
 					'name' => 'bm-into',
 					'class' => 'cdx-select',
+					'required' => '',
 					'aria-describedby' => "$inputId-help",
 				], $options ),
 				$this->msg( 'benangmerah-merge-help' )->text(),
 				"$inputId-help"
 			) .
-			$this->button( $this->msg( 'benangmerah-merge-button' )->text(), [ 'type' => 'submit' ] )
+			Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-buttons' ],
+				$this->button( $this->msg( 'benangmerah-merge-button' )->text(), [ 'type' => 'submit' ],
+					'cdx-button--action-progressive cdx-button--weight-primary' ) .
+				Html::element( 'a', [
+					'href' => $this->action->createFragmentTarget( ClustersRenderer::anchor( $id ) )
+						->getLinkURL( [ 'bm-group' => $id ] ),
+					'class' => 'ext-benangmerah-cancel',
+				], $this->msg( 'cancel' )->text() )
+			)
 		);
 	}
 

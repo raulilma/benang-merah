@@ -1,0 +1,164 @@
+<?php
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+namespace MediaWiki\Extension\BenangMerah\Consent;
+
+use MediaWiki\Title\Title;
+use Wikimedia\Message\MessageValue;
+
+/**
+ * Decides whether the consent of a proposal counts, for ProposalPolicy, which
+ * decides whether it may be used: exported for grouping, named and quoted. It
+ * reads the settings, the consent and opt-out categories, the curators'
+ * records and, only where the answer depends on it, a page's history, then
+ * applies ConsentRule.
+ *
+ * Everything is keyed by page id, so a proposal keeps its answer when its page
+ * is moved. Nothing is remembered between requests except whether an older
+ * revision carried a yes, which never changes (see ConsentHistory), so a new
+ * answer counts from the next view and the next export.
+ *
+ * While a setting is not usable, no proposal is used, the export stops, and
+ * Special:BenangMerah says what is wrong.
+ */
+class ConsentPolicy {
+
+	/** @var mixed */
+	private $modeSetting;
+
+	private ?string $mode;
+
+	private CategorySetting $consentCategory;
+
+	private CategorySetting $optOutCategory;
+
+	private ConsentLog $log;
+
+	private ConsentHistory $history;
+
+	/** @var MessageValue[]|null */
+	private ?array $problems = null;
+
+	/**
+	 * @param mixed $modeSetting The value of $wgBenangMerahConsentMode
+	 * @param CategorySetting $consentCategory Where pages say yes ($wgBenangMerahConsentCategory)
+	 * @param CategorySetting $optOutCategory Where pages say no ($wgBenangMerahOptOutCategory)
+	 * @param ConsentLog $log
+	 * @param ConsentHistory $history
+	 */
+	public function __construct(
+		$modeSetting,
+		CategorySetting $consentCategory,
+		CategorySetting $optOutCategory,
+		ConsentLog $log,
+		ConsentHistory $history
+	) {
+		$this->modeSetting = $modeSetting;
+		$this->mode = ConsentRule::mode( $modeSetting );
+		$this->consentCategory = $consentCategory;
+		$this->optOutCategory = $optOutCategory;
+		$this->log = $log;
+		$this->history = $history;
+	}
+
+	/**
+	 * @return string|null ConsentRule::OPT_IN or ConsentRule::OPT_OUT, or null when
+	 *  the setting is not a mode
+	 */
+	public function getMode(): ?string {
+		return $this->mode;
+	}
+
+	/**
+	 * @return Title|null The category where pages say yes, when the setting names one
+	 */
+	public function getConsentCategory(): ?Title {
+		return $this->consentCategory->getTitle();
+	}
+
+	/**
+	 * @return Title|null The category where pages say no, when the setting names one
+	 */
+	public function getOptOutCategory(): ?Title {
+		return $this->optOutCategory->getTitle();
+	}
+
+	/**
+	 * Opt-in mode reads both categories, opt-out mode only the opt-out one. With
+	 * an unknown mode both are checked, to report everything at once.
+	 *
+	 * @return MessageValue[] What makes the settings unusable; empty when they are fine
+	 */
+	public function getProblems(): array {
+		if ( $this->problems === null ) {
+			$this->problems = [];
+			if ( $this->mode === null ) {
+				$this->problems[] = MessageValue::new( 'benangmerah-consent-error-mode' )->plaintextParams(
+					'$wgBenangMerahConsentMode',
+					is_scalar( $this->modeSetting ) ? (string)$this->modeSetting : gettype( $this->modeSetting ),
+					ConsentRule::OPT_IN,
+					ConsentRule::OPT_OUT
+				);
+			}
+			$categories = $this->mode === ConsentRule::OPT_OUT
+				? [ $this->optOutCategory ]
+				: [ $this->consentCategory, $this->optOutCategory ];
+			foreach ( $categories as $category ) {
+				$problem = $category->getProblem();
+				if ( $problem ) {
+					$this->problems[] = $problem;
+				}
+			}
+		}
+		return $this->problems;
+	}
+
+	/**
+	 * @param Title[] $pages Proposal pages, by any keys
+	 * @return array<int,ConsentDecision> A decision for each page that exists, by page id
+	 */
+	public function decide( array $pages ): array {
+		$ids = [];
+		foreach ( $pages as $page ) {
+			$id = $page->getArticleID();
+			if ( $id > 0 ) {
+				$ids[$id] = $id;
+			}
+		}
+		if ( !$ids ) {
+			return [];
+		}
+		$decisions = [];
+		if ( $this->getProblems() ) {
+			foreach ( $ids as $id ) {
+				$decisions[$id] = new ConsentDecision( false, ConsentRule::LEFT_SETTINGS );
+			}
+			return $decisions;
+		}
+		$mode = (string)$this->mode;
+		$optedOut = $this->optOutCategory->getMembersAmong( $ids );
+		$saysYes = $mode === ConsentRule::OPT_IN ? $this->consentCategory->getMembersAmong( $ids ) : [];
+		$records = $this->log->getLatest( $ids );
+
+		// A page's history matters only when its own yes decides.
+		$traced = array_filter( $ids, static fn ( int $id ) => isset( $saysYes[$id] )
+			&& !isset( $optedOut[$id] ) && !isset( $records[$id] ) );
+		$histories = $traced ? $this->history->getRevisions( $traced ) : [];
+		$category = $this->getConsentCategory();
+		$categoryKey = $category ? $category->getDBkey() : '';
+
+		foreach ( $ids as $id ) {
+			$decisions[$id] = ConsentRule::decide(
+				$mode,
+				isset( $optedOut[$id] ),
+				$records[$id] ?? null,
+				isset( $saysYes[$id] ),
+				fn () => ConsentRule::recordedByAuthor(
+					$histories[$id] ?? [],
+					fn ( int $revId ) => $this->history->isInCategory( $revId, $categoryKey )
+				)
+			);
+		}
+		return $decisions;
+	}
+}

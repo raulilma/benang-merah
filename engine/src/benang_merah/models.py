@@ -83,6 +83,25 @@ class ModelSpec:
     translations is a ceiling for grouping by idea, not a start (see
     docs/evaluation.md); a prior will come from answers that speakers have
     labelled by idea, which is on the roadmap."""
+    group_floor: float | None = None
+    """Least cosine similarity, on vectors centred by language, at which two
+    proposals can share a group, whatever the threshold (see ``grouping``).
+    Below it two proposals are no closer than unrelated sentences: it is the
+    similarity that only one pair in a hundred of different sentences in
+    different languages reaches, the rule of ``neighbour_floor``. None sets no
+    floor. A model gets one once its grouping results have been measured with
+    it (docs/evaluation.md)."""
+    raw_group_floor: float | None = None
+    """The same floor for vectors that are not centred (fewer than
+    ``MIN_CENTRE_RESPONSES`` proposals, or centring switched off), measured
+    the same way on them."""
+    neighbour_floor: float | None = None
+    """Least cosine similarity, on vectors centred by language, at which another
+    proposal is recorded as one of a proposal's closest in other languages (see
+    ``neighbours``). It is the similarity that only one pair in a hundred of
+    different sentences in different languages reaches: the 99th percentile on
+    the NusaX validation split, focus languages, centred, rounded to 0.01
+    (docs/evaluation.md). None records no neighbours."""
 
     @property
     def files(self) -> tuple[RemoteFile, ...]:
@@ -139,6 +158,9 @@ MODELS: dict[str, ModelSpec] = {
             pooling="mean",
             prefix="query: ",
             max_tokens=512,
+            group_floor=0.28,
+            raw_group_floor=0.90,
+            neighbour_floor=0.28,
         ),
         ModelSpec(
             name="minilm-l12",
@@ -163,6 +185,7 @@ MODELS: dict[str, ModelSpec] = {
             ),
             pooling="mean",
             max_tokens=128,
+            neighbour_floor=0.41,
         ),
         ModelSpec(
             name="labse",
@@ -194,6 +217,7 @@ MODELS: dict[str, ModelSpec] = {
             pooling="cls",
             max_tokens=256,
             graph_optimization="basic",
+            neighbour_floor=0.28,
         ),
         ModelSpec(
             name="e5-base",
@@ -216,6 +240,7 @@ MODELS: dict[str, ModelSpec] = {
             pooling="mean",
             prefix="query: ",
             max_tokens=512,
+            neighbour_floor=0.25,
         ),
         ModelSpec(
             name="bge-m3",
@@ -239,6 +264,7 @@ MODELS: dict[str, ModelSpec] = {
             # The model accepts 8192 tokens. Capping inputs at 512 keeps memory
             # bounded on a small server; Wikithon answers are far shorter.
             max_tokens=512,
+            neighbour_floor=0.23,
         ),
         ModelSpec(
             name="hash",
@@ -249,6 +275,9 @@ MODELS: dict[str, ModelSpec] = {
                 "For tests and CI: it sees shared spelling, not shared meaning."
             ),
             licence="Apache-2.0",
+            group_floor=0.13,
+            raw_group_floor=0.24,
+            neighbour_floor=0.13,
         ),
     )
 }

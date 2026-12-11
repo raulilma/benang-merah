@@ -8,6 +8,7 @@ use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
 use MediaWiki\Extension\BenangMerah\Clusters\Curation;
 use MediaWiki\Extension\BenangMerah\Clusters\CurationChange;
 use MediaWiki\Extension\BenangMerah\Clusters\CurationException;
+use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
 use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -143,6 +144,24 @@ class CurationTest extends TestCase {
 			] ) );
 	}
 
+	public function testLabelsAndNotesAreSavedWithoutDirectionControls() {
+		$controls = implode( '', DirectionControls::CHARACTERS );
+		$renamed = Curation::apply( self::fixture(), 'rename', 'g2', [
+			'labels' => [ 'id' => "teman \u{202E}sebaya\u{202C} 24 jam", 'jv' => $controls ],
+		] );
+		$this->assertSame( [ 'id' => 'teman sebaya 24 jam' ], (array)$renamed->data->groups[1]->label->text,
+			'a label of nothing but controls is no label' );
+		$this->assertSame( [ 'g2', 'teman sebaya 24 jam' ], $renamed->summaryParams,
+			'the edit summary has none either' );
+
+		$noted = Curation::apply( self::fixture(), 'note', 'g1', [
+			'note' => "Baca \u{2067}lagi\u{2069}, kelas 1\u{202E}2",
+		] );
+		$this->assertSame( 'Baca lagi, kelas 12', $noted->data->groups[0]->curation->note );
+		self::assertFails( 'benangmerah-error-label-empty', [],
+			static fn () => Curation::apply( self::fixture(), 'rename', 'g1', [ 'labels' => [ 'id' => $controls ] ] ) );
+	}
+
 	public function testMergeKeepsEveryResponse() {
 		$change = Curation::apply( self::fixture(), 'merge', 'g3', [ 'into' => 'g1' ] );
 		$this->assertSame( 'benangmerah-editsummary-merge', $change->summaryKey );
@@ -179,6 +198,10 @@ class CurationTest extends TestCase {
 			static fn () => Curation::apply( self::fixture(), 'merge', 'g1', [ 'into' => 'g1' ] ) );
 		self::assertFails( 'benangmerah-error-nogroup', [ 'g9' ],
 			static fn () => Curation::apply( self::fixture(), 'merge', 'g1', [ 'into' => 'g9' ] ) );
+		self::assertFails( 'benangmerah-error-merge-choose', [ 'g1' ],
+			static fn () => Curation::apply( self::fixture(), 'merge', 'g1', [ 'into' => '' ] ) );
+		self::assertFails( 'benangmerah-error-merge-choose', [ 'g1' ],
+			static fn () => Curation::apply( self::fixture(), 'merge', 'g1' ) );
 
 		$merged = Curation::apply( self::fixture(), 'merge', 'g3', [ 'into' => 'g1' ] )->data;
 		self::assertFails( 'benangmerah-error-merge-target-merged', [ 'g3', 'g1' ],

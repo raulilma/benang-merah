@@ -12,7 +12,7 @@ import { LANG, h, num, fixed, threshold, isNumber, bar, langName, shortId, annou
 import { T } from "./strings.js";
 
 /* Flags that hide words in quotes until a person has read the proposal. */
-const SCREENING = ["personal_data", "link", "needs_care"];
+const SCREENING = ["personal_data", "link", "needs_care", "unscreened_script"];
 
 function syntheticTag() {
   return h("span", { class: "tag tag--synthetic" }, T.synthetic);
@@ -187,7 +187,9 @@ export function createWikithon(doc, wikithonRoot, curatorRoot) {
     if (t.mode === "auto") {
       lines.push(T.thresholdAuto(threshold(t.value)));
       if (isNumber(t.prior)) lines.push(t.prior_source === "registry" ? T.priorRegistry(threshold(t.prior)) : T.priorQuantile(threshold(t.prior)));
+      if (isNumber(t.floor) && isNumber(t.prior) && t.prior < t.floor) lines.push(T.floorRaised(threshold(t.floor)));
       if (Array.isArray(t.searched) && t.searched.length === 2) lines.push(T.searched(threshold(t.searched[0]), threshold(t.searched[1])));
+      if (Array.isArray(t.stable) && t.stable.length === 2) lines.push(T.stable(threshold(t.stable[0]), threshold(t.stable[1])));
     } else {
       lines.push(T.thresholdFixed(threshold(t.value)));
     }

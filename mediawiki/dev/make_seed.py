@@ -4,7 +4,10 @@
 The dump holds the pages in pages/, the Semantic MediaWiki properties, one page
 per Wikithon, and one WikithonResponse page per synthetic response from
 data/synthetic/responses.jsonl and docs/examples/responses.jsonl, plus one more
-synthetic response that opts out. setup.sh imports it with importDump.php.
+synthetic response that says no. setup.sh imports it with importDump.php.
+
+Every other response says yes in the revision that creates it, so its author
+gave the consent that Benang Merah's default opt-in mode asks for.
 
 Each response page gets one revision dated at the response's `created` time,
 so Semantic MediaWiki's "Creation date" gives that time back on export.
@@ -40,13 +43,14 @@ FILE_PAGES = [
     ("Form:WikithonResponse", "Form-WikithonResponse.wikitext"),
     ("Category:WikithonResponse", "Category-WikithonResponse.wikitext"),
     ("Category:Wikithon", "Category-Wikithon.wikitext"),
+    ("Category:Benang Merah consent", "Category-Benang_Merah_consent.wikitext"),
     ("Category:Benang Merah opt-out", "Category-Benang_Merah_opt-out.wikitext"),
 ]
 
 LANGUAGES = {"id": "Indonesian", "jv": "Javanese", "ban": "Balinese", "en": "English"}
 
-# One response written here to test opting out. Like everything else in the
-# dev wiki it is synthetic.
+# One response written here to test opting out: its author answers no. Like
+# everything else in the dev wiki it is synthetic.
 OPT_OUT_RESPONSE = {
     "id": "WikithonResponse:Sintetis_opt_out",
     "wikithon": "Wikithon:Sintetis_Berani_Bercerita_di_Sekolah",
@@ -85,12 +89,26 @@ def property_pages() -> list[tuple[str, str]]:
                     "\n\n[[Has type::Text]]",
                 )
             )
+        pages.append(
+            (
+                f"Property:Wikithon question {code}",
+                f"The question of a Wikithon in {name}, on the Wikithon's own page. Benang Merah's "
+                "export writes it to the question file for the engine.\n\n[[Has type::Text]]",
+            )
+        )
     return pages
 
 
 def wikithon_page(question: dict[str, str]) -> str:
+    for code, text in question.items():
+        if code not in LANGUAGES or any(mark in text for mark in ("|", "{{", "}}", "[[", "]]")):
+            raise SystemExit(f"the question in {code} has no property or holds wiki markup")
+    # The question in each language, as properties that the export reads into
+    # the question file for the engine.
+    stored = "".join(f"|Wikithon question {code}={text}" for code, text in question.items())
     lines = [
         "A synthetic Wikithon: the question and every policy proposal were written for testing.",
+        "{{#ifexist:Special:Ask|{{#set:" + stored[1:] + "}}}}",
         "",
         "== Question ==",
     ]
@@ -112,7 +130,7 @@ def wikithon_page(question: dict[str, str]) -> str:
     return "\n".join(lines)
 
 
-def response_page(response: dict, opt_out: bool) -> str:
+def response_page(response: dict, consent: str) -> str:
     params = [("wikithon", response["wikithon"])]
     for field in ("title", "text"):
         for code, value in response.get(field, {}).items():
@@ -122,8 +140,7 @@ def response_page(response: dict, opt_out: bool) -> str:
     age_band = response.get("meta", {}).get("age_band")
     if age_band:
         params.append(("age_band", age_band))
-    if opt_out:
-        params.append(("opt_out", "yes"))
+    params.append(("consent", consent))
     params.append(("synthetic", "yes"))
     for name, value in params:
         if any(mark in value for mark in ("|", "{{", "}}", "[[", "]]")):
@@ -199,17 +216,17 @@ def main() -> None:
         (
             "data/synthetic/responses.jsonl",
             read_jsonl(ROOT / "data/synthetic/responses.jsonl"),
-            False,
+            "yes",
         ),
         (
             "docs/examples/responses.jsonl",
             read_jsonl(ROOT / "docs/examples/responses.jsonl"),
-            False,
+            "yes",
         ),
-        ("mediawiki/dev/make_seed.py", [OPT_OUT_RESPONSE], True),
+        ("mediawiki/dev/make_seed.py", [OPT_OUT_RESPONSE], "no"),
     ]
     seen: set[str] = set()
-    for source, responses, opt_out in sources:
+    for source, responses, consent in sources:
         for response in responses:
             if response["id"] in seen:
                 raise SystemExit(f"{response['id']} appears twice")
@@ -220,7 +237,7 @@ def main() -> None:
             pages.append(
                 (
                     response["id"],
-                    response_page(response, opt_out),
+                    response_page(response, consent),
                     timestamp,
                     f"Synthetic response from {source}",
                 )

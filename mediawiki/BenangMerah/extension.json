@@ -58,12 +58,28 @@
 			"services": [
 				"BenangMerah.WikithonPages",
 				"BenangMerah.CurationService",
-				"BenangMerah.OptOut",
+				"BenangMerah.ProposalPolicy",
 				"BenangMerah.ProposalLookup",
 				"LanguageNameUtils",
 				"RevisionLookup"
 			]
+		},
+		"BenangMerahConsent": {
+			"class": "MediaWiki\\Extension\\BenangMerah\\Special\\SpecialBenangMerahConsent",
+			"services": [
+				"BenangMerah.ConsentLog",
+				"TitleFactory"
+			]
 		}
+	},
+	"LogTypes": [
+		"benangmerah"
+	],
+	"LogRestrictions": {
+		"benangmerah": "benangmerah-curate"
+	},
+	"LogActionsHandlers": {
+		"benangmerah/*": "LogFormatter"
 	},
 	"APIModules": {
 		"benangmerah": {
@@ -144,14 +160,38 @@
 					"ban": "Response text ban",
 					"en": "Response text en"
 				},
-				"meta": {}
+				"meta": {},
+				"question": {
+					"id": "Wikithon question id",
+					"ban": "Wikithon question ban",
+					"en": "Wikithon question en"
+				}
 			},
 			"merge_strategy": "array_replace_recursive",
-			"description": "Semantic MediaWiki property names read by exportResponses.php, and by Special:BenangMerah to quote proposals from their pages. 'title' and 'text' map a language code to a property; 'meta' maps a key to a property and is empty by default, so no personal context is exported unless a wiki asks for it. Set a mapping to null to drop it."
+			"description": "Semantic MediaWiki property names read by exportResponses.php, and by Special:BenangMerah to quote proposals from their pages. 'title' and 'text' map a language code to a property; 'meta' maps a key to a property and is empty by default, so no personal context is exported unless a wiki asks for it. 'question' maps a language code to a property of the Wikithon page itself, which exportResponses.php --question-output reads for the engine. Set a mapping to null to drop it."
+		},
+		"BenangMerahProposalNamespaces": {
+			"value": [
+				0
+			],
+			"merge_strategy": "provide_default",
+			"description": "The namespaces that hold proposal pages, each by its number (such as NS_MAIN, 0, the default) or its name. Only pages in them are exported, named or quoted; any other page that carries the Wikithon property, such as a user page, is only counted by the export. A wiki's own list replaces the default. An entry that names no namespace of this wiki stops the export and keeps every proposal out of Special:BenangMerah."
+		},
+		"BenangMerahProposalCategory": {
+			"value": null,
+			"description": "A category that proposal pages are in, with or without the namespace prefix. When set, only the pages in both a proposal namespace and this category are proposals. null, the default, leaves the namespaces alone to say which pages are proposals. The category page must exist, or the export stops."
+		},
+		"BenangMerahConsentMode": {
+			"value": "opt-in",
+			"description": "Which proposals Benang Merah may use. 'opt-in', the default: only those whose authors said yes, in a revision of their own, or whose consent a curator recorded on Special:BenangMerahConsent. 'opt-out', only for Wikithons where every writer is an adult: every proposal except those that said no. Any other value stops the export and keeps every proposal out of Special:BenangMerah."
+		},
+		"BenangMerahConsentCategory": {
+			"value": "Benang Merah consent",
+			"description": "The category a response page joins when its author says yes, with or without the namespace prefix. Used in opt-in mode. The category page must exist, or the export stops."
 		},
 		"BenangMerahOptOutCategory": {
 			"value": "Benang Merah opt-out",
-			"description": "Name of the category, without the namespace prefix, that a response page joins to opt out. exportResponses.php skips its members, and Special:BenangMerah neither quotes nor names them."
+			"description": "The category a response page joins when its author says no, with or without the namespace prefix. It wins over any yes, in both modes. The category page must exist, or the export stops."
 		}
 	},
 	"manifest_version": 2

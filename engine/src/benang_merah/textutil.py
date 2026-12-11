@@ -12,9 +12,58 @@ from __future__ import annotations
 import re
 import unicodedata
 
+
+def _ranges(category: str, beyond: tuple[tuple[int, int], ...]) -> str:
+    """Every character whose Unicode category starts with ``category``, as the
+    inside of a regular expression character class. The first two planes are
+    searched; ``beyond`` gives the ranges of that category past them."""
+    found: list[list[int]] = []
+    for point in range(0x20000):
+        if unicodedata.category(chr(point)).startswith(category):
+            if found and found[-1][1] == point - 1:
+                found[-1][1] = point
+            else:
+                found.append([point, point])
+    found += [[start, end] for start, end in beyond]
+    return "".join(f"\\U{start:08x}-\\U{end:08x}" for start, end in found)
+
+
+MARKS = _ranges("M", ((0xE0100, 0xE01EF),))
+"""Every combining mark (Unicode categories Mn, Mc and Me).
+
+Python's ``\\w`` leaves marks out, so on its own it cuts a word in an
+abugida at every vowel sign: Javanese ꦱꦼꦏꦺꦴꦭꦃ (sekolah) became three
+words. Marks outside the first two planes are only the variation selectors
+at U+E0100 to U+E01EF."""
+
+FORMAT = _ranges("Cf", ((0xE0001, 0xE0001), (0xE0020, 0xE007F)))
+"""Every format character (Unicode category Cf): characters that are not
+seen, or that only change how the text around them is shown, such as the
+direction controls, zero width spaces and joiners, the word joiner and the
+soft hyphen. Past the first two planes there are only the tag characters."""
+
+DIRECTION_CONTROLS = frozenset(
+    "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+)
+"""The characters Unicode lists as bidirectional controls: the marks U+061C,
+U+200E and U+200F, the embeddings and overrides U+202A to U+202E, and the
+isolates U+2066 to U+2069. They change the order in which a text is shown,
+not what it says: after U+202E (right to left override) a word or a number
+is shown backwards."""
+_NO_DIRECTION = dict.fromkeys(map(ord, DIRECTION_CONTROLS))
+
+
+def without_direction_controls(text: str) -> str:
+    """``text`` without :data:`DIRECTION_CONTROLS`, so it shows in the order it is stored."""
+    return text.translate(_NO_DIRECTION)
+
+
+LETTERS = rf"[^\W\d_](?:[^\W\d_]|[{MARKS}])*"
+"""A run of letters, with the combining marks (vowel signs, accents) inside it."""
+
 # Letters, optionally joined by hyphens (Indonesian and Javanese write
 # reduplication as "teman-teman", "kanca-kanca"), or by an apostrophe.
-_WORD = re.compile(r"[^\W\d_]+(?:['\-][^\W\d_]+)*")
+_WORD = re.compile(rf"{LETTERS}(?:['\-]{LETTERS})*")
 WORD_PATTERN = _WORD
 
 

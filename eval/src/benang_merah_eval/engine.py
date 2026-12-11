@@ -178,17 +178,27 @@ def vectors(
 
 
 def cluster(
-    unit_vectors: np.ndarray, threshold: float | str, prior: float | None = None
+    unit_vectors: np.ndarray,
+    threshold: float | str,
+    prior: float | None = None,
+    floor: float | None = None,
 ) -> tuple[np.ndarray, float]:
     """Group labels from the engine (a label used once is a unique voice) and the threshold used.
 
     ``threshold`` is a cosine similarity or ``"auto"``. Auto starts its search
     from ``prior`` when one is given, as the engine would from a threshold in
     its registry, and otherwise from the engine's data-driven start, which is
-    what it ships: no registry model has a threshold.
+    what it ships: no registry model has a threshold. No threshold is lower
+    than ``floor``, as in the engine (:func:`group_floor`).
     """
-    grouping = group(unit_vectors, threshold, prior)
+    grouping = group(unit_vectors, threshold, prior, floor=floor)
     return np.asarray(grouping.labels), float(grouping.threshold.value)
+
+
+def group_floor(embedder: Embedder, variant: str) -> float | None:
+    """The engine's floor for grouping vectors of ``variant`` (centred or raw) with this model."""
+    spec = embedder.spec
+    return spec.group_floor if variant == "centred" else spec.raw_group_floor
 
 
 # The synthetic Wikithon, grouped by the engine's whole pipeline.

@@ -8,8 +8,18 @@ name: site
 # site, sideways scrolling, or a /next/ page without noindex or over its
 # weight budget. First, tools/site_loom.mjs --check makes sure the loom's
 # static pictures and summary on the /next/ pages match the synthetic result,
-# and tools/site_evidence.mjs --check that their results charts, tables and
-# first explorer sentence match the evaluation's data.
+# tools/site_lens.mjs --check that the language lens matches
+# site/data/layout.json and the synthetic result, tools/site_reader.mjs
+# --check that the proposal reader matches the synthetic proposals and result,
+# tools/site_how.mjs --check that how it works and the design sketches match
+# the synthetic result, tools/site_evidence.mjs --check that the results
+# charts, their tables and the explorer's first sentence match the
+# evaluation's data, and tools/site_share.mjs --check that the link preview
+# cards and their tags match the pages and the synthetic result, point to
+# files that exist, and keep their addresses when /next/ moves to /. Last,
+# tools/site-check/quoting.mjs makes a changed copy of the synthetic data with
+# one proposal of each kind that may not be quoted, and fails if the loom, the
+# lens, the reader, the sketches or the loom's data quote any of them.
 
 on:
   push:
@@ -18,7 +28,11 @@ on:
       - "site/**"
       - "data/synthetic/**"
       - "tools/site_loom.mjs"
+      - "tools/site_lens.mjs"
+      - "tools/site_reader.mjs"
+      - "tools/site_how.mjs"
       - "tools/site_evidence.mjs"
+      - "tools/site_share.mjs"
       - "tools/site-check/**"
       - ".github/workflows/site.yml"
   pull_request:
@@ -26,7 +40,11 @@ on:
       - "site/**"
       - "data/synthetic/**"
       - "tools/site_loom.mjs"
+      - "tools/site_lens.mjs"
+      - "tools/site_reader.mjs"
+      - "tools/site_how.mjs"
       - "tools/site_evidence.mjs"
+      - "tools/site_share.mjs"
       - "tools/site-check/**"
       - ".github/workflows/site.yml"
 
@@ -51,12 +69,26 @@ jobs:
       - name: The loom's static pictures and summary match the synthetic result
         working-directory: .
         run: node tools/site_loom.mjs --check
+      - name: The language lens matches the layout and the synthetic result
+        working-directory: .
+        run: node tools/site_lens.mjs --check
+      - name: The proposal reader matches the synthetic proposals and result
+        working-directory: .
+        run: node tools/site_reader.mjs --check
+      - name: How it works and the design sketches match the synthetic result
+        working-directory: .
+        run: node tools/site_how.mjs --check
       - name: The evidence charts and tables match the evaluation's data
         working-directory: .
         run: node tools/site_evidence.mjs --check
+      - name: The link preview cards and their tags match the pages and the synthetic result
+        working-directory: .
+        run: node tools/site_share.mjs --check
       - name: Install from the lock file
         run: npm ci
       - name: Install the Chromium headless shell and the packages it needs
         run: npx playwright-core install --with-deps --only-shell chromium
       - name: Check the pages
         run: npm run check
+      - name: No proposal that may not be quoted is quoted, on a changed copy of the data
+        run: npm run quoting

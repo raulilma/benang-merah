@@ -35,12 +35,12 @@ The first run downloads the default model (135 MB, see [Model files](#model-file
 
 The files can be saved as UTF-8, with or without a byte order mark (Excel and Notepad add one), or as UTF-16 with one (Excel's "Unicode Text"). For a file that an older Windows program saved as Windows-1252, pass `--encoding cp1252`. A line that cannot be read stops the run and is named, and a JSON error also gives the column and a hint, such as "it seems cut off, or has a line break inside a text". These checks, the check that the proposals are for this question, and the check that the output can be written all run before the model loads, so a problem shows within a second or two.
 
-It writes a `clusters.json` that follows [schema/clusters.schema.json](../schema/clusters.schema.json), through a temporary file next to it that only this run uses and that is moved into place once complete, so the file is never half written. `report` turns it into Markdown for reading, in Indonesian (default) or English. The report escapes every string it takes from the file, so a proposal, an id or a label edited by hand cannot become a link, a heading or HTML, and only `http` and `https` addresses become links.
+It writes a `clusters.json` that follows [schema/clusters.schema.json](../schema/clusters.schema.json), through a temporary file next to it that only this run uses and that is moved into place once complete, so the file is never half written. `report` turns it into Markdown for reading, in Indonesian (default) or English. The report escapes every string it takes from the file, so a proposal, an id or a label edited by hand cannot become a link, a heading or HTML, and only `http` and `https` addresses become links. It writes a direction control in any of them as its code, such as `[U+202E]`, so a hand edit cannot turn a line around unseen.
 
 | Option | Default | What it does |
 |---|---|---|
 | `--model NAME` | `e5-small` | Embedding model from the [registry](#embedding-models). |
-| `--threshold auto` or a number | `auto` | How similar two proposals must be, as a cosine similarity above 0 and at most 1, to share a group. See [Groups and the threshold](#groups-and-the-threshold). |
+| `--threshold auto` or a number | `auto` | How similar two proposals must be, as a cosine similarity above 0 and at most 1, to share a group. A number below the model's floor is raised to it. See [Groups and the threshold](#groups-and-the-threshold). |
 | `--centre`, `--no-centre` | on | Centre the vectors of each language. See [Centring by language](#centring-by-language). |
 | `--dictionary FILE` | none | Word list for reading aids and keywords. |
 | `--dictionary-signal` | off | Also embed the dictionary rendering of local language proposals that have no Indonesian version. Needs `--dictionary`. |
@@ -56,7 +56,7 @@ It writes a `clusters.json` that follows [schema/clusters.schema.json](../schema
 | `-o FILE` | standard output | Where to write. |
 | `--debug` | off | When something goes wrong, also print the traceback. Works before or after the command name. |
 
-Every setting that shapes the result is recorded in `generator.settings` of the output, including the threshold that was chosen and why.
+Every setting that shapes the result is recorded in `generator.settings` of the output, including the threshold that was chosen and why, and with an ONNX model the machine it ran on (see [Results on other CPUs](#results-on-other-cpus)).
 
 Every problem ends the run with one line on standard error that says what went wrong and what to do; `--debug` adds the traceback. The exit code is 0 when all went well, 2 for a problem with the input, the output path or a setting (a missing file, an invalid line, proposals for another Wikithon, a folder that cannot be written), and also for anything unexpected, 3 when the model files are missing, damaged or could not be downloaded, and 1 when the program reading standard output stopped early, as `head` does.
 
@@ -86,9 +86,24 @@ The engine reads `id`, `wikithon`, `text`, `title`, `created` and `url` of each 
 
 Ids are compared the way a wiki compares page titles: in Unicode NFC and without spaces around them, so an accent written in two ways is still one id. An id that is only spaces or holds a control or invisible character stops the run, as does a language key that is not two or three lower case letters. Some input is repaired or left out, and the engine says so: half of a character, as a form leaves when it cuts an emoji in two, becomes the replacement character U+FFFD; a `url` that is not a full `http` or `https` address is left out; and the codes `ind`, `eng`, `jav`, `sun` and `msa`, and the withdrawn `in` and `jw`, are read as `id`, `en`, `jv`, `su` and `ms`. See [Language codes](../docs/data-format.md#language-codes) for the codes the engine knows.
 
+### Traditional scripts
+
+The model never reads a proposal exactly as it was typed: every text first goes through `matching_text` in [`matching.py`](src/benang_merah/matching.py), a short list of steps from text to text. What people see, in excerpts, keywords and the report, is always the author's own text.
+
+Today the one step writes Balinese, Javanese, Buginese (Lontara) and Makasar script in Latin letters, by rule ([`aksara.py`](src/benang_merah/aksara.py)). The default model's tokenizer knows no letter of these scripts, so every word written in them would be a single unknown token, and two different proposals of the same length would look alike. Balinese and Javanese are read after the ALA-LC romanization tables of the Library of Congress: the vowel signs, the virama (pangkon, adeg-adeg), consonant clusters, the final consonant signs (cecak, layar and wignyan; cecek, surang and bisah), the letters with three dots for f, z and kh, digits and punctuation, so ꦱꦼꦏꦺꦴꦭꦃ is read sekolah. Lontara and Makasar write open syllables only, with no sign for a final or doubled consonant, so ᨅᨒᨗ can be bali, balli, balik or baling, and the engine reads bali. Those readings are a guess, kept because they still match far better than the unread script ([evaluation](../docs/evaluation.md#traditional-scripts-read-by-rule)). The reading is used for matching and [screening](#screening) only, and is not shown.
+
+Then each text field is checked against the model's tokenizer. When half or more of its letters fall in tokens the model does not know, the field is not used for matching. A proposal with no field left, for example one written only in Sundanese script, gets the `unreadable_script` flag and is listed as a unique voice, so that a person reads it. An Indonesian sentence with a word or two in such a script stays readable, and a proposal in Sundanese script with the author's own Indonesian version is grouped by its Indonesian. The `hash` backend reads every character, so it never raises this flag. `generator.settings.matching` records the steps, the scripts read and the share.
+
+What reading by rule cannot do:
+
+- Where the script writes ha only as a seat for a vowel, at the start of a word and between vowels, the h is lost (ꦲꦏ꧀ is read ak, not hak), and Latin spellings without a glide come back with one (Supian as supiyan). A dictionary of roots could restore some of these; the engine has none.
+- Script written without spaces between words, as it often is by hand, is read as one long word, which matches less well. The engine does not split it into words. Screening cannot read it word by word either, so it is flagged `unscreened_script` and not quoted ([Screening](#screening)). For `too_short` each run between spaces or punctuation counts as one word, so a short proposal written this way can be flagged `too_short` and listed as a unique voice.
+- Keywords, labels and the language check read the author's text as written, not its reading.
+- Other scripts are not read by rule. Text in Sundanese script is flagged as above; Pegon, Javanese written in Arabic letters, is not, since the tokenizer knows most of its letters.
+
 ### One vector per response
 
-Each non-empty text field is embedded on its own. A Javanese proposal with the author's own Indonesian version gives two vectors, both the author's words, with equal weight. The vectors are centred (next section), averaged and scaled to length 1. Proposals that are empty, too short or only filler are not embedded (see [Flags](#flags)).
+Each non-empty text field is embedded on its own, as the model reads it (see [Traditional scripts](#traditional-scripts)). A Javanese proposal with the author's own Indonesian version gives two vectors, both the author's words, with equal weight. The vectors are centred (next section), averaged and scaled to length 1. Proposals that are empty, too short, only filler or in a script the model cannot read are not embedded (see [Flags](#flags)).
 
 Each text is also encoded on its own, one per model call, so adding or removing a proposal, for example when someone opts out, never changes another proposal's vector. The 8-bit model files quantise their activations with one scale for everything in a call, so in a batch a text's vector depends slightly on the other texts in it: in batches of 32, as the engine used to run, a sentence's vector had a cosine of 0.997 to 0.998 with the same sentence encoded alone, enough to move proposals that sit near the threshold ([#28](https://github.com/raulilma/benang-merah/issues/28)). A test checks that a vector is byte for byte the same alone or among other texts. `--batch-size` can still run several texts per call, which is faster, at the cost of that independence. Centring and the threshold search do look at all the proposals together, by design, so an opt out can still move a proposal that sits near the threshold; it just no longer changes what the model makes of anyone else's words.
 
@@ -130,7 +145,19 @@ With `--threshold auto` the engine starts from a prior:
 - the model's `threshold` in the registry, when one is set and the vectors are centred. None is set yet. The NusaX evaluation gives each model a translation threshold, the similarity that best puts the translations of one sentence together, but proposals that share an idea in different words are less alike than translations, so that value is a ceiling for grouping by idea rather than a start ([why](../docs/evaluation.md#why-the-engine-does-not-start-from-it));
 - otherwise the similarity that only 5% of the pairs of proposals in this Wikithon reach. This adapts to the model's similarity scale, but not to how many ideas the proposals really contain. A prior from proposals that speakers have labelled by idea is on the roadmap.
 
-It then tries every threshold within 0.05 of the prior, in steps of 0.01, and keeps the one whose grouping has the highest mean silhouette (on cosine distance, with unique voices counting 0). A tie goes to the stricter threshold: a wrong merge hides what people said, while a wrong split only leaves a curator one more merge to make. The output records the mode, the value, the prior and where it came from, the silhouette and the range searched.
+It then rounds the prior to a multiple of 0.01 and tries every multiple of 0.01 within 0.05 of it. Neighbouring thresholds that give the same groups form a stable range. The engine keeps the range that holds the rounded prior, unless the grouping of another range has a higher mean silhouette (on cosine distance, with unique voices counting 0): higher by more than 0.005 for a stricter range, or by more than 0.02 for a looser one. When several ranges qualify, the highest silhouette wins. The engine takes the threshold in the middle of the range it keeps. When the middle falls between two values, or two ranges score the same, the stricter one wins: a wrong merge hides what people said, while a wrong split only leaves a curator one more merge to make. The output records the mode, the value, the prior and where it came from, the silhouette, the range searched and the stable range the value sits in.
+
+However the threshold is chosen, it is never below the model's floor, so two proposals never share a group while they are no closer than unrelated sentences ([#109](https://github.com/raulilma/benang-merah/issues/109)). The floor follows the rule of the [neighbour floor](#closest-proposals-in-other-languages): the similarity that only one pair in a hundred of different NusaX sentences in different languages reaches, on the validation split, focus languages, rounded to 0.01. Vectors that are not centred sit much closer together, so it is measured twice: on centred vectors (`group_floor` in the registry, 0.28 for `e5-small`) and on raw ones, which the engine uses below 20 proposals or with `--no-centre` (`raw_group_floor`, 0.90). When the prior is lower, the search starts at the floor and tries only the values above it. A number given with `--threshold` below the floor is raised to it, and the command says so. The output records the floor in `generator.settings.threshold`. Only `e5-small` and the `hash` baseline have floors so far; the other models get theirs once their grouping is measured with one ([#118](https://github.com/raulilma/benang-merah/issues/118)).
+
+Before the floor, the closest 5% of the pairs of proposals always shared a group, however unrelated. In a review of the engine's inputs, 40 proposals on unrelated topics formed 13 groups, one of them of 9, and the first 10 of them, too few to centre, formed a group of 8. With the floor the 10 form no group, and the 40 form 4 pairs. One of these shares a topic (electric cars, and saving electricity); the other three are as close as unrelated sentences sometimes come, between 0.34 and 0.44: one or two pairs in a hundred of different sentences reach the floor, and 40 proposals make 780 pairs. A floor that stopped those would split nearly every group of proposals that share an idea in different words, so the floor is a bound on each pair, not a test that a Wikithon has shared ideas at all ([#119](https://github.com/raulilma/benang-merah/issues/119)).
+
+The floor trades links for safety. On the synthetic Wikithon the threshold moves from 0.18 to 0.28: 15 groups instead of 19 and 34 unique voices instead of 16, and of the pairs of proposals that share a group, 86% share the intended idea instead of 73%, while the share of pairs with a shared idea that end up together falls from 20% to 10%. On NusaX translations, where the search used to settle below the floor, grouping as shipped improves (ARI 0.79 to 0.87, [evaluation](../docs/evaluation.md#grouping)).
+
+Copies of one proposal, a proposal flagged `duplicate` and the one it repeats, always share a group: the engine counts them as fully alike, whatever their vectors say. When 20 or more proposals are all copies of one text, centring leaves nothing but zero vectors, alike to nothing, and the floor alone would leave every copy a unique voice.
+
+The rule is built so that the small differences between CPUs, where the 8-bit models round a little differently, change the result less often ([Results on other CPUs](#results-on-other-cpus)). The CPU moves the prior by a few ten thousandths, which no longer moves the thresholds tried, since they are fixed multiples of 0.01. When the margins were set, before the floor, it moved the silhouette of one threshold by a median of 0.005, and by less than 0.015 in 95% of the cases measured. So a looser range, which merges more, must beat the start by more than nearly all of that noise, and a stricter range, which only splits, by more than its typical size. With 0.02 both ways the machines agreed a little more often (the same threshold in 60% of the random subsets below, against 48%), but on the [stress test](../docs/evaluation.md#stress-test) of the evaluation, where three quarters of the texts have no partner, the engine then merged more than before and the ARI of `e5-small` fell from 0.46 to 0.34; with 0.005 for stricter ranges it stayed at 0.45. And the middle of a stable range is as far as the search can get from the values where the groups change.
+
+Each group also says whether it is `borderline`. `split` is true when a threshold 0.01 higher would divide the group, `join` when a threshold 0.01 lower would bring in proposals from another group or from the unique voices. These are the groups that a rerun on another CPU, or a few more proposals, is most likely to draw differently, so they deserve a closer look.
 
 ### Order and ids
 
@@ -154,7 +181,9 @@ Other local languages have no list of function words yet, so for a proposal with
 
 Every excerpt shows the author's original words first. A reading aid is added only from the author's own Indonesian version (`"source": "author"`), otherwise from the dictionary as word glosses, "headword: gloss" for each known word in order (`"source": "dictionary"`), otherwise not at all. It is never a machine translation. The report prints the aid after the original, with a label that says where it comes from.
 
-A quote is cut after about 1,000 characters, at a space, and ends with "…" and `"truncated": true`. The model reads only the first 512 tokens of a text, so without the cut a long proposal could carry text that no step of the engine looked at into a quote. Words that [screening](#screening) found are replaced by `[…]` in the original and in the reading aid, and the excerpt says `"masked": true`. The proposal's page keeps the full text.
+Excerpts quote only a few proposals of each group, so with a dictionary the result also holds `glosses`: the same word glosses for every proposal that may be quoted, by response id, whether an excerpt quotes it or not. A view that shows any proposal can then show its reading aid, as the proposal reader on the demo site does. A proposal flagged `personal_data`, `link`, `needs_care` or `unscreened_script` gets none, as it gets no quote. The headwords repeat a proposal's words in order, so a wiki keeps none of the glosses ([data format](../docs/data-format.md#glosses-for-every-proposal)).
+
+A quote is cut after about 1,000 characters, at a space, and ends with "…" and `"truncated": true`. The model reads only the first 512 tokens of a text, so without the cut a long proposal could carry text that no step of the engine looked at into a quote. Words that [screening](#screening) found are replaced by `[…]` in the original and in the reading aid, and the excerpt says `"masked": true`. When screening finds something only in the Latin reading of a traditional script, it cannot point to those words in the script, so the excerpt is `[…]` alone, with `"masked": true` and no reading aid. The same goes for a proposal flagged `unscreened_script`, whose script screening cannot read word by word. Direction controls are left out of every quote. The proposal's page keeps the full text.
 
 ### Flags
 
@@ -167,13 +196,15 @@ Flags are suggestions for a human look. Nothing is deleted.
 | `placeholder` | The title or a text is a form default or filler: a known default such as "Judul Jawaban" or "Write your answer here", a word typed to try the form such as "tes" or "asdf", no letters at all, or one character repeated. | When every text is filler, listed under `unique` and not grouped. A real proposal under a default title is grouped as usual. |
 | `duplicate` | Same original language and a word sequence similarity of at least 0.9 with an earlier proposal, named in `duplicate_of`. | Grouped, but shown as a representative only when nothing else is left. |
 | `field_mismatch` | An `id`, `jv` or `en` field clearly reads as one of the other two: at least 3 function words of that language, and at least 3 times as many as of its own. | As for `duplicate`. |
-| `personal_data` | A text has what looks like a phone number, an email address, a social media handle, a long ID number or a home address. | Grouped as usual. The words are masked in quotes, the proposal is a representative only when no other member is left, and it gives no words to keywords or labels. |
+| `personal_data` | A text has what looks like a phone number, an email address, a social media handle, a long ID number or a home address. | Grouped as usual. The words are masked in quotes (or, when only the Latin reading of a traditional script shows them, none of the proposal's words are quoted), the proposal is a representative only when no other member is left, and it gives no words to keywords or labels. |
 | `link` | A text has a web address, a bare domain such as `contoh.id/daftar`, or a short link. | As for `personal_data`. |
 | `needs_care` | A text has a word or phrase from the needs_care list. | As for `personal_data`. |
+| `unscreened_script` | A text has script that [screening](#screening) cannot read word by word: Lontara or Makasar, or Balinese or Javanese written without spaces between words. | As for `personal_data`, but none of the proposal's words are quoted. |
+| `unreadable_script` | Half or more of the letters of every text fall in tokens the model does not know, after the scripts the engine reads are written in Latin letters (see [Traditional scripts](#traditional-scripts)). Only an ONNX model can raise it. | Listed under `unique`, not grouped: the model has nothing to compare. A person reads it. |
 
 ### Screening
 
-The last three flags do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` names what kind of thing was found ("Has what looks like a phone number, masked in quotes.") and never repeats it. They are found with plain patterns in [`screen.py`](src/benang_merah/screen.py), in the text fields only:
+`personal_data`, `link`, `needs_care` and `unscreened_script` do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` names what kind of thing was found ("Has what looks like a phone number, masked in quotes.") and never repeats it. They are found with plain patterns in [`screen.py`](src/benang_merah/screen.py), in the text fields only:
 
 - phone numbers: a number starting with `08` or `628` with 9 to 14 digits, or `+` and 8 to 15 digits, written with spaces, dots, hyphens or brackets;
 - ID numbers: a run of 15 or more digits, such as a NIK or a family card number;
@@ -183,6 +214,16 @@ The last three flags do not judge or score anyone: they keep words from being qu
 
 The `needs_care` list is a plain text file the community controls, one word or phrase per line. A trailing `*` matches any word that starts with it, and case, accents and hyphens do not matter. The engine ships a [short starting list](src/benang_merah/needs_care.txt) in Indonesian and English with a few insults, threats and words about self harm, and no slurs. It is a starting point, meant to be replaced: give the community's own list with `--needs-care FILE`. The result records how many entries the list had and its SHA-256 checksum, never the words.
 
+The rules read a text as a person sees it. They skip format characters (Unicode category Cf), which are invisible or only change the direction text is shown in, such as the direction controls U+202A to U+202E and U+2066 to U+2069, the marks U+061C, U+200E and U+200F, zero width spaces and joiners, the word joiner and the soft hyphen. One of them inside a word, a number or a link hides nothing, and the mask covers it. The digits of every script count as 0 to 9.
+
+A text in Balinese, Javanese, Lontara or Makasar script is screened twice, as written and in the Latin reading that matching uses ([Traditional scripts](#traditional-scripts)):
+
+- As written, a phone or ID number in Balinese or Javanese digits is found and masked like any other. Javanese writes each number between two pada pangkat (꧇), so each group of a phone number can have its own pair. These scripts are often written without spaces, so for personal data and links every other character of them counts as a space: a number, a handle or a link right after a word in script is still found.
+- The Latin reading finds what is written in the script's letters: a word from the needs_care list, an address marker such as Jl. or RT, a link with script in it. The engine cannot point to those words in the script and does not try to mask them. The proposal gets the usual flag, its `detail` says the match was found only in the Latin reading, and no excerpt quotes any of its words, not even the author's own version in another language.
+- Some script cannot be read word by word even in Latin letters, and a proposal with it is flagged `unscreened_script`, grouped, counted and listed as usual, and never quoted, as above. Lontara and Makasar always: their reading loses final consonants, so most words of the starting list come back changed (goblok is read gobo) and are not found. Balinese and Javanese when they are written without spaces between words, which the reading gives as one long word, in which no word of the list is found: when the words of a text's reading in that script average four syllables (vowels) or more, or one of them has ten or more. Written in script by the engine's rules with spaces, the 2,501 sentences of NusaX (test and validation) and LoraxBench in Javanese, Balinese and Indonesian average at most 3.67 syllables a word, and no word of them has more than 9; written without spaces, every one of them meets the rule ([`scripts/unspaced_check.py`](scripts/unspaced_check.py)). Format characters are skipped first, so words kept apart only by a zero width space count as written together.
+
+Quotes leave the direction controls out, so a quote shows its characters in the order the rules read them, and a right to left override cannot show a number or a word backwards.
+
 On the synthetic Wikithon these rules flag exactly the nine entries that [data/synthetic/README.md](../data/synthetic/README.md) lists, with the expected reasons, and nothing else; a test checks this.
 
 What simple rules cannot catch:
@@ -191,6 +232,7 @@ What simple rules cannot catch:
 - Duplicates are found by their words, so a proposal repeated in another language, or reworded, is not flagged; it usually joins the same group instead.
 - The filler list knows the defaults in [`flags.py`](src/benang_merah/flags.py), for forms that ask for an answer or for a proposal ("Judul Usulan", "Write your proposal here"), and the texts given with `--placeholder`. A wiki with its own form defaults should add them.
 - Screening knows only the patterns above. A phone number written in words, an address without a marker, a name, or a link with an unusual ending is not caught, and amounts such as 1.500.000 or years are left alone on purpose. The needs_care list catches only the words on it, in the forms written there, and it does not read context: "anjing" about a dog is flagged too. So every proposal still needs to be read by a person.
+- The Latin reading of a script is only as good as the rules that make it. Balinese and Javanese lose an h at the start of a word (hajar is read ajar). A text written mostly with spaces, with only a few words run together, is still read word by word, and a word of the list inside such a run is missed; a short text of long words written with spaces can be taken for one without spaces, and then waits for a person. An entry written in script matches only text written the same way.
 - `too_short` counts words. A short but clear proposal, such as "Hapus ranking kelas", is listed as a unique voice rather than grouped. Lower `--min-words` for a Wikithon that invites short proposals.
 
 ## Speed and memory
@@ -204,11 +246,11 @@ What simple rules cannot catch:
 
 Measured with `e5-small` on an Apple M3 Pro (12 logical cores) under macOS 26.5.2 on arm64, with CPython 3.12.13 (built with Clang 22.1.3), ONNX Runtime 1.32.0, NumPy 2.5.5 and SciPy 1.18.1. ONNX Runtime used 2 threads and the linear algebra libraries were asked to use 2, so CPU time can exceed wall time. Each text was encoded on its own, as the engine ships. Loading the model took a median of 0.35 s and 0.37 s. The Mac was shared with other work (load average 9.0 at the start and 8.6 at the end), so an idle machine may be a little faster. The three runs of each input wrote byte-identical files. In batches of 32, as the engine ran before [#28](https://github.com/raulilma/benang-merah/issues/28), the same inputs took 0.9 s and 6.3 s, with peaks of 648 MB and 692 MB, at a load average of 6.8 to 8.1.
 
-On the synthetic Wikithon this run formed 19 groups, kept 20 unique voices and flagged 9 responses, with an automatic threshold of 0.2076. In batches of 32 it formed 21 groups and kept 9 unique voices, with a threshold of 0.159; [Results differ a little between CPUs](#results-differ-a-little-between-cpus) explains why this Wikithon moves so easily.
+This run predates the threshold rule of [#24](https://github.com/raulilma/benang-merah/issues/24): it grouped the synthetic Wikithon at 0.2076, in 19 groups with 20 unique voices. With that rule the engine chose 0.18 there, and formed 19 groups with 16 unique voices on this Mac; since the floor of [#109](https://github.com/raulilma/benang-merah/issues/109) it chooses 0.28 and forms 15 groups with 34 unique voices, flagging the same 9 responses. The new search adds well under 0.1 s for 1,000 responses, so the times above still hold.
 
 ### On x86
 
-The same script ran on GitHub's standard Linux runner, through the hand-started [benchmark workflow](../.github/workflows/benchmark.yml): 2 threads, 4 logical cores, Linux 7.0 on x86_64, CPython 3.12.16 and the same package versions as on the Mac. The runners do not all have the same CPU. Six runs turned up three: two runs got an AMD EPYC 9V45, three an EPYC 9V74 and one an EPYC 7763. One of the three 9V74 runners behaved like the 7763 rather than like the other two (see the next section), so it has a file of its own:
+The same script ran on GitHub's standard Linux runner, through the hand-started [benchmark workflow](../.github/workflows/benchmark.yml): 2 threads, 4 logical cores, Linux 7.0 on x86_64, CPython 3.12.16 and the same package versions as on the Mac. The runners do not all have the same CPU. Six runs turned up three: two runs got an AMD EPYC 9V45, three an EPYC 9V74 and one an EPYC 7763. One of the three 9V74 runners wrote the same results as the 7763 rather than the other two, probably because it offered no AVX-512 (see the next section), so it has a file of its own:
 
 | CPU | Input | Wall time | CPU time | Peak memory |
 |---|---|---:|---:|---:|
@@ -221,20 +263,36 @@ The same script ran on GitHub's standard Linux runner, through the hand-started 
 | AMD EPYC 9V74, the runner like the 7763 ([run](benchmarks/cpu-linux-x86_64-epyc-9v74-like-7763.json)) | Synthetic Wikithon | 1.85 s | 2.88 s | 557 MB |
 | | 1,000 recombined | 12.14 s | 22.68 s | 596 MB |
 
-Each text was encoded on its own, as on the Mac. Loading the model took a median of 0.58 s to 0.87 s. A shared cloud runner is not a small dedicated server, so read these as the order of magnitude on x86, not a promise for any particular machine: the same CPU name came with 7.3 s and with 12.1 s for the 1,000 responses. On every machine measured so far, peak memory stayed under 700 MB.
+Each text was encoded on its own, as on the Mac. Loading the model took a median of 0.58 s to 0.87 s. A shared cloud runner is not a small dedicated server, so read these as the order of magnitude on x86, not a promise for any particular machine: the same CPU name came with 7.3 s and with 12.1 s for the 1,000 responses. These six runs predate the threshold rule of [#24](https://github.com/raulilma/benang-merah/issues/24). Eight later runs with it, on the CPUs in the next section, took 5.1 s to 11.0 s for the 1,000 responses, with a peak of 586 MB. On every machine measured so far, peak memory stayed under 700 MB.
 
-### Results differ a little between CPUs
+### Results on other CPUs
 
-Each runner repeats its own result byte for byte, and the six x86 runs fell into two sets of identical results. The two EPYC 9V45 runners and two of the EPYC 9V74 runners wrote the same files, and the EPYC 7763 and the third 9V74 runner wrote other, again identical, files. So the CPU's name alone does not decide the result. A likely cause, which these files cannot confirm, is the set of vector instructions each virtual machine offers ONNX Runtime. The vectors match the published reference vectors equally closely everywhere (lowest cosine 0.9966 on the Mac and on every runner). Across machines the groups still differ:
+Each machine repeats its own result byte for byte, but the 8-bit models round a little differently on different CPUs. What decides it is the set of vector instructions the CPU offers ONNX Runtime, not the CPU's name. In 16 runs of the benchmark workflow, every runner with AVX-512 VNNI (AMD EPYC 9V45 and 9V74, Intel Xeon Platinum 8573C and Xeon 6975P-C) produced exactly the same vectors, the AMD EPYC 7763, which has AVX2 but no AVX-512, produced another set, and the Apple M3 Pro a third. The vectors match the published reference vectors equally closely everywhere (lowest cosine 0.9966). Every result made with an ONNX model now records the CPU, those instructions and the ONNX Runtime version in `generator.settings.machine`.
 
-| Machine | Threshold | Groups | Unique voices | Pairs in one group | Of those, in one group on the Mac |
-|---|---|---:|---:|---:|---:|
-| Apple M3 Pro | automatic, chose 0.2076 | 19 | 20 | 47 | 47 |
-| AMD EPYC 9V45, and two of the 9V74 runners | automatic, chose 0.1478 | 21 | 9 | 70 | 47 |
-| AMD EPYC 7763, and the third 9V74 runner | automatic, chose 0.1781 | 20 | 14 | 59 | 47 |
-| AMD EPYC 9V74, both kinds of runner | fixed at 0.2076 | 19 | 20 | 47 | 45 |
+Centring by language takes away what the proposals share, so what is left is small and the rounding weighs more. On the synthetic Wikithon the similarity of two proposals differs between the Mac and an x86 runner by a median of 0.0065 and at most 0.058, and between the two kinds of x86 runner by a median of 0.0007 and at most 0.029. Before [#24](https://github.com/raulilma/benang-merah/issues/24) that was enough to move the threshold itself: the search tried values at fixed distances from a prior that moved with the vectors, and kept the single best silhouette, which is nearly flat on this Wikithon. The rule of #24 ([Groups and the threshold](#groups-and-the-threshold)) chose 0.18 on every machine, and with the floor of [#109](https://github.com/raulilma/benang-merah/issues/109) every machine chooses 0.28. The columns with the floor replay the grouping on the vectors each machine saved (see below), which gives exactly what the engine gives on that machine:
 
-At their own automatic thresholds the runners keep every pair the Mac puts in one group, and add more proposals to groups. Two things add up, as before [#28](https://github.com/raulilma/benang-merah/issues/28). The 8-bit kernels round differently on each machine, so even at the Mac's threshold two proposals trade places: one joins a group and another leaves it. And on this Wikithon the silhouette is nearly flat: on the Mac it stays between 0.122 and 0.133 for every threshold the search tries from 0.148 to 0.228, so a tiny shift in the similarities moves the choice from one end of that range to the other. Encoding each proposal on its own removed the dependence on other proposals, not this. A wiki gets the same result every time from its own server, but a rerun on another machine can move proposals that sit near the threshold. The results are in [`benchmarks/cross-cpu/`](benchmarks/cross-cpu/), [`scripts/compare_groupings.py`](scripts/compare_groupings.py) compares two of them, and [#24](https://github.com/raulilma/benang-merah/issues/24) tracks the fix.
+| Machine | Before #24 | Groups | Unique voices | Rule of #24 | Groups | Unique voices | Borderline groups | With the floor | Groups | Unique voices | Borderline groups |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Apple M3 Pro | 0.2076 | 19 | 20 | 0.18 | 19 | 16 | 1 | 0.28 | 15 | 34 | 1 |
+| AVX-512 VNNI runners: EPYC 9V45, EPYC 9V74, Xeon Platinum 8573C, Xeon 6975P-C | 0.1478 | 21 | 9 | 0.18 | 20 | 14 | 2 | 0.28 | 15 | 34 | 1 |
+| AMD EPYC 7763 | 0.1781 | 20 | 14 | 0.18 | 20 | 14 | 2 | 0.28 | 15 | 34 | 1 |
+
+With the rule of #24, all eight x86 runs formed the same groups; the two kinds of runner differed only in the third decimal of a few cohesion values. The Mac formed the same groups but one. `Sintetis_056` and `Sintetis_060`, whose similarity is 0.152 on the Mac and 0.180 or 0.181 on x86, formed a group of two on x86 and stayed unique voices on the Mac. On x86 that group was marked borderline, because a threshold 0.01 higher split it. Which groups carried the mark could differ too: the Mac marked a group of three that x86 left unmarked, and x86 marked a group of two that the Mac left unmarked.
+
+With the floor, other pairs sit at the threshold. `Sintetis_029` and `Sintetis_057` (0.285 on the Mac, 0.273 on x86) form a pair on the Mac only, and `Sintetis_054` and `Sintetis_055` (0.271 on the Mac, 0.284 on x86) on x86 only; each pair is marked borderline where it forms. `Sintetis_038` is about as close to `Sintetis_037` as to `Sintetis_063` (0.302 and 0.301 on the Mac), so the rounding picks its partner: `Sintetis_037` on the Mac and the EPYC 7763, `Sintetis_063` on the VNNI runners. Neither of those pairs is marked, since both stay above 0.29. So now the two kinds of x86 runner differ in one pair too.
+
+The synthetic Wikithon is one sample. [`scripts/threshold_scan.py`](scripts/threshold_scan.py) replays the grouping on the vectors each machine produced, saved in [`benchmarks/cross-cpu/`](benchmarks/cross-cpu/), for 400 random subsets of 44 to 67 of its proposals:
+
+| In 400 random subsets | Rule before #24 | Rule of #24 | With the floor |
+|---|---:|---:|---:|
+| Same threshold on all three machines | 0% | 48% | 64% |
+| Same groups on all three machines | 6% | 10% | 6% |
+| Pairs of proposals grouped differently, Mac and AVX-512 VNNI, on average | 10.7 | 5.1 | 2.6 |
+| Same, Mac and EPYC 7763 | 10.4 | 5.2 | 1.5 |
+| Same, AVX-512 VNNI and EPYC 7763 | 4.7 | 2.0 | 1.1 |
+| Proposals placed differently that sit in a borderline group | 55% | 58% | 68% |
+
+So the rule of #24 halved the differences, and the floor, which leaves fewer pairs to link, halves them again, but neither removes them: fewer subsets come out exactly the same on all three machines with the floor than without. As long as the vectors differ, a proposal near the threshold can land on either side, and the mark only looks 0.01 either way. On large, crowded inputs it catches even less: before the floor, on the 1,000 recombined proposals, stitched from the same few sentences, every machine chose 0.27, but no two neighbouring thresholds gave the same groups, and 674 proposals had a different set of group mates on the Mac than on a VNNI runner, only 201 of them in a borderline group. The vectors of those runs were not saved, so that input has not been measured with the floor, which keeps the threshold at 0.28 or above. The same groups on every CPU would need the same vectors on every CPU, which a model without 8-bit rounding might give; [#69](https://github.com/raulilma/benang-merah/issues/69) measures that. Until then, a wiki gets the same result every time from its own server, a rerun elsewhere can move proposals near the threshold, and `generator.settings.machine` tells two such results apart. [`scripts/compare_groupings.py`](scripts/compare_groupings.py) compares two `clusters.json` files of the same Wikithon.
 
 ## Embedding models
 
@@ -249,7 +307,7 @@ At their own automatic thresholds the runners keep every pair the Mac puts in on
 
 The ONNX files come from the `Xenova/...` conversions of these models. Every file is pinned to a commit and checked against its SHA-256 before use; the details are in [`src/benang_merah/models.py`](src/benang_merah/models.py). The licence is the one the upstream model card declares.
 
-`e5-small` is the default. The evaluation in #2 kept it: no other model fits a server with 2 vCPUs and beats it both on finding translations in NusaX and on grouping the synthetic Wikithon ([the numbers](../docs/evaluation.md#default-model)). The registry holds no grouping threshold for any model, so the automatic search starts from the data; the evaluation explains [why the NusaX value is not used as a start](../docs/evaluation.md#why-the-engine-does-not-start-from-it).
+`e5-small` is the default. The evaluation in #2 kept it: no other model fits a server with 2 vCPUs and beats it both on finding translations in NusaX and on grouping the synthetic Wikithon ([the numbers](../docs/evaluation.md#default-model)). The registry holds no grouping threshold for any model, so the automatic search starts from the data; the evaluation explains [why the NusaX value is not used as a start](../docs/evaluation.md#why-the-engine-does-not-start-from-it). It holds a floor that no threshold goes below for `e5-small` and the `hash` baseline ([Groups and the threshold](#groups-and-the-threshold)).
 
 ### Which file for which model
 
@@ -291,6 +349,8 @@ Model files are downloaded on first use, never at import time. A download is wri
 | `BENANG_MERAH_OFFLINE=1` or `HF_HUB_OFFLINE=1` | Never use the network. A missing, incomplete or damaged file stops the run with a message that says which one it is and how to get a good copy. |
 | `HF_ENDPOINT` | Download from a Hugging Face mirror. |
 
+Apart from these downloads the engine uses no network, and it sends no telemetry. ONNX Runtime 1.32 starts Microsoft's telemetry as soon as it is imported: on macOS it writes a device id and queues usage events for Microsoft's collector. So the engine sets `ORT_DISABLE_TELEMETRY=1` before the runtime can start, and turns the runtime's events off again for every session it creates (#87). A value you set yourself is kept.
+
 To fetch a model ahead of time, for example on a server that will later run offline, or to free the space again:
 
 ```python
@@ -301,6 +361,14 @@ ensure_model(get_model("e5-small"))
 remove_model(get_model("e5-small"))  # returns the bytes freed
 ```
 
+### Closest proposals in other languages
+
+For each proposal it compared, the engine records up to three proposals whose original language is another one, closest first, under `neighbours`: the response id, the language and the similarity, never the words. They let a reader who does not know a proposal's language find proposals in a language they do read that come close to it, in a group or not. [`neighbours.py`](src/benang_merah/neighbours.py) picks them from the same centred similarities the grouping uses; on equal similarities the earlier proposal wins.
+
+Below a floor, two proposals are no closer than different sentences often are, so the engine records nothing rather than a neighbour that misleads. Each model has its floor in the registry: the 99th percentile of the similarity of different NusaX sentences in different languages, on the validation split, centred, rounded to 0.01 (0.28 for `e5-small`). The [evaluation](../docs/evaluation.md#closest-proposals-in-other-languages) explains the choice and measures how often the neighbours hold a translation. The output records `most`, `floor` and whether neighbours were `applied` in `generator.settings.neighbours`. The floor holds for centred vectors only, so with `--no-centre`, or below 20 proposals, no neighbours are recorded and the field is left out.
+
+A proposal flagged `duplicate` gets neighbours, but is nobody's neighbour when the proposal it repeats was compared. Empty proposals, and proposals too short, only filler or in a script the model cannot read, have no neighbours and are nobody's.
+
 ## Tests
 
 ```sh
@@ -308,13 +376,13 @@ uv run pytest              # offline, with the hash backend
 uv run ruff check && uv run ruff format --check && uv run mypy
 ```
 
-The tests check the output against the clusters schema and the accounting rule in [`tools/validate_json.py`](../tools/validate_json.py), the flags on the synthetic Wikithon, that `meta` never reaches the output, and that the output does not depend on input order. [`tests/fixtures/synthetic.hash.clusters.json`](tests/fixtures/synthetic.hash.clusters.json) is the `hash` backend's output for the synthetic Wikithon, kept so that any change to it shows up in review. After a deliberate change, write it again and read the diff:
+The tests check the output against the clusters schema and the accounting rule in [`tools/validate_json.py`](../tools/validate_json.py), which also checks that every neighbour is a proposal that was grouped or listed as unique, the flags on the synthetic Wikithon, that `meta` never reaches the output, and that the output does not depend on input order. [`tests/fixtures/synthetic.hash.clusters.json`](tests/fixtures/synthetic.hash.clusters.json) is the `hash` backend's output for the synthetic Wikithon, kept so that any change to it shows up in review. After a deliberate change, write it again and read the diff:
 
 ```sh
 BENANG_MERAH_UPDATE_GOLDEN=1 uv run pytest tests/test_pipeline.py
 ```
 
-The ONNX parity test is opt in. It downloads each model, embeds four test sentences and compares the vectors with reference vectors made by sentence-transformers from the upstream weights. `--remove-models` deletes each model again after its test. With the default model, a second test checks that each of those sentences gets the same vector, byte for byte, alone and among the synthetic proposals.
+The ONNX parity test is opt in. It downloads each model, embeds four test sentences and compares the vectors with reference vectors made by sentence-transformers from the upstream weights. `--remove-models` deletes each model again after its test. With the default model, a second test checks that each of those sentences gets the same vector, byte for byte, alone and among the synthetic proposals, and a third that the model reads Balinese and Javanese script only after the engine has written it in Latin letters.
 
 ```sh
 uv run pytest -m onnx --remove-models

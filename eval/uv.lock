@@ -122,6 +122,7 @@ dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "pyarrow" },
+    { name = "scikit-learn" },
 ]
 
 [package.dev-dependencies]
@@ -129,7 +130,6 @@ dev = [
     { name = "mypy" },
     { name = "pytest" },
     { name = "ruff" },
-    { name = "scikit-learn" },
 ]
 
 [package.metadata]
@@ -137,6 +137,7 @@ requires-dist = [
     { name = "benang-merah", editable = "../engine" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pyarrow", specifier = ">=17" },
+    { name = "scikit-learn", specifier = ">=1.4" },
 ]
 
 [package.metadata.requires-dev]
@@ -144,7 +145,6 @@ dev = [
     { name = "mypy", specifier = ">=1.13" },
     { name = "pytest", specifier = ">=8" },
     { name = "ruff", specifier = ">=0.8" },
-    { name = "scikit-learn", specifier = ">=1.4" },
 ]
 
 [[package]]

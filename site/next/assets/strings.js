@@ -81,6 +81,7 @@ const id = {
     return `Kata-kata penulis, bahasa ${this.langName(code)}`;
   },
   noWords: "Kata-kata penulis tidak ada di data halaman ini.",
+  notQuoted: "Tidak dikutip di sini: usulan ini perlu dibaca orang lebih dulu.",
   groupOf(g, total) {
     return `Kelompok ${this.num(g.n)} dari ${this.num(total)}`;
   },
@@ -96,6 +97,11 @@ const id = {
     too_short: () => "sangat pendek",
     duplicate: (t) => (t.duplicateOf ? `hampir sama dengan ${t.duplicateOf}` : "hampir sama dengan usulan lain"),
     field_mismatch: () => "bahasanya tidak cocok dengan kolomnya",
+    personal_data: () => "ada yang tampak seperti data pribadi",
+    link: () => "ada tautan",
+    needs_care: () => "ada kata dari daftar needs_care milik komunitas",
+    unscreened_script: () => "aksaranya tidak bisa diperiksa kata demi kata",
+    unreadable_script: () => "aksaranya tidak bisa dibaca model",
   },
 };
 
@@ -163,6 +169,7 @@ const en = {
     return `The author's words, in ${this.langName(code)}`;
   },
   noWords: "The author's words are not in this page's data.",
+  notQuoted: "Not quoted here: a person should read this proposal first.",
   groupOf(g, total) {
     return `Group ${this.num(g.n)} of ${this.num(total)}`;
   },
@@ -178,6 +185,11 @@ const en = {
     too_short: () => "very short",
     duplicate: (t) => (t.duplicateOf ? `nearly the same as ${t.duplicateOf}` : "nearly the same as another proposal"),
     field_mismatch: () => "its language does not match its field",
+    personal_data: () => "something looks like personal data",
+    link: () => "it has a link",
+    needs_care: () => "a word from the community's needs_care list",
+    unscreened_script: () => "a script screening cannot check word by word",
+    unreadable_script: () => "a script the model cannot read",
   },
 };
 

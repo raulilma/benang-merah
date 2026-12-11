@@ -4,16 +4,37 @@ Accounting follows docs/data-format.md: a response with text is a member of
 exactly one group or listed once under ``unique``; a response without text
 appears only in ``flags``, with the reason ``empty``. Flags never remove a
 response. Duplicates and answers in an unexpected field can still join a
-group; answers flagged too short or as filler carry no idea to group by, so
-they are listed under ``unique`` with their flags. ``meta`` is never read, so
-it cannot appear.
+group; answers flagged too short or as filler carry no idea to group by, and
+the model cannot read answers flagged ``unreadable_script``, so they are
+listed under ``unique`` with their flags. ``meta`` is never read, so it
+cannot appear.
+
+The model reads each text through ``matching.matching_text`` (Balinese,
+Javanese, Lontara and Makasar script in Latin letters), and only the fields
+it can read; excerpts always quote what the author wrote.
 
 Nothing is quoted before it is screened (``screen.py``). What looks like
 personal data, a link or a word from the needs_care list is masked in every
 excerpt, a screened proposal represents its group only when no other member
-can, and it gives no words to keywords or labels. Excerpts are cut to
+can, and it gives no words to keywords or labels. When the screen finds
+something only in the Latin reading of a script, or a text has script it
+cannot read word by word (``unscreened_script``), the excerpt quotes no word
+of that proposal. Direction controls are left out of every quote, so it
+shows in the order it was screened in. Excerpts are cut to
 ``EXCERPT_CHARS`` characters, well within what the model reads, so text the
 model never read cannot ride into a quote.
+
+For each proposal it compared, the result also points to its closest
+proposals in other languages (``neighbours.py``), by id, language and
+similarity, never with their words. A proposal it did not compare, because
+it is empty, too short, only filler or in a script the model cannot read,
+neither has nor is a neighbour, and a duplicate is not one when the proposal
+it repeats can be.
+
+With a dictionary, the result also carries ``glosses``: the dictionary's
+reading aid for every proposal that may be quoted, whether the result quotes
+it or not, so whoever shows a proposal can show its reading aid too. A
+proposal flagged by the screening rules gets none, as it gets no quote.
 """
 
 from __future__ import annotations
@@ -22,6 +43,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from importlib import metadata
 from typing import Any
 
 import numpy as np
@@ -29,11 +51,16 @@ import numpy as np
 from . import __version__
 from .dictionary import Dictionary
 from .embed import DEFAULT_BATCH_SIZE, Embedder
-from .flags import SCREENING, Flag, FlagRules, flag_responses, is_filler
+from .flags import SCREENING, Flag, FlagRules, copy_sets, flag_responses, is_filler
 from .grouping import CENTRE_PRIOR, MIN_CENTRE_RESPONSES, group, response_vectors
 from .keywords import class_keywords, name_like
+from .machine import cpu_features, cpu_name
+from .matching import readable_fields
+from .matching import settings as matching_settings
+from .neighbours import MOST, closest_in_other_languages
 from .responses import InputError, Response
-from .screen import MASK, mask, screen
+from .screen import MASK, mask, screen, screen_reading, unscreened
+from .textutil import without_direction_controls
 
 SCHEMA_VERSION = "1.1"
 REPRESENTATIVES = 3
@@ -92,19 +119,31 @@ def excerpt(
     word glosses from the dictionary, otherwise nothing. Never a machine
     translation. What the screening rules find is masked (``"masked": true``)
     and each text is cut to ``EXCERPT_CHARS`` characters (``"truncated": true``);
-    the full text stays on the wiki page.
+    the full text stays on the wiki page. What they find only in the Latin
+    reading of a script cannot be masked in the script, and script they
+    cannot read word by word (:func:`benang_merah.screen.unscreened`) can
+    hide what they look for, so then the excerpt is ``MASK`` alone, without
+    a reading aid. Direction controls are left out.
     """
     rules = rules or FlagRules()
+    care = rules.needs_care
     lang = response.original_lang
     if lang is None:
         raise ValueError(f"{response.id} has no text")
+    texts = response.texts.values()
+    if any(unscreened(text) or screen_reading(text, care) for text in texts):
+        withheld: dict[str, Any] = {"response_id": response.id, "lang": lang, "text": MASK}
+        if response.url:
+            withheld["url"] = response.url
+        withheld["masked"] = True
+        return withheld
     hidden = shortened = False
 
     def screened(text: str) -> str:
         nonlocal hidden
-        spans = [span for found in screen(text, rules.needs_care).values() for span in found]
+        spans = [span for found in screen(text, care).values() for span in found]
         hidden = hidden or bool(spans)
-        return mask(text, spans) if spans else text
+        return without_direction_controls(mask(text, spans) if spans else text)
 
     def capped(text: str) -> str:
         nonlocal shortened
@@ -130,6 +169,25 @@ def excerpt(
     if shortened:
         out["truncated"] = True
     return out
+
+
+def dictionary_gloss(response: Response, dictionary: Dictionary | None) -> dict[str, str] | None:
+    """The dictionary's word glosses for a proposal, as its excerpt would carry them.
+
+    Only for a proposal that screening found nothing in, since nothing is
+    masked here. None when the original is Indonesian, when the author wrote
+    an Indonesian version (that is the reading aid then), and when the
+    dictionary knows none of its words. Cut like a quote.
+    """
+    lang = response.original_lang
+    if dictionary is None or lang is None or lang == "id" or "id" in response.texts:
+        return None
+    if lang not in dictionary.languages:
+        return None
+    glossed = dictionary.gloss(without_direction_controls(response.original_text), lang)
+    if not glossed:
+        return None
+    return {"lang": "id", "text": _cap(glossed)[0], "source": "dictionary"}
 
 
 def keyword_text(response: Response, dictionary: Dictionary | None) -> tuple[str, str]:
@@ -200,15 +258,25 @@ def build_document(
             f"responses belong to {', '.join(wrong)}, but the question is {wikithon['id']}"
         )
     flags: dict[str, Flag] = flag_responses(responses, options.rules)
+    texted = sorted((r for r in responses if not r.is_empty), key=lambda r: r.order)
+    # A field the model cannot read would look like any other text of its
+    # length, so it is not used. With no field left, a person reads it.
+    readable = readable_fields(texted, embedder)
+    for response in texted:
+        if not readable[response.id]:
+            flags.setdefault(response.id, Flag(response.id)).add(
+                "unreadable_script",
+                "Written in a script the model cannot read, so it is listed on its own.",
+            )
     reasons = {rid: set(flag.reasons) for rid, flag in flags.items()}
     screened = {rid for rid, found in reasons.items() if found & _SCREENED}
-    texted = sorted((r for r in responses if not r.is_empty), key=lambda r: r.order)
 
-    # Very short text and filler carry no idea to group by: they are listed
-    # under unique, with their flags, and never shape a group. A real answer
-    # under a default title is grouped as usual.
+    # Very short text and filler carry no idea to group by, and unreadable
+    # text gives the model nothing to compare: they are listed under unique,
+    # with their flags, and never shape a group. A real answer under a
+    # default title is grouped as usual.
     def carries_idea(response: Response) -> bool:
-        if "too_short" in reasons.get(response.id, set()):
+        if reasons.get(response.id, set()) & {"too_short", "unreadable_script"}:
             return False
         return not all(is_filler(text, options.rules) for text in response.texts.values())
 
@@ -225,10 +293,14 @@ def build_document(
         dictionary=dictionary,
         dictionary_signal=options.dictionary_signal,
         batch_size=options.batch_size,
+        fields=readable,
     )
-    # A registry threshold applies to centred vectors only.
+    # A registry threshold applies to centred vectors only. Each kind of vector
+    # has its own floor, measured on it. Copies of one proposal always share a group.
     calibrated = embedder.spec.threshold if centred else None
-    grouping = group(vectors, options.threshold, calibrated)
+    floor = embedder.spec.group_floor if centred else embedder.spec.raw_group_floor
+    copies = copy_sets([response.id for response in pool], flags)
+    grouping = group(vectors, options.threshold, calibrated, floor=floor, copies=copies)
 
     clusters: dict[int, list[int]] = {}
     for row, label in enumerate(grouping.labels):
@@ -284,6 +356,7 @@ def build_document(
                 "size": len(rows),
                 "languages": _counts([langs[row] for row in rows]),
                 "cohesion": round(min(max(cohesion, -1.0), 1.0), 3),
+                "borderline": grouping.borderline(rows),
                 "representatives": [
                     excerpt(pool[row], dictionary, rules=options.rules) for row in reps
                 ],
@@ -292,13 +365,35 @@ def build_document(
             }
         )
 
+    # The closest proposals in other languages, on the vectors that were grouped.
+    # The floor is measured on centred vectors, so nothing is recorded without
+    # centring. A duplicate is no neighbour when the proposal it repeats can be.
+    least = embedder.spec.neighbour_floor
+    neighbours: dict[str, list[dict[str, Any]]] | None = None
+    if least is not None and centred:
+        rows_of = {response.id: row for row, response in enumerate(pool)}
+        repeats = {
+            row
+            for row, response in enumerate(pool)
+            if response.id in flags and flags[response.id].duplicate_of in rows_of
+        }
+        found = closest_in_other_languages(grouping.sims, langs, least, hidden=repeats)
+        neighbours = {
+            pool[row].id: [
+                {"response_id": pool[other].id, "lang": langs[other], "similarity": round(sim, 3)}
+                for other, sim in picks
+            ]
+            for row, picks in enumerate(found)
+        }
+
     order = {r.id: r.order for r in responses}
     ordered_flags = sorted(flags.values(), key=lambda f: order[f.response_id])
     grouped = sum(len(rows) for rows in groups)
     stamp = (generated_at or datetime.now(UTC)).astimezone(UTC).replace(microsecond=0)
     settings: dict[str, Any] = {
         "backend": embedder.spec.backend,
-        "texts": "mean of every non-empty text field written by the author",
+        "texts": "mean of every non-empty text field written by the author that the model can read",
+        "matching": matching_settings(),
         "linkage": "average",
         "centre": {
             "by": "language",
@@ -312,6 +407,7 @@ def build_document(
         "flags": options.rules.settings(),
         "dictionary_signal": options.dictionary_signal,
         "batch_size": options.batch_size,
+        "neighbours": {"most": MOST, "floor": least, "applied": neighbours is not None},
     }
     if embedder.spec.onnx is not None:
         settings["model"] = {
@@ -319,9 +415,15 @@ def build_document(
             "revision": embedder.spec.onnx.revision,
             "file": embedder.spec.onnx.path,
         }
+        # The 8-bit models round a little differently on different CPUs.
+        settings["machine"] = {
+            "cpu": cpu_name(),
+            "cpu_features": cpu_features(),
+            "onnxruntime": metadata.version("onnxruntime"),
+        }
     if dictionary is not None:
         settings["dictionary"] = {"entries": len(dictionary.entries), "sha256": dictionary.sha256}
-    return {
+    document: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "generated_at": stamp.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "generator": {
@@ -342,3 +444,15 @@ def build_document(
         "unique": [excerpt(r, dictionary, rules=options.rules) for r in unique],
         "flags": [flag.to_json() for flag in ordered_flags],
     }
+    if neighbours is not None:
+        document["neighbours"] = neighbours
+    if dictionary is not None:
+        # A reading aid for every proposal that may be quoted, not only for the
+        # ones quoted above. Its headwords repeat the proposal's words in order,
+        # so a wiki keeps none of them, as it keeps no excerpt's words.
+        document["glosses"] = {
+            response.id: aid
+            for response in texted
+            if response.id not in screened and (aid := dictionary_gloss(response, dictionary))
+        }
+    return document

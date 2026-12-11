@@ -1,17 +1,21 @@
 # Evaluation: does the same idea land in the same group?
 
-Benang Merah groups the policy proposals written for a Wikithon by meaning, so that the same idea written in Balinese, Banjar, Buginese, Javanese, Madurese and Indonesian can be read together. This document reports how well the engine does that on a CPU, how its grouping threshold is set, whether a community word list helps, and what it costs, and, on LoraxBench, how it handles Sasak. Every number comes from the code in [`eval/`](../eval/) and the JSON files in [`eval/results/`](../eval/results/), and one command reproduces them (see [Reproduce](#reproduce)).
+Benang Merah groups the policy proposals written for a Wikithon by meaning, so that the same idea written in Balinese, Banjar, Buginese, Javanese, Madurese and Indonesian can be read together. This document reports how well the engine does that on a CPU, how its grouping threshold is set, how its way of grouping compares with HDBSCAN and k-means, how often the closest proposals it records in other languages hold the same sentence, whether a community word list helps, and what it costs, and, on LoraxBench, how it handles Sasak and text written in traditional scripts. Every number comes from the code in [`eval/`](../eval/) and the JSON files in [`eval/results/`](../eval/results/), and one command reproduces them (see [Reproduce](#reproduce)).
 
 ## In short
 
-- **Yes, once the vectors are centred by language.** With `e5-small`, the engine's default, the right translation comes first for 89% of the sentences in the five focus languages (top 1, both directions averaged). Grouping the six focus languages together reaches an adjusted Rand index (ARI) of 0.79 as the engine ships, and 0.86 at its translation threshold. Buginese (top 1 0.73) and Madurese (0.84) lag behind Balinese, Banjar and Javanese (0.94 to 0.99).
+- **Yes, once the vectors are centred by language.** With `e5-small`, the engine's default, the right translation comes first for 89% of the sentences in the five focus languages (top 1, both directions averaged). Grouping the six focus languages together reaches an adjusted Rand index (ARI) of 0.87 as the engine ships, about as much as at its translation threshold (0.86). Buginese (top 1 0.73) and Madurese (0.84) lag behind Balinese, Banjar and Javanese (0.94 to 0.99).
 - **Centring matters more than the choice of model.** Without it, `e5-small` puts the right translation first for only 71% of the focus language sentences, fewer than a baseline that sees nothing but spelling (84%). Centring held up in a stress test where language and content go together.
-- **The NusaX translation threshold is a ceiling, not a start.** For `e5-small` it is 0.32, centred. Proposals that share an idea in different words are less alike than translations: on the synthetic Wikithon, starting the engine's search there lowers the ARI from 0.23 to 0.17 and leaves 32 proposals on their own instead of 20. So the registry holds no threshold, and the engine starts from the data.
+- **The NusaX translation threshold is a ceiling, not a start.** For `e5-small` it is 0.32, centred. Proposals that share an idea in different words are less alike than translations: on the synthetic Wikithon, starting the engine's search there lowers the ARI from 0.16 to 0.14 and leaves 44 proposals on their own instead of 34. So the registry holds no threshold, and the engine starts from the data.
+- **No group below the floor.** Since [#109](https://github.com/raulilma/benang-merah/issues/109) the engine never puts two proposals in a group while they are no closer than unrelated sentences: its threshold stays at or above a floor, for centred `e5-small` 0.28, the similarity that only one pair in a hundred of different NusaX sentences in different languages reaches. On NusaX that lifts grouping as shipped (ARI 0.79 to 0.87). On the synthetic Wikithon it makes fewer but safer links (pair precision 0.73 to 0.86, pair recall 0.20 to 0.10), so the ARI falls from 0.29 to 0.16 and 34 proposals stay on their own instead of 16.
+- **HDBSCAN groups NusaX translations about as well as the engine as it ships, and proposals in other words better.** On the same centred `e5-small` vectors, HDBSCAN with the setting of the highest silhouette, chosen without the answers, reaches an ARI of 0.87 on the focus languages, as the engine does since its floor (0.79 before), and both keep their groups about as well when a tenth of the texts is left out. On the synthetic Wikithon HDBSCAN scores 0.25 against 0.16; before the floor the engine scored 0.29, more than any of the 112 HDBSCAN settings tried. Whether to switch stays open ([grouping methods](#grouping-methods)).
 - **The community word list helps retrieval a little.** NusaX-Lexicon lifts centred retrieval for every model (`e5-small` 0.89 to 0.92, most in Buginese), but barely changes grouping.
 - **It runs on an ordinary CPU.** `e5-small` encodes 1,000 sentences in 7.3 s with 2 threads and a peak of 638 MB, on an Apple M3 Pro with native arm64 Python; the engine's own runs on x86 server CPUs are in the [engine README](../engine/README.md#on-x86). Encoding one text at a time keeps long proposals cheap: 100 paragraphs peak at 681 MB, against 1,613 MB in batches of 32.
-- **`e5-small` stays the default.** `labse` and `bge-m3` retrieve a little better (0.92) but need 1.5 to 2.6 GB of memory and about eight to ten times as long; `minilm-l12` and `e5-base` fit a small server but retrieve worse. `labse` and `e5-base` now group the synthetic Wikithon better (ARI 0.29 and 0.27, against 0.23), but no model meets all three conditions for replacing `e5-small`.
-- **Encoding each text on its own changed NusaX little and the synthetic Wikithon more.** Since [#28](https://github.com/raulilma/benang-merah/issues/28) the engine encodes one text at a time, so no proposal's vector depends on the others, and every number here was measured again that way ([earlier results](https://github.com/raulilma/benang-merah/tree/c5c0997c8a16852bf979dd5aaaedae3c34bd7dac/eval/results), in batches of 32). On NusaX, focus top 1 moved by less than 0.01 and the grouping as shipped by 0.02 or less for every model; only `e5-base` grouped clearly worse at its translation threshold (0.85 to 0.81), because that threshold moved from 0.32 to 0.27. On the synthetic Wikithon `e5-small`'s threshold moved from 0.16 to 0.21, leaving 20 unique voices instead of 9, and its ARI fell from 0.34 to 0.23. With 2 threads, 1,000 sentences now take 7.3 s instead of 5.8 s, at a lower peak (638 MB instead of 758 MB).
+- **`e5-small` stays the default.** `labse` and `bge-m3` retrieve a little better (0.92) but need 1.5 to 2.6 GB of memory and about eight to ten times as long; `minilm-l12` and `e5-base` fit a small server but retrieve worse. The other four group the synthetic Wikithon with a higher ARI (0.22 to 0.29, against 0.16), but only because they have no floor yet and link more pairs ([#118](https://github.com/raulilma/benang-merah/issues/118)); no model meets all three conditions for replacing `e5-small`.
+- **Encoding each text on its own changed NusaX little and the synthetic Wikithon more.** Since [#28](https://github.com/raulilma/benang-merah/issues/28) the engine encodes one text at a time, so no proposal's vector depends on the others, and every number here was measured again that way ([earlier results](https://github.com/raulilma/benang-merah/tree/c5c0997c8a16852bf979dd5aaaedae3c34bd7dac/eval/results), in batches of 32). On NusaX, focus top 1 moved by less than 0.01 and the grouping as shipped by 0.02 or less for every model; only `e5-base` grouped clearly worse at its translation threshold (0.85 to 0.81), because that threshold moved from 0.32 to 0.27. On the synthetic Wikithon `e5-small`'s threshold moved from 0.16 to 0.21, leaving 20 unique voices instead of 9, and its ARI fell from 0.34 to 0.23; the threshold rule of [#24](https://github.com/raulilma/benang-merah/issues/24) then brought it to 0.18, 16 unique voices and 0.29, and the floor of [#109](https://github.com/raulilma/benang-merah/issues/109) to 0.28, 34 unique voices and 0.16. With 2 threads, 1,000 sentences now take 7.3 s instead of 5.8 s, at a lower peak (638 MB instead of 758 MB).
 - **Sasak lands next to its Indonesian translation, but so does spelling.** On 250 translated Wikipedia and news sentences from [LoraxBench](#loraxbench-sasak-and-four-languages-again), `e5-small` puts the right Indonesian sentence first for 0.988 of Sasak sentences (95% interval 0.974 to 0.998), and for 0.980 to 1.000 of Balinese, Buginese, Banjar and Javanese ones, in Krama and in Ngoko. The spelling baseline finds 0.960 to 1.000 in the same languages, so these long sentences full of names are easy to match, and say little about proposals in different words. The sentences LoraxBench labels Makassarese are mostly Buginese, so Makassarese is still not measured.
+- **Balinese and Javanese script, read by rule, match as well as Latin text.** LoraxBench sentences converted into script and read back by the engine's rules find their Indonesian sentence as often as the Latin originals (0.988 to 1.000, top 1), where the unread script found 0.016 to 0.020. Lontara and Makasar do not write final or doubled consonants, so their reading is a guess, but it lifts top 1 from about 0.34 to 0.780. [Converted text is not handwritten text](#traditional-scripts-read-by-rule).
+- **The closest proposals in other languages mostly hold the translation, and can be wrong.** For each proposal the engine records up to three proposals in other languages, from a floor up: 0.28 for `e5-small`, a similarity that only one pair in a hundred of different NusaX sentences reaches. With each local language and Indonesian, a sentence's translation is among them for 0.91 of the focus language sentences (Buginese 0.73, Javanese 1.00), and first for 0.88. With the translation taken out, only 0.31 are left with no neighbour; the others are shown different sentences. On the synthetic Wikithon, 30 of the 36 neighbours share the intended idea, 33 of the 63 proposals get none, and none of the six proposals whose idea nobody else wrote gets one. So a neighbour is something to read next to a proposal, not proof that it says the same ([results](#closest-proposals-in-other-languages-1)).
 - **Read it with its limits.** NusaX holds translated reviews, not civic proposals written in different words; Sasak is measured only on translated sentences that even spelling matches, and Makassarese not at all; the synthetic Wikithon was written for this repository and is only a smoke check; and cost was measured on a shared laptop, not a server.
 
 ## What was measured
@@ -22,7 +26,7 @@ The evaluation uses **NusaX** (Winata et al., 2023): 1,000 Indonesian sentences 
 
 | Part | Used for |
 |---|---|
-| Validation split, 100 sentences in 12 languages | Finding each model's translation threshold, and nothing else |
+| Validation split, 100 sentences in 12 languages | Finding each model's translation threshold, and one HDBSCAN setting for the [grouping methods](#grouping-methods); nothing else |
 | Test split, 400 sentences in 12 languages | Every reported score |
 | NusaX-Lexicon, 10 local languages | The dictionary ablation |
 | NusaX-Senti labels of the test sentences | The stress test for centring |
@@ -57,6 +61,8 @@ Every result below is given twice, for **raw** vectors and for **centred** ones,
 
 For every test sentence in a language, the 400 Indonesian test sentences are ranked by cosine similarity. Top 1 is the share of sentences whose own translation comes first, top 5 the share where it is among the first five. The same is done from Indonesian to the language, and the two directions are averaged. "Focus" is the mean over the five focus languages, "all local" the mean over the ten local languages.
 
+Each score by language has a **95% interval**, drawn as for [LoraxBench](#method): a percentile bootstrap over the 400 sentences, with 10,000 resamples drawn once with the fixed seed and shared by every language, direction and model, raw and centred; the candidates stay fixed. A sentence missed in one direction costs 0.0025 there, and 0.00125 in the mean of both. So far only `e5-small`, the engine's default, and the `hash` baseline have intervals; the other four models will get theirs later from the [eval workflow](../.github/workflows/eval.yml) on GitHub's runner, where their LoraxBench numbers come from ([#91](https://github.com/raulilma/benang-merah/issues/91)).
+
 ### b. Translation threshold
 
 The engine groups by average linkage: two groups merge while the mean similarity between their members is at least the threshold, so the threshold decides how alike two proposals must be to share a group.
@@ -72,7 +78,7 @@ The same step records how the similarities of three kinds of pairs are spread: p
 The 400 test sentences are split into five disjoint samples of 80. In each sample every text is a response of its own, so the engine has to link languages on meaning alone, and it groups them with its own code (`response_vectors` and `group` from `benang_merah.grouping`), in two ways:
 
 - **fixed**: at the translation threshold from b for that kind of vector, the best a fixed threshold can do here;
-- **auto**: the engine as it ships. It tries every threshold within 0.05 of a prior, in steps of 0.01, and keeps the one whose grouping has the best silhouette. With no threshold in the registry, the prior is the similarity that only 5% of the pairs in the sample reach.
+- **auto**: the engine as it ships. It tries the multiples of 0.01 within 0.05 of a prior and keeps the middle of the range of thresholds that give the same groups as the prior, unless another range has a higher silhouette, by more than 0.005 for a stricter range or 0.02 for a looser one ([the rule](../engine/README.md#groups-and-the-threshold)). With no threshold in the registry, the prior is the similarity that only 5% of the pairs in the sample reach.
 
 Scores are the ARI and the normalised mutual information (NMI) against the sentence ids, the **pair recall** (of the pairs that are one sentence in two languages, the share put in one group) and the **pair precision** (of the pairs put in one group, the share that are one sentence), averaged over the five samples. The same is done for each language alone with Indonesian.
 
@@ -97,7 +103,21 @@ Both samples hold the same number of positive and negative sentences overall. Ra
 
 NusaX has translations, not proposals that share an idea in different words. The only such proposals in this repository are the synthetic Wikithon in [`data/synthetic/`](../data/synthetic/README.md): 72 proposals on one question, invented for this repository, of which 63 carry one of 14 intended ideas and 9 are deliberate noise (empty, placeholder, duplicate, too short, a field that does not match). The engine's whole pipeline groups them twice, with its default options: as it ships, with the threshold search starting from the data, and as it would if the registry held the model's translation threshold. Each grouping is scored against the intended ideas of the 63 proposals that are not noise, with a proposal left on its own counted as a group of one: ARI, pair recall (of the pairs with one idea, the share put in one group) and pair precision.
 
-The check runs the engine on the model itself, as a wiki would. It was measured on the Mac described under cost, and grouping near the threshold can shift on another CPU ([#24](https://github.com/raulilma/benang-merah/issues/24)). The set is small and was written for this repository, so this is a smoke check, not a benchmark.
+The check runs the engine on the model itself, as a wiki would. It was measured on the Mac described under cost; on another CPU a few proposals near the threshold can land differently ([Results on other CPUs](../engine/README.md#results-on-other-cpus)). The set is small and was written for this repository, so this is a smoke check, not a benchmark.
+
+### Closest proposals in other languages
+
+For each proposal it compared, the engine records up to three proposals whose original language is another one, closest first, each at least as similar as the model's floor, on the centred vectors it groups on ([#61](https://github.com/raulilma/benang-merah/issues/61)). A juror who does not read a proposal's language can then read it next to proposals in a language they do read. Two things were checked: where the floor comes from, and how often the neighbours hold the same sentence.
+
+**The floor.** Below it, two texts are no closer than different sentences often are, so the engine records nothing rather than a neighbour that misleads. One rule sets it for every model: the 99th percentile of the similarity of different sentences in different languages, on the validation split, focus languages, centred, as b measures it, rounded to 0.01. Only one pair in a hundred of different sentences reaches it. A lower percentile would leave fewer proposals without a neighbour, at the cost of more neighbours that say something else, which is the worse mistake for a reader who cannot check the original. A test checks each model's floor in the registry against [`threshold.json`](../eval/results/threshold.json). The floor is measured on centred vectors, so a result that is not centred records no neighbours.
+
+**The measurement.** On the test split every text is a proposal of its own, the vectors are centred over the texts of each run, as the engine centres one Wikithon, and the engine's own function picks the neighbours (`closest_in_other_languages` in `benang_merah.neighbours`):
+
+- each language with Indonesian, the 400 sentences in both: how often a sentence's translation is among its neighbours, how often it comes first, and how often no neighbour is recorded at all; then, with the translation taken out of the candidates, as for a proposal whose idea nobody wrote in the other language, how often nothing is recorded. Both directions together;
+- the focus languages with Indonesian, then all twelve, at once: how often a translation is among the neighbours, and what share of the recorded neighbours are translations;
+- the synthetic Wikithon, through the engine's whole pipeline, against the intended ideas of the 63 proposals that are not noise.
+
+Only `e5-small` was measured. Sentence id is a strict truth here too: a neighbour that is another sentence can still say something alike.
 
 ### e. Cost
 
@@ -148,6 +168,25 @@ Centring lifts retrieval for every model in every language, even though every ca
 
 Buginese and Toba Batak are the hardest languages for every language model (centred top 1 at most 0.75 and 0.82), and among the focus languages Madurese comes next. Javanese and Sundanese are close to solved (0.97 or more for `e5-small`, `e5-base`, `labse` and `bge-m3`). `labse` and `bge-m3` retrieve best (focus mean 0.92); `e5-base`, though larger, retrieves a little worse than `e5-small` (0.88 against 0.89). The spelling baseline is strong wherever the spelling is close to Indonesian (Banjar and Minangkabau, 0.99) and weak on English (0.36), which shows how much of NusaX can be matched on shared words alone.
 
+Centred top 1 per language, both directions averaged, with the 95% interval in brackets, for the models that have intervals so far ([a. Retrieval](#a-retrieval)). Focus languages are in bold.
+
+<!-- table: retrieval_intervals -->
+| Language | `e5-small` | `hash` |
+| --- | ---: | ---: |
+| **Balinese** | 0.939 (0.916 to 0.959) | 0.944 (0.922 to 0.964) |
+| **Banjar** | 0.965 (0.949 to 0.980) | 0.988 (0.976 to 0.996) |
+| **Buginese** | 0.734 (0.694 to 0.772) | 0.590 (0.544 to 0.636) |
+| **Javanese** | 0.995 (0.990 to 0.999) | 0.948 (0.926 to 0.966) |
+| **Madurese** | 0.840 (0.807 to 0.871) | 0.863 (0.830 to 0.894) |
+| Acehnese | 0.897 (0.870 to 0.924) | 0.846 (0.812 to 0.879) |
+| Toba Batak | 0.784 (0.746 to 0.820) | 0.699 (0.655 to 0.741) |
+| Minangkabau | 0.984 (0.973 to 0.993) | 0.990 (0.980 to 0.998) |
+| Ngaju | 0.892 (0.864 to 0.919) | 0.875 (0.844 to 0.904) |
+| Sundanese | 0.976 (0.964 to 0.988) | 0.944 (0.922 to 0.963) |
+| English | 0.970 (0.954 to 0.984) | 0.356 (0.311 to 0.403) |
+
+On 400 sentences an interval is 0.009 wide where `e5-small` almost never misses (Javanese), and 0.08 to 0.09 wide in Buginese, where `e5-small` misses about a quarter of the sentences and the baseline two fifths. In Buginese, Javanese, Toba Batak, Sundanese and English, the interval of `e5-small` lies wholly above the baseline's. In Balinese, Banjar, Madurese, Acehnese, Minangkabau and Ngaju the two intervals overlap, so they do not show which of the two is ahead; in Balinese, Banjar, Madurese and Minangkabau the baseline's score is the higher one. Overlap is a cautious test, though: both are scored on the same sentences, and a gap can be real even where the intervals overlap.
+
 ### Translation thresholds
 
 Found on the validation split, focus languages. ARI is the one the engine's grouping reaches there; AUC is for parallel pairs against other pairs within one language. None of these values is in the engine's registry.
@@ -175,24 +214,26 @@ The engine's auto mode only searches within 0.05 of where it starts, so its star
 <!-- table: synthetic -->
 | Model | Start | Prior | Threshold used | Groups | Unique voices | ARI | Pair recall | Pair precision |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `e5-small` | as shipped | 0.18 | 0.21 | 19 | 20 | 0.23 | 0.16 | 0.72 |
-| `e5-small` | translation threshold | 0.32 | 0.27 | 16 | 32 | 0.17 | 0.11 | 0.86 |
-| `minilm-l12` | as shipped | 0.26 | 0.25 | 19 | 13 | 0.22 | 0.17 | 0.54 |
+| `e5-small` | as shipped | 0.18 | 0.28 | 15 | 34 | 0.16 | 0.10 | 0.86 |
+| `e5-small` | translation threshold | 0.32 | 0.33 | 11 | 44 | 0.14 | 0.08 | 1.00 |
+| `minilm-l12` | as shipped | 0.26 | 0.26 | 19 | 15 | 0.23 | 0.17 | 0.58 |
 | `minilm-l12` | translation threshold | 0.45 | 0.40 | 14 | 38 | 0.10 | 0.06 | 0.61 |
-| `labse` | as shipped | 0.20 | 0.18 | 20 | 11 | 0.29 | 0.21 | 0.68 |
-| `labse` | translation threshold | 0.39 | 0.36 | 12 | 43 | 0.12 | 0.07 | 0.93 |
-| `e5-base` | as shipped | 0.20 | 0.16 | 19 | 11 | 0.27 | 0.21 | 0.54 |
-| `e5-base` | translation threshold | 0.27 | 0.23 | 15 | 22 | 0.22 | 0.17 | 0.52 |
-| `bge-m3` | as shipped | 0.19 | 0.24 | 19 | 21 | 0.23 | 0.16 | 0.70 |
-| `bge-m3` | translation threshold | 0.33 | 0.29 | 15 | 34 | 0.15 | 0.09 | 0.77 |
-| `hash` (baseline) | as shipped | 0.10 | 0.11 | 23 | 17 | 0.11 | 0.08 | 0.45 |
-| `hash` (baseline) | translation threshold | 0.18 | 0.17 | 13 | 43 | 0.07 | 0.04 | 0.67 |
+| `labse` | as shipped | 0.20 | 0.20 | 19 | 14 | 0.29 | 0.21 | 0.69 |
+| `labse` | translation threshold | 0.39 | 0.40 | 9 | 49 | 0.11 | 0.06 | 1.00 |
+| `e5-base` | as shipped | 0.20 | 0.20 | 15 | 21 | 0.22 | 0.17 | 0.50 |
+| `e5-base` | translation threshold | 0.27 | 0.26 | 14 | 28 | 0.16 | 0.12 | 0.47 |
+| `bge-m3` | as shipped | 0.19 | 0.23 | 19 | 21 | 0.23 | 0.16 | 0.70 |
+| `bge-m3` | translation threshold | 0.33 | 0.32 | 13 | 38 | 0.15 | 0.09 | 0.81 |
+| `hash` (baseline) | as shipped | 0.10 | 0.17 | 13 | 43 | 0.07 | 0.04 | 0.67 |
+| `hash` (baseline) | translation threshold | 0.18 | 0.19 | 12 | 46 | 0.04 | 0.03 | 0.56 |
 
-Started from the translation threshold, every model leaves more proposals on their own (22 to 43 unique voices, against 11 to 21 when the search starts from the data) and links fewer of the pairs that share an idea (pair recall 0.04 to 0.17, against 0.08 to 0.21), so its ARI falls (`e5-small` 0.23 to 0.17). For every model but `e5-base` its pair precision rises, as a stricter threshold makes fewer but safer links. Started from the data, `labse` groups best (ARI 0.29), ahead of `e5-base` (0.27) and `e5-small` (0.23). Even so it links only a fifth of the pairs that share an idea (pair recall 0.21): proposals in different words are much harder than translations.
+Started from the translation threshold, every model leaves more proposals on their own (28 to 49 unique voices, against 14 to 43 when the search starts from the data) and links fewer of the pairs that share an idea (pair recall 0.03 to 0.12, against 0.04 to 0.21), so its ARI falls (`e5-small` 0.16 to 0.14). For every model but `e5-base` and the baseline its pair precision rises, as a stricter threshold makes fewer but safer links.
 
-The check is also fragile. When the engine began to encode each text on its own ([#28](https://github.com/raulilma/benang-merah/issues/28)), `e5-small`'s threshold here moved from 0.16 to 0.21 and its ARI fell from 0.34 to 0.23, while `minilm-l12` rose from 0.15 to 0.22 and `e5-base` from 0.19 to 0.27; `bge-m3` stayed at 0.23, and `labse`, whose 16-bit model does not quantise its activations, at 0.29. On this set the silhouette is nearly flat across the range the search tries, so a small change in the similarities can move its choice from one end of that range to the other ([engine README](../engine/README.md#results-differ-a-little-between-cpus)). Differences of a few hundredths between models here say little.
+Started from the data, `labse` groups best (ARI 0.29), ahead of `bge-m3` and `minilm-l12` (0.23), `e5-base` (0.22) and `e5-small` (0.16). Only `e5-small` and the baseline have a floor ([#109](https://github.com/raulilma/benang-merah/issues/109)), and it decides `e5-small`'s result here: its search would settle at 0.18, but the floor keeps it at 0.28. There it links half as many of the pairs that share an idea as at 0.18 (pair recall 0.10 against 0.20), but more of its links are right (pair precision 0.86 against 0.73), so its ARI falls from 0.29 to 0.16. The other models will be measured with their floors ([#118](https://github.com/raulilma/benang-merah/issues/118)). Even the best of them links only a fifth of the pairs that share an idea (pair recall 0.21 for `labse`): proposals in different words are much harder than translations.
 
-So the registry holds no threshold, the engine starts from the data, and the translation thresholds stay in [`threshold.json`](../eval/results/threshold.json) as a ceiling. A better start needs proposals that speakers have labelled by idea, which is on the roadmap. These proposals were invented for this repository and measured on the Mac described under cost; grouping near the threshold can shift on another CPU ([#24](https://github.com/raulilma/benang-merah/issues/24)), so this is a smoke check, not a benchmark.
+The check is also fragile. When the engine began to encode each text on its own ([#28](https://github.com/raulilma/benang-merah/issues/28)), `e5-small`'s threshold here moved from 0.16 to 0.21 and its ARI fell from 0.34 to 0.23, while `minilm-l12` rose from 0.15 to 0.22 and `e5-base` from 0.19 to 0.27; `bge-m3` stayed at 0.23, and `labse`, whose 16-bit model does not quantise its activations, at 0.29. On this set the silhouette is nearly flat across the range the search tries. Until [#24](https://github.com/raulilma/benang-merah/issues/24) the engine kept the single highest silhouette, so a small change in the similarities could move its choice from one end of that range to the other; it now stays in the stable range around its start unless another range is clearly better ([engine README](../engine/README.md#results-on-other-cpus)), which moved `e5-small` to 0.18 and `e5-base` from 0.16 to 0.20 (ARI 0.27 to 0.22). Differences of a few hundredths between models here say little.
+
+So the registry holds no threshold, the engine starts from the data, and the translation thresholds stay in [`threshold.json`](../eval/results/threshold.json) as a ceiling. A better start needs proposals that speakers have labelled by idea, which is on the roadmap. These proposals were invented for this repository and measured on the Mac described under cost, and a few proposals near the threshold can land differently on another CPU, so this is a smoke check, not a benchmark.
 
 ### Grouping
 
@@ -201,12 +242,12 @@ Mean over five test samples of 80 sentences in the six focus languages (480 text
 <!-- table: grouping -->
 | Model | ARI raw, fixed | ARI raw, auto | ARI centred, fixed | ARI centred, auto (as shipped) | NMI | Pair recall | Pair precision |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `e5-small` | 0.64 | 0.63 | 0.86 | **0.79** | 0.96 | 0.89 | 0.72 |
-| `minilm-l12` | 0.24 | 0.19 | 0.49 | **0.40** | 0.83 | 0.50 | 0.36 |
-| `labse` | 0.77 | 0.66 | 0.88 | **0.74** | 0.94 | 0.89 | 0.63 |
-| `e5-base` | 0.50 | 0.48 | 0.81 | **0.77** | 0.95 | 0.85 | 0.70 |
-| `bge-m3` | 0.77 | 0.80 | 0.88 | **0.79** | 0.96 | 0.91 | 0.70 |
-| `hash` (baseline) | 0.54 | 0.52 | 0.79 | **0.78** | 0.94 | 0.74 | 0.84 |
+| `e5-small` | 0.64 | 0.65 | 0.86 | **0.87** | 0.97 | 0.85 | 0.88 |
+| `minilm-l12` | 0.24 | 0.22 | 0.49 | **0.40** | 0.83 | 0.50 | 0.36 |
+| `labse` | 0.77 | 0.66 | 0.88 | **0.73** | 0.94 | 0.89 | 0.63 |
+| `e5-base` | 0.50 | 0.47 | 0.81 | **0.78** | 0.95 | 0.85 | 0.72 |
+| `bge-m3` | 0.77 | 0.79 | 0.88 | **0.79** | 0.96 | 0.91 | 0.69 |
+| `hash` (baseline) | 0.54 | 0.49 | 0.79 | **0.78** | 0.94 | 0.74 | 0.83 |
 
 ARI of each language grouped with Indonesian alone, centred with raw in brackets, fixed threshold.
 
@@ -225,9 +266,9 @@ ARI of each language grouped with Indonesian alone, centred with raw in brackets
 | Sundanese | 0.81 (0.60) | 0.44 (0.21) | 0.93 (0.77) | 0.62 (0.15) | 0.86 (0.90) | 0.86 (0.50) |
 | English | 0.87 (0.58) | 0.80 (0.82) | 0.91 (0.78) | 0.66 (0.15) | 0.78 (0.87) | 0.28 (0.06) |
 
-Centring lifts grouping for every model at the translation threshold (`e5-small` 0.64 to 0.86). As the engine ships, it lifts every model but `bge-m3` (`e5-small` 0.63 to 0.79), which groups a hair better without it (0.80 against 0.79). At the translation threshold `e5-small`, `labse` and `bge-m3` are close (0.86 to 0.88); `e5-base` falls behind them (0.81), as its lower threshold links more different sentences (pair precision 0.79). As shipped, the search starts from the data and settles below the translation threshold (`e5-small` 0.27 against 0.32): it links more translations (pair recall 0.89 against 0.85) but also more different sentences (pair precision 0.72 against 0.87), so the ARI is 0.79 rather than 0.86. That is the price of a start that suits proposals written in other words (see [the synthetic check](#why-the-engine-does-not-start-from-it)). As shipped, `e5-small`, `bge-m3`, `e5-base` and `labse` land within 0.06 of each other (0.74 to 0.79), with `minilm-l12` far behind (0.40).
+Centring lifts grouping for every model at the translation threshold (`e5-small` 0.64 to 0.86). As the engine ships, it lifts every model but `bge-m3` (`e5-small` 0.65 to 0.87), which groups a hair better without it (0.792 against 0.785). At the translation threshold `e5-small`, `labse` and `bge-m3` are close (0.86 to 0.88); `e5-base` falls behind them (0.81), as its lower threshold links more different sentences (pair precision 0.79). As shipped, the search starts from the data, but never below the model's floor ([#109](https://github.com/raulilma/benang-merah/issues/109)), 0.28 for centred `e5-small`. Without the floor it settled below that (0.27 on average): it linked more translations (pair recall 0.89 against 0.85 at the translation threshold) but also more different sentences (pair precision 0.72 against 0.87), and its ARI was 0.79. With the floor it settles at 0.31 on average and groups as well as at the translation threshold (ARI 0.87 against 0.86, pair precision 0.88). Started from the data, a search that suits proposals written in other words would settle too low for translations (see [the synthetic check](#why-the-engine-does-not-start-from-it)); the floor stops it at the similarity that unrelated sentences rarely reach. The other models have no floor yet ([#118](https://github.com/raulilma/benang-merah/issues/118)): as shipped, `bge-m3`, `e5-base` and `labse` land at 0.73 to 0.79, with `minilm-l12` far behind (0.40).
 
-The spelling baseline reaches 0.78 as shipped: centred, shared spelling alone groups NusaX translations almost as well, while on the synthetic Wikithon it falls far behind (ARI 0.11 against 0.23 for `e5-small`). That gap is a reminder of how much NusaX translations share.
+The spelling baseline reaches 0.78 as shipped: centred, shared spelling alone groups NusaX translations nearly as well as `e5-small` (0.87), while on the synthetic Wikithon it falls far behind (ARI 0.07 against 0.16, both with their floors). That gap is a reminder of how much NusaX translations share.
 
 Grouped with Indonesian alone, the focus languages range from 0.82 (Balinese) to 0.61 (Buginese) for `e5-small`. With raw vectors Buginese and Madurese hardly group at all (0.05 and 0.20): only 6% of the raw Buginese validation sentences reach the raw threshold with their Indonesian translation. `bge-m3` groups Buginese with Indonesian best (0.68, against 0.64 for `labse` and 0.61 for `e5-small`), and `e5-base` groups every focus language with Indonesian clearly worse than `e5-small` does (Buginese 0.30, Madurese 0.39).
 
@@ -295,7 +336,63 @@ Centring held up when language and content went together, for this kind of misma
 
 The confound does cost something. From control to confounded the AUC falls by 0.001 to 0.013 for raw and centred vectors alike, with one exception (raw `e5-base`, up by 0.003): the task gets a little harder, and centring neither causes that nor removes it.
 
-Every ARI here is lower than in c. Three quarters of each language's texts have no partner in another language and should stay alone, and a translation threshold found on fully parallel sentences is too loose for that: centred `e5-small` keeps a pair recall of 0.81 or more, but its pair precision falls from 0.87 in c to 0.59 to 0.64 here. As the engine ships, the search starts from the data and settles lower still (centred `e5-small` 0.25 and 0.23): 81 to 83% of the texts end up in groups when only a quarter have a partner, pair precision falls to 0.31 to 0.32 and the ARI to 0.45 to 0.46. Centring still lifts every model in both samples, and the centred scores again stay within 0.03 of the control (all in [`stress.json`](../eval/results/stress.json)). A start that suits proposals in other words links too much when most texts stand alone, which is one more reason to learn the start from proposals labelled by idea.
+Every ARI here is lower than in c. Three quarters of each language's texts have no partner in another language and should stay alone, and a translation threshold found on fully parallel sentences is too loose for that: centred `e5-small` keeps a pair recall of 0.81 or more, but its pair precision falls from 0.87 in c to 0.59 to 0.64 here. As the engine ships, the search starts from the data and would settle lower still: before the floor of [#109](https://github.com/raulilma/benang-merah/issues/109), centred `e5-small` settled at 0.245 and 0.226, put 81 to 83% of the texts in groups when only a quarter have a partner, and reached a pair precision of 0.31 and an ARI of 0.44 to 0.45. Its floor now stops it at 0.28 (0.282 and 0.281 on average): 65 to 71% of the texts end up in groups, pair precision is 0.44 to 0.51 and the ARI 0.59 to 0.63. Centring still lifts every model in both samples, and the centred scores again stay within 0.03 of the control, except for `e5-base` (0.42 against 0.36) and `e5-small`, which scores higher in the confounded sample (0.63 against 0.59; all in [`stress.json`](../eval/results/stress.json)). A start that suits proposals in other words links too much when most texts stand alone, which is one more reason to learn the start from proposals labelled by idea.
+
+### Closest proposals in other languages
+
+Each model's floor, from the 99th percentile in [`threshold.json`](../eval/results/threshold.json):
+
+<!-- table: neighbour_floor -->
+| Model | 99th percentile, different sentences | Floor |
+| --- | ---: | ---: |
+| `e5-small` | 0.2804 | 0.28 |
+| `minilm-l12` | 0.4094 | 0.41 |
+| `labse` | 0.2799 | 0.28 |
+| `e5-base` | 0.2517 | 0.25 |
+| `bge-m3` | 0.2341 | 0.23 |
+| `hash` (baseline) | 0.1274 | 0.13 |
+
+For `e5-small` the floor is 0.28. On the validation split 1.0% of the pairs of different sentences in different languages reach it, and 10.5% of the translations fall below it.
+
+With `e5-small`, each language with Indonesian, both directions together:
+
+<!-- table: neighbours -->
+| Language | Translation found | Translation first | No neighbour | No neighbour, translation taken out |
+| --- | ---: | ---: | ---: | ---: |
+| **Balinese** | 0.96 | 0.94 | 0.01 | 0.27 |
+| **Banjar** | 0.98 | 0.96 | 0.00 | 0.25 |
+| **Buginese** | 0.73 | 0.69 | 0.16 | 0.46 |
+| **Javanese** | 1.00 | 0.99 | 0.00 | 0.20 |
+| **Madurese** | 0.87 | 0.82 | 0.06 | 0.38 |
+| Acehnese | 0.92 | 0.89 | 0.02 | 0.27 |
+| Toba Batak | 0.77 | 0.74 | 0.13 | 0.49 |
+| Minangkabau | 0.99 | 0.98 | 0.00 | 0.23 |
+| Ngaju | 0.91 | 0.88 | 0.03 | 0.28 |
+| Sundanese | 0.98 | 0.97 | 0.01 | 0.23 |
+| English | 0.97 | 0.96 | 0.01 | 0.28 |
+| **Focus languages, mean** | 0.91 | 0.88 | 0.05 | 0.31 |
+| All local languages, mean | 0.91 | 0.89 | 0.04 | 0.31 |
+
+When the translation is there, the engine records it for 0.91 of the sentences in the focus languages, first for 0.88, and for nearly every Javanese sentence. Buginese (0.73) and Madurese (0.87) lag behind, as in retrieval, and so does Toba Batak: their translations fall below the floor more often, and 0.16 of the Buginese sentences get no neighbour at all. With the translation taken out, as for a proposal whose idea nobody wrote in the other language, 0.31 of the sentences are left with no neighbour, and the rest are shown other sentences. NusaX holds many short reviews that say much the same, so some of those say something alike; still, a neighbour is something to read next to a proposal and check, not a sign that it says the same thing.
+
+With several languages at once, every sentence has a translation in each of the other languages:
+
+<!-- table: neighbours_together -->
+| Languages | Texts | A translation found | Neighbours that are translations | Neighbours per text | No neighbour, translations taken out |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Focus languages and Indonesian | 2400 | 0.96 | 0.90 | 2.99 | 0.05 |
+| All twelve | 4800 | 0.97 | 0.93 | 2.99 | 0.02 |
+
+Then 0.90 to 0.93 of the neighbours are translations, and almost every sentence has three.
+
+On the synthetic Wikithon, where proposals that share an idea say it in their own words, the floor keeps fewer:
+
+<!-- table: neighbours_synthetic -->
+| Floor | Proposals | With a neighbour | Neighbours | Same intended idea | Idea also in another language: one found | Idea nobody else wrote: given a neighbour |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.28 | 63 | 30 | 36 | 30 | 26 of 57 | 0 of 6 |
+
+30 of the 63 proposals get a neighbour, and 30 of the 36 neighbours share the intended idea; two of the other six are noise entries. 26 of the 57 proposals whose idea someone wrote in another language get a neighbour with that idea, and none of the six proposals whose idea nobody else wrote gets any. Proposals that share an idea in other words are less alike than translations, so the floor leaves many of them without a neighbour rather than show one that says something else.
 
 ### Cost
 
@@ -322,19 +419,96 @@ The three conditions of [Choosing the default model](#choosing-the-default-model
 <!-- table: default -->
 | Model | Peak memory (MB) | 1,000 sentences, 2 threads (s) | Focus top 1, centred | Synthetic ARI, as shipped | Fits 2 vCPUs | Retrieves better | Synthetic at least as well |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `e5-small` | 638 | 7.3 | 0.89 | 0.23 | default | default | default |
-| `minilm-l12` | 634 | 6.9 | 0.55 | 0.22 | yes | no | no |
+| `e5-small` | 638 | 7.3 | 0.89 | 0.16 | default | default | default |
+| `minilm-l12` | 634 | 6.9 | 0.55 | 0.23 | yes | no | yes |
 | `labse` | 2,639 | 73.5 | 0.92 | 0.29 | no | yes | yes |
-| `e5-base` | 860 | 18.3 | 0.88 | 0.27 | yes | no | yes |
-| `bge-m3` | 1,489 | 56.7 | 0.92 | 0.23 | no | no | no |
+| `e5-base` | 860 | 18.3 | 0.88 | 0.22 | yes | no | yes |
+| `bge-m3` | 1,489 | 56.7 | 0.92 | 0.23 | no | no | yes |
 
 No model meets all three conditions, so `e5-small` stays the default.
 
-- `minilm-l12` and `e5-base` fit the budget, but retrieve worse (focus top 1 0.55 and 0.88, against 0.89; `e5-base` is lower in four of the five focus languages). `e5-base` now groups the synthetic Wikithon better (ARI 0.27 against 0.23), and `minilm-l12` a little worse (0.22).
-- `labse` retrieves better in every focus language (0.92) and groups the synthetic Wikithon better (0.29), but needs 2,639 MB and 73.5 s.
-- `bge-m3` retrieves better on average (0.92) but is lower in Javanese, by four lookups in 800 (0.9900 against 0.9950), groups the synthetic Wikithon a hair worse (0.229 against 0.230), and needs 1,489 MB and 56.7 s.
+- `minilm-l12` and `e5-base` fit the budget, but retrieve worse (focus top 1 0.55 and 0.88, against 0.89; `e5-base` is lower in four of the five focus languages).
+- `labse` retrieves better in every focus language (0.92), but needs 2,639 MB and 73.5 s.
+- `bge-m3` retrieves better on average (0.92) but is lower in Javanese, by four lookups in 800 (0.9900 against 0.9950), and needs 1,489 MB and 56.7 s.
+- Every one of them now groups the synthetic Wikithon at least as well, but the comparison is uneven: they have no floor yet, while `e5-small`'s floor costs it links there ([#109](https://github.com/raulilma/benang-merah/issues/109)). Before it, `e5-small` reached an ARI of 0.286, ahead of `minilm-l12` (0.23), `bge-m3` (0.23) and `e5-base` (0.22), and a hair behind `labse` (0.293). [#118](https://github.com/raulilma/benang-merah/issues/118) measures them with their floors.
 
 A bigger model would be worth another look on a server with more memory, if proposals labelled by idea showed it grouping better than `e5-small`.
+
+## Grouping methods
+
+The engine groups proposals by average linkage on cosine distance, cut at one similarity threshold that it finds in the data ([c. Grouping](#c-grouping)). A reader who knows the field will ask why it does not use HDBSCAN, the density clustering behind BERTopic, which also leaves what fits no group on its own, much as the engine keeps unique voices ([related work](related-work.md#methods-topic-modelling-and-density-clustering)). This section runs HDBSCAN, and k-means as a simple reference, on exactly the vectors the engine groups on, next to the engine as it ships.
+
+### How they were compared
+
+- **The same vectors.** `e5-small`, centred by language, as the engine ships. On NusaX: the five test samples of [c. Grouping](#c-grouping) in the six focus languages (480 texts each, every text a proposal of its own), scored against the sentence ids. On the synthetic Wikithon: the 67 proposals the engine groups, with their vectors recorded as its pipeline hands them to its grouping step, scored against the intended ideas of the 63 that are not noise. The 3 proposals it lists without grouping them (too short, or only filler) are unique voices for every method.
+- **HDBSCAN** from scikit-learn (1.9.1), on the engine's cosine distance (1 minus the cosine similarity, as a precomputed matrix). A point it labels noise is a unique voice. Its two main settings are swept. `min_cluster_size` is the smallest group it keeps: 2, 3, 4, 5, 6, 8 and 10, where 2 is the engine's smallest group, 5 scikit-learn's default and 10 BERTopic's smallest topic. `min_samples` is how many neighbours, the point itself included, make a point dense: 1, 2, 3, 4, 5, 6, 8 and 10; with 1, HDBSCAN's tree is the single linkage tree of the distances, and higher values leave more points as noise. Each pair runs with both ways of picking groups from the tree: `eom`, the default and BERTopic's choice, which keeps the groups that hold together longest, and `leaf`, which keeps the smallest. A setting is written (`min_cluster_size`, `min_samples`, selection). BERTopic's default UMAP step is out of scope: it changes the vectors, and the question here is how to group the same ones.
+- **k-means** from scikit-learn, on the unit vectors, the best of 10 starts for each k, with k from 2 to one less than the number of proposals.
+- **How the settings are chosen.** *Without the answers*: the engine as it ships, which never goes below its floor of 0.28 ([#109](https://github.com/raulilma/benang-merah/issues/109)); HDBSCAN with scikit-learn's defaults; and HDBSCAN with the setting of the sweep, or k-means with the k, whose grouping has the highest silhouette, chosen again on each set. The silhouette is the engine's own (the mean silhouette on cosine distance, unique voices counting 0), the score it uses to choose between ranges of thresholds. *On the NusaX validation split*: the engine at its translation threshold, and HDBSCAN with the setting that has the best ARI there, (3, 1, eom), chosen as the translation threshold is. *With the answers of the set itself*: the engine's best threshold from 0.00 to 0.99, HDBSCAN's best setting and k-means's best k. These are scored against what they were chosen with, so they show how far each method can go, not a way to run it.
+- **Measures.** The ARI as in [c](#c-grouping) (on NusaX the mean of the five samples, with the lowest and highest), the number of groups, and the unique voices: proposals in no group. **Stability**: a random tenth of the proposals is left out, the method runs again on the rest, choosing its settings again where it chooses them on the set, and its stability is the ARI between that grouping and its grouping of the same proposals with nobody left out (1 means nothing moved). There are 100 seeded runs on each set (20 per NusaX sample), the same for every method. The vectors stay as they are, so only the grouping can move. The same runs give each method's ARI against the answers with a tenth left out, and how often it scores above the engine as shipped on the same proposals.
+
+Only `e5-small` ran, once, on the M3 Pro, at the commit recorded in [`eval/results/methods.json`](../eval/results/methods.json). The run takes about half an hour.
+
+### Results on NusaX
+
+Five test samples of 80 sentences in the six focus languages, 480 texts each. Groups and unique voices are means over the samples. Every text has five versions in other languages in its sample, so none is truly alone. Runs above the engine are out of 100.
+
+<!-- table: methods_nusax -->
+| Method | Settings chosen | Settings | ARI (lowest to highest sample) | Groups | Unique voices | Stability | Runs above the engine |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| **Engine** | as it ships: `auto`, from the data | threshold 0.28 to 0.33 | 0.87 (0.83 to 0.90) | 82 | 21.8 | 0.97 | n/a |
+| Engine | translation threshold, NusaX validation | threshold 0.32 | 0.86 (0.83 to 0.90) | 81.2 | 23.4 | 0.97 | 24 |
+| Engine | best on this set, with the answers | threshold 0.35 | 0.88 (0.86 to 0.90) | 85.4 | 30 | 0.99 | 69 |
+| HDBSCAN | scikit-learn's defaults | (5, 5, eom) | 0.60 (0.43 to 0.71) | 49.2 | 147.8 | 0.81 | 0 |
+| HDBSCAN | highest silhouette | (2, 1, eom) in 3 of 5, (3, 1, eom) in 2 of 5 | 0.87 (0.86 to 0.89) | 85.8 | 39.4 | 0.97 | 58 |
+| HDBSCAN | best on NusaX validation | (3, 1, eom) | 0.88 (0.87 to 0.89) | 78.4 | 37.6 | 0.98 | 74 |
+| HDBSCAN | best on this set, with the answers | (3, 1, eom) | 0.88 (0.87 to 0.89) | 78.4 | 37.6 | 0.98 | 74 |
+| k-means | highest silhouette | k = 85 to 97 | 0.86 (0.85 to 0.87) | 85.6 | 3.4 | 0.84 | 51 |
+| k-means | best on this set, with the answers | k = 93 | 0.87 (0.86 to 0.88) | 87.4 | 5.6 | 0.83 | 32 |
+
+**Here HDBSCAN and the engine as it ships group about as well.** With the setting of the highest silhouette, chosen without the answers, HDBSCAN reaches an ARI of 0.87, as the engine does since its floor of [#109](https://github.com/raulilma/benang-merah/issues/109) (0.874 against 0.866). It scores higher in four of the five samples, but above the engine in only 58 of the 100 runs with a tenth left out, and both keep their groups about as well when texts are left out (stability 0.97). With the setting from the validation split, (3, 1, eom), which is also its best on these samples, it reaches 0.88. k-means with the k of the highest silhouette does about as well (0.86), but moves more (0.84). The engine reaches 0.86 at the translation threshold, and 0.88 at its best threshold, 0.35. As it ships, its search settles at 0.28 to 0.33. Before the floor it settled at 0.25 to 0.29, linked different sentences, as [Grouping](#grouping) shows, and scored 0.79. HDBSCAN leaves more texts alone: 39 of 480 on average, against 22 for the engine as it ships. With scikit-learn's defaults, (5, 5, eom), it leaves 148 texts alone and falls to 0.60.
+
+### Results on the synthetic Wikithon
+
+The 67 proposals the engine groups, scored against the intended ideas of the 63 that are not noise. Unique voices include the 3 proposals the engine lists without grouping them. The middle 95% of the ARI comes from the 100 runs with a tenth left out.
+
+<!-- table: methods_synthetic -->
+| Method | Settings chosen | Settings | ARI | ARI with a tenth left out (middle 95%) | Groups | Unique voices | Stability | Runs above the engine |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Engine** | as it ships: `auto`, from the data | threshold 0.28 | 0.16 | 0.13 to 0.19 | 15 | 34 | 0.98 | n/a |
+| Engine | translation threshold, NusaX validation | threshold 0.32 | 0.14 | 0.10 to 0.17 | 11 | 44 | 0.99 | 1 |
+| Engine | best on this set, with the answers | threshold 0.09 | 0.42 | 0.35 to 0.49 | 14 | 4 | 0.88 | 100 |
+| HDBSCAN | scikit-learn's defaults | (5, 5, eom) | 0.15 | 0.00 to 0.25 | 2 | 44 | 0.22 | 24 |
+| HDBSCAN | highest silhouette | (2, 1, eom) | 0.25 | 0.20 to 0.31 | 16 | 22 | 0.92 | 100 |
+| HDBSCAN | best on NusaX validation | (3, 1, eom) | 0.26 | 0.19 to 0.36 | 7 | 26 | 0.83 | 99 |
+| HDBSCAN | best on this set, with the answers | (5, 1, eom) | 0.27 | 0.00 to 0.36 | 4 | 24 | 0.73 | 88 |
+| k-means | highest silhouette | k = 33 | 0.17 | 0.15 to 0.34 | 25 | 11 | 0.63 | 95 |
+| k-means | best on this set, with the answers | k = 17 | 0.34 | 0.22 to 0.38 | 17 | 3 | 0.46 | 100 |
+
+**Here HDBSCAN groups better than the engine as it ships.** HDBSCAN with the setting of the highest silhouette, (2, 1, eom), scores 0.25 against 0.16, and above the engine in all 100 runs. With the setting from the NusaX validation split, (3, 1, eom), it scores 0.26, above the engine in 99 of the runs, with 7 groups and 26 unique voices. Even k-means with the k of the highest silhouette scores about as well as the engine on the whole set (0.17), and above it in 95 of the runs. The engine's floor keeps it from linking proposals that are no closer than unrelated sentences, and here that leaves 34 proposals on their own, against 22 for HDBSCAN by silhouette, though its groups barely move when proposals are left out (stability 0.98). Before the floor it chose 0.18 and scored 0.29, more than any of the 112 HDBSCAN settings in the sweep: the best, (5, 1, eom), found with the answers, reaches 0.27 with 4 groups, and moves a lot when proposals are left out (stability 0.73). The engine itself reaches 0.42 at its best threshold, 0.09, far below its floor, but that threshold was found with the answers.
+
+### HDBSCAN across its settings
+
+ARI with `eom`, by the smallest group size, with `min_samples` 1 and with `min_samples` the same as `min_cluster_size`, which is what scikit-learn and BERTopic use when it is not set. Unique voices in brackets: means of the 480 NusaX texts, and of the 70 synthetic proposals with text.
+
+<!-- table: methods_sweep -->
+| `min_cluster_size` | NusaX, `min_samples` 1 | Synthetic, `min_samples` 1 | NusaX, `min_samples` the same | Synthetic, `min_samples` the same |
+| --- | ---: | ---: | ---: | ---: |
+| 2 | 0.86 (40) | 0.25 (22) | 0.86 (40) | 0.25 (22) |
+| 3 | 0.88 (37.6) | 0.26 (26) | 0.85 (60.4) | 0.19 (38) |
+| 4 | 0.87 (40.6) | 0.26 (26) | 0.77 (100.6) | 0.13 (43) |
+| 5 | 0.81 (51.8) | 0.27 (24) | 0.60 (147.8) | 0.15 (44) |
+| 6 | 0.71 (93.4) | 0.20 (23) | 0.38 (243.8) | 0.00 (70) |
+| 8 | 0.13 (144.2) | 0.20 (23) | 0.05 (324) | 0.00 (70) |
+| 10 | 0.12 (142.6) | 0.20 (23) | 0.05 (345.6) | 0.00 (70) |
+
+HDBSCAN needs small settings here. Every setting chosen by silhouette or on the validation split has `min_samples` 1, where HDBSCAN works on the single linkage tree of the distances; what sets it apart from the engine then is how it picks groups from the tree, each branch where it holds together longest rather than one threshold for every group. Larger values of either setting leave more and more proposals as noise. With a smallest group of 10, BERTopic's smallest topic, and `min_samples` 10, it groups none of the synthetic proposals, and leaves 346 of 480 NusaX texts alone (ARI 0.05). `leaf` selection changes the best score of the sweep by less than 0.01 on either set.
+
+### What the comparison means, and what it does not
+
+- On NusaX translations, HDBSCAN without the answers and the engine as it ships now group about as well (0.87), and keep their groups about as well when proposals are left out. Before the floor of [#109](https://github.com/raulilma/benang-merah/issues/109), HDBSCAN led (0.87 against 0.79), so the gap lay in where the engine's search settled, not in the way it groups. The engine's own average linkage still does a little better at its best threshold (0.88).
+- On proposals that share an idea in other words, HDBSCAN now groups better than the engine as it ships (0.25 against 0.16), and both are far from the engine's best threshold for that set (0.42). That threshold, 0.09, is far below the floor: many of the synthetic proposals that share an idea are no closer than unrelated sentences, and the floor gives up those links so as not to link proposals that share nothing ([Groups and the threshold](../engine/README.md#groups-and-the-threshold)). The best thresholds of the two sets point in opposite directions, 0.35 on NusaX (stricter than the engine's choice) and 0.09 on the synthetic Wikithon (looser), so no single change of start would fix both.
+- HDBSCAN leaves more texts as unique voices on NusaX (39 of 480 against 22), each of them a translation it did not place, and the engine as it ships leaves more on the synthetic Wikithon (34 against 22). A unique voice is shown with the same care as a group, but a proposal left alone by mistake loses the company of those who said the same.
+- This is one model on one machine, NusaX translations of reviews, and 63 invented proposals. Whether the engine should switch to HDBSCAN is a question for proposals that speakers have labelled by idea, and [#120](https://github.com/raulilma/benang-merah/issues/120) keeps it open.
 
 ## LoraxBench: Sasak, and four languages again
 
@@ -376,16 +550,16 @@ Centred top 1, both directions averaged, with the 95% interval in brackets:
 
 ### Compared with NusaX
 
-Centred top 1 for the default model and the baseline. The NusaX numbers come from 400 test sentences ([Retrieval](#retrieval)); NusaX has one Javanese set, so it stands next to both registers.
+Centred top 1 for the default model and the baseline, both directions averaged, with the 95% interval in brackets. The NusaX numbers come from 400 test sentences ([Retrieval](#retrieval)); NusaX has one Javanese set, so it stands next to both registers.
 
 <!-- table: loraxbench_nusax -->
 | Language | `e5-small`, NusaX | `e5-small`, LoraxBench | `hash`, NusaX | `hash`, LoraxBench |
 | --- | ---: | ---: | ---: | ---: |
-| Balinese | 0.939 | 0.994 (0.984 to 1.000) | 0.944 | 0.970 (0.950 to 0.988) |
-| Buginese | 0.734 | 0.980 (0.962 to 0.994) | 0.590 | 0.960 (0.934 to 0.982) |
-| Banjar | 0.965 | 0.996 (0.990 to 1.000) | 0.988 | 1.000 (1.000 to 1.000) |
-| Javanese, Krama | 0.995 | 1.000 (1.000 to 1.000) | 0.948 | 0.992 (0.980 to 1.000) |
-| Javanese, Ngoko | 0.995 | 0.996 (0.988 to 1.000) | 0.948 | 0.998 (0.994 to 1.000) |
+| Balinese | 0.939 (0.916 to 0.959) | 0.994 (0.984 to 1.000) | 0.944 (0.922 to 0.964) | 0.970 (0.950 to 0.988) |
+| Buginese | 0.734 (0.694 to 0.772) | 0.980 (0.962 to 0.994) | 0.590 (0.544 to 0.636) | 0.960 (0.934 to 0.982) |
+| Banjar | 0.965 (0.949 to 0.980) | 0.996 (0.990 to 1.000) | 0.988 (0.976 to 0.996) | 1.000 (1.000 to 1.000) |
+| Javanese, Krama | 0.995 (0.990 to 0.999) | 1.000 (1.000 to 1.000) | 0.948 (0.926 to 0.966) | 0.992 (0.980 to 1.000) |
+| Javanese, Ngoko | 0.995 (0.990 to 0.999) | 0.996 (0.988 to 1.000) | 0.948 (0.926 to 0.966) | 0.998 (0.994 to 1.000) |
 
 The same languages score much higher on LoraxBench, for the model and for the baseline alike: Buginese goes from 0.734 on NusaX to 0.980 for `e5-small`, and from 0.590 to 0.960 for `hash`. The kind of sentence matters more than the language: NusaX reviews are short and informal, with few names, while LoraxBench sentences are long and full of names and numbers. Fewer candidates (250 against 400) make LoraxBench a little easier too. A high LoraxBench number therefore does not mean that a language is handled well in general, and NusaX stays the main measure for the five focus languages.
 
@@ -413,14 +587,59 @@ One sentence labelled Makassarese and two Banjar sentences are written exactly a
 - They say nothing about Makassarese.
 - They are retrieval scores only. LoraxBench has no sentences that share an idea in different words, so there is no grouping score and no threshold from it.
 
+## Traditional scripts, read by rule
+
+The default model's tokenizer knows no letter of Balinese, Javanese, Buginese (Lontara) or Makasar script: every word written in one of them becomes a single unknown token, so two different proposals of the same length look alike to the model. Since [#82](https://github.com/raulilma/benang-merah/issues/82) the engine writes these scripts in Latin letters by rule before matching ([`aksara.py`](../engine/src/benang_merah/aksara.py), after the ALA-LC romanization tables), and flags a proposal written only in a script the model still cannot read, such as Sundanese script, as `unreadable_script`. People always see the author's own script. This section measures what reading by rule keeps.
+
+### Method
+
+No openly licensed set of sentences written in these scripts by people, with their Indonesian meaning, was at hand. So the sentences come from LoraxBench, converted: every Balinese, Javanese (Krama and Ngoko) and Buginese sentence is written in its script by the engine's own rules (the inverse of its reader), read back the way the engine reads a proposal, and matched to the 250 Indonesian sentences. **Converted text is not handwritten text.** People choose spellings, letters and spaces that these rules do not, and they make typing mistakes, so these scores show what the rules lose, not how well script that people wrote is read. The sentences LoraxBench labels Makassarese go into Makasar script although they are mostly Buginese ([above](#what-the-makassarese-sentences-hold)): the script drops the same consonants whatever the language. Lontara and Makasar have no digits of their own, so numbers stay as written.
+
+Each sentence is compared in four forms: the Latin sentence as its translator wrote it; written in script with a space between words, then read back; written without spaces, as these scripts are often written by hand, then read back; and the script itself, not read, which is what the model saw before #82. Each form is centred as a language of its own, with the Indonesian sentences, and top 1 is the share of sentences whose own Indonesian sentence comes first (one direction, from the local language to Indonesian), with the same 95% bootstrap interval as above. Only `e5-small` ran, once, on the M3 Pro, at the commit recorded in [`eval/results/aksara.json`](../eval/results/aksara.json).
+
+### Results
+
+<!-- table: aksara -->
+| Sentences | Latin, as translated | Script, read back | Script without spaces, read back | Script, not read |
+| --- | ---: | ---: | ---: | ---: |
+| Balinese, in Balinese script | 0.992 (0.980 to 1.000) | 0.988 (0.972 to 1.000) | 0.908 (0.868 to 0.944) | 0.016 (0.004 to 0.032) |
+| Javanese, Krama, in Javanese script | 1.000 (1.000 to 1.000) | 1.000 (1.000 to 1.000) | 0.920 (0.884 to 0.952) | 0.016 (0.004 to 0.032) |
+| Javanese, Ngoko, in Javanese script | 0.996 (0.988 to 1.000) | 1.000 (1.000 to 1.000) | 0.924 (0.892 to 0.956) | 0.020 (0.004 to 0.040) |
+| Buginese, in Lontara script | 0.988 (0.972 to 1.000) | 0.780 (0.728 to 0.832) | 0.588 (0.524 to 0.648) | 0.336 (0.280 to 0.396) |
+| Makassarese as labelled, its words Buginese, in Makasar script | 0.992 (0.980 to 1.000) | 0.780 (0.728 to 0.828) | 0.568 (0.508 to 0.628) | 0.344 (0.284 to 0.404) |
+
+Share of the words of the Latin sentences that come back exactly, ignoring capitals, when read from the spaced script:
+
+<!-- table: aksara_words -->
+| Sentences | Words that come back as written |
+| --- | ---: |
+| Balinese, in Balinese script | 0.873 |
+| Javanese, Krama, in Javanese script | 0.903 |
+| Javanese, Ngoko, in Javanese script | 0.900 |
+| Buginese, in Lontara script | 0.374 |
+| Makassarese as labelled, its words Buginese, in Makasar script | 0.332 |
+
+- **Balinese and Javanese script, read back, are matched as well as the Latin text.** Without reading, the model finds the right Indonesian sentence for 0.016 to 0.020 of the sentences, four or five in 250.
+- **Most words come back as written, and the rest still match.** In Balinese and Javanese script the reading loses an h that the script writes as a plain vowel seat (Hadi comes back as adi) and adds glides that Latin spelling leaves out (Supian comes back as supiyan), as the ALA-LC tables do. A dictionary of roots could restore some of them; the engine has none.
+- **Without spaces the words run together.** Read back from script written without spaces, top 1 falls by 0.07 to 0.08 in Balinese and Javanese, and by about 0.2 in Lontara and Makasar. The engine does not split such text into words yet.
+- **Lontara and Makasar lose final and doubled consonants.** These scripts write open syllables only, so a third of the words come back whole (makkokkoe as makokoe, taung as tau), and top 1 falls from about 0.99 in Latin letters to 0.780. Unread, the model still finds about a third of the sentences, mostly by their numbers, which stay in Latin digits: 77 of the 84 Buginese sentences it finds have one. Reading them by rule more than doubles that, so the engine reads both scripts, while every reading is only a guess at the spelling.
+
+### What these numbers mean, and what they do not
+
+- They show that the engine's reading keeps what matching needs in Balinese and Javanese script, and that reading Lontara and Makasar helps even though it loses consonants.
+- They do not show how well script that people typed or wrote by hand is read: the script here was written by the same rules that read it.
+- They say nothing about other scripts. Sundanese script and Pegon, for example, are not read by rule; a proposal written only in a script the model cannot read is flagged and listed as a unique voice.
+
 ## What this means for Benang Merah
 
-- **Keep centring on.** It lifts retrieval and grouping for every model, with one exception (`bge-m3` as shipped, 0.80 raw against 0.79 centred), and it held up when language and content went together.
-- **Keep `e5-small` as the default.** It fits a small server, retrieves best of the models that do, and keeps up with models that take about eight to ten times as long. That `labse` and `e5-base` now group the synthetic Wikithon better says little on its own: that check moved more with [#28](https://github.com/raulilma/benang-merah/issues/28) than the gaps between the models.
+- **Keep centring on.** It lifts retrieval and grouping for every model, with one exception (`bge-m3` as shipped, 0.792 raw against 0.785 centred), and it held up when language and content went together.
+- **Keep `e5-small` as the default.** It fits a small server, retrieves best of the models that do, and keeps up with models that take about eight to ten times as long. That `labse` groups the synthetic Wikithon about as well says little on its own: that check moved more with [#28](https://github.com/raulilma/benang-merah/issues/28) and [#24](https://github.com/raulilma/benang-merah/issues/24) than the gaps between the models.
 - **Keep the registry without a threshold.** The NusaX translation thresholds are a ceiling for grouping by idea, and on the synthetic Wikithon the data-driven start groups proposals in other words better. A better start needs proposals that speakers have labelled by idea, in the focus languages. With consent, that is the most useful data this project can collect next.
+- **Keep average linkage until labelled proposals can decide.** HDBSCAN beat the engine as it ships on NusaX translations, but not on the synthetic proposals. At the best threshold for each set, found with the answers, the engine matched HDBSCAN's best on NusaX (0.88) and beat it on the synthetic set (0.42 against 0.27), so the gap lies more in where the threshold search settles than in the way of grouping. [#120](https://github.com/raulilma/benang-merah/issues/120) weighs switching to HDBSCAN against a better search, on proposals that speakers have labelled by idea.
 - **Look harder at Buginese and Madurese.** Their sentences are matched least often, so more of their proposals may show up as unique voices when they in fact share an idea with others. The community word list already helps Buginese retrieval most (+0.046 for `e5-small`), and a larger one is cheap to try.
 - **Keep encoding one text at a time.** It is the engine's default since [#28](https://github.com/raulilma/benang-merah/issues/28): no proposal's vector depends on the others, so adding or removing a proposal, for example after an opt out, changes no other proposal's vector, and long proposals stay cheap (681 MB for 100 paragraphs with `e5-small`, against 1,613 MB in batches of 32). `--batch-size` can still encode several texts per call, which is faster for many short proposals, at the cost of that independence.
 - **Keep the dictionary signal off by default.** It lifts retrieval a little but barely changes grouping.
+- **Show the closest proposals in other languages as something to read, not as a match.** They hold the translation for most NusaX sentences, but a proposal whose idea nobody else wrote is still often shown other sentences, and on the synthetic Wikithon more than half the proposals get none. A view that shows them should give the similarity and let the reader judge, and the floor should be checked again on proposals labelled by idea.
 - **Ask Sasak and Makassarese speakers for proposals.** LoraxBench shows that Sasak sentences land next to their Indonesian translations, but spelling does as well, so how Sasak proposals group is still unknown; and Makassarese needs a checked set before anything can be measured.
 
 ## Limits
@@ -430,9 +649,11 @@ One sentence labelled Makassarese and two Banjar sentences are written exactly a
 - **Sentence id is a strict ground truth.** Different sentences that share an idea count as errors, so the grouping scores are a lower bound for grouping by idea.
 - **Sasak is measured only on LoraxBench, and Makassarese not at all.** NusaX has neither. The 250 Sasak sentences of LoraxBench are careful translations of long Wikipedia and news sentences, which even the spelling baseline matches, so they show that Sasak lands near Indonesian, not how Sasak proposals group. The sentences LoraxBench labels Makassarese are mostly Buginese.
 - **NusaX flatters centring.** Every language holds the same sentences. The stress test covers one kind of mismatch, sentiment, with 48 texts per language; a stronger one, such as each language writing about a different question, or a language with only a handful of proposals, could behave differently. The engine does not centre at all below 20 proposals.
+- **Script scores come from converted text.** The Balinese, Javanese, Lontara and Makasar sentences were written in script by the same rules that read them back, from LoraxBench translations. Script that people type or write by hand will differ, and no such set was measured.
 - **The validation split is small.** Thresholds come from 100 sentences in six languages; the grouping scores on the test samples show how well they carry over.
 - **Cost was measured on one shared laptop**, not on the small server the engine is meant for. Memory on Linux is measured differently from macOS, and an x86 server runs different ONNX Runtime kernels; the engine README reports the engine's own [runs on x86](../engine/README.md#on-x86).
-- **The synthetic Wikithon is a smoke check.** Its 72 proposals were written for this repository. They show that the translation threshold is too strict a start for proposals in different words, but their scores say nothing about how well the engine groups real Wikithons, and they can shift on another CPU ([#24](https://github.com/raulilma/benang-merah/issues/24)).
+- **The synthetic Wikithon is a smoke check.** Its 72 proposals were written for this repository. They show that the translation threshold is too strict a start for proposals in different words, but their scores say nothing about how well the engine groups real Wikithons, and a few of them can land differently on another CPU ([Results on other CPUs](../engine/README.md#results-on-other-cpus)).
+- **The grouping methods were compared narrowly.** One model, HDBSCAN from scikit-learn without BERTopic's UMAP step, and two sets: NusaX translations and 63 invented proposals. Settings found with the answers are upper bounds, and stability was measured with the vectors held as they were, so it shows how a grouping moves, not how centring does.
 - **There is no threshold calibrated for ideas.** The translation thresholds are a ceiling; the engine starts from the data until proposals labelled by idea exist.
 
 ## Reproduce
@@ -446,7 +667,7 @@ uv run benang-merah-eval all
 uv run benang-merah-eval report --write
 ```
 
-This downloads each registry model in turn, writes every file in `eval/results/`, LoraxBench included, deletes every model except the engine's default after its run, and refreshes the tables in this document. The synthetic check runs the engine on each model itself, so rerunning `synthetic` alone downloads a model that is no longer in the cache. Times and memory will differ on another machine. Everything else is deterministic for a given model file on a given machine; on another machine, results near a threshold can shift ([#24](https://github.com/raulilma/benang-merah/issues/24)). `uv run benang-merah-eval loraxbench` measures LoraxBench alone; the LoraxBench results here come from one run of the [eval workflow](../.github/workflows/eval.yml), started by hand, which runs that step for every model on GitHub's Linux runner. [`eval/README.md`](../eval/README.md) describes the steps and the files.
+This downloads each registry model in turn, writes every file in `eval/results/`, LoraxBench included, deletes every model except the engine's default after its run, and refreshes the tables in this document. The synthetic check runs the engine on each model itself, so rerunning `synthetic` alone downloads a model that is no longer in the cache. Times and memory will differ on another machine. Everything else is deterministic for a given model file on a given machine; on another machine, results near a threshold can shift ([Results on other CPUs](../engine/README.md#results-on-other-cpus)). `uv run benang-merah-eval methods --models e5-small` compares the grouping methods in about half an hour; like the synthetic check, it runs the engine on the model itself. `uv run benang-merah-eval loraxbench` measures LoraxBench alone, and `uv run benang-merah-eval aksara --models e5-small` the scripts read back; the LoraxBench results here come from one run of the [eval workflow](../.github/workflows/eval.yml), started by hand, which runs that step for every model on GitHub's Linux runner. [`eval/README.md`](../eval/README.md) describes the steps and the files.
 
 ## References
 
@@ -457,4 +678,4 @@ This downloads each registry model in turn, writes every file in `eval/results/`
 
 ## Licence
 
-This document is licensed under [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt). It reports results on NusaX, which is shared under CC BY-SA 4.0 by Winata et al. (2023), as is every file in `eval/results/` that quotes or is derived from it. It also reports results on LoraxBench, shared under CC BY 4.0 by Aji and Cohn (2025), whose Indonesian sentences come from IndoNLI (Mahendra et al., 2021), shared under CC BY-SA 4.0; `eval/results/loraxbench.json` and the numbers derived from it are shared under CC BY-SA 4.0 too.
+This document is licensed under [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt). It reports results on NusaX, which is shared under CC BY-SA 4.0 by Winata et al. (2023), as is every file in `eval/results/` that quotes or is derived from it. It also reports results on LoraxBench, shared under CC BY 4.0 by Aji and Cohn (2025), whose Indonesian sentences come from IndoNLI (Mahendra et al., 2021), shared under CC BY-SA 4.0; `eval/results/loraxbench.json`, `eval/results/aksara.json` and the numbers derived from them are shared under CC BY-SA 4.0 too.

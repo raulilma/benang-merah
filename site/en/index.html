@@ -213,8 +213,9 @@
         <h3>Inside the engine</h3>
         <ul class="engine-steps">
           <li><strong>Meaning as vectors.</strong> Each proposal, in its original language, becomes a vector from a small multilingual model. Proposals with similar meanings end up close together.</li>
+          <li><strong>Traditional scripts.</strong> A proposal in Balinese, Javanese, Lontara or Makasar script is read in Latin letters by fixed rules, only for matching and screening. What people see is always the author's own script. Script that screening cannot read word by word, Lontara, Makasar, or script written without spaces, is grouped but not quoted until a person has read it. A proposal in a script the model cannot read gets a flag and stays a unique voice, for a person to read.</li>
           <li><strong>Ideas, not languages.</strong> Multilingual models tend to place texts in the same language close together, whatever they say. So the vectors of each language are centred first, and proposals gather by idea.</li>
-          <li><strong>Groups with an automatic threshold.</strong> Proposals are grouped by cosine similarity. The threshold is chosen for each Wikithon: it starts from the similarity that only 5% of the pairs of proposals reach, then the engine tries values around it and keeps the grouping with the highest silhouette score. A proposal that is not close enough to any other becomes a unique voice.</li>
+          <li><strong>Groups with an automatic threshold.</strong> Proposals are grouped by cosine similarity. The threshold is chosen for each Wikithon: it starts from the similarity that only 5% of the pairs of proposals reach, then the engine tries the multiples of 0.01 around it and keeps one from the middle of a range where the groups stay the same, unless another range has a clearly higher silhouette score. A proposal that is not close enough to any other becomes a unique voice.</li>
           <li><strong>Representative proposals.</strong> Each group shows its most central proposal plus a few different ones, so the range of ways people wrote it stays visible.</li>
           <li><strong>Labels from the authors' words.</strong> A label is suggested from words that are frequent in one group and rare in the others, and only from words that at least two people wrote. A group of two waits for a curator to name it. Curators can change any label.</li>
           <li><strong>Flags for a look.</strong> Empty, very short, placeholder, near duplicate and wrong language field proposals get a flag. So do proposals with what looks like personal data, a link, or a word from the community's needs_care list; those words are hidden in quotes until a person has read them. Nothing is deleted.</li>
@@ -287,8 +288,8 @@
           <p>The automatic threshold can split one idea into two groups, or join two different ideas. That is why curators decide.</p>
         </li>
         <li>
-          <h3>Not yet the same on every processor</h3>
-          <p>The 8-bit model rounds a little differently on different processors. One server always gives the same result, but on another machine, proposals that sit near the threshold can join a different group. The groups on this page were made on an Apple M3 Pro: 19 groups and 20 unique voices. On GitHub's AMD EPYC servers the engine picked a lower threshold and left only 9 or 14 unique voices; every pair of proposals grouped together here was grouped together there too. <a href="https://github.com/raulilma/benang-merah/issues/24">Issue #24</a> tracks the fix.</p>
+          <h3>Almost the same on every processor</h3>
+          <p>The 8-bit model rounds a little differently on different processors, so the similarities between proposals shift slightly from one machine to another. Since <a href="https://github.com/raulilma/benang-merah/issues/24">issue #24</a> the engine picks its threshold from fixed steps and keeps it unless another is clearly better, so small shifts move it less often. Since <a href="https://github.com/raulilma/benang-merah/issues/109">issue #109</a> it also never goes below a floor, 0.28 for this model, a similarity that only one pair in a hundred of different sentences in different languages reaches. For this Wikithon the Apple M3 Pro that made this page and GitHub's AMD and Intel servers all choose 0.28 and form 15 groups with 34 unique voices, but a few proposals near the floor pair up differently: a group of two on this page is two unique voices on the servers, another group of two on the servers is two unique voices here, and some servers give one proposal another partner. The first two groups are marked as borderline where they form, because a threshold 0.01 higher splits them. On other sets of proposals the differences can be larger, so every result records the processor it was made on.</p>
         </li>
         <li>
           <h3>Centring has a cost</h3>
@@ -297,6 +298,10 @@
         <li>
           <h3>A gloss is not a translation</h3>
           <p>Word by word glosses help reading but can lose meaning, tone and idiom. The word list in this demo is small and made for the synthetic dataset only.</p>
+        </li>
+        <li>
+          <h3>Scripts are read by rule</h3>
+          <p>Lontara and Makasar do not write final or doubled consonants, so one written word can stand for several spoken ones, and the engine's reading is only a guess. How much the reading helps was measured on sentences converted into script by the same rules, not on handwriting.</p>
         </li>
         <li>
           <h3>Flags are only guesses</h3>

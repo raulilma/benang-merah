@@ -3,8 +3,10 @@
   it: the two pages of the demo and the two of the new design under /next/,
   in light and dark, at 320 and 1280 px wide, first as loaded and then with
   every disclosure of the interactive parts open and a toggle pressed in each
-  (on a /next/ page, the first thread of the loom in focus, so its card
-  shows). Parts that load only when the reader comes near them, like the
+  (on a /next/ page, the language lens after centring with its first
+  proposal lit, the proposal reader on the closest proposal to the one it
+  shows first, and the first thread of the loom in focus, so both cards
+  show). Parts that load only when the reader comes near them, like the
   explorer of a /next/ page, are scrolled into view first and checked once
   they are drawn; the explorer is stepped to a sentence with a broken thread.
   A run fails when
@@ -132,8 +134,11 @@ async function wakeLazyParts(page) {
   the first toggle button of each part that is not pressed, and open every
   <details>. In the curator the toggle saves a revision, so its history shows
   a button to restore the one before. The buttons come first, because they
-  redraw their part, which would close its <details> again. Returns the
-  problems found on the way.
+  redraw their part, which would close its <details> again. On a /next/ page,
+  the language lens then shows its picture after centring with the card of
+  its first proposal, the proposal reader moves to the closest proposal to
+  the one it shows first, and the first thread of the loom takes the focus.
+  Returns the problems found on the way.
 */
 async function openDisclosures(page) {
   const problems = await wakeLazyParts(page);
@@ -156,6 +161,16 @@ async function openDisclosures(page) {
   await page.evaluate(() => {
     for (const details of document.querySelectorAll("details")) details.open = true;
   });
+  /* The language lens: the picture after centring, with the first proposal kept lit, so its card shows next to the loom's. */
+  await page.evaluate(() => {
+    for (const lens of document.querySelectorAll("[data-lens]")) {
+      lens.querySelector('[role="switch"][aria-checked="false"]')?.click();
+      lens.querySelector(".lens-key")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    }
+  });
+  /* The proposal reader: the closest proposal to the one it shows first becomes the one being read. */
+  await page.evaluate(() => document.querySelector("[data-reader] .reader-view:not([hidden]) .reader-near__foot a")?.click());
+  await settle(page);
   await page.evaluate(() => document.querySelector("[data-loom] .loom-key:not(.loom-key--knot)")?.focus());
   return problems;
 }
