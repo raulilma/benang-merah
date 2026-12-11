@@ -30,30 +30,34 @@ The first run downloads the default model (135 MB, see [Model files](#model-file
 
 - `responses.jsonl`: one response per line, as described in [docs/data-format.md](../docs/data-format.md) and [schema/responses.schema.json](../schema/responses.schema.json). Each response comes from one response page on the wiki and holds one proposal. All responses must be for the same Wikithon. Errors name the file and line.
 - `--wikithon`: a JSON file with the question, written like the `wikithon` object of the clusters format: `id`, `question` per language, and optionally `source` and `url`. It is copied into the output.
-- `--dictionary` (optional): a word list, tab separated, with the header `headword`, `lang`, `gloss_id`. Lines that start with `#` are comments. A headword can be several words; the longest match wins.
+- `--dictionary` (optional): a word list, tab separated, with the header `headword`, `lang`, `gloss_id`. Lines that start with `#` are comments. A headword can be several words; the longest match wins. Cells in double quotes, as spreadsheets export them, are read without the quotes.
 
-It writes a `clusters.json` that follows [schema/clusters.schema.json](../schema/clusters.schema.json). `report` turns it into Markdown for reading, in Indonesian (default) or English.
+The files can be saved as UTF-8, with or without a byte order mark (Excel and Notepad add one), or as UTF-16 with one (Excel's "Unicode Text"). For a file that an older Windows program saved as Windows-1252, pass `--encoding cp1252`. A line that cannot be read stops the run and is named, and a JSON error also gives the column and a hint, such as "it seems cut off, or has a line break inside a text". These checks, the check that the proposals are for this question, and the check that the output can be written all run before the model loads, so a problem shows within a second or two.
+
+It writes a `clusters.json` that follows [schema/clusters.schema.json](../schema/clusters.schema.json), through a temporary file next to it that only this run uses and that is moved into place once complete, so the file is never half written. `report` turns it into Markdown for reading, in Indonesian (default) or English. The report escapes every string it takes from the file, so a proposal, an id or a label edited by hand cannot become a link, a heading or HTML, and only `http` and `https` addresses become links.
 
 | Option | Default | What it does |
 |---|---|---|
 | `--model NAME` | `e5-small` | Embedding model from the [registry](#embedding-models). |
-| `--threshold auto` or a number | `auto` | How similar two proposals must be, as a cosine similarity, to share a group. See [Groups and the threshold](#groups-and-the-threshold). |
+| `--threshold auto` or a number | `auto` | How similar two proposals must be, as a cosine similarity above 0 and at most 1, to share a group. See [Groups and the threshold](#groups-and-the-threshold). |
 | `--centre`, `--no-centre` | on | Centre the vectors of each language. See [Centring by language](#centring-by-language). |
 | `--dictionary FILE` | none | Word list for reading aids and keywords. |
 | `--dictionary-signal` | off | Also embed the dictionary rendering of local language proposals that have no Indonesian version. Needs `--dictionary`. |
 | `--min-words N` | 4 | Fewer words than this in the longest text is `too_short`. |
-| `--duplicate-similarity R` | 0.9 | Word sequence similarity from which a proposal is a `duplicate` of an earlier one. |
+| `--duplicate-similarity R` | 0.9 | Word sequence similarity, above 0 and at most 1, from which a proposal is a `duplicate` of an earlier one. |
 | `--placeholder TEXT` | none | One more form default or filler text. Repeat it for more. |
 | `--needs-care FILE` | the starting list | The community's word list for the `needs_care` flag, one word or phrase per line. It replaces the [starting list](src/benang_merah/needs_care.txt); repeat it to combine lists. See [Screening](#screening). |
 | `--threads N` | automatic | ONNX Runtime threads. |
-| `--batch-size N` | 1 | Texts per model call. The default encodes each text on its own. Larger batches are faster but make each vector depend slightly on its batch mates. |
+| `--batch-size N` | 1 | Texts per model call. The default encodes each text on its own. Larger batches can be faster, but every text in a batch is padded to the longest one, so one long text slows its whole batch, and each vector depends slightly on its batch mates. |
 | `--cache-dir DIR` | `$BENANG_MERAH_CACHE` | Folder with model files. |
 | `--generated-at TIME` | now | Fixed time for `generated_at`, for reproducible files. `SOURCE_DATE_EPOCH` works too. |
+| `--encoding NAME` | `utf-8` | Encoding of input files without a byte order mark, such as `cp1252` for files from older Windows programs. `report` has it too. |
 | `-o FILE` | standard output | Where to write. |
+| `--debug` | off | When something goes wrong, also print the traceback. Works before or after the command name. |
 
 Every setting that shapes the result is recorded in `generator.settings` of the output, including the threshold that was chosen and why.
 
-The exit code is 0 when all went well, 2 for a problem with the input (a missing file, an invalid line, responses for another Wikithon) and 3 when a model download failed.
+Every problem ends the run with one line on standard error that says what went wrong and what to do; `--debug` adds the traceback. The exit code is 0 when all went well, 2 for a problem with the input, the output path or a setting (a missing file, an invalid line, proposals for another Wikithon, a folder that cannot be written), and also for anything unexpected, 3 when the model files are missing, damaged or could not be downloaded, and 1 when the program reading standard output stopped early, as `head` does.
 
 From Python:
 
@@ -77,7 +81,9 @@ doc = build_document(
 
 ### What is read
 
-The engine reads `id`, `wikithon`, `text`, `title`, `created` and `url` of each response. It never reads `meta`, so an age band, a school or anything else kept there cannot reach the output; a test puts a marker in `meta` and checks that it does not appear. The original language follows the data format: the first non-empty local language field, then Indonesian, then English.
+The engine reads `id`, `wikithon`, `text`, `title`, `created` and `url` of each response, and warns about any other field (`teks` gets "did you mean text?"). It never reads `meta`, so an age band, a school or anything else kept there cannot reach the output; a test puts a marker in `meta` and checks that it does not appear. The original language follows the data format: the first non-empty field in a local language the engine knows, then Indonesian, then English, then any other field, so a typo or a test code such as `zzz` cannot push the author's Indonesian aside.
+
+Ids are compared the way a wiki compares page titles: in Unicode NFC and without spaces around them, so an accent written in two ways is still one id. An id that is only spaces or holds a control or invisible character stops the run, as does a language key that is not two or three lower case letters. Some input is repaired or left out, and the engine says so: half of a character, as a form leaves when it cuts an emoji in two, becomes the replacement character U+FFFD; a `url` that is not a full `http` or `https` address is left out; and the codes `ind`, `eng`, `jav`, `sun` and `msa`, and the withdrawn `in` and `jw`, are read as `id`, `en`, `jv`, `su` and `ms`. See [Language codes](../docs/data-format.md#language-codes) for the codes the engine knows.
 
 ### One vector per response
 
@@ -276,12 +282,12 @@ print(float(vectors[0] @ vectors[1]))  # cosine similarity: rows have length 1
 
 ## Model files
 
-Model files are downloaded on first use, never at import time. A download is written to a `.part` file, resumed from where it stopped if the connection drops, checked against its SHA-256, and only then moved into place.
+Model files are downloaded on first use, never at import time. A download is written to a `.part` file, resumed from where it stopped if the connection drops, checked against its SHA-256, and only then moved into place. A file that is already in place, for example copied from another machine, is checked against its SHA-256 the first time it is used; a small `.verified` file next to it remembers its size and time, so it is hashed again only when it changes. A damaged file is downloaded again. `benang-merah models --fetch NAME` always checks the hash.
 
 | Setting | Effect |
 |---|---|
 | `BENANG_MERAH_CACHE` | Folder for model files. Default: `~/Library/Caches/benang-merah/models` on macOS, `$XDG_CACHE_HOME/benang-merah/models` or `~/.cache/benang-merah/models` on Linux, `%LOCALAPPDATA%\benang-merah\models` on Windows. |
-| `BENANG_MERAH_OFFLINE=1` or `HF_HUB_OFFLINE=1` | Never use the network. A missing file is an error. |
+| `BENANG_MERAH_OFFLINE=1` or `HF_HUB_OFFLINE=1` | Never use the network. A missing, incomplete or damaged file stops the run with a message that says which one it is and how to get a good copy. |
 | `HF_ENDPOINT` | Download from a Hugging Face mirror. |
 
 To fetch a model ahead of time, for example on a server that will later run offline, or to free the space again:

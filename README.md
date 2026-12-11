@@ -92,6 +92,7 @@ The plan for the next twelve months, including who decides what, is in [docs/roa
 - MediaWiki extension in `mediawiki/`: [GPL 2.0 or later](LICENSES/GPL-2.0-or-later.txt), like MediaWiki itself.
 - Documentation and the synthetic dataset: [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt).
 - Data derived from NusaX keeps the licence of NusaX, with attribution.
+- If you reuse or adapt the code, keep the [`NOTICE`](NOTICE) file, as the Apache License asks, and cite the project with [`CITATION.cff`](CITATION.cff) (GitHub shows it as "Cite this repository").
 - The LoraxBench file in `eval/data/loraxbench/` keeps its licence, CC BY 4.0; results derived from it, and from the IndoNLI sentences in it, are shared under CC BY-SA 4.0, with attribution.
 
 ## Acknowledgements

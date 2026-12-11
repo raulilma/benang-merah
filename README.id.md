@@ -90,6 +90,7 @@ Rencana dua belas bulan ke depan, termasuk siapa yang memutuskan apa, ada di [do
 - Ekstensi MediaWiki di `mediawiki/`: [GPL 2.0 atau lebih baru](LICENSES/GPL-2.0-or-later.txt), seperti MediaWiki sendiri.
 - Dokumentasi dan dataset sintetis: [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt).
 - Data turunan NusaX mengikuti lisensi NusaX, dengan atribusi.
+- Kalau kamu memakai ulang atau mengadaptasi kodenya, sertakan berkas [`NOTICE`](NOTICE) seperti yang diminta Apache License, dan kutip proyek ini lewat [`CITATION.cff`](CITATION.cff) (di GitHub muncul sebagai "Cite this repository").
 - Berkas LoraxBench di `eval/data/loraxbench/` tetap berlisensi CC BY 4.0; hasil yang diturunkan darinya, dan dari kalimat IndoNLI di dalamnya, dibagikan dengan CC BY-SA 4.0, dengan atribusi.
 
 ## Ucapan terima kasih

@@ -1,9 +1,14 @@
+import codecs
 import hashlib
+import io
 import json
+import os
+import sys
 
 import pytest
 from conftest import FIXTURES, SYNTHETIC
 
+from benang_merah import cli
 from benang_merah.cli import main
 
 RESPONSES = str(SYNTHETIC / "responses.jsonl")
@@ -25,7 +30,7 @@ def test_group_writes_the_same_document_as_the_library(tmp_path):
     doc = json.loads(out.read_text(encoding="utf-8"))
     assert doc["summary"] == golden["summary"]
     assert [g["members"] for g in doc["groups"]] == [g["members"] for g in golden["groups"]]
-    assert not out.with_name(out.name + ".tmp").exists()
+    assert sorted(p.name for p in out.parent.iterdir()) == [out.name]  # no temporary file left
 
 
 def test_source_date_epoch_fixes_the_time(tmp_path, monkeypatch):
@@ -79,11 +84,32 @@ def test_input_errors_exit_with_2(args, message, caplog):
     assert message in caplog.text
 
 
-def test_bad_arguments_stop_before_any_work(capsys):
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        (["--threshold", "1.5"], "a cosine similarity is at most 1"),
+        (["--threshold=-0.5"], "at 0 or below, unrelated proposals would share a group"),
+        (["--threshold", "0"], "at 0 or below"),
+        (["--threshold", "0,8"], "write decimals with a dot: 0.8"),
+        (["--threshold", "nan"], "use auto or a cosine similarity such as 0.85"),
+        (["--duplicate-similarity", "nan"], "above 0 and at most 1, such as 0.9"),
+        (["--duplicate-similarity", "inf"], "above 0 and at most 1, such as 0.9"),
+        (["--duplicate-similarity=-1"], "above 0 and at most 1, such as 0.9"),
+        (["--duplicate-similarity", "2"], "above 0 and at most 1, such as 0.9"),
+        (["--min-words", "abc"], "use a whole number of 1 or more"),
+        (["--threads", "0"], "use a whole number of 1 or more"),
+        (["-o", ""], "give a file name, such as clusters.json"),
+        (["--encoding", "utf-16"], "keeps plain letters as single bytes"),
+        (["--encoding", "latin-9000"], "unknown encoding"),
+    ],
+)
+def test_bad_arguments_stop_before_any_work(capsys, extra, message):
     with pytest.raises(SystemExit) as stop:
-        main(["group", RESPONSES, "--wikithon", WIKITHON, "--threshold", "1.5"])
+        main(["group", RESPONSES, "--wikithon", WIKITHON, *extra])
     assert stop.value.code == 2
-    assert "between -1 and 1" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert message in err
+    assert "_positive" not in err and "Traceback" not in err
 
 
 def test_models_lists_the_registry(tmp_path, capsys):
@@ -91,6 +117,126 @@ def test_models_lists_the_registry(tmp_path, capsys):
     listing = capsys.readouterr().out
     assert "hash" in listing and "built in" in listing
     assert "not downloaded" in listing
+
+
+def early(tmp_path, responses=RESPONSES, *extra):
+    """Group with a model that is not downloaded: anything that reached it would exit 3."""
+    args = ["group", str(responses), "--wikithon", WIKITHON, "--model", "e5-small"]
+    return main([*args, "--cache-dir", str(tmp_path / "no-models"), *extra])
+
+
+@pytest.fixture
+def offline(monkeypatch):
+    monkeypatch.setenv("BENANG_MERAH_OFFLINE", "1")
+
+
+def test_problems_stop_before_the_model_loads(tmp_path, caplog, offline, monkeypatch):
+    empty = tmp_path / "empty.jsonl"
+    empty.write_text("\n  \n", encoding="utf-8")
+    other = tmp_path / "other.jsonl"
+    other.write_text('{"id": "a", "wikithon": "Wikithon:Lain", "text": {"id": "Ya"}}\n')
+    folder = tmp_path / "folder"
+    folder.mkdir()
+    a_file = tmp_path / "file.json"
+    a_file.write_text("{}")
+    cases = [
+        ([empty], "no proposals found"),
+        ([other], "the proposals are for Wikithon:Lain, but the question is"),
+        ([RESPONSES, "-o", str(folder)], "is a folder; give a file name for -o"),
+        ([RESPONSES, "-o", str(a_file / "out.json")], "is a file, not a folder"),
+    ]
+    for args, message in cases:
+        caplog.clear()
+        assert early(tmp_path, *args) == 2, message
+        assert message in caplog.text
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "abc")
+    assert early(tmp_path) == 2
+    assert "SOURCE_DATE_EPOCH is 'abc'; it must be a whole number of seconds" in caplog.text
+    monkeypatch.delenv("SOURCE_DATE_EPOCH")
+    assert early(tmp_path, RESPONSES) == 3  # with good input, the model is the next step
+    assert "the e5-small model is not downloaded" in caplog.text
+
+
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions")
+def test_a_folder_that_cannot_be_written_stops_before_the_model_loads(tmp_path, caplog, offline):
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    locked.chmod(0o555)
+    try:
+        assert early(tmp_path, RESPONSES, "-o", str(locked / "out.json")) == 2
+        assert early(tmp_path, RESPONSES, "-o", str(locked / "new" / "out.json")) == 2
+    finally:
+        locked.chmod(0o755)
+    assert caplog.text.count("permission denied; choose another place for -o") == 2
+
+
+def test_the_output_is_written_whole_or_not_at_all(tmp_path, monkeypatch):
+    out = tmp_path / "clusters.json"
+    assert cli._temporary(out) != cli._temporary(out)  # each writer has its own
+    stale = tmp_path / "clusters.json.tmp"
+    stale.mkdir()  # left by an older version; no longer in the way
+    cli._write("{}\n", out)
+    assert out.read_text(encoding="utf-8") == "{}\n"
+
+    def broken(source, target):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(cli.os, "replace", broken)
+    with pytest.raises(OSError, match="No space left"):
+        cli._write('{"new": true}\n', out)
+    assert out.read_text(encoding="utf-8") == "{}\n"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["clusters.json", "clusters.json.tmp"]
+
+
+def test_not_a_number_never_reaches_the_json():
+    with pytest.raises(ValueError, match="not a number"):
+        cli._dumps({"cohesion": float("nan")})
+
+
+def test_unexpected_errors_print_one_line_and_debug_adds_the_traceback(
+    tmp_path, capsys, caplog, monkeypatch
+):
+    clusters = str(FIXTURES / "synthetic.hash.clusters.json")
+
+    def failing(doc, ui):
+        raise TypeError("boom")
+
+    monkeypatch.setattr(cli, "render", failing)
+    assert main(["report", clusters]) == 2
+    assert "unexpected TypeError: boom. Run again with --debug" in caplog.text
+    assert "Traceback" not in capsys.readouterr().err
+    assert main(["report", clusters, "--debug"]) == 2
+    assert "Traceback (most recent call last)" in capsys.readouterr().err
+    assert main(["--debug", "report", clusters]) == 2
+    assert "Traceback (most recent call last)" in capsys.readouterr().err
+
+
+def test_ctrl_c_stops_with_one_line(monkeypatch, caplog, capsys):
+    def interrupted(doc, ui):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "render", interrupted)
+    assert main(["report", str(FIXTURES / "synthetic.hash.clusters.json")]) == 130
+    assert "stopped before the end" in caplog.text
+    assert "Traceback" not in capsys.readouterr().err
+
+
+def test_a_reader_that_stops_early_gets_no_traceback(monkeypatch, caplog):
+    class ClosedPipe(io.StringIO):
+        def write(self, text):
+            raise BrokenPipeError(32, "Broken pipe")
+
+    monkeypatch.setattr(sys, "stdout", ClosedPipe())
+    assert main(["report", str(FIXTURES / "synthetic.hash.clusters.json")]) == 1
+    assert caplog.text == ""
+
+
+def test_report_reads_a_file_saved_with_a_byte_order_mark(tmp_path, capsys):
+    saved = tmp_path / "clusters.json"
+    golden = (FIXTURES / "synthetic.hash.clusters.json").read_bytes()
+    saved.write_bytes(codecs.BOM_UTF8 + golden)
+    assert main(["report", str(saved)]) == 0
+    assert capsys.readouterr().out.startswith("# Laporan Benang Merah\n")
 
 
 def test_a_community_word_list_for_needs_care(tmp_path):

@@ -1,11 +1,13 @@
+import copy
 import json
+import re
 
 import pytest
 from conftest import FIXTURES
 
 from benang_merah.embed import load_embedder
 from benang_merah.pipeline import build_document
-from benang_merah.report import render
+from benang_merah.report import TEXT, _code, _link, _md, render
 from benang_merah.responses import Response
 
 
@@ -64,6 +66,78 @@ def test_empty_sections_and_unknown_language(doc):
         render(doc, "jv")
 
 
+def hostile(doc):
+    """The synthetic result with strings a person could type, or edit on the wiki."""
+    doc = copy.deepcopy(doc)
+    doc["wikithon"]["question"]["id"] = "Apa? [klik](javascript:alert(1)) <script>x</script>"
+    group = doc["groups"][0]
+    group["label"]["text"] = {"id": "**tebal** <b>label</b>"}
+    group["keywords"] = ["<img src=x onerror=alert(1)>", "[a](b)"]
+    rep = group["representatives"][0]
+    rep["response_id"] = "WikithonResponse:back`tick` <img src=x onerror=alert(1)>"
+    rep["text"] = "# Judul\n1. satu\n- dua\n<div style='display:none'>x</div> &lt;b&gt; [x](y)"
+    rep["url"] = "javascript:alert(document.cookie)"
+    group["members"][0] = rep["response_id"]
+    doc["unique"][0]["url"] = "https://wiki.example.org/wiki/Ruang_(SMA_1)"
+    return doc
+
+
+def test_strings_from_the_document_cannot_become_html_or_links(doc):
+    edited = hostile(doc)
+    span = _code(edited["groups"][0]["representatives"][0]["response_id"])
+    text = render(edited, "en")
+    assert span == "``WikithonResponse:back`tick` <img src=x onerror=alert(1)>``"
+    assert "<" not in text.replace(span, "").replace("\\<", "")  # code, or escaped
+    targets = re.findall(r"(?<!\\)\]\(([^)]*)", text.replace(span, ""))
+    assert targets and all(t.startswith("https://wiki.example.org/wiki/") for t in targets)
+    assert "\\[klik\\](javascript:alert(1))" in text
+    assert "\\*\\*tebal\\*\\* \\<b\\>label\\</b\\>" in text
+    assert text.count(span) == 2  # as the source of the excerpt, and among the members
+    assert "** \\# Judul\n> 1\\. satu\n> \\- dua\n" in text
+    assert "\\&lt;b\\&gt;" in text
+
+
+def test_only_web_addresses_become_links(doc):
+    text = render(hostile(doc), "en")
+    unique_id = doc["unique"][0]["response_id"]
+    assert f"[{_md(unique_id)}](https://wiki.example.org/wiki/Ruang_%28SMA_1%29)" in text
+    rid = hostile(doc)["groups"][0]["representatives"][0]["response_id"]
+    assert f"\n{_code(rid)}\n" in text  # shown, but not as a link
+
+
+def test_hand_edited_fields_do_not_break_the_report(doc):
+    edited = copy.deepcopy(doc)
+    del edited["groups"][0]["keywords"]
+    edited["groups"][1]["curation"]["status"] = "ditolak"
+    del edited["groups"][2]["curation"]
+    edited["groups"][3]["cohesion"] = "tinggi"
+    edited["flags"][0]["reasons"] = ["not_a_reason"]
+    # A document exported from a wiki keeps pointers to proposals, not their words.
+    for item in [*edited["unique"], *(r for g in edited["groups"] for r in g["representatives"])]:
+        item.pop("text", None)
+        item.pop("gloss", None)
+    text = render(edited, "id")
+    rid = edited["unique"][0]["response_id"]
+    assert _link(rid, edited["unique"][0]["url"]) in text
+    assert f"*{TEXT['id']['label_auto']}, ditolak*" in text
+    assert "kekompakan ?" in text
+    assert "not\\_a\\_reason" in text
+
+
+@pytest.mark.parametrize(
+    ("text", "span"),
+    [
+        ("a", "`a`"),
+        ("back`tick", "``back`tick``"),
+        ("`x", "`` `x ``"),
+        ("a``b`", "``` a``b` ```"),
+        ("baris\nbaru", "`baris baru`"),
+    ],
+)
+def test_code_spans_hold_any_id(text, span):
+    assert _code(text) == span
+
+
 def test_screened_and_shortened_quotes_say_so():
     texts = [
         "Kalau mau curhat WA aku di 0812-0000-1234 atau buka bit.ly/xxxx, goblok.",
@@ -73,7 +147,8 @@ def test_screened_and_shortened_quotes_say_so():
     wikithon = {"id": "W", "question": {"id": "Apa usulmu?"}}
     doc = build_document(responses, wikithon, load_embedder("hash"))
     text = render(doc, "id")
-    assert "Kalau mau curhat WA aku di [\u2026] atau buka [\u2026], [\u2026]." in text
+    # The mask is escaped like any other text, so it shows as "[…]".
+    assert "Kalau mau curhat WA aku di \\[\u2026\\] atau buka \\[\u2026\\], \\[\u2026\\]." in text
     assert "0812" not in text and "goblok" not in text
     assert "> *Sebagian kata disembunyikan di sini" in text
     assert "> *Dipendekkan di sini; usulan lengkapnya ada di halamannya.*" in text

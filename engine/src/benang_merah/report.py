@@ -2,11 +2,19 @@
 
 Original words come first. A reading aid is printed after them with a label
 that says where it comes from, so it is never mistaken for the author's words.
+
+Every string taken from the document is escaped, so a proposal, an id or a
+label edited by hand can never become a link, a heading or HTML in the
+report. Only ``http`` and ``https`` addresses become links.
 """
 
 from __future__ import annotations
 
+import re
+import urllib.parse
 from typing import Any
+
+from .responses import is_web_url
 
 LANGUAGES: dict[str, dict[str, str]] = {
     "id": {
@@ -53,7 +61,7 @@ TEXT: dict[str, dict[str, Any]] = {
         "unique": "Suara unik",
         "flagged": "Perlu dilihat",
         "languages": "Bahasa asli",
-        "run": "Dibuat {when} dengan model `{model}`, ambang kemiripan {threshold}.",
+        "run": "Dibuat {when} dengan model {model}, ambang kemiripan {threshold}.",
         "auto": "otomatis",
         "fixed": "tetap",
         "groups": "Kelompok",
@@ -104,7 +112,7 @@ TEXT: dict[str, dict[str, Any]] = {
         "unique": "Unique voices",
         "flagged": "Need a look",
         "languages": "Original languages",
-        "run": "Made {when} with model `{model}`, similarity threshold {threshold}.",
+        "run": "Made {when} with model {model}, similarity threshold {threshold}.",
         "auto": "automatic",
         "fixed": "fixed",
         "groups": "Groups",
@@ -145,12 +153,51 @@ TEXT: dict[str, dict[str, Any]] = {
 }
 
 
-def _lang(code: str, ui: str) -> str:
-    return LANGUAGES[ui].get(code, code)
+# Characters that Markdown or HTML act on anywhere in a line, and marks that
+# start a heading, list or quote at the beginning of one.
+_INLINE = re.compile(r"([\\`*_\[\]<>&~|$])")
+_LINE_MARK = re.compile(r"^(\s*)([-+=#])")
+_LINE_NUMBER = re.compile(r"^(\s*\d+)([.)])")
 
 
-def _langs(counts: dict[str, int], ui: str) -> str:
-    return ", ".join(f"{_lang(code, ui)} {n}" for code, n in counts.items())
+def _md(text: object, *, inline: bool = True) -> str:
+    """``text`` escaped so that it reads as written. Inline text is kept on one line."""
+    value = str(text)
+    if inline:
+        value = " ".join(value.split())
+    lines = []
+    for line in value.splitlines() or [""]:
+        line = _INLINE.sub(r"\\\1", line)
+        line = _LINE_NUMBER.sub(r"\1\\\2", line)
+        lines.append(_LINE_MARK.sub(r"\1\\\2", line))
+    return "\n".join(lines)
+
+
+def _code(text: object) -> str:
+    """``text`` as a code span, with a fence longer than any run of backticks inside it."""
+    value = re.sub(r"[\r\n]+", " ", str(text))
+    fence = "`" * (max(map(len, re.findall("`+", value)), default=0) + 1)
+    padded = value[:1] == "`" or value[-1:] == "`" or (value[:1] == value[-1:] == " ")
+    pad = " " if padded and value.strip() else ""
+    return f"{fence}{pad}{value}{pad}{fence}"
+
+
+def _link(text: object, url: object) -> str | None:
+    """A Markdown link to ``url`` when it is a web address, otherwise None."""
+    if not isinstance(url, str) or not is_web_url(url):
+        return None
+    target = urllib.parse.quote(url, safe="!#$%&'*+,/:;=?@~")  # encodes ( ) and spaces
+    return f"[{_md(text)}]({target})"
+
+
+def _lang(code: object, ui: str) -> str:
+    return LANGUAGES[ui].get(code, _md(code)) if isinstance(code, str) else _md(code)
+
+
+def _langs(counts: object, ui: str) -> str:
+    if not isinstance(counts, dict):
+        return "?"
+    return ", ".join(f"{_lang(code, ui)} {_md(n)}" for code, n in counts.items())
 
 
 def _quote(text: str) -> str:
@@ -159,22 +206,22 @@ def _quote(text: str) -> str:
 
 def _excerpt(item: dict[str, Any], ui: str) -> list[str]:
     t = TEXT[ui]
-    lines = [_quote(f"**[{_lang(item['lang'], ui)}]** {item['text']}")]
+    text = _md(item.get("text", ""), inline=False)
+    lines = [_quote(f"**[{_lang(item.get('lang'), ui)}]** {text}")]
     gloss = item.get("gloss")
-    if gloss:
-        if gloss["source"] == "author":
-            label = t["author"].format(lang=_lang(gloss["lang"], ui))
+    if isinstance(gloss, dict) and gloss.get("text"):
+        if gloss.get("source") == "author":
+            label = t["author"].format(lang=_lang(gloss.get("lang"), ui))
         else:
             label = t["dictionary"]
         lines.append(">")
-        lines.append(_quote(f"*{label}:* {gloss['text']}"))
-    notes = [t[key] for key in ("masked", "truncated") if item.get(key)]
+        lines.append(_quote(f"*{label}:* {_md(gloss['text'], inline=False)}"))
+    notes = [t[key] for key in ("masked", "truncated") if item.get(key) is True]
     if notes:
         lines.append(">")
         lines.append(_quote(f"*{' '.join(notes)}*"))
-    source = f"`{item['response_id']}`"
-    if item.get("url"):
-        source = f"[{item['response_id']}]({item['url']})"
+    rid = item.get("response_id", "?")
+    source = _link(rid, item.get("url")) or _code(rid)
     lines.append(f"\n{source}\n")
     return lines
 
@@ -186,24 +233,28 @@ def render(doc: dict[str, Any], ui: str = "id") -> str:
     t = TEXT[ui]
     out: list[str] = [f"# {t['title']}", ""]
     wikithon = doc["wikithon"]
-    question = wikithon.get("question", {})
+    question = wikithon.get("question") or {}
     ordered = sorted(question, key=lambda code: (code != ui, code != "id", code))
-    out.append(f"**{t['question']}** (`{wikithon['id']}`)")
+    out.append(f"**{t['question']}** ({_code(wikithon.get('id', '?'))})")
     out.append("")
     for code in ordered:
-        out.append(f"- {_lang(code, ui)}: {question[code]}")
+        out.append(f"- {_lang(code, ui)}: {_md(question[code])}")
     out.append("")
 
     summary = doc["summary"]
     out += [f"## {t['summary']}", "", "| | |", "|---|---|"]
-    out.append(f"| {t['total']} | {summary['responses_total']} |")
-    out.append(f"| {t['grouped']} | {summary['responses_grouped']} |")
-    out.append(f"| {t['unique']} | {summary['responses_unique']} |")
-    out.append(f"| {t['flagged']} | {summary['responses_flagged']} |")
-    out.append(f"| {t['languages']} | {_langs(summary['languages'], ui)} |")
+    for key, name in (
+        ("responses_total", "total"),
+        ("responses_grouped", "grouped"),
+        ("responses_unique", "unique"),
+        ("responses_flagged", "flagged"),
+    ):
+        out.append(f"| {t[name]} | {_md(summary.get(key, '?'))} |")
+    out.append(f"| {t['languages']} | {_langs(summary.get('languages'), ui)} |")
     out.append("")
-    settings = doc["generator"].get("settings", {})
-    threshold = settings.get("threshold", {})
+    generator = doc["generator"]
+    settings = generator.get("settings") or {}
+    threshold = settings.get("threshold") or {}
     value = threshold.get("value")
     shown = f"{value:.2f}" if isinstance(value, int | float) else "?"
     mode = threshold.get("mode")
@@ -211,7 +262,9 @@ def render(doc: dict[str, Any], ui: str = "id") -> str:
         shown += f" ({t[mode]})"
     out.append(
         t["run"].format(
-            when=doc["generated_at"], model=doc["generator"]["embedding"], threshold=shown
+            when=_md(doc["generated_at"]),
+            model=_code(generator.get("embedding", "?")),
+            threshold=shown,
         )
     )
     out.append("")
@@ -220,28 +273,32 @@ def render(doc: dict[str, Any], ui: str = "id") -> str:
     if not doc["groups"]:
         out += [t["no_groups"], ""]
     for item in doc["groups"]:
-        label = " / ".join(item["label"]["text"].values()) or item["id"]
-        source = t["label_auto"] if item["label"]["source"] == "auto" else t["label_curator"]
-        status = t["status"][item["curation"]["status"]]
-        out.append(f"### {item['id']}: {label}")
+        label = item.get("label") or {}
+        texts = label.get("text") or {}
+        gid = _md(item.get("id", "?"))
+        shown_label = " / ".join(_md(text) for text in texts.values()) or gid
+        source = t["label_auto"] if label.get("source", "auto") == "auto" else t["label_curator"]
+        status = (item.get("curation") or {}).get("status", "auto")
+        out.append(f"### {gid}: {shown_label}")
         out.append("")
-        out.append(f"*{source}, {status}*")
+        out.append(f"*{source}, {t['status'].get(status) or _md(status)}*")
         out.append("")
         cohesion = item.get("cohesion")
         out.append(
             t["members"].format(
-                size=item["size"],
-                langs=_langs(item["languages"], ui),
-                cohesion=f"{cohesion:.2f}" if cohesion is not None else "?",
+                size=_md(item.get("size", "?")),
+                langs=_langs(item.get("languages"), ui),
+                cohesion=f"{cohesion:.2f}" if isinstance(cohesion, int | float) else "?",
             )
         )
         out.append("")
-        if item["keywords"]:
-            out += [f"{t['keywords']}: {', '.join(item['keywords'])}", ""]
+        keywords = item.get("keywords") or []
+        if keywords:
+            out += [f"{t['keywords']}: {', '.join(_md(word) for word in keywords)}", ""]
         out += [f"**{t['examples']}**", ""]
-        for rep in item["representatives"]:
+        for rep in item.get("representatives") or []:
             out += _excerpt(rep, ui)
-        members = ", ".join(f"`{m}`" for m in item["members"])
+        members = ", ".join(_code(m) for m in item.get("members") or [])
         out += [f"{t['all_members']}: {members}", ""]
 
     out += [f"## {t['unique']}", "", t["unique_note"], ""]
@@ -254,10 +311,10 @@ def render(doc: dict[str, Any], ui: str = "id") -> str:
     if not doc["flags"]:
         out += [t["none"], ""]
     for flag in doc["flags"]:
-        reasons = ", ".join(t["reasons"][r] for r in flag["reasons"])
-        line = f"- `{flag['response_id']}`: {reasons}"
+        reasons = ", ".join(t["reasons"].get(r) or _md(r) for r in flag.get("reasons") or [])
+        line = f"- {_code(flag.get('response_id', '?'))}: {reasons}"
         if flag.get("duplicate_of"):
-            line += f" ({t['duplicate_of'].format(other='`' + flag['duplicate_of'] + '`')})"
+            line += f" ({t['duplicate_of'].format(other=_code(flag['duplicate_of']))})"
         out.append(line)
     out.append("")
     return "\n".join(out).rstrip() + "\n"
