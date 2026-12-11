@@ -75,6 +75,9 @@ def test_the_method_comparison_starts_from_the_engines_own_results() -> None:
     found = entry["result"]
     threshold = read_json(RESULTS_DIR / "threshold.json")["models"][model]["result"]
     assert found["translation_threshold"] == threshold["translation_threshold"]["centred"]
+    # The engine as it ships keeps to its floor here too.
+    floor = registry.get_model(model).group_floor
+    assert found["nusax"]["floor"] == found["synthetic"]["floor"] == floor
     grouping = read_json(RESULTS_DIR / "grouping.json")["models"][model]["result"]
     focus = grouping["settings"]["focus"]["centred"]
     nusax = found["nusax"]["methods"]

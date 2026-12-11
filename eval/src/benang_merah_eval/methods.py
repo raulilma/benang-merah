@@ -20,10 +20,10 @@ Data:
 
 Methods, and how their settings are chosen:
 
-* ``engine``: ``auto``, as it ships, without the answers; fixed at the
-  translation threshold of experiment b, chosen on the NusaX validation
-  split; and the threshold from 0.00 to 0.99 with the best ARI on the set
-  itself.
+* ``engine``: ``auto``, as it ships, without the answers and never below the
+  model's floor; fixed at the translation threshold of experiment b, chosen
+  on the NusaX validation split; and the threshold from 0.00 to 0.99 with
+  the best ARI on the set itself, below the floor too.
 * ``hdbscan``: scikit-learn's HDBSCAN on the engine's cosine distance
   (precomputed), every point it labels noise a unique voice. The sweep
   crosses ``min_cluster_size`` and ``min_samples`` with both ways of
@@ -186,10 +186,14 @@ Method = Callable[[np.ndarray, np.ndarray], tuple[np.ndarray, dict[str, Any]]]
 """Unit vectors and their distances in; labels and the settings it used out."""
 
 
-def engine_auto(vectors: np.ndarray, distances: np.ndarray) -> tuple[np.ndarray, dict[str, Any]]:
-    """The engine as it ships: ``auto``, starting from the data."""
-    labels, used = engine.cluster(vectors, "auto")
-    return labels, {"threshold": used}
+def engine_auto(floor: float | None) -> Method:
+    """The engine as it ships: ``auto``, starting from the data, never below ``floor``."""
+
+    def run(vectors: np.ndarray, distances: np.ndarray) -> tuple[np.ndarray, dict[str, Any]]:
+        labels, used = engine.cluster(vectors, "auto", floor=floor)
+        return labels, {"threshold": used}
+
+    return run
 
 
 def engine_at(threshold: float) -> Method:
@@ -342,10 +346,11 @@ def methods_for(
     validation: Setting,
     sweeps: Mapping[str, Any],
     seed: int,
+    floor: float | None,
 ) -> dict[str, tuple[str, str, Method]]:
     """Every method compared on one data set: its family, how it was chosen, and the method."""
     return {
-        "engine": ("engine", "as shipped", engine_auto),
+        "engine": ("engine", "as shipped", engine_auto(floor)),
         "engine_translation_threshold": (
             "engine",
             "validation",
@@ -434,14 +439,20 @@ def evaluate(
     validation: Setting,
     runs: int,
     seed: int,
+    *,
+    floor: float | None,
 ) -> dict[str, Any]:
-    """The sweeps with the answers, then every method with its stability runs."""
+    """The sweeps with the answers, then every method with its stability runs.
+
+    ``floor`` is the engine's floor for these vectors, which only the engine as
+    it ships keeps to.
+    """
     sweeps = {
         "engine": engine_sweep(sets),
         "hdbscan": hdbscan_sweep(sets),
         "kmeans": kmeans_sweep(sets, seed),
     }
-    methods = methods_for(translation_threshold, validation, sweeps, seed)
+    methods = methods_for(translation_threshold, validation, sweeps, seed, floor)
     return {
         "methods": compare(methods, sets, runs, seed),
         "sweeps": sweeps,
@@ -495,8 +506,8 @@ def synthetic_set(embedder: Embedder) -> tuple[Proposals, dict[str, Any]]:
     """The synthetic proposals the engine groups, with the vectors it groups them on.
 
     The engine's own grouping of the document must be what ``engine_auto``
-    gives on the recorded vectors; anything else means they are not the
-    vectors it grouped on.
+    gives on the recorded vectors, at the floor the document records;
+    anything else means they are not the vectors it grouped on.
     """
     responses, wikithon, ideas = synthetic_step.load()
     with recorded_vectors() as recorded:
@@ -505,7 +516,8 @@ def synthetic_set(embedder: Embedder) -> tuple[Proposals, dict[str, Any]]:
     vectors: np.ndarray = recorded["vectors"]
     noise = synthetic_step.NOISE_PREFIX
     answers = tuple(None if ideas[rid].startswith(noise) else ideas[rid] for rid in ids)
-    labels, _ = engine_auto(vectors, distances_of(vectors))
+    floor = document["generator"]["settings"]["threshold"]["floor"]
+    labels, _ = engine_auto(floor)(vectors, distances_of(vectors))
     mates = {rid: int(label) for rid, label in zip(ids, labels, strict=True)}
     shipped = {frozenset(member for member in group["members"]) for group in document["groups"]}
     again = {
@@ -522,6 +534,7 @@ def synthetic_set(embedder: Embedder) -> tuple[Proposals, dict[str, Any]]:
         "left_out": texted - len(ids),
         "scored": sum(1 for answer in answers if answer is not None),
         "ideas": len({answer for answer in answers if answer is not None}),
+        "floor": floor,
     }
     return Proposals(vectors, answers), about
 
@@ -543,6 +556,7 @@ def run(
     setting = setting_of(validation["setting"])
     samples = partition(len(test), seed)
     nusax = nusax_sets(embedder, test, samples)
+    floor = engine.group_floor(embedder, "centred")
     proposals, about = synthetic_set(loaded)
     return {
         "sweep": {
@@ -560,10 +574,18 @@ def run(
             "languages": list(SETTINGS[SETTING]),
             "samples": [len(positions) for positions in samples],
             "texts": [len(found.vectors) for found in nusax],
-            **evaluate(nusax, translation_threshold, setting, RUNS["nusax"], seed),
+            "floor": floor,
+            **evaluate(nusax, translation_threshold, setting, RUNS["nusax"], seed, floor=floor),
         },
         "synthetic": {
             **about,
-            **evaluate([proposals], translation_threshold, setting, RUNS["synthetic"], seed),
+            **evaluate(
+                [proposals],
+                translation_threshold,
+                setting,
+                RUNS["synthetic"],
+                seed,
+                floor=about["floor"],
+            ),
         },
     }
