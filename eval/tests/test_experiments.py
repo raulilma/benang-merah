@@ -19,6 +19,7 @@ from benang_merah_eval import (
     explorer,
     grouping,
     loraxbench,
+    neighbours,
     retrieval,
     stress,
     summary,
@@ -338,6 +339,53 @@ def test_synthetic_check_scores_both_starts_against_the_intended_ideas(
         assert start["grouped_responses"] + start["unique"] <= 72
     assert engine.with_threshold(hashing, 0.4).spec.threshold == 0.4
     assert hashing.spec.threshold is None
+
+
+def test_neighbour_shares_count_translations_by_sentence() -> None:
+    found = [[(1, 0.5), (2, 0.4)], [(0, 0.5)], [], []]
+    alone = [[(2, 0.4)], [], [], []]  # the same, with each translation taken out
+    shares = neighbours._shares(found, alone, ["s1", "s1", "s2", "s3"], range(4))
+    assert shares == {
+        "texts": 4,
+        "found": 0.5,
+        "first": 0.5,
+        "none": 0.5,
+        "precision": pytest.approx(2 / 3),
+        "mean_neighbours": 0.75,
+        "alone": 0.75,
+    }
+
+
+def test_neighbours_step_scores_the_engines_own_choice(
+    test_split: Split, valid_split: Split, hashing: Embedder
+) -> None:
+    found = neighbours.run(hashing, test_split, valid_split, hashing)
+    floor = hashing.spec.neighbour_floor
+    assert found["most"] == 3 and found["floor"]["value"] == floor
+    langs = SETTINGS["focus"]
+    stats = threshold.pair_statistics(by_language(hashing, valid_split, langs, "centred"), langs)
+    p99 = stats["pairs"]["other_cross_language"]["p99"]
+    assert found["floor"]["other_cross_language_p99"] == p99
+    assert found["floor"]["other_cross_language_at_or_above"] <= 0.02
+    assert set(found["with_id"]["languages"]) == set(LANGUAGES) - {PIVOT}
+    for entry in found["with_id"]["languages"].values():
+        both, to_id, from_id = entry["both"], entry["to_id"], entry["from_id"]
+        assert both["texts"] == 2 * to_id["texts"] == 2 * from_id["texts"] == 2 * len(test_split)
+        assert both["found"] == pytest.approx((to_id["found"] + from_id["found"]) / 2)
+        assert 0.0 <= both["first"] <= both["found"] <= 1.0
+        # Taking the translation out can only leave more texts without a neighbour.
+        assert both["none"] <= both["alone"] <= 1.0
+        assert both["mean_neighbours"] <= 3
+    assert set(found["with_id"]["macro"]) == {"focus", "local"}
+    for name, setting in found["together"].items():
+        assert setting["languages"] == list(SETTINGS[name])
+        assert setting["all"]["texts"] == len(SETTINGS[name]) * len(test_split)
+        assert setting["all"]["none"] <= setting["all"]["alone"]
+    lonely = found["synthetic"]
+    assert lonely["floor"] == floor and lonely["compared"] == 67 and lonely["scored"] == 63
+    assert lonely["idea_in_another_language"] + lonely["idea_nowhere_else"] == 63
+    assert lonely["idea_nowhere_else"] == 6  # data/synthetic/README.md
+    assert lonely["same_idea"] <= lonely["neighbours"] and lonely["found"] <= 57
 
 
 def test_synthetic_score_counts_responses_left_alone_as_groups_of_one() -> None:

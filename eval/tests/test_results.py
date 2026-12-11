@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from benang_merah import models as registry
 
 from benang_merah_eval import engine, loraxbench, report, summary
 from benang_merah_eval.jsonio import read_json, rounded
@@ -24,6 +25,25 @@ def test_the_registry_holds_no_grouping_threshold() -> None:
     # (docs/evaluation.md), so the engine starts its search from the data.
     for name in engine.evaluated_models():
         assert engine.model_card(name)["registry_threshold"] is None
+
+
+def test_each_neighbour_floor_is_the_99th_percentile_that_experiment_b_measured() -> None:
+    found = read_json(RESULTS_DIR / "threshold.json")["models"]
+    for name in engine.evaluated_models():
+        pairs = found[name]["result"]["settings"]["focus"]["centred"]["pairs"]
+        p99 = pairs["other_cross_language"]["p99"]
+        assert registry.get_model(name).neighbour_floor == round(p99, 2), name
+    measured = read_json(RESULTS_DIR / "neighbours.json")["models"]
+    assert engine.default_model() in measured
+    for name, entry in measured.items():
+        assert entry["model"] == engine.model_card(name)
+        assert entry["environment"]["code_changed_since_commit"] is False
+        floor = entry["result"]["floor"]
+        assert floor["value"] == registry.get_model(name).neighbour_floor
+        pairs = found[name]["result"]["settings"]["focus"]["centred"]["pairs"]
+        assert floor["other_cross_language_p99"] == pytest.approx(
+            pairs["other_cross_language"]["p99"], abs=1e-3
+        )
 
 
 def test_summary_and_explorer_name_the_translation_threshold() -> None:

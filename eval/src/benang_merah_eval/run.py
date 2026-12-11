@@ -3,6 +3,7 @@
     uv run benang-merah-eval all                      every step, every model in the registry
     uv run benang-merah-eval retrieval --models e5-small
     uv run benang-merah-eval loraxbench --models e5-small,hash
+    uv run benang-merah-eval neighbours --models e5-small
     uv run benang-merah-eval summary                  rebuild summary.json and explorer.json
     uv run benang-merah-eval report                   Markdown tables for docs/evaluation.md
 
@@ -14,8 +15,8 @@ cache after its run, to keep disk use small.
 
 The grouping, ablation, stress and synthetic steps use the translation
 thresholds that the threshold step found for the same model, so run threshold
-first. The synthetic step runs the engine on the model itself, so the model
-must be in the cache or downloadable. The loraxbench step needs only the
+first. The synthetic and neighbours steps run the engine on the model itself,
+so the model must be in the cache or downloadable. The loraxbench step needs only the
 LoraxBench sentences, so it can run on its own.
 """
 
@@ -39,6 +40,7 @@ from benang_merah_eval import (
     explorer,
     grouping,
     loraxbench,
+    neighbours,
     report,
     retrieval,
 )
@@ -67,11 +69,20 @@ MODEL_STEPS = (
     "ablation",
     "stress",
     "synthetic",
+    "neighbours",
     "loraxbench",
     "cost",
 )
 # The steps that read NusaX, through the vector of every NusaX text.
-NUSAX_STEPS = ("retrieval", "threshold", "grouping", "ablation", "stress", "synthetic")
+NUSAX_STEPS = (
+    "retrieval",
+    "threshold",
+    "grouping",
+    "ablation",
+    "stress",
+    "synthetic",
+    "neighbours",
+)
 # Threads for encoding the accuracy vectors. The count does not change what is
 # measured; a fixed one keeps the run polite on a shared machine. The cost step
 # sets its own thread counts.
@@ -138,6 +149,15 @@ HEADERS = {
         "The engine's pipeline on the 72 invented proposals of the synthetic Wikithon, starting "
         "its threshold search as it ships and from the translation threshold, scored against "
         "the intended idea of the 63 proposals that are not noise. Not a benchmark.",
+    ),
+    "neighbours": header(
+        "Closest proposals in other languages",
+        "test",
+        "How often the engine records a sentence's translation among its closest proposals in "
+        "other languages (at most three, from the model's floor up, on centred vectors): each "
+        "language with Indonesian, the focus languages and all twelve together, and with the "
+        "translation taken out; the floor's source on the validation split; and the "
+        "neighbours of the synthetic Wikithon against the intended ideas.",
     ),
     "cost": header(
         "e. CPU cost",
@@ -260,6 +280,12 @@ def evaluate_nusax(
             save("synthetic", synthetic_step.run(loaded, thresholds["centred"]))
             del loaded
             gc.collect()
+    if "neighbours" in steps:
+        log(f"{model}: recording the closest proposals in other languages")
+        loaded = engine.load(model, cache_dir, threads=ENCODE_THREADS)
+        save("neighbours", neighbours.run(embedder, test, valid, loaded))
+        del loaded
+        gc.collect()
 
 
 def evaluate_model(model: str, steps: Sequence[str], cache_dir: str | None) -> None:
