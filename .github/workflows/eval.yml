@@ -16,6 +16,15 @@ on:
       - "data/synthetic/**"
       - "docs/evaluation.md"
       - ".github/workflows/eval.yml"
+  # By hand: run the LoraxBench step with registry models on GitHub's Linux
+  # runner and keep loraxbench.json as an artifact, for models too large to
+  # download on a small laptop.
+  workflow_dispatch:
+    inputs:
+      models:
+        description: Registry models, comma separated
+        type: string
+        default: e5-small,minilm-l12,labse,e5-base,bge-m3,hash
 
 permissions:
   contents: read
@@ -23,6 +32,7 @@ permissions:
 jobs:
   test:
     name: Evaluation code (offline)
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -45,4 +55,33 @@ jobs:
       - name: Tests (offline, hash backend)
         run: uv run pytest
       - name: Data checksums
-        run: cd data/nusax && sha256sum --check --quiet SHA256SUMS
+        run: |
+          (cd data/nusax && sha256sum --check --quiet SHA256SUMS)
+          (cd data/loraxbench && sha256sum --check --quiet SHA256SUMS)
+
+  loraxbench:
+    name: LoraxBench with registry models
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MODELS: ${{ inputs.models }}
+    defaults:
+      run:
+        working-directory: eval
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: eval/uv.lock
+      - name: Install from the lock file
+        run: uv sync --locked
+      - name: Run the LoraxBench step
+        run: uv run benang-merah-eval loraxbench --models "$MODELS" --cache-dir "$RUNNER_TEMP/models"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: loraxbench-results
+          path: eval/results/loraxbench.json
+          if-no-files-found: error

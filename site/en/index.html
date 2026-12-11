@@ -172,7 +172,7 @@
       <p class="marker"><span class="num">05</span>Evaluation</p>
       <h2 id="evaluation-title">How well it works, in real numbers</h2>
       <div class="intro prose">
-        <p>The numbers below come from an evaluation run on a CPU with no GPU, through the Benang Merah engine itself: mostly on NusaX sentences, plus a smoke check on the synthetic Wikithon. The scripts and full results are in the repository, so anyone can repeat them. They show how well a model recognises the same meaning across languages in tidy sentences. They do not yet show how well it groups real Wikithon proposals.</p>
+        <p>The numbers below come from an evaluation run on a CPU with no GPU, through the Benang Merah engine itself: mostly on NusaX sentences, with LoraxBench sentences for Sasak, plus a smoke check on the synthetic Wikithon. The scripts and full results are in the repository, so anyone can repeat them. They show how well a model recognises the same meaning across languages in tidy sentences. They do not yet show how well it groups real Wikithon proposals.</p>
       </div>
       <div class="view" data-view="evaluation">
         <noscript><p class="view-message">These charts and tables are built from data with JavaScript. The numbers can still be read as JSON: <a href="../data/evaluation.json">evaluation.json</a>.</p></noscript>
@@ -280,7 +280,7 @@
         </li>
         <li>
           <h3>Not every language is measured</h3>
-          <p>Makassarese and Sasak are not in NusaX, so there are no numbers for them yet. Even among the languages measured, quality can differ a lot from one language to another.</p>
+          <p>Sasak is not in NusaX, so it is measured on LoraxBench, whose translated sentences even spelling matches. Makassarese has no numbers yet: the LoraxBench sentences labelled Makassarese are mostly Buginese. Even among the languages measured, quality can differ a lot from one language to another.</p>
         </li>
         <li>
           <h3>Grouping can be wrong</h3>
@@ -318,6 +318,7 @@
         <h2 id="foot-data">Data</h2>
         <p>Every Wikithon proposal on this page is synthetic: written for this project, not by real young people, with no real names, schools or places. This repository holds no real proposals from any wiki.</p>
         <p>The sentences in the cross-language explorer come from NusaX: Genta Indra Winata, Alham Fikri Aji, Samuel Cahyawijaya and colleagues, 2023, <a href="https://aclanthology.org/2023.eacl-main.57/">NusaX: Multilingual Parallel Sentiment Dataset for 10 Indonesian Local Languages</a>, EACL 2023. Used under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+        <p>The Sasak numbers, and the second numbers for four other languages, come from LoraxBench: Alham Fikri Aji and Trevor Cohn, 2025, <a href="https://aclanthology.org/2025.emnlp-main.881/">LoraxBench: A Multitask, Multilingual Benchmark Suite for 20 Indonesian Languages</a>, EMNLP 2025, used under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Its Indonesian sentences come from IndoNLI: Rahmad Mahendra and colleagues, 2021, <a href="https://aclanthology.org/2021.emnlp-main.821/">IndoNLI: A Natural Language Inference Dataset for Indonesian</a>, EMNLP 2021, used under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
       </section>
       <section aria-labelledby="foot-licences">
         <h2 id="foot-licences">Licences</h2>
@@ -325,7 +326,7 @@
           <li>Code, including this page: <a href="https://github.com/raulilma/benang-merah/blob/main/LICENSE">Apache License 2.0</a>.</li>
           <li>MediaWiki extension: <a href="https://github.com/raulilma/benang-merah/blob/main/LICENSES/GPL-2.0-or-later.txt">GPL 2.0 or later</a>.</li>
           <li>The text of this page, the documentation and the synthetic dataset: <a href="https://github.com/raulilma/benang-merah/blob/main/LICENSES/CC-BY-SA-4.0.txt">CC BY-SA 4.0</a>.</li>
-          <li>Data derived from NusaX: CC BY-SA 4.0, with the attribution above.</li>
+          <li>Data derived from NusaX, and from LoraxBench and IndoNLI: CC BY-SA 4.0, with the attribution above.</li>
         </ul>
       </section>
       <section aria-labelledby="foot-privacy">

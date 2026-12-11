@@ -20,7 +20,15 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   changes nothing but the merged group's status, and that Undo merge brings
   the result back exactly. Groups near the threshold differ between CPUs, so
   these checks pick their groups from the result and never expect a count;
-- that opting a response out hides its words on Special:BenangMerah at once;
+- that the result pages point to proposals and keep none of their words,
+  however a result arrives: importClusters.php leaves the words out, an edit
+  that puts them back is refused, so is importTextFiles.php, and an XML
+  import drops them;
+- that once a quoted proposal is opted out, and once its page is deleted,
+  Special:BenangMerah shows that it was withdrawn, without its words or its
+  name, and that no new revision, raw view, diff or API answer carries the
+  words; then that the words come back when it is restored, and that no
+  revision of either result page ever held them;
 
 and on the command line, that exportResponses.php writes one valid record per
 synthetic response, skips the response in the opt-out category and only counts
@@ -31,7 +39,9 @@ one removes.
 
 With --without-smw, for the MediaWiki 1.47 wiki, which has no Semantic
 MediaWiki, the export checks are replaced by a check that exportResponses.php
-writes nothing and says it needs Semantic MediaWiki.
+writes nothing and says it needs Semantic MediaWiki. Special:BenangMerah reads
+the words it quotes through Semantic MediaWiki too, so there it is checked to
+link to each proposal instead of quoting it.
 
 Needs the jsonschema package: uv run --no-project --with jsonschema
 --with rfc3339-validator python mediawiki/dev/smoke.py ...
@@ -49,9 +59,10 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from jsonschema import Draft202012Validator, FormatChecker
 
@@ -61,10 +72,20 @@ RESULT_PAGE = f"BenangMerah:{EXAMPLE}"
 SYNTHETIC_RESULT_PAGE = f"BenangMerah:{SYNTHETIC}"
 ISSUE_PAGE = "Mental_health_at_school"
 OPTED_OUT_PAGE = "WikithonResponse:Sintetis_opt_out"
-# The Javanese words of an example response, shown as a quote on the result.
+# The Javanese words of an example response, shown as a quote on the result,
+# and its author's own Indonesian version, shown after them as a reading aid.
 QUOTED_RESPONSE = "WikithonResponse:Contoh_ruang_curhat"
 QUOTED_WORDS = "Aku pengin ruang BK sing kepenak"
+QUOTED_GLOSS = "Saya ingin ruang BK yang nyaman"
 GROUP_LABEL = "ruang BK yang nyaman"
+# What readers see instead of a withdrawn proposal's words, and instead of its
+# name; and, without Semantic MediaWiki, instead of the words of one that is not.
+WITHDRAWN = "This proposal was withdrawn, so its words are not shown."
+WITHDRAWN_SHORT = "a withdrawn proposal"
+ELSEWHERE = "Read the author's own words on the proposal's page."
+# A result brought in by an XML import, and taken out again afterwards.
+IMPORTED_WIKITHON = "Wikithon:Smoke_test_import"
+IMPORTED_PAGE = f"BenangMerah:{IMPORTED_WIKITHON}"
 # The tables with too many columns for a narrow screen, which scroll in a box.
 WIDE_TABLES = ("ext-benangmerah-list", "ext-benangmerah-grouptable")
 SCROLL_BOX = re.compile(r"<div\b[^>]*\bclass=[\"']?ext-benangmerah-scroll\b[^>]*>")
@@ -296,7 +317,48 @@ def run_maintenance(mw: Path, *args: str) -> subprocess.CompletedProcess:
     )
 
 
-def check_reader_views(anon: Session) -> None:
+def words_in(document: dict) -> list[str]:
+    """Where a result carries proposals' words: each excerpt with text or a reading aid."""
+    excerpts = [
+        (f"/groups/{g}/representatives/{r}", excerpt)
+        for g, entry in enumerate(document.get("groups", []))
+        for r, excerpt in enumerate(entry.get("representatives", []))
+    ] + [(f"/unique/{u}", excerpt) for u, excerpt in enumerate(document.get("unique", []))]
+    return [path for path, excerpt in excerpts if "text" in excerpt or "gloss" in excerpt]
+
+
+def quotes(text: str) -> bool:
+    """Whether some text holds the quoted proposal's words or its author's own version."""
+    return QUOTED_WORDS in text or QUOTED_GLOSS in text
+
+
+def names(html: str, title: str) -> bool:
+    """Whether a page names or links a wiki page, with underscores or spaces in its title."""
+    key = title.split(":", 1)[1]
+    return key in html or key.replace("_", " ") in html
+
+
+def every_revision(session: Session, title: str) -> list[dict]:
+    """Every revision of a page, oldest first, with its content."""
+    params = {
+        "action": "query",
+        "prop": "revisions",
+        "titles": title,
+        "rvprop": "ids|content",
+        "rvslots": "main",
+        "rvlimit": "50",
+        "rvdir": "newer",
+    }
+    revisions: list[dict] = []
+    while True:
+        answer = session.api(**params)
+        revisions += answer["query"]["pages"][0].get("revisions", [])
+        if "continue" not in answer:
+            return revisions
+        params.update(answer["continue"])
+
+
+def check_reader_views(anon: Session, smw: bool) -> None:
     status, _, html = anon.get("index.php", title="Special:BenangMerah", uselang="en")
     check(status == 200 and "ext-benangmerah-list" in html, "the list of results loads")
     check(f"Special:BenangMerah/{EXAMPLE}" in html, "the list links to the example result")
@@ -308,12 +370,20 @@ def check_reader_views(anon: Session) -> None:
 
     status, _, html = anon.get("index.php", title=f"Special:BenangMerah/{EXAMPLE}", uselang="en")
     check(status == 200 and 'id="ext-benangmerah-g1"' in html, "the result view shows group g1")
-    quote = html.find(QUOTED_WORDS)
-    gloss = html.find("The author's own version in Indonesian")
-    check(
-        0 < quote < gloss, "the original Javanese words come before the labelled Indonesian version"
-    )
-    check('lang="jv"' in html, "the quote carries its language")
+    if smw:
+        quote = html.find(QUOTED_WORDS)
+        label = html.find("The author's own version in Indonesian")
+        check(
+            0 < quote < label < html.find(QUOTED_GLOSS),
+            "the original Javanese words, read from the proposal's page, come before the labelled "
+            "Indonesian version",
+        )
+        check('lang="jv"' in html, "the quote carries its language")
+    else:
+        check(
+            not quotes(html) and ELSEWHERE in html and names(html, QUOTED_RESPONSE),
+            "without Semantic MediaWiki to read the words, the view links to the proposal instead",
+        )
     check(
         "WikithonResponse:Contoh_judul_templat" in html and "No text in any language" in html,
         "the flagged response is listed with its reason",
@@ -348,9 +418,17 @@ def check_reader_views(anon: Session) -> None:
         status == 200
         and 'class="ext-benangmerah"' in html
         and GROUP_LABEL in html
-        and QUOTED_WORDS not in html,
+        and not quotes(html),
         "the result page shows its groups without quoting anyone",
     )
+    # What it stores are pointers to proposals, never their words.
+    for title in (RESULT_PAGE, SYNTHETIC_RESULT_PAGE):
+        stored = latest_revision(anon, title)
+        status, _, raw = anon.get("index.php", title=title, action="raw")
+        check(
+            status == 200 and not words_in(stored["data"]) and not quotes(raw),
+            f"{title} points to proposals without their words, in the API and the raw view",
+        )
 
 
 def check_scroll_boxes(anon: Session) -> None:
@@ -654,24 +732,217 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
     )
 
 
-def check_opt_out_display(base: str, mw: Path, credentials: dict[str, str]) -> None:
+def check_pointers_only(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str]
+) -> None:
+    """However a result arrives, the wiki keeps pointers to proposals and none of their words."""
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
     admin = Session(base)
     admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+
+    example = json.loads((root / "docs/examples/clusters.json").read_text(encoding="utf-8"))
+    stored = latest_revision(curator, RESULT_PAGE)
+    check(
+        bool(words_in(example)) and not words_in(stored["data"]),
+        "importClusters.php saved the pointers of the engine's file and left the words out",
+    )
+
+    # An edit that copies the words back in is refused.
+    data = json.loads(json.dumps(stored["data"]))
+    data["groups"][0]["representatives"][0]["text"] = QUOTED_WORDS
+    answer = curator.api(
+        action="edit",
+        title=RESULT_PAGE,
+        text=json.dumps(data, ensure_ascii=False, indent="\t"),
+        summary="Smoke test: copy a proposal's words into the result",
+        token=curator.token(),
+    )
+    codes = [str(error.get("code")) for error in answer.get("errors", [])]
+    check(
+        "benangmerah-validation-words" in codes
+        and latest_revision(curator, RESULT_PAGE)["revid"] == stored["revid"],
+        "an edit that copies a proposal's words into a result page is refused",
+        ", ".join(codes),
+    )
+
+    # A script that stores revisions without the checks on save is refused too:
+    # the content model itself does not take words.
+    folder = work / "smoke-text-files"
+    folder.mkdir(exist_ok=True)
+    text_file = folder / f"{EXAMPLE}.json"
+    text_file.write_text(json.dumps(example, ensure_ascii=False), encoding="utf-8")
+    done = subprocess.run(
+        [
+            "php",
+            "maintenance/run.php",
+            "importTextFiles",
+            "--prefix=BenangMerah:",
+            "--overwrite",
+            str(text_file),
+        ],
+        cwd=mw,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    text_file.unlink()
+    folder.rmdir()
+    said = done.stdout + done.stderr
+    check(
+        done.returncode != 0
+        and "is not valid" in said
+        and latest_revision(curator, RESULT_PAGE)["revid"] == stored["revid"],
+        "importTextFiles.php, which skips the checks on save, cannot store the words either",
+        said[-400:],
+    )
+
+    # An XML import skips the checks on save, so the words are dropped on the way in.
+    imported = json.loads(json.dumps(example))
+    imported["wikithon"]["id"] = IMPORTED_WIKITHON
+    dump = work / "smoke-import.xml"
+    content = escape(json.dumps(imported, ensure_ascii=False))
+    dump.write_text(
+        '<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/"'
+        ' version="0.11" xml:lang="en">\n'
+        "  <page>\n"
+        f"    <title>{escape(IMPORTED_PAGE)}</title>\n"
+        "    <revision>\n"
+        f"      <timestamp>{datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ')}</timestamp>\n"
+        "      <contributor><username>Smoke test</username></contributor>\n"
+        "      <comment>Smoke test: a result that still quotes proposals</comment>\n"
+        "      <model>BenangMerahClusters</model>\n"
+        "      <format>application/json</format>\n"
+        f'      <text xml:space="preserve">{content}</text>\n'
+        "    </revision>\n"
+        "  </page>\n"
+        "</mediawiki>\n",
+        encoding="utf-8",
+    )
+    run_maintenance(mw, "importDump", "--username-prefix=smoke", str(dump))
+    dump.unlink()
+    revision = latest_revision(admin, IMPORTED_PAGE)
+    expected = json.loads(json.dumps(imported))
+    for entry in expected["groups"]:
+        for excerpt in entry["representatives"]:
+            excerpt.pop("text", None)
+            excerpt.pop("gloss", None)
+    for excerpt in expected["unique"]:
+        excerpt.pop("text", None)
+        excerpt.pop("gloss", None)
+    check(
+        revision["data"] == expected and not quotes(revision["slots"]["main"]["content"]),
+        "an XML import keeps a result's pointers and drops the proposals' words",
+    )
+    answer = admin.api(
+        action="delete", title=IMPORTED_PAGE, reason="Smoke test: clean up", token=admin.token()
+    )
+    if "delete" not in answer:
+        raise SystemExit(f"FAILED: could not delete {IMPORTED_PAGE}: {answer}")
+
+
+def check_withdrawal(base: str, mw: Path, credentials: dict[str, str], smw: bool) -> None:
+    """A quoted proposal that is opted out, or whose page is deleted, is withdrawn at once."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
     anon = Session(base)
     path = f"Special:BenangMerah/{EXAMPLE}"
-    answer = admin.api(
+
+    def view(lang: str = "en") -> str:
+        status, _, html = anon.get("index.php", title=path, uselang=lang)
+        if status != 200:
+            raise SystemExit(f"FAILED: {path} answered {status}")
+        return html
+
+    def shown(when: str) -> None:
+        html = view()
+        if smw:
+            check(
+                QUOTED_WORDS in html and QUOTED_GLOSS in html and names(html, QUOTED_RESPONSE),
+                f"{when}, Special:BenangMerah quotes the proposal again, from its page",
+            )
+        else:
+            check(
+                not quotes(html) and ELSEWHERE in html and names(html, QUOTED_RESPONSE),
+                f"{when}, Special:BenangMerah links to the proposal again",
+            )
+
+    def withdrawn(when: str) -> None:
+        html = view()
+        check(
+            WITHDRAWN in html
+            and WITHDRAWN_SHORT in html
+            and not quotes(html)
+            and not names(html, QUOTED_RESPONSE),
+            f"{when}, Special:BenangMerah says the proposal was withdrawn, "
+            "without its words or its name",
+        )
+        # A curator decision now makes a new revision; neither it, its diff, the
+        # raw page nor any API answer carries the words.
+        before = latest_revision(curator, RESULT_PAGE)
+        answer = curator.api(
+            action="benangmerah",
+            wikithon=EXAMPLE,
+            op="note",
+            group="g1",
+            note=f"Smoke test: {when}",
+            baserevid=str(before["revid"]),
+            token=curator.token(),
+        )
+        after = latest_revision(curator, RESULT_PAGE)
+        compared = curator.api(
+            action="compare", fromrev=str(before["revid"]), torev=str(after["revid"])
+        )
+        _, _, diff = anon.get(
+            "index.php", title=RESULT_PAGE, diff=str(after["revid"]), oldid=str(before["revid"])
+        )
+        _, _, raw = anon.get("index.php", title=RESULT_PAGE, action="raw")
+        parsed = anon.api(action="parse", page=RESULT_PAGE, prop="text")
+        _, _, issue = anon.get("index.php", title=ISSUE_PAGE, uselang="en")
+        texts = {
+            "the new revision": after["slots"]["main"]["content"],
+            "action=benangmerah": json.dumps(answer, ensure_ascii=False),
+            "action=compare": json.dumps(compared, ensure_ascii=False),
+            "the diff page": diff,
+            "the raw page": raw,
+            "action=parse": json.dumps(parsed, ensure_ascii=False),
+            "the issue page with {{#benangmerah:}}": issue,
+        }
+        carried = [what for what, text in texts.items() if quotes(text)]
+        check(
+            answer.get("benangmerah", {}).get("result") == "Success"
+            and after["revid"] > before["revid"]
+            and not words_in(after["data"])
+            and not carried,
+            f"{when}, no new revision, diff, raw view, embed or API answer carries the words",
+            ", ".join(carried),
+        )
+        undone = curator.api(
+            action="edit",
+            title=RESULT_PAGE,
+            undo=str(after["revid"]),
+            summary="Smoke test: take the note back",
+            token=curator.token(),
+        )
+        if undone.get("edit", {}).get("result") != "Success":
+            raise SystemExit(f"FAILED: could not take the note back: {undone}")
+
+    # The author opts out.
+    edit = admin.api(
         action="edit",
         title=QUOTED_RESPONSE,
         appendtext="\n[[Category:Benang Merah opt-out]]",
         summary="Smoke test: opt out",
         token=admin.token(),
-    )
-    edit = answer["edit"]
+    )["edit"]
     run_maintenance(mw, "runJobs")
-    _, _, html = anon.get("index.php", title=path, uselang="en")
+    withdrawn("once its author opts out")
+    html = view("id")
     check(
-        QUOTED_WORDS not in html and "This contributor opted out" in html,
-        "once a response opts out, its words leave Special:BenangMerah",
+        "Usulan ini sudah ditarik" in html and "usulan yang sudah ditarik" in html,
+        "the withdrawn notes speak Indonesian with uselang=id",
     )
     admin.api(
         action="edit",
@@ -681,8 +952,46 @@ def check_opt_out_display(base: str, mw: Path, credentials: dict[str, str]) -> N
         token=admin.token(),
     )
     run_maintenance(mw, "runJobs")
-    _, _, html = anon.get("index.php", title=path, uselang="en")
-    check(QUOTED_WORDS in html, "opting back in shows the words again")
+    shown("once its author opts back in")
+
+    # An admin deletes the proposal, as for safeguarding, then restores it.
+    answer = admin.api(
+        action="delete",
+        title=QUOTED_RESPONSE,
+        reason="Smoke test: delete a quoted proposal",
+        token=admin.token(),
+    )
+    check("delete" in answer, "an admin deletes the quoted proposal")
+    run_maintenance(mw, "runJobs")
+    withdrawn("once its page is deleted")
+    answer = admin.api(
+        action="undelete",
+        title=QUOTED_RESPONSE,
+        reason="Smoke test: restore the proposal",
+        token=admin.token(),
+    )
+    check("undelete" in answer, "an admin restores the proposal")
+    admin.api(action="purge", titles=QUOTED_RESPONSE, forcelinkupdate="1")
+    if smw:
+        run_maintenance(mw, "SemanticMediaWiki:rebuildData", f"--page={QUOTED_RESPONSE}")
+    run_maintenance(mw, "runJobs")
+    shown("once the page is restored")
+
+    # Nothing above, nor any import or curator action before it, ever put the
+    # words into either result page.
+    for title in (RESULT_PAGE, SYNTHETIC_RESULT_PAGE):
+        revisions = every_revision(curator, title)
+        carrying = [
+            str(revision["revid"])
+            for revision in revisions
+            if quotes(revision["slots"]["main"].get("content", ""))
+            or words_in(json.loads(revision["slots"]["main"].get("content") or "{}"))
+        ]
+        check(
+            bool(revisions) and not carrying,
+            f"no revision of {title} carries a proposal's words",
+            "revisions " + ", ".join(carrying),
+        )
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -877,11 +1186,12 @@ def main() -> None:
     )
 
     check_extensions(Session(args.base), args.smw)
-    check_reader_views(Session(args.base))
+    check_reader_views(Session(args.base), args.smw)
     check_scroll_boxes(Session(args.base))
+    check_pointers_only(args.base, args.mw, args.root, args.work, credentials)
     check_curation(args.base, args.mw, credentials)
     check_merge(args.base, args.root, args.work, credentials)
-    check_opt_out_display(args.base, args.mw, credentials)
+    check_withdrawal(args.base, args.mw, credentials, args.smw)
     if args.smw:
         check_export(args.mw, args.root, args.work)
     else:

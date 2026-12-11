@@ -9,11 +9,11 @@ This is a proposal, not a promise made on anyone's behalf. Benang Merah was star
 Built in the open, without any real policy proposals from a Wikithon:
 
 - an engine that groups proposals by idea across languages on a CPU, keeps unique voices and flags entries for review;
-- an evaluation on an openly licensed parallel corpus covering Indonesian, English and ten local languages;
+- an evaluation on an openly licensed parallel corpus covering Indonesian, English and ten local languages, and on a second one for Sasak;
 - a MediaWiki extension where curation happens as ordinary wiki edits;
 - a public demo and the [principles](principles.md) that govern the work.
 
-Not there yet: anyone using it on a real Wikithon, any say from young contributors, any measurement on the languages missing from public corpora, such as Sasak and Makassarese, and a grouping threshold tuned on proposals that share an idea in different words. Translation pairs cannot tell us that, as the [evaluation](evaluation.md) explains.
+Not there yet: anyone using it on a real Wikithon, any say from young contributors, any measurement on Makassarese, and a grouping threshold tuned on proposals that share an idea in different words. Translation pairs cannot tell us that, as the [evaluation](evaluation.md) explains. Sasak and Makassarese are not in NusaX. Sasak is measured on [LoraxBench](evaluation.md#loraxbench-sasak-and-four-languages-again) instead: on 250 translated Wikipedia and news sentences, `e5-small` puts the right Indonesian sentence first for 0.988 of them (95% interval 0.974 to 0.998), but a baseline that sees only spelling does as well (0.994, 0.984 to 1.000), so how Sasak proposals group is still unknown. The LoraxBench sentences labelled Makassarese are mostly Buginese.
 
 ## What done looks like after twelve months
 
@@ -36,7 +36,7 @@ The fellowship year would run from June 2027 to May 2028. Each quarter has deliv
 
 - Share the prototype with the wiki community and with a few young contributors, if they are open to it, and record what they say, including "this is not useful".
 - Test more models, and test whether dictionary glosses help in the languages where models are weak.
-- Plan, with speakers, how to build a small test set for the languages that public corpora leave out.
+- Plan, with speakers, how to build a small test set for the languages that NusaX leaves out.
 
 **Signal:** written feedback from people who run or write in Wikithons, and at least one change to the plan because of it.
 
@@ -45,7 +45,7 @@ The fellowship year would run from June 2027 to May 2028. Each quarter has deliv
 - Map the current path from a Wikithon question to a policy brief with staff, facilitators and juries: where reading takes time, where ideas get lost.
 - Run co-design sessions with young contributors in at least three language regions, online and in person.
 - Form the youth panel. Agree on consent and opt-out wording with them.
-- Start the speaker-made test set for at least two languages missing from public corpora.
+- Start the speaker-made test set for at least two languages that NusaX leaves out, such as Sasak and Makassarese.
 - Write, with speakers, a small set of proposals that share an idea in different words and languages (written for the purpose, never taken from a real Wikithon), and use it to set the grouping threshold for each model.
 
 **Deliverables:** a design brief agreed with the youth panel; consent and opt-out text; test set plan with speakers. **Signal:** how many contributors took part, from how many regions and languages, and which decisions they made.

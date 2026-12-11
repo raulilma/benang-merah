@@ -1,21 +1,28 @@
 name: site
 
 # Check the demo site in site/ in a headless Chromium with
-# tools/site-check/check.mjs: both pages, in light and dark, at 320 and
-# 1280 px, as loaded and with the disclosures open. It fails on an axe-core
-# violation of WCAG 2.0, 2.1 or 2.2 at level A or AA, a console or page error,
-# a request outside the site, or sideways scrolling.
+# tools/site-check/check.mjs: the two pages of the demo and the two of the new
+# design under /next/, in light and dark, at 320 and 1280 px, as loaded and
+# with the disclosures open. It fails on an axe-core violation of WCAG 2.0,
+# 2.1 or 2.2 at level A or AA, a console or page error, a request outside the
+# site, sideways scrolling, or a /next/ page without noindex or over its
+# weight budget. First, tools/site_loom.mjs --check makes sure the loom's
+# static pictures and summary on the /next/ pages match the synthetic result.
 
 on:
   push:
     branches: [main]
     paths:
       - "site/**"
+      - "data/synthetic/**"
+      - "tools/site_loom.mjs"
       - "tools/site-check/**"
       - ".github/workflows/site.yml"
   pull_request:
     paths:
       - "site/**"
+      - "data/synthetic/**"
+      - "tools/site_loom.mjs"
       - "tools/site-check/**"
       - ".github/workflows/site.yml"
 
@@ -37,9 +44,12 @@ jobs:
           node-version: "26"
           cache: npm
           cache-dependency-path: tools/site-check/package-lock.json
+      - name: The loom's static pictures and summary match the synthetic result
+        working-directory: .
+        run: node tools/site_loom.mjs --check
       - name: Install from the lock file
         run: npm ci
       - name: Install the Chromium headless shell and the packages it needs
         run: npx playwright-core install --with-deps --only-shell chromium
-      - name: Check both pages
+      - name: Check the pages
         run: npm run check

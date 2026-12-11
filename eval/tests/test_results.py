@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from benang_merah_eval import engine, report
-from benang_merah_eval.jsonio import read_json
-from benang_merah_eval.paths import RESULTS_DIR
+from benang_merah_eval import engine, loraxbench, report, summary
+from benang_merah_eval.jsonio import read_json, rounded
+from benang_merah_eval.paths import EVAL_ROOT, RESULTS_DIR
+from benang_merah_eval.run import SEED
 
 
 def test_fill_replaces_only_the_marked_tables() -> None:
@@ -49,3 +50,30 @@ def test_the_write_up_shows_the_committed_results() -> None:
     found = report.tables()
     assert sorted(report.markers(document)) == sorted(found)
     assert report.fill(document, found) == document, "run: uv run benang-merah-eval report --write"
+
+
+def test_loraxbench_results_name_the_data_and_code_they_come_from() -> None:
+    found = read_json(RESULTS_DIR / "loraxbench.json")
+    split = loraxbench.load()
+    assert found["seed"] == SEED
+    assert found["data"] == loraxbench.header(split, SEED)["data"]
+    assert engine.default_model() in found["models"] and "hash" in found["models"]
+    for name, entry in found["models"].items():
+        assert entry["model"] == engine.model_card(name)
+        assert entry["result"]["sentences"] == len(split)
+        environment = entry["environment"]
+        assert environment["repository_commit"]
+        assert environment["code_changed_since_commit"] is False
+        assert environment["machine"]["cpu"] and environment["software"]["onnxruntime"]
+
+
+def test_summary_is_built_from_the_committed_results() -> None:
+    # summary.json quotes the other results; after any of them changes, run
+    # uv run benang-merah-eval summary
+    assert read_json(RESULTS_DIR / "summary.json") == rounded(summary.build())
+
+
+def test_the_site_shows_copies_of_the_results() -> None:
+    site = EVAL_ROOT.parent / "site" / "data"
+    for result, copy in (("summary.json", "evaluation.json"), ("explorer.json", "explorer.json")):
+        assert (site / copy).read_bytes() == (RESULTS_DIR / result).read_bytes(), copy

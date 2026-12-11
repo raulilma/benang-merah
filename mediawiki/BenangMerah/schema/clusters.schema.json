@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/raulilma/benang-merah/blob/main/schema/clusters.schema.json",
   "title": "Benang Merah grouping result for one Wikithon",
-  "description": "Produced by the engine, stored on the wiki as a JSON page, read by Special:BenangMerah and by the demo site. Curators change it through ordinary wiki edits, so every change has history.",
+  "description": "Produced by the engine, stored on the wiki as a JSON page without the proposals' words, read by Special:BenangMerah and by the demo site. Curators change it through ordinary wiki edits, so every change has history.",
   "type": "object",
   "required": ["schema_version", "generated_at", "generator", "wikithon", "summary", "groups", "unique", "flags"],
   "additionalProperties": false,
@@ -131,7 +131,8 @@
     },
     "excerpt": {
       "type": "object",
-      "required": ["response_id", "lang", "text"],
+      "description": "One proposal shown as an example: which one, the language of its original words, and, in the engine's output, the words themselves. A wiki stores the pointer only.",
+      "required": ["response_id", "lang"],
       "additionalProperties": false,
       "properties": {
         "response_id": {
@@ -142,11 +143,11 @@
         },
         "text": {
           "type": "string",
-          "description": "The author's own words, shown first. Words that the screening rules found are replaced by […], and a long text is cut after 1,000 characters and ends with …"
+          "description": "The author's own words, shown first. The engine writes them for its report and the demo site, with words that the screening rules found replaced by […], and cut after 1,000 characters with … at the end. The wiki does not keep them: importClusters.php leaves them out, and the wiki reads the words from the proposal's page each time it shows them."
         },
         "gloss": {
           "type": "object",
-          "description": "Reading aid shown after the original. source author means the author's own text in another language; source dictionary means word level glosses from a community dictionary. Never presented as the author's words.",
+          "description": "Reading aid shown after the original. source author means the author's own text in another language; source dictionary means word level glosses from a community dictionary. Never presented as the author's words. Like text, it is left out on a wiki.",
           "required": ["lang", "text", "source"],
           "additionalProperties": false,
           "properties": {

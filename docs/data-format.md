@@ -83,19 +83,19 @@ So `responses_total` equals `responses_grouped + responses_unique` plus the numb
 
 ### Excerpts and reading aids
 
-An excerpt holds the author's words in their original language (`lang`, `text`). It can carry one `gloss` to help readers who do not know that language:
+An excerpt points to one response (`response_id`) and says the language of its original words (`lang`). In the engine's output it also holds those words (`text`), and it can carry one `gloss` to help readers who do not know that language:
 
 - `"source": "author"`: the author's own text in another language, taken from another field of the same response;
 - `"source": "dictionary"`: word-level glosses from a community dictionary.
 
 A gloss is never presented as the author's words, and machine translation is not used.
 
-Two marks say when a quote differs from the proposal's page:
+`text` and `gloss` are optional in the schema, because a wiki keeps the pointer only. `importClusters.php` leaves them out when it saves a result, and the wiki refuses a result page that carries them. `Special:BenangMerah` reads the words from the response page each time it shows them, so a proposal whose author opts out, or whose page is deleted, is no longer quoted anywhere. The engine's report and the demo site read the words from the file, as before.
 
-- `"masked": true`: words that look like personal data or a link, or that are on the needs_care list, are replaced by `[…]`, in the original and in the gloss;
-- `"truncated": true`: the quote was cut after about 1,000 characters and ends with `…`. The model reads only the start of a long proposal, so a quote never shows text it did not read.
+Two marks say when the engine's quote differs from the proposal's page:
 
-The full text stays on the proposal's page, which `url` links to.
+- `"masked": true`: words that look like personal data or a link, or that are on the needs_care list, are replaced by `[…]`, in the original and in the gloss. A wiki keeps the mark but not the words, and `Special:BenangMerah` quotes no proposal flagged `personal_data`, `link` or `needs_care`;
+- `"truncated": true`: the quote was cut after about 1,000 characters and ends with `…`. The model reads only the start of a long proposal, so a quote never shows text it did not read. `Special:BenangMerah` cuts the words it reads from a page the same way.
 
 ### Flags
 

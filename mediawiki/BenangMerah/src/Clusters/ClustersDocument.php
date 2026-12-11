@@ -25,6 +25,19 @@ class ClustersDocument {
 	/** Statuses a group can have, from the schema. */
 	public const STATUSES = [ 'auto', 'confirmed', 'merged', 'rejected' ];
 
+	/**
+	 * Keys of an excerpt that hold a proposal's words. The engine writes them;
+	 * the wiki keeps only the pointer (response_id, lang, url) and reads the
+	 * words from the proposal's page when it shows them.
+	 */
+	public const WORD_KEYS = [ 'text', 'gloss' ];
+
+	/**
+	 * Flag reasons that keep a proposal's words from being quoted before a
+	 * person has read them (since schema 1.1). They do not judge anyone.
+	 */
+	public const SCREENING = [ 'personal_data', 'link', 'needs_care' ];
+
 	private stdClass $data;
 
 	/** @var array<string,stdClass> Groups by id */
@@ -242,6 +255,116 @@ class ClustersDocument {
 	 */
 	public function getFlags(): array {
 		return self::objectList( $this->data->flags ?? [] );
+	}
+
+	/**
+	 * @return array<string,true> Ids of the responses the engine flagged for words
+	 *  that a person should read before they are quoted (SCREENING)
+	 */
+	public function getScreened(): array {
+		$screened = [];
+		foreach ( $this->getFlags() as $flag ) {
+			if ( array_intersect( self::SCREENING, self::stringList( $flag->reasons ?? [] ) ) ) {
+				$screened[(string)( $flag->response_id ?? '' )] = true;
+			}
+		}
+		return $screened;
+	}
+
+	/**
+	 * @return string[] Every response the result names, each once: group members,
+	 *  quoted responses, unique voices, flagged responses and the ones they repeat
+	 */
+	public function getResponseIds(): array {
+		$ids = [];
+		foreach ( $this->getGroups() as $group ) {
+			$ids = array_merge( $ids, self::stringList( $group->members ?? [] ) );
+		}
+		$ids = array_merge( $ids, $this->getQuotedIds() );
+		foreach ( $this->getFlags() as $flag ) {
+			foreach ( [ 'response_id', 'duplicate_of' ] as $key ) {
+				if ( isset( $flag->$key ) && is_string( $flag->$key ) ) {
+					$ids[] = $flag->$key;
+				}
+			}
+		}
+		return array_values( array_unique( $ids ) );
+	}
+
+	/**
+	 * @return string[] The responses that excerpts point to, each once: the
+	 *  representatives of every group, then the unique voices
+	 */
+	public function getQuotedIds(): array {
+		$ids = [];
+		foreach ( self::excerptsByPath( $this->data ) as $excerpt ) {
+			if ( isset( $excerpt->response_id ) && is_string( $excerpt->response_id ) ) {
+				$ids[] = $excerpt->response_id;
+			}
+		}
+		return array_values( array_unique( $ids ) );
+	}
+
+	/**
+	 * @return string[] JSON Pointers to the excerpts that still carry a proposal's
+	 *  words, such as /groups/0/representatives/1, in document order
+	 */
+	public function getWordPaths(): array {
+		$paths = [];
+		foreach ( self::excerptsByPath( $this->data ) as $path => $excerpt ) {
+			foreach ( self::WORD_KEYS as $key ) {
+				if ( property_exists( $excerpt, $key ) ) {
+					$paths[] = $path;
+					break;
+				}
+			}
+		}
+		return $paths;
+	}
+
+	/**
+	 * The result as the wiki keeps it: every excerpt points to its proposal
+	 * and carries none of its words.
+	 *
+	 * @param stdClass $data Decoded clusters.json; not changed
+	 * @return stdClass A copy without the excerpts' text and gloss
+	 */
+	public static function withoutWords( stdClass $data ): stdClass {
+		$copy = json_decode( json_encode( $data, JSON_THROW_ON_ERROR ), false, 512, JSON_THROW_ON_ERROR );
+		foreach ( self::excerptsByPath( $copy ) as $excerpt ) {
+			foreach ( self::WORD_KEYS as $key ) {
+				unset( $excerpt->$key );
+			}
+		}
+		return $copy;
+	}
+
+	/**
+	 * Every excerpt: the representatives of each group, then the unique voices.
+	 * Anything that is not shaped as the schema says is skipped, so this also
+	 * works on data that was never validated.
+	 *
+	 * @param stdClass $data
+	 * @return array<string,stdClass> Excerpts by JSON Pointer
+	 */
+	private static function excerptsByPath( stdClass $data ): array {
+		$excerpts = [];
+		$groups = $data->groups ?? null;
+		foreach ( is_array( $groups ) ? $groups : [] as $g => $group ) {
+			$representatives = $group instanceof stdClass ? ( $group->representatives ?? null ) : null;
+			foreach ( is_array( $representatives ) ? $representatives : [] as $r => $excerpt ) {
+				if ( $excerpt instanceof stdClass ) {
+					$excerpts["/groups/$g/representatives/$r"] = $excerpt;
+				}
+			}
+		}
+		$unique = $data->unique ?? null;
+		foreach ( is_array( $unique ) ? $unique : [] as $u => $excerpt ) {
+			if ( $excerpt instanceof stdClass ) {
+				$excerpts["/unique/$u"] = $excerpt;
+			}
+		}
+		return $excerpts;
 	}
 
 	/**
