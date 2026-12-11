@@ -1,5 +1,7 @@
 # Related work
 
+[Bahasa Indonesia](related-work.id.md)
+
 Benang Merah is not the first tool that helps people make sense of a large amount of public input, and it borrows ideas from several. This page describes its closest neighbours: tools for making sense of public input, youth participation, setting priorities, machine translation in the Wikimedia world, the methods the engine could have used, and the language resources its evaluation stands on. It explains where Benang Merah takes a different path and why. The point is not that Benang Merah is better in general: it is shaped for one context, where the writers are young, many are under 18, many write in local languages with little training data, and the community already runs its own MediaWiki on a small budget.
 
 What this page says about another project comes from that project's own published material (its repository, documentation, official page or paper), linked in each section and checked on 12 December 2026. Projects change, so read it as a picture of that day.
