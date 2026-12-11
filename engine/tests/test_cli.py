@@ -210,6 +210,16 @@ def test_unexpected_errors_print_one_line_and_debug_adds_the_traceback(
     assert "Traceback (most recent call last)" in capsys.readouterr().err
 
 
+def test_ctrl_c_stops_with_one_line(monkeypatch, caplog, capsys):
+    def interrupted(doc, ui):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "render", interrupted)
+    assert main(["report", str(FIXTURES / "synthetic.hash.clusters.json")]) == 130
+    assert "stopped before the end" in caplog.text
+    assert "Traceback" not in capsys.readouterr().err
+
+
 def test_a_reader_that_stops_early_gets_no_traceback(monkeypatch, caplog):
     class ClosedPipe(io.StringIO):
         def write(self, text):
