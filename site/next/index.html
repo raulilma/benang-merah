@@ -37,9 +37,11 @@
   <link rel="stylesheet" href="assets/lens.css">
   <link rel="stylesheet" href="assets/reader.css">
   <link rel="stylesheet" href="assets/how.css">
+  <link rel="stylesheet" href="assets/evidence.css">
   <script type="module" src="assets/loom.js"></script>
   <script type="module" src="assets/lens.js"></script>
   <script type="module" src="assets/reader.js"></script>
+  <script type="module" src="assets/evidence.js"></script>
 </head>
 <body>
 <a class="skip" href="#isi">Langsung ke isi</a>
@@ -2763,6 +2765,497 @@
     </div>
   </section>
   <!-- reader:end -->
+
+  <section class="ev" id="hasil" aria-labelledby="hasil-judul">
+    <div class="wrap">
+      <div class="ev__head">
+        <h2 class="ev__title" id="hasil-judul"><span class="ev__kicker">Evaluasi</span> Mencocokkan setiap kalimat dengan terjemahannya, bahasa demi bahasa</h2>
+        <p class="ev__lede">Supaya usulan bisa dikelompokkan menurut gagasan, mesin harus melihat bahwa sebuah kalimat berbahasa Bali dan terjemahannya dalam bahasa Indonesia mengatakan hal yang sama. Evaluasi mengukur persis itu, pada kalimat yang diterjemahkan dengan cermat: seberapa sering model menemukan pasangan yang benar lebih dulu di antara semua kandidat. Garis dasar yang hanya melihat ejaan menunjukkan seberapa jauh kata yang sama saja sudah bisa membawa.</p>
+      </div>
+      <!-- results:start -->
+      <!-- Written by tools/site_evidence.mjs from site/data/evaluation.json and site/data/explorer.json: change the tool, the data or assets/evidence-strings.js, then run it again. -->
+      <figure class="ev-chart" aria-labelledby="ev-nusax-title">
+        <h3 class="ev-chart__title" id="ev-nusax-title">NusaX <span class="ev-chart__sub">ulasan pendek, 400 kalimat kandidat</span></h3>
+        <ul class="ev-key">
+          <li><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>Model yang dipakai mesin, e5-small</li>
+          <li><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>Ejaan saja, garis dasar hash</li>
+          <li><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><rect class="ev-band" x="0.5" y="2" width="13" height="10" rx="2"/><line class="ev-band__end" x1="0.5" x2="0.5" y1="2" y2="12"/><line class="ev-band__end" x1="13.5" x2="13.5" y1="2" y2="12"/></svg>Interval 95% untuk model</li>
+        </ul>
+        <div class="ev-plot" role="img" aria-label="Grafik NusaX, per bahasa. Bahasa fokus: Bali, model 93,9% (interval 91,6% sampai 95,9%), ejaan saja 94,4%; Banjar, model 96,5% (interval 94,9% sampai 98,0%), ejaan saja 98,8%; Bugis, model 73,4% (interval 69,4% sampai 77,3%), ejaan saja 59,0%; Jawa, model 99,5% (interval 99,0% sampai 99,9%), ejaan saja 94,8%; Madura, model 84,0% (interval 80,8% sampai 87,1%), ejaan saja 86,3%. Bahasa lain di NusaX: Aceh, model 89,8% (interval 87,0% sampai 92,4%), ejaan saja 84,6%; Batak Toba, model 78,4% (interval 74,6% sampai 82,0%), ejaan saja 69,9%; Minangkabau, model 98,4% (interval 97,3% sampai 99,3%), ejaan saja 99,0%; Ngaju, model 89,3% (interval 86,4% sampai 91,9%), ejaan saja 87,5%; Sunda, model 97,6% (interval 96,4% sampai 98,8%), ejaan saja 94,4%; Inggris, model 97,0% (interval 95,4% sampai 98,4%), ejaan saja 35,6%.">
+          <div class="ev-row ev-row--axis">
+            <svg class="ev-scale" width="100%" height="18" aria-hidden="true" focusable="false">
+              <text x="0%" y="13" text-anchor="middle">0%</text>
+              <text x="25%" y="13" text-anchor="middle">25%</text>
+              <text x="50%" y="13" text-anchor="middle">50%</text>
+              <text x="75%" y="13" text-anchor="middle">75%</text>
+              <text x="100%" y="13" text-anchor="middle">100%</text>
+            </svg>
+          </div>
+          <p class="ev-group">Bahasa fokus</p>
+          <div class="ev-row">
+            <span class="ev-row__name">Bali</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="25%" x2="25%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="50%" x2="50%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="75%" x2="75%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <rect class="ev-band" x="91.63%" y="7" width="4.24%" height="14" rx="2"/>
+              <line class="ev-band__end" x1="91.63%" x2="91.63%" y1="7" y2="21"/>
+              <line class="ev-band__end" x1="95.87%" x2="95.87%" y1="7" y2="21"/>
+              <line class="ev-gap" x1="93.87%" x2="94.37%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="94.37%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="93.87%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>93,9%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>94,4%</span>
+          </div>
+          <div class="ev-row">
+            <span class="ev-row__name">Banjar</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="25%" x2="25%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="50%" x2="50%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="75%" x2="75%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <rect class="ev-band" x="94.87%" y="7" width="3.13%" height="14" rx="2"/>
+              <line class="ev-band__end" x1="94.87%" x2="94.87%" y1="7" y2="21"/>
+              <line class="ev-band__end" x1="98%" x2="98%" y1="7" y2="21"/>
+              <line class="ev-gap" x1="96.5%" x2="98.75%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="98.75%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="96.5%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>96,5%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>98,8%</span>
+          </div>
+          <div class="ev-row">
+            <span class="ev-row__name">Bugis</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="25%" x2="25%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="50%" x2="50%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="75%" x2="75%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <rect class="ev-band" x="69.37%" y="7" width="7.88%" height="14" rx="2"/>
+              <line class="ev-band__end" x1="69.37%" x2="69.37%" y1="7" y2="21"/>
+              <line class="ev-band__end" x1="77.25%" x2="77.25%" y1="7" y2="21"/>
+              <line class="ev-gap" x1="59%" x2="73.38%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="59%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="73.38%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>73,4%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>59,0%</span>
+          </div>
+          <div class="ev-row">
+            <span class="ev-row__name">Jawa</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="25%" x2="25%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="50%" x2="50%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="75%" x2="75%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <rect class="ev-band" x="99%" y="7" width="0.88%" height="14" rx="2"/>
+              <line class="ev-band__end" x1="99%" x2="99%" y1="7" y2="21"/>
+              <line class="ev-band__end" x1="99.88%" x2="99.88%" y1="7" y2="21"/>
+              <line class="ev-gap" x1="94.75%" x2="99.5%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="94.75%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="99.5%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>99,5%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>94,8%</span>
+          </div>
+          <div class="ev-row">
+            <span class="ev-row__name">Madura</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="25%" x2="25%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="50%" x2="50%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="75%" x2="75%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <rect class="ev-band" x="80.75%" y="7" width="6.37%" height="14" rx="2"/>
+              <line class="ev-band__end" x1="80.75%" x2="80.75%" y1="7" y2="21"/>
+              <line class="ev-band__end" x1="87.12%" x2="87.12%" y1="7" y2="21"/>
+              <line class="ev-gap" x1="84%" x2="86.25%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="86.25%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="84%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>84,0%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>86,3%</span>
+          </div>
+          <p class="ev-group">Bahasa lain di NusaX</p>
+          <div class="ev-row">
+            <span class="ev-row__name">Aceh</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="25%" x2="25%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="50%" x2="50%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="75%" x2="75%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <rect class="ev-band" x="87%" y="7" width="5.37%" height="14" rx="2"/>
+              <line class="ev-band__end" x1="87%" x2="87%" y1="7" y2="21"/>
+              <line class="ev-band__end" x1="92.37%" x2="92.37%" y1="7" y2="21"/>
+              <line class="ev-gap" x1="84.62%" x2="89.75%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="84.62%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="89.75%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>89,8%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>84,6%</span>
+          </div>
+          <div class="ev-row">
+            <span class="ev-row__name">Batak Toba</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="25%" x2="25%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="50%" x2="50%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="75%" x2="75%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <rect class="ev-band" x="74.62%" y="7" width="7.38%" height="14" rx="2"/>
+              <line class="ev-band__end" x1="74.62%" x2="74.62%" y1="7" y2="21"/>
+              <line class="ev-band__end" x1="82%" x2="82%" y1="7" y2="21"/>
+              <line class="ev-gap" x1="69.87%" x2="78.37%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="69.87%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="78.37%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>78,4%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>69,9%</span>
+          </div>
+          <div class="ev-row">
+            <span class="ev-row__name">Minangkabau</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="25%" x2="25%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="50%" x2="50%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="75%" x2="75%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <rect class="ev-band" x="97.25%" y="7" width="2%" height="14" rx="2"/>
+              <line class="ev-band__end" x1="97.25%" x2="97.25%" y1="7" y2="21"/>
+              <line class="ev-band__end" x1="99.25%" x2="99.25%" y1="7" y2="21"/>
+              <line class="ev-gap" x1="98.38%" x2="99%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="99%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="98.38%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>98,4%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>99,0%</span>
+          </div>
+          <div class="ev-row">
+            <span class="ev-row__name">Ngaju</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="25%" x2="25%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="50%" x2="50%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="75%" x2="75%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <rect class="ev-band" x="86.38%" y="7" width="5.49%" height="14" rx="2"/>
+              <line class="ev-band__end" x1="86.38%" x2="86.38%" y1="7" y2="21"/>
+              <line class="ev-band__end" x1="91.87%" x2="91.87%" y1="7" y2="21"/>
+              <line class="ev-gap" x1="87.5%" x2="89.25%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="87.5%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="89.25%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>89,3%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>87,5%</span>
+          </div>
+          <div class="ev-row">
+            <span class="ev-row__name">Sunda</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="25%" x2="25%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="50%" x2="50%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="75%" x2="75%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <rect class="ev-band" x="96.37%" y="7" width="2.38%" height="14" rx="2"/>
+              <line class="ev-band__end" x1="96.37%" x2="96.37%" y1="7" y2="21"/>
+              <line class="ev-band__end" x1="98.75%" x2="98.75%" y1="7" y2="21"/>
+              <line class="ev-gap" x1="94.37%" x2="97.63%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="94.37%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="97.63%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>97,6%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>94,4%</span>
+          </div>
+          <div class="ev-row">
+            <span class="ev-row__name">Inggris</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="25%" x2="25%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="50%" x2="50%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="75%" x2="75%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <rect class="ev-band" x="95.37%" y="7" width="3.01%" height="14" rx="2"/>
+              <line class="ev-band__end" x1="95.37%" x2="95.37%" y1="7" y2="21"/>
+              <line class="ev-band__end" x1="98.38%" x2="98.38%" y1="7" y2="21"/>
+              <line class="ev-gap" x1="35.62%" x2="97%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="35.62%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="97%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>97,0%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>35,6%</span>
+          </div>
+        </div>
+        <figcaption class="ev-chart__caption">Rata-rata dua arah, dari bahasa itu ke bahasa Indonesia dan sebaliknya, dengan vektor yang dipusatkan per bahasa seperti saat mesin mengelompokkan. Pada bahasa Bali, Banjar, Madura, dan Minangkabau, ejaan saja menemukan sama banyak atau lebih: terjemahannya berbagi banyak kata dengan kalimat bahasa Indonesia. Model paling unggul pada bahasa Inggris, Bugis, dan Batak Toba. Pita di sekitar titik model menunjukkan interval 95%. Bahasa Sasak dan Makassar tidak ada di NusaX: lihat grafik berikutnya.</figcaption>
+        <details class="ev-table" open data-ev-table>
+          <summary>Angka dalam tabel</summary>
+          <div class="ev-scroll" role="region" tabindex="0" aria-labelledby="ev-nusax-caption">
+            <table>
+              <caption id="ev-nusax-caption">NusaX: bagian kalimat yang pasangan benarnya ditemukan lebih dulu, per bahasa, dengan interval 95%</caption>
+              <thead>
+                <tr><th scope="col">Bahasa</th><th scope="col" class="num">Model e5-small</th><th scope="col" class="num">Ejaan saja, hash</th></tr>
+              </thead>
+              <tbody>
+                <tr class="ev-table__group"><th scope="rowgroup" colspan="3">Bahasa fokus</th></tr>
+                <tr><th scope="row">Bali</th><td class="num">93,9% <span class="ev-range">(91,6% sampai 95,9%)</span></td><td class="num">94,4% <span class="ev-range">(92,3% sampai 96,4%)</span></td></tr>
+                <tr><th scope="row">Banjar</th><td class="num">96,5% <span class="ev-range">(94,9% sampai 98,0%)</span></td><td class="num">98,8% <span class="ev-range">(97,6% sampai 99,6%)</span></td></tr>
+                <tr><th scope="row">Bugis</th><td class="num">73,4% <span class="ev-range">(69,4% sampai 77,3%)</span></td><td class="num">59,0% <span class="ev-range">(54,4% sampai 63,6%)</span></td></tr>
+                <tr><th scope="row">Jawa</th><td class="num">99,5% <span class="ev-range">(99,0% sampai 99,9%)</span></td><td class="num">94,8% <span class="ev-range">(92,6% sampai 96,6%)</span></td></tr>
+                <tr><th scope="row">Madura</th><td class="num">84,0% <span class="ev-range">(80,8% sampai 87,1%)</span></td><td class="num">86,3% <span class="ev-range">(83,0% sampai 89,4%)</span></td></tr>
+              </tbody>
+              <tbody>
+                <tr class="ev-table__group"><th scope="rowgroup" colspan="3">Bahasa lain di NusaX</th></tr>
+                <tr><th scope="row">Aceh</th><td class="num">89,8% <span class="ev-range">(87,0% sampai 92,4%)</span></td><td class="num">84,6% <span class="ev-range">(81,3% sampai 87,9%)</span></td></tr>
+                <tr><th scope="row">Batak Toba</th><td class="num">78,4% <span class="ev-range">(74,6% sampai 82,0%)</span></td><td class="num">69,9% <span class="ev-range">(65,5% sampai 74,1%)</span></td></tr>
+                <tr><th scope="row">Minangkabau</th><td class="num">98,4% <span class="ev-range">(97,3% sampai 99,3%)</span></td><td class="num">99,0% <span class="ev-range">(98,0% sampai 99,8%)</span></td></tr>
+                <tr><th scope="row">Ngaju</th><td class="num">89,3% <span class="ev-range">(86,4% sampai 91,9%)</span></td><td class="num">87,5% <span class="ev-range">(84,4% sampai 90,4%)</span></td></tr>
+                <tr><th scope="row">Sunda</th><td class="num">97,6% <span class="ev-range">(96,4% sampai 98,8%)</span></td><td class="num">94,4% <span class="ev-range">(92,3% sampai 96,3%)</span></td></tr>
+                <tr><th scope="row">Inggris</th><td class="num">97,0% <span class="ev-range">(95,4% sampai 98,4%)</span></td><td class="num">35,6% <span class="ev-range">(31,1% sampai 40,3%)</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </figure>
+      <figure class="ev-chart" aria-labelledby="ev-lorax-title">
+        <h3 class="ev-chart__title" id="ev-lorax-title">LoraxBench <span class="ev-chart__sub">kalimat Wikipedia dan berita, 250 kalimat kandidat</span></h3>
+        <ul class="ev-key">
+          <li><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>Model yang dipakai mesin, e5-small</li>
+          <li><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>Ejaan saja, garis dasar hash</li>
+          <li><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><rect class="ev-band" x="0.5" y="2" width="13" height="10" rx="2"/><line class="ev-band__end" x1="0.5" x2="0.5" y1="2" y2="12"/><line class="ev-band__end" x1="13.5" x2="13.5" y1="2" y2="12"/></svg>Interval 95% untuk model</li>
+        </ul>
+        <div class="ev-plot" role="img" aria-label="Grafik LoraxBench, per bahasa, dengan skala yang dimulai dari 95%. Tidak ada di NusaX: Sasak, model 98,8% (interval 97,4% sampai 99,8%), ejaan saja 99,4% Hati-hati: ejaan saja juga menemukan 99,4%.; Makassar. Belum diukur: kalimat yang diberi label Makassar sebagian besar berbahasa Bugis.. Juga ada di NusaX: Bali, model 99,4% (interval 98,4% sampai 100%), ejaan saja 97,0%; Bugis, model 98,0% (interval 96,2% sampai 99,4%), ejaan saja 96,0%; Banjar, model 99,6% (interval 99,0% sampai 100%), ejaan saja 100%; Jawa krama, model 100% (interval 100% sampai 100%), ejaan saja 99,2%; Jawa ngoko, model 99,6% (interval 98,8% sampai 100%), ejaan saja 99,8%.">
+          <p class="ev-zoom">Skala dimulai dari 95%, bukan 0%.</p>
+          <div class="ev-row ev-row--axis">
+            <svg class="ev-scale" width="100%" height="18" aria-hidden="true" focusable="false">
+              <text x="0%" y="13" text-anchor="middle">95%</text>
+              <text x="20%" y="13" text-anchor="middle">96%</text>
+              <text x="40%" y="13" text-anchor="middle">97%</text>
+              <text x="60%" y="13" text-anchor="middle">98%</text>
+              <text x="80%" y="13" text-anchor="middle">99%</text>
+              <text x="100%" y="13" text-anchor="middle">100%</text>
+            </svg>
+          </div>
+          <p class="ev-group">Tidak ada di NusaX</p>
+          <div class="ev-row">
+            <span class="ev-row__name">Sasak</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="20%" x2="20%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="40%" x2="40%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="60%" x2="60%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="80%" x2="80%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <rect class="ev-band" x="48%" y="7" width="48%" height="14" rx="2"/>
+              <line class="ev-band__end" x1="48%" x2="48%" y1="7" y2="21"/>
+              <line class="ev-band__end" x1="96%" x2="96%" y1="7" y2="21"/>
+              <line class="ev-gap" x1="76%" x2="88%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="88%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="76%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>98,8%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>99,4%</span>
+            <span class="ev-row__note">Hati-hati: ejaan saja juga menemukan 99,4%.</span>
+          </div>
+          <div class="ev-row ev-row--none">
+            <span class="ev-row__name">Makassar</span>
+            <span class="ev-row__note">Belum diukur: kalimat yang diberi label Makassar sebagian besar berbahasa Bugis.</span>
+          </div>
+          <p class="ev-group">Juga ada di NusaX</p>
+          <div class="ev-row">
+            <span class="ev-row__name">Bali</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="20%" x2="20%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="40%" x2="40%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="60%" x2="60%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="80%" x2="80%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <rect class="ev-band" x="68%" y="7" width="32%" height="14" rx="2"/>
+              <line class="ev-band__end" x1="68%" x2="68%" y1="7" y2="21"/>
+              <line class="ev-band__end" x1="100%" x2="100%" y1="7" y2="21"/>
+              <line class="ev-gap" x1="40%" x2="88%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="40%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="88%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>99,4%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>97,0%</span>
+          </div>
+          <div class="ev-row">
+            <span class="ev-row__name">Bugis</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="20%" x2="20%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="40%" x2="40%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="60%" x2="60%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="80%" x2="80%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <rect class="ev-band" x="24%" y="7" width="64%" height="14" rx="2"/>
+              <line class="ev-band__end" x1="24%" x2="24%" y1="7" y2="21"/>
+              <line class="ev-band__end" x1="88%" x2="88%" y1="7" y2="21"/>
+              <line class="ev-gap" x1="20%" x2="60%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="20%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="60%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>98,0%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>96,0%</span>
+          </div>
+          <div class="ev-row">
+            <span class="ev-row__name">Banjar</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="20%" x2="20%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="40%" x2="40%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="60%" x2="60%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="80%" x2="80%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <rect class="ev-band" x="80%" y="7" width="20%" height="14" rx="2"/>
+              <line class="ev-band__end" x1="80%" x2="80%" y1="7" y2="21"/>
+              <line class="ev-band__end" x1="100%" x2="100%" y1="7" y2="21"/>
+              <line class="ev-gap" x1="92%" x2="100%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="100%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="92%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>99,6%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>100%</span>
+          </div>
+          <div class="ev-row">
+            <span class="ev-row__name">Jawa krama</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="20%" x2="20%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="40%" x2="40%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="60%" x2="60%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="80%" x2="80%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <line class="ev-gap" x1="84%" x2="100%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="84%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="100%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>100%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>99,2%</span>
+          </div>
+          <div class="ev-row">
+            <span class="ev-row__name">Jawa ngoko</span>
+            <svg class="ev-track" width="100%" height="28" aria-hidden="true" focusable="false">
+              <line class="ev-grid" x1="0%" x2="0%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="20%" x2="20%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="40%" x2="40%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="60%" x2="60%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="80%" x2="80%" y1="0" y2="28"/>
+              <line class="ev-grid" x1="100%" x2="100%" y1="0" y2="28"/>
+              <rect class="ev-band" x="76%" y="7" width="24%" height="14" rx="2"/>
+              <line class="ev-band__end" x1="76%" x2="76%" y1="7" y2="21"/>
+              <line class="ev-band__end" x1="100%" x2="100%" y1="7" y2="21"/>
+              <line class="ev-gap" x1="92%" x2="96%" y1="14" y2="14"/>
+              <circle class="ev-ring" cx="96%" cy="14" r="4.5"/>
+              <circle class="ev-dot" cx="92%" cy="14" r="5"/>
+            </svg>
+            <span class="ev-fig"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>99,6%</span>
+            <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>99,8%</span>
+          </div>
+        </div>
+        <figcaption class="ev-chart__caption">Rata-rata dua arah, dari bahasa itu ke bahasa Indonesia dan sebaliknya, dengan vektor yang dipusatkan per bahasa seperti saat mesin mengelompokkan. Pita di sekitar titik model menunjukkan interval 95%. Dengan hanya 250 kalimat, angkanya belum pasti. Interval 100% sampai 100% berarti tidak ada kalimat yang meleset, bukan berarti tidak akan pernah meleset. Kalimatnya panjang dan penuh nama serta angka yang dipertahankan terjemahan, jadi ejaan saja menemukan hampir semuanya. Bahasa yang juga ada di NusaX mendapat angka lebih tinggi di sini daripada di NusaX. Jadi kalimat bahasa Sasak memang berada dekat pasangan bahasa Indonesianya, tetapi cara usulan dalam bahasa Sasak dikelompokkan belum diketahui. Tidak ada angka di sini yang menunjukkan seberapa baik usulan yang ditulis dengan kata berbeda dikelompokkan.</figcaption>
+        <details class="ev-table" open data-ev-table>
+          <summary>Angka dalam tabel</summary>
+          <div class="ev-scroll" role="region" tabindex="0" aria-labelledby="ev-lorax-caption">
+            <table>
+              <caption id="ev-lorax-caption">LoraxBench: bagian kalimat yang pasangan benarnya ditemukan lebih dulu, per bahasa, dengan interval 95%</caption>
+              <thead>
+                <tr><th scope="col">Bahasa</th><th scope="col" class="num">Model e5-small</th><th scope="col" class="num">Ejaan saja, hash</th></tr>
+              </thead>
+              <tbody>
+                <tr class="ev-table__group"><th scope="rowgroup" colspan="3">Tidak ada di NusaX</th></tr>
+                <tr><th scope="row">Sasak</th><td class="num">98,8% <span class="ev-range">(97,4% sampai 99,8%)</span></td><td class="num">99,4% <span class="ev-range">(98,4% sampai 100%)</span></td></tr>
+                <tr><th scope="row">Makassar</th><td colspan="2">Belum diukur: kalimat yang diberi label Makassar sebagian besar berbahasa Bugis.</td></tr>
+              </tbody>
+              <tbody>
+                <tr class="ev-table__group"><th scope="rowgroup" colspan="3">Juga ada di NusaX</th></tr>
+                <tr><th scope="row">Bali</th><td class="num">99,4% <span class="ev-range">(98,4% sampai 100%)</span></td><td class="num">97,0% <span class="ev-range">(95,0% sampai 98,8%)</span></td></tr>
+                <tr><th scope="row">Bugis</th><td class="num">98,0% <span class="ev-range">(96,2% sampai 99,4%)</span></td><td class="num">96,0% <span class="ev-range">(93,4% sampai 98,2%)</span></td></tr>
+                <tr><th scope="row">Banjar</th><td class="num">99,6% <span class="ev-range">(99,0% sampai 100%)</span></td><td class="num">100% <span class="ev-range">(100% sampai 100%)</span></td></tr>
+                <tr><th scope="row">Jawa krama</th><td class="num">100% <span class="ev-range">(100% sampai 100%)</span></td><td class="num">99,2% <span class="ev-range">(98,0% sampai 100%)</span></td></tr>
+                <tr><th scope="row">Jawa ngoko</th><td class="num">99,6% <span class="ev-range">(98,8% sampai 100%)</span></td><td class="num">99,8% <span class="ev-range">(99,4% sampai 100%)</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </figure>
+      <div class="ev-sources">
+        <p>Baca angka ini bersama batasannya:</p>
+        <ul class="ev-limits">
+          <li>NusaX berisi ulasan produk, makanan dan tempat, bukan tulisan warga tentang isu publik.</li>
+          <li>Bahasa Sasak tidak ada di NusaX, jadi diukur di LoraxBench, pada kalimat Wikipedia dan berita yang diterjemahkan. Bahasa Makassar belum diukur: kalimat yang diberi label Makassar di LoraxBench sebagian besar berbahasa Bugis.</li>
+          <li>Kalimat yang sama dalam bahasa lain adalah terjemahan, sedangkan usulan anak muda yang berbagi gagasan biasanya ditulis dengan kata yang berbeda.</li>
+          <li>Di NusaX setiap bahasa memuat kalimat yang sama, keadaan yang menguntungkan pemusatan per bahasa. Uji tekanan dengan isi yang berbeda per bahasa ada di laporan.</li>
+          <li>Skor pada data sintetis bukan bukti bahwa alat ini bekerja pada Wikithon nyata.</li>
+        </ul>
+        <p>Diturunkan dari <span lang="en">NusaX (machine translation split)</span>, dengan lisensi <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>: <span lang="en">Winata, G. I., Aji, A. F., Cahyawijaya, S., Mahendra, R., Koto, F., Romadhony, A., Kurniawan, K., Moeljadi, D., Prasojo, R. E., Fung, P., Baldwin, T., Lau, J. H., Sennrich, R. and Ruder, S. (2023). NusaX: Multilingual Parallel Sentiment Dataset for 10 Indonesian Local Languages. Proceedings of EACL 2023, pages 815 to 834.</span> <a href="https://aclanthology.org/2023.eacl-main.57/" hreflang="en">Makalah</a>.</p>
+        <p>Diturunkan dari <span lang="en">LoraxBench (translation task)</span>, dengan lisensi <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>: <span lang="en">Aji, A. F. and Cohn, T. (2025). LoraxBench: A Multitask, Multilingual Benchmark Suite for 20 Indonesian Languages. Proceedings of EMNLP 2025, pages 17421 to 17446.</span> Kalimat bahasa Indonesianya berasal dari IndoNLI: <span lang="en">IndoNLI premises, CC BY-SA 4.0: Mahendra, R., Aji, A. F., Louvan, S., Rahman, F. and Vania, C. (2021). IndoNLI: A Natural Language Inference Dataset for Indonesian. Proceedings of EMNLP 2021, pages 10511 to 10527.</span> <a href="https://aclanthology.org/2025.emnlp-main.881/" hreflang="en">Makalah</a>.</p>
+        <p>Semua angka ini dibagikan dengan lisensi <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Cara mengukur dan semua batasannya ada di <a href="https://github.com/raulilma/benang-merah/blob/main/docs/evaluation.md">laporan evaluasi</a>.</p>
+      </div>
+      <!-- results:end -->
+    </div>
+  </section>
+
+  <section class="ev" id="lintas-bahasa" aria-labelledby="lintas-judul">
+    <div class="wrap">
+      <div class="ev__head">
+        <h2 class="ev__title" id="lintas-judul"><span class="ev__kicker">Lintas bahasa</span> Satu kalimat, terjemahannya, dan benang yang mengikatnya</h2>
+        <p class="ev__lede">Satu kalimat dari NusaX, kumpulan ulasan pendek yang ditulis dalam bahasa Indonesia lalu diterjemahkan oleh penutur asli ke bahasa daerah masing-masing dan ke bahasa Inggris. Model membandingkan setiap terjemahan dengan semua kalimat bahasa Indonesia. Kalau kalimat aslinya yang paling mirip, benang merah tetap tersambung; kalau kalimat lain yang lebih dulu ditemukan, benangnya putus.</p>
+      </div>
+      <!-- across:start -->
+      <!-- Written by tools/site_evidence.mjs from site/data/evaluation.json and site/data/explorer.json: change the tool, the data or assets/evidence-strings.js, then run it again. -->
+      <div class="across" data-across data-lazy>
+        <p class="across__where" data-across-where><span class="across__number">Kalimat NusaX nomor 8</span> <span class="across__sub">kalimat asli, bahasa Indonesia</span></p>
+        <blockquote class="across__original" lang="id" data-across-original>
+          <p>Terakhir ke hanamasa harganya 120 ribu / orang. Tapi puasnya lebih dari itu. Bisa ambil makanan sepuasnya, tapi rasa tidak mengecewakan, pintar-pintar kita saja meracik sendiri. Kalau penggemar daging sapi pasti suka ke sini</p>
+        </blockquote>
+        <div class="across__result" data-across-result>
+          <p class="across__tally">Model menemukan kalimat aslinya lebih dulu untuk 11 dari 11 terjemahan.</p>
+        </div>
+        <details class="ev-table across__table" open data-across-table>
+          <summary>Kalimat ini dalam 12 bahasa, sebagai tabel</summary>
+          <div class="ev-scroll" role="region" tabindex="0" aria-labelledby="across-caption">
+            <table>
+              <caption id="across-caption" data-across-caption>Kalimat NusaX nomor 8, kalimat asli dan terjemahannya</caption>
+              <thead>
+                <tr><th scope="col">Bahasa</th><th scope="col">Kalimat</th><th scope="col" class="num">Kemiripan dengan kalimat asli</th><th scope="col">Urutan kalimat asli</th></tr>
+              </thead>
+              <tbody data-across-rows>
+                <tr class="is-original"><th scope="row">Indonesia</th><td lang="id">Terakhir ke hanamasa harganya 120 ribu / orang. Tapi puasnya lebih dari itu. Bisa ambil makanan sepuasnya, tapi rasa tidak mengecewakan, pintar-pintar kita saja meracik sendiri. Kalau penggemar daging sapi pasti suka ke sini</td><td colspan="2">Kalimat asli yang dicari</td></tr>
+                <tr><th scope="row">Bali</th><td lang="ban">Terakhir ka hanamasa ajine 120 ribu/orang. Nanging puasne lebih teken ento. Dadi nyemak ajengan sepuasne, nanging rasa sing ngae kuciwa, dueg-dueg iraga gen ngeracik padidi. Yen penggemar daging sampi pasti demen mai.</td><td class="num">0,663</td><td>Pertama dari 400</td></tr>
+                <tr><th scope="row">Banjar</th><td lang="bjn">Terahir ke hanamasa haraganya 120 ribu / urang. Tapi puasnya labih dari itu. Kawa maambil makanan sapuasnya, tapi rasa kada mangaciwaakan, pintar-pintar kita haja maracik surangan. Kalu katuju daging sapi pasti katuju kasini.</td><td class="num">0,637</td><td>Pertama dari 400</td></tr>
+                <tr><th scope="row">Bugis</th><td lang="bug">Paccappureng ku lao okko hanamasa ellinna 120 sebbu / tau. Tapi iya ipirasai e lebbipa na iyaro. Weddikki' mala anre lettu cau', tapi rasana de na mappasara nyawa aga, macca-macca ta' maccampuru' cadiddi. Narekko pappoji juku saping tette' napoji lao okkoe.</td><td class="num">0,263</td><td>Pertama dari 400</td></tr>
+                <tr><th scope="row">Jawa</th><td lang="jv">Terakhir nyang hanamasa regane 120 ewu / wong. Nanging puase luwih saka iku. Isa njupuk panganan sakpuase, nanging rasa ora nggelakne, pinter-pintere awakdewe ae ngeracik dewe. Lak penggemar daging sapi mesti seneng mrene</td><td class="num">0,601</td><td>Pertama dari 400</td></tr>
+                <tr><th scope="row">Madura</th><td lang="mad">Terakhir ka hanamasa regghena 120 ebhu per oreng. Tape puassa lebbi deri rua. Bisa ngalak kakanan sapuassa, tape rassana tak mengecewakan, penter-penter kita beih se aracik thibik. Mun penggemar dheghing sape paste senneng ka dinnak.</td><td class="num">0,353</td><td>Pertama dari 400</td></tr>
+                <tr><th scope="row">Aceh</th><td lang="ace">Teuakhe jak u hanamasa yumjih sereutoh dua ploh ribee 120/ureueng. tapi pueh leubeh bak nyan. Jeuet cok makanan ube nyang galak, tapi rasa hana peuget cut ate, beucarong tanyoe bak taboh-boh ju keudroe. Meunyo ureueng galak sie leumo musti galak jak keunoe.</td><td class="num">0,402</td><td>Pertama dari 400</td></tr>
+                <tr><th scope="row">Batak Toba</th><td lang="bbc">Parpudi tu hanamasa argana 120 ribu/jolma. Alai sabasna lobi sian i. Boe buaton sipanganon sapuasna, alai daina dang mengecewahon, malo-malo ta ma mangaracik sandiri. Molo hasolomanna jagal lombu ikkon lomo rohana tuson .</td><td class="num">0,339</td><td>Pertama dari 400</td></tr>
+                <tr><th scope="row">Minangkabau</th><td lang="min">Tarakir ka hanamasa haragonyo 120 ribu / urang. Tapi pueh labiah dari itu. Bisa ambiak makanan sapuehnyo, tapi raso ndak mangacewaan, pandai-pandai awak se maracik surang. Kalau penggemar dagiang jawi pasti suko ka siko</td><td class="num">0,501</td><td>Pertama dari 400</td></tr>
+                <tr><th scope="row">Ngaju</th><td lang="nij">Harian kan hanamasa rega te saratus dua puluh ribu per biti. Tapi puas te labih bara jite. Tau duan penginan sekelepah belai, tapi angat diak mawi kecewa te, pintar-pintar itah ih meramu kebuat. Amun penggemar daging sapi pasti rajin kan hetuh.</td><td class="num">0,501</td><td>Pertama dari 400</td></tr>
+                <tr><th scope="row">Sunda</th><td lang="su">Terakhir ka hanamasa pangaosna 120 rebu / jalmi. Tapi puasna langkung ti eta. Tiasa nyandak tuangeun sapuasna, mung rasa teu nguciwakeun, pinter-pinter arurang we ngaracik nyalira. Upami penggemar daging sapi pasti resep ka dieu</td><td class="num">0,651</td><td>Pertama dari 400</td></tr>
+                <tr><th scope="row">Inggris</th><td lang="en">Last time I was in Hanamasa the price was 120 thousand / person. But I think you'll get more than your money's worth. You can pick all the food you want, and the taste won't disappoint, you can even mix and match your own ideal meal. If you love beef, you'll love it here</td><td class="num">0,554</td><td>Pertama dari 400</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <div class="across__notes">
+          <p>Model e5-small, dengan vektor yang dipusatkan per bahasa seperti saat mesin mengelompokkan. Setiap terjemahan dicocokkan dengan 400 kalimat bahasa Indonesia di bagian uji NusaX; 30 kalimat di sini dipilih acak dari bagian itu.</p>
+          <p>Kalimat dikutip tanpa diubah dari <span lang="en">NusaX (machine translation split)</span>, dengan lisensi <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>: <a href="https://aclanthology.org/2023.eacl-main.57/" hreflang="en">makalah</a>, <a href="https://github.com/IndoNLP/nusax/tree/75b0be5d982348332509f296e10d9bf9cb66d60f" hreflang="en">sumber</a>.</p>
+          <noscript>
+            <p>Tanpa JavaScript, hanya kalimat pertama yang tampil di sini. Semua 30 kalimat dan hasilnya ada di <a href="../data/explorer.json">berkas data</a>.</p>
+          </noscript>
+        </div>
+      </div>
+      <!-- across:end -->
+    </div>
+  </section>
+
   <!-- how:start -->
   <!-- Written by tools/site_how.mjs from the engine's synthetic result: change the tool or assets/how-strings.js, then run it again. -->
   <section class="how" id="cara-kerja" aria-labelledby="how-title">
