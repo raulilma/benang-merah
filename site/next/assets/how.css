@@ -1,0 +1,781 @@
+/*
+  The two sections after the language lens on the /next/ pages: how a
+  proposal travels from the wiki and back, and the design sketches for
+  contributors and juries. tools/site_how.mjs writes their markup; they need
+  no script. The colours, type and space come from tokens.css. The proposal
+  the diagram follows keeps its language's dye and pattern from the loom, and
+  the red thread marks knots and links only. The sketches are drawn in pencil
+  on squared paper under a strip of tape that says they are not built, so
+  they never pass for something that is.
+*/
+
+.how,
+.probes {
+  padding-block: var(--space-xl) var(--space-2xl);
+  border-top: 1px solid var(--rule);
+}
+
+.how-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.how__title {
+  max-width: 46rem;
+  font-size: var(--step-3);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.how__kicker {
+  display: block;
+  margin-bottom: 0.5rem;
+  font: 600 var(--step--1)/1.4 var(--font-sans);
+  letter-spacing: 0;
+  color: var(--ink-soft);
+}
+
+.how__lede {
+  max-width: var(--measure);
+  margin-top: var(--space-s);
+}
+
+.how__lede p + p {
+  margin-top: var(--space-xs);
+}
+
+.how code,
+.probes code {
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+
+/* Text for screen readers only: it says that a sketched control is a sketch. */
+.how-vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- How it works: one proposal's thread through six stations ---------- */
+
+.how-map {
+  --dye: var(--lang-jv);
+  --dash: var(--pattern-jv);
+  --dye-a: var(--lang-id);
+  --dash-a: var(--pattern-id);
+  --dye-b: var(--lang-en);
+  --dash-b: var(--pattern-en);
+  margin-top: var(--space-l);
+  container: how-map / inline-size;
+}
+
+.how-map--id { --dye: var(--lang-id); --dash: var(--pattern-id); }
+.how-map--jv { --dye: var(--lang-jv); --dash: var(--pattern-jv); }
+.how-map--en { --dye: var(--lang-en); --dash: var(--pattern-en); }
+.how-map--und { --dye: var(--lang-und); --dash: var(--pattern-und); }
+.how-map--a-id { --dye-a: var(--lang-id); --dash-a: var(--pattern-id); }
+.how-map--a-jv { --dye-a: var(--lang-jv); --dash-a: var(--pattern-jv); }
+.how-map--b-jv { --dye-b: var(--lang-jv); --dash-b: var(--pattern-jv); }
+.how-map--b-en { --dye-b: var(--lang-en); --dash-b: var(--pattern-en); }
+
+.how-path {
+  --mark: 3.75rem;
+  --pad: var(--space-m);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.how-step {
+  display: grid;
+  grid-template-columns: var(--mark) minmax(0, 1fr);
+  grid-template-areas:
+    "mark zone"
+    "mark text"
+    "mark code";
+  column-gap: var(--space-s);
+  padding: var(--pad) var(--space-2xs);
+}
+
+/* The organisation's own server: a sunk band with a dashed edge that the thread crosses twice. */
+.how-step--server {
+  background: var(--paper-sunk);
+  border-block: 1px dashed var(--rule-strong);
+}
+
+/* The youth panel is not a station on the path but watches over all of it. */
+.how-step--rules {
+  margin-top: var(--space-s);
+  border-top: 1px solid var(--rule);
+}
+
+.how-step__zone {
+  grid-area: zone;
+  margin-bottom: var(--space-3xs);
+  font: 600 var(--step--1)/1.4 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.how-step__mark {
+  grid-area: mark;
+  position: relative;
+}
+
+/* The proposal's thread, in its language's dye and pattern, from the first station to the last on the path. */
+.how-step--path .how-step__mark::before {
+  content: "";
+  position: absolute;
+  top: calc(-1 * var(--pad));
+  bottom: calc(-1 * var(--pad));
+  left: calc(50% - 1px);
+  width: 2px;
+  background: var(--dye);
+}
+
+.how-map--jv .how-step--path .how-step__mark::before {
+  background: repeating-linear-gradient(to bottom, var(--dye) 0 5px, transparent 5px 7.5px);
+}
+
+.how-map--en .how-step--path .how-step__mark::before {
+  left: calc(50% - 1.5px);
+  width: 3px;
+  background: radial-gradient(circle, var(--dye) 0 1.2px, transparent 1.5px) 0 0 / 3px 4px repeat-y;
+}
+
+.how-map--und .how-step--path .how-step__mark::before {
+  background: repeating-linear-gradient(to bottom, var(--dye) 0 1px, transparent 1px 3px);
+}
+
+.how-step--start .how-step__mark::before {
+  top: calc(var(--mark) / 2);
+}
+
+.how-step--end .how-step__mark::before {
+  bottom: auto;
+  height: calc(var(--pad) + var(--mark) / 2);
+}
+
+.how-station {
+  position: relative;
+  display: block;
+  width: var(--mark);
+  height: var(--mark);
+  overflow: visible;
+}
+
+.how-station * {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.how-station .hs-disc {
+  fill: var(--paper-raised);
+  stroke: var(--rule-strong);
+  stroke-width: 1;
+}
+
+.how-station .hs-disc--server {
+  stroke: var(--ink-soft);
+}
+
+.how-station .hs-disc--open {
+  stroke-dasharray: 3 3;
+}
+
+.how-station .hs-ink {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.how-station .hs-page {
+  fill: var(--paper-raised);
+}
+
+.how-station .hs-soft {
+  stroke: var(--rule-strong);
+  stroke-width: 1.5;
+}
+
+.how-station .hs-red {
+  stroke: var(--thread);
+  stroke-width: 1.75;
+}
+
+.how-station .hs-knot {
+  fill: var(--thread);
+}
+
+.how-station .hs-lang {
+  stroke: var(--dye);
+  stroke-width: 2;
+  stroke-dasharray: var(--dash);
+  stroke-linecap: butt;
+}
+
+.how-map--en .how-station .hs-lang {
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.how-station .hs-a {
+  stroke: var(--dye-a);
+  stroke-width: 2;
+  stroke-dasharray: var(--dash-a);
+  stroke-linecap: butt;
+}
+
+.how-station .hs-b {
+  stroke: var(--dye-b);
+  stroke-width: 2.4;
+  stroke-dasharray: var(--dash-b);
+}
+
+.how-station .hs-stop {
+  fill: var(--paper-raised);
+  stroke: var(--dye-a);
+  stroke-width: 1.75;
+}
+
+.how-station .hs-dash {
+  stroke-dasharray: 2.5 2.5;
+}
+
+.how-station .hs-bar {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.how-step__text {
+  grid-area: text;
+  min-width: 0;
+}
+
+.how-step__title {
+  font-size: var(--step-1);
+  line-height: 1.3;
+}
+
+.how-step__n {
+  margin-right: 0.3rem;
+  font: 650 var(--step--1)/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  vertical-align: 0.12em;
+  color: var(--ink-soft);
+}
+
+.how-step__text > p {
+  max-width: 36rem;
+  margin-top: var(--space-2xs);
+}
+
+.how-step__text > .how-step__note {
+  font: var(--step--1)/1.55 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+/* At the server's edge: the model comes in once, and nothing goes out to another service. */
+.how-gate {
+  display: grid;
+  gap: var(--space-2xs);
+  max-width: 36rem;
+  margin-top: var(--space-xs);
+  padding: 0;
+  list-style: none;
+  font: var(--step--1)/1.55 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.how-gate li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  column-gap: 0.55rem;
+  align-items: start;
+}
+
+.how-gate b {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.how-gate__mark {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.how-gate__mark .how-gate__edge {
+  stroke: var(--ink-soft);
+  stroke-dasharray: 2 2.5;
+}
+
+.how-step__code {
+  grid-area: code;
+  min-width: 0;
+  margin-top: var(--space-xs);
+  font: var(--step--1)/1.55 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.how-step__code p + p {
+  margin-top: 0.3rem;
+}
+
+.how-step__code b {
+  margin-right: 0.2rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.how-step__code code {
+  color: var(--ink);
+}
+
+.how-map__legend {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  max-width: 46rem;
+  margin-top: var(--space-m);
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--rule);
+  font: var(--step--1)/1.5 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.how-map__key {
+  display: inline-flex;
+  flex: none;
+  gap: 0.2rem;
+}
+
+/* Wide enough: the zone on the left, the station and its words in the middle, the code on the right. */
+@container how-map (min-width: 52rem) {
+  .how-path {
+    --mark: 5rem;
+  }
+
+  .how-step {
+    grid-template-columns: 8.5rem var(--mark) minmax(0, 31rem) minmax(0, 1fr);
+    grid-template-areas: "zone mark text code";
+    column-gap: var(--space-m);
+    padding-inline: var(--space-s);
+  }
+
+  .how-step__zone {
+    margin: 0;
+    padding-top: 0.3rem;
+  }
+
+  .how-step__code {
+    margin-top: 0;
+    padding: 0.2rem 0 0 var(--space-s);
+    border-left: 1px solid var(--rule);
+  }
+}
+
+/* ---------- Design questions: two sketches that are not built ---------- */
+
+.probes {
+  --sk-pencil: var(--ink-soft);
+  --sk-grid: color-mix(in srgb, var(--rule) 75%, transparent);
+}
+
+.probes__closing {
+  max-width: var(--measure);
+  margin-top: var(--space-xl);
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--rule-strong);
+}
+
+.probe {
+  margin-top: var(--space-xl);
+  container: probe / inline-size;
+}
+
+.probe__head {
+  max-width: 46rem;
+}
+
+.probe__title {
+  font-size: var(--step-2);
+  line-height: 1.25;
+}
+
+.probe__sub {
+  margin-top: 0.3rem;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+.probe__body {
+  display: grid;
+  gap: var(--space-l);
+  margin-top: var(--space-m);
+}
+
+@container probe (min-width: 54rem) {
+  .probe__body {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    column-gap: var(--space-xl);
+    align-items: start;
+  }
+}
+
+.sketch {
+  min-width: 0;
+}
+
+/* Squared paper, a pencil frame that wobbles a little, and a strip of tape that says what this is. */
+.sketch__sheet {
+  position: relative;
+  margin-top: 1rem;
+  padding: var(--space-l) var(--space-s) var(--space-m);
+  border-radius: 4px;
+  background-color: var(--paper-raised);
+  background-image:
+    linear-gradient(var(--sk-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sk-grid) 1px, transparent 1px);
+  background-size: 1rem 1rem;
+  background-position: -1px -1px;
+}
+
+.sketch__sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--sk-pencil);
+  border-radius: 5px;
+  filter: url(#how-rough);
+  pointer-events: none;
+}
+
+.sketch__stamp {
+  position: absolute;
+  z-index: 1;
+  top: -1rem;
+  left: var(--space-s);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.95rem 0.45rem 0.8rem;
+  background: var(--rule);
+  color: var(--ink);
+  font: 650 var(--step--1)/1.2 var(--font-sans);
+  transform: rotate(-1.6deg);
+  clip-path: polygon(0 10%, 1.5% 0, 98.5% 6%, 100% 20%, 99% 82%, 100% 94%, 2% 100%, 0.5% 88%);
+}
+
+.sk-pencil {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sketch__caption {
+  margin-top: var(--space-xs);
+  font: var(--step--1)/1.5 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.sk-page {
+  display: grid;
+  gap: var(--space-xs);
+  font: var(--step--1)/1.5 var(--font-sans);
+  color: var(--ink);
+}
+
+.sk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font: 650 var(--step-0)/1.3 var(--font-sans);
+}
+
+.sk-head--minor {
+  margin-top: var(--space-2xs);
+  font-size: var(--step--1);
+}
+
+.sk-meta,
+.sk-lang,
+.sk-label,
+.sk-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+}
+
+.sk-meta,
+.sk-lang,
+.sk-count,
+.sk-small {
+  color: var(--ink-soft);
+}
+
+/* The little knot of a group, with its count and languages beside it. */
+.sk-count {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.55rem;
+}
+
+.sk-count .sk-q {
+  margin-left: 0.3rem;
+  vertical-align: middle;
+}
+
+.sk-lang--aid {
+  margin-top: 0.2rem;
+}
+
+.sk-words {
+  font: var(--step-0)/1.5 var(--font-serif);
+  color: var(--ink);
+}
+
+.sk-aid {
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--rule-strong);
+  font: var(--step--1)/1.55 var(--font-serif);
+  color: var(--ink);
+}
+
+.sk-box {
+  display: grid;
+  gap: 0.45rem;
+  padding: var(--space-xs);
+  border: 1.5px dashed var(--sk-pencil);
+  border-radius: 8px;
+}
+
+.sk-label {
+  font: var(--step-0)/1.35 var(--font-serif);
+}
+
+.sk-ask {
+  margin-top: 0.3rem;
+  font-weight: 650;
+}
+
+.sk-btn {
+  display: inline-block;
+  padding: 0.3rem 0.85rem;
+  border: 1.5px dashed var(--sk-pencil);
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.sk-link {
+  text-decoration: underline dashed var(--sk-pencil) 1.5px;
+  text-underline-offset: 0.25em;
+}
+
+.sk-note {
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--sk-pencil);
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+.sk-others,
+.sk-prios {
+  display: grid;
+  gap: var(--space-s);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sk-others li,
+.sk-prios li {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: var(--space-xs);
+  border-top: 1.5px dashed var(--sk-pencil);
+}
+
+.sk-snippet {
+  font: var(--step--1)/1.55 var(--font-serif);
+}
+
+.sk-snippet .tag {
+  margin-right: 0.3rem;
+  vertical-align: 0.1em;
+}
+
+.sk-unique {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 0.5rem;
+  padding-top: var(--space-xs);
+  border-top: 1.5px dashed var(--sk-pencil);
+}
+
+.sk-unique .icon {
+  margin-top: 0.1rem;
+}
+
+.sk-unique .sk-q {
+  margin-left: 0.3rem;
+  vertical-align: middle;
+}
+
+/* A numbered mark on a sketch, for the question of the same number beside it. */
+.sk-q,
+.probe__qs > li::before {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.45rem;
+  height: 1.45rem;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 50%;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: 700 var(--step--2)/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-style: normal;
+}
+
+.sk-knot {
+  flex: none;
+  overflow: visible;
+}
+
+.sk-t {
+  fill: none;
+  stroke-width: 2;
+}
+
+.sk-t--id {
+  stroke: var(--lang-id);
+}
+
+.sk-t--jv {
+  stroke: var(--lang-jv);
+  stroke-dasharray: var(--pattern-jv);
+}
+
+.sk-t--en {
+  stroke: var(--lang-en);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: var(--pattern-en);
+}
+
+.sk-t--und {
+  stroke: var(--lang-und);
+  stroke-dasharray: var(--pattern-und);
+}
+
+.sk-knot__tie {
+  fill: var(--thread);
+}
+
+.probe__ask {
+  min-width: 0;
+}
+
+.probe__h {
+  font: 650 var(--step--1)/1.4 var(--font-sans);
+  color: var(--ink);
+}
+
+.probe__ask > * + .probe__h {
+  margin-top: var(--space-l);
+}
+
+.probe__qs,
+.probe__unknowns {
+  display: grid;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+}
+
+.probe__qs {
+  padding: 0;
+  list-style: none;
+}
+
+.probe__qs > li {
+  position: relative;
+  padding-left: 2.25rem;
+}
+
+.probe__qs > li::before {
+  content: counter(list-item);
+  position: absolute;
+  top: 0.15rem;
+  left: 0;
+}
+
+.probe__unknowns {
+  gap: var(--space-2xs);
+  padding-left: 1.2rem;
+  font: var(--step--1)/1.55 var(--font-sans);
+}
+
+.probe__unknowns li::marker {
+  color: var(--ink-soft);
+}
+
+@media (forced-colors: active) {
+  .how-step--path .how-step__mark::before {
+    background: CanvasText;
+  }
+
+  .how-station .hs-lang,
+  .how-station .hs-a,
+  .how-station .hs-b,
+  .how-station .hs-ink,
+  .how-station .hs-soft,
+  .how-station .hs-bar,
+  .how-gate__mark,
+  .sk-t {
+    stroke: CanvasText;
+  }
+
+  .how-station .hs-red {
+    stroke: LinkText;
+  }
+
+  .how-station .hs-knot,
+  .sk-knot__tie {
+    fill: LinkText;
+  }
+
+  .how-station .hs-disc,
+  .how-station .hs-page,
+  .how-station .hs-stop {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .sketch__stamp {
+    border: 1px solid CanvasText;
+  }
+}
