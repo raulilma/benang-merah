@@ -286,13 +286,17 @@ def test_grouping_reports_settings_variants_and_modes(test_split: Split, hashing
             assert len(fixed["runs"]) == 5
             assert {run["threshold"] for run in fixed["runs"]} == {THRESHOLDS[variant]}
             assert -1.0 <= fixed["mean"]["ari"] <= 1.0
-    # Auto starts as the engine ships, from the data, never from the translation threshold.
+    # Auto starts as the engine ships, from the data, never from the translation
+    # threshold, and never goes below the model's floor.
     sample = items(test_split, grouping.partition(400, seed=2)[0], SETTINGS["focus"])
     for variant in ("raw", "centred"):
         vectors = item_vectors(hashing, sample, variant)
-        _, expected = engine.cluster(vectors, "auto")
+        floor = engine.group_floor(hashing, variant)
+        assert floor is not None
+        _, expected = engine.cluster(vectors, "auto", floor=floor)
         first = found["settings"]["focus"][variant]["auto"]["runs"][0]
-        assert first["threshold"] == expected
+        assert first["threshold"] == expected >= floor
+        assert first["floor"] == floor
     assert set(found["pairs_with_id"]) == set(LANGUAGES) - {PIVOT}
 
 

@@ -10,7 +10,8 @@ ships. ``auto`` tries the multiples of 0.01 within 0.05 of a prior and keeps
 the middle of the range of thresholds that give the same groups as the prior,
 unless another range has a clearly higher silhouette; as no registry model has
 a threshold, the prior is the similarity that only 5% of the pairs in the
-sample reach.
+sample reach. Where the registry gives the model a floor for that kind of
+vector, ``auto`` tries no threshold below it, as in the engine.
 
 Different NusaX sentences can share an idea (two reviews can both say the
 food was good), so sentence id is a strict ground truth: a group that joins
@@ -94,12 +95,20 @@ def group_sample(
     modes: Sequence[str] = MODES,
     dictionary: Dictionary | None = None,
 ) -> dict[str, dict[str, Any]]:
-    """Group one sample with the engine in every mode and score each grouping."""
+    """Group one sample with the engine in every mode and score each grouping.
+
+    Auto never goes below the model's floor, as in the engine, and records it.
+    A fixed threshold is used as given."""
     vectors = item_vectors(embedder, chosen, variant, dictionary)
-    out = {}
+    floor = engine.group_floor(embedder, variant)
+    out: dict[str, dict[str, Any]] = {}
     for mode in modes:
-        labels, used = engine.cluster(vectors, threshold if mode == "fixed" else "auto")
-        out[mode] = {**score(labels, chosen), "threshold": used}
+        if mode == "fixed":
+            labels, used = engine.cluster(vectors, threshold)
+            out[mode] = {**score(labels, chosen), "threshold": used}
+        else:
+            labels, used = engine.cluster(vectors, "auto", floor=floor)
+            out[mode] = {**score(labels, chosen), "threshold": used, "floor": floor}
     return out
 
 
