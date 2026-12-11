@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="assets/tokens.css">
   <link rel="stylesheet" href="assets/site.css">
   <link rel="stylesheet" href="assets/lens.css">
+  <link rel="stylesheet" href="assets/how.css">
   <script type="module" src="assets/loom.js"></script>
   <script type="module" src="assets/lens.js"></script>
 </head>
@@ -1008,6 +1009,229 @@
     </div>
   </section>
   <!-- lens:end -->
+  <!-- how:start -->
+  <!-- Written by tools/site_how.mjs from the engine's synthetic result: change the tool or assets/how-strings.js, then run it again. -->
+  <section class="how" id="cara-kerja" aria-labelledby="how-title">
+    <div class="wrap">
+      <h2 class="how__title" id="how-title"><span class="how__kicker">Cara kerjanya</span> Jalan sebuah usulan, dari wiki dan kembali ke wiki</h2>
+      <p class="how__lede">Benang Merah tidak menambah tempat baru untuk menulis. Usulan ditulis di wiki komunitas, dikelompokkan di server milik organisasi sendiri, lalu kembali ke wiki sebagai halaman yang menunjuk ke usulan itu. Di sanalah orang memutuskan apa arti kelompok-kelompoknya. Setiap langkah di bawah menyebutkan kode yang menjalankannya.</p>
+      <figure class="how-map how-map--jv how-map--a-id how-map--b-en">
+        <ol class="how-path">
+          <li class="how-step how-step--wiki how-step--path how-step--start">
+            <p class="how-step__zone">Di wiki</p>
+            <div class="how-step__mark"><svg class="how-station" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="hs-disc" cx="32" cy="32" r="30"/><path class="hs-lang" d="M25 37h7v25"/><path class="hs-ink hs-page" d="M20 12h16l7 7v29H20z"/><path class="hs-ink" d="M36 12v7h7"/><path class="hs-soft" d="M25 24h10M25 30h13"/><path class="hs-lang" d="M25 37h7v11"/></svg></div>
+            <div class="how-step__text">
+              <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">1</span> Ditulis di wiki</h3>
+              <p>Seorang anak muda menulis usulan lewat formulir Wikithon, dalam bahasa apa pun yang disediakan formulir itu, dan usulannya tersimpan sebagai halaman tersendiri. Formulir itu juga bisa menyediakan kotak centang untuk mengeluarkan usulan dari pengelompokan, tanpa perlu memberi alasan.</p>
+            </div>
+            <div class="how-step__code">
+              <p><b>Kodenya</b> Formulir dan templat milik wiki sendiri. Ekstensi membaca kolom-kolomnya lewat <code>$wgBenangMerahFieldMap</code>, dan pilihan keluar lewat kategori di <code>$wgBenangMerahOptOutCategory</code>.</p>
+              <p><b>Dokumentasi (bahasa Inggris)</b> <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#mapping-onto-a-semantic-mediawiki-and-page-forms-wiki">Memetakan ke wiki</a></p>
+            </div>
+          </li>
+          <li class="how-step how-step--wiki how-step--path">
+            <div class="how-step__mark"><svg class="how-station" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="hs-disc" cx="32" cy="32" r="30"/><path class="hs-lang" d="M32 2v60"/><path class="hs-a" d="M17 6c0 4 1 7 1 10"/><circle class="hs-stop" cx="18" cy="17.5" r="2.4"/><path class="hs-ink hs-page" d="M14 23h36l-12 13v9H26v-9z"/><path class="hs-lang" d="M32 23v22"/></svg></div>
+            <div class="how-step__text">
+              <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">2</span> Diekspor, tanpa yang memilih keluar</h3>
+              <p>Sebuah skrip pemeliharaan menulis semua usulan satu Wikithon ke satu berkas. Halaman yang masuk kategori pilihan keluar dilewati sebelum datanya dibaca, jadi tidak ada satu pun yang masuk ke berkas itu. Rentang usia, sekolah, dan nama pengguna tetap tinggal di wiki, kecuali wiki sengaja memetakannya, dan bahkan saat itu mesin tidak membacanya.</p>
+              <p class="how-step__note">Untuk sekarang, usulan ikut diekspor kecuali penulisnya memilih keluar. Rencananya, hanya usulan yang penulisnya sudah menyatakan setuju yang akan dipakai (<a href="https://github.com/raulilma/benang-merah/issues/90">#90</a>).</p>
+            </div>
+            <div class="how-step__code">
+              <p><b>Kodenya</b> <code>exportResponses.php</code> menulis <code>responses.jsonl</code>.</p>
+              <p><b>Dokumentasi (bahasa Inggris)</b> <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#1-export-the-responses">Mengekspor usulan</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/docs/data-format.md">format data</a></p>
+            </div>
+          </li>
+          <li class="how-step how-step--server how-step--path">
+            <p class="how-step__zone">Di server milik organisasi sendiri</p>
+            <div class="how-step__mark"><svg class="how-station" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect class="hs-disc hs-disc--server" x="3" y="3" width="58" height="58" rx="11"/><path class="hs-a" d="M17 9c0 10 9 12 9 23s-9 13-9 23"/><path class="hs-b" d="M47 9c0 10-9 12-9 23s9 13 9 23"/><path class="hs-lang" d="M32 3v58"/><rect class="hs-knot" x="23" y="27" width="18" height="10" rx="2.5"/></svg></div>
+            <div class="how-step__text">
+              <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">3</span> Dikelompokkan di server milik organisasi sendiri</h3>
+              <p>Mesin membaca berkas itu di CPU biasa, tanpa GPU dan tanpa layanan AI dari luar. Model multibahasa yang kecil mengubah setiap usulan menjadi angka, setiap bahasa dipusatkan seperti tampak di lensa di atas, lalu usulan dikelompokkan menurut gagasannya. Usulan yang tidak masuk kelompok mana pun tetap tampil sebagai suara unik, dan entri yang perlu dilihat orang diberi tanda.</p>
+              <ul class="how-gate">
+                <li><svg class="how-gate__mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v13M7 11.5l5 5 5-5"/><path class="how-gate__edge" d="M3.5 20.5h17"/></svg><span><b>Masuk, sekali saja:</b> modelnya. Model diunduh dari sumber publik, dikunci pada satu versi, dan diperiksa sebelum dipakai; setelah itu mesin bisa berjalan tanpa internet sama sekali.</span></li>
+                <li><svg class="how-gate__mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="how-gate__edge" d="M3.5 3.5h17"/><path d="M12 20V8M7 12.5l5-5 5 5"/><path class="how-gate__no" d="M5 21L19 7"/></svg><span><b>Keluar ke layanan lain:</b> tidak ada. Tidak ada usulan yang dikirim ke layanan luar, dan telemetri ONNX Runtime dimatikan sebelum runtime itu berjalan.</span></li>
+              </ul>
+            </div>
+            <div class="how-step__code">
+              <p><b>Kodenya</b> <code>benang-merah group</code> (Python, ONNX Runtime di CPU) menulis <code>clusters.json</code>.</p>
+              <p><b>Dokumentasi (bahasa Inggris)</b> <a href="https://github.com/raulilma/benang-merah/blob/main/engine/README.md#how-grouping-works">Cara pengelompokan bekerja</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/engine/README.md#model-files">berkas model</a></p>
+            </div>
+          </li>
+          <li class="how-step how-step--back how-step--path">
+            <p class="how-step__zone">Kembali di wiki</p>
+            <div class="how-step__mark"><svg class="how-station" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="hs-disc" cx="32" cy="32" r="30"/><path class="hs-lang" d="M32 2v60"/><path class="hs-ink hs-page" d="M8 17h12l5 5v25H8z"/><path class="hs-ink" d="M20 17v5h5"/><path class="hs-soft" d="M12 28h8M12 34h6"/><path class="hs-red" d="M12 41h5l12-8"/><path class="hs-red" d="M24.5 32.5L29 33l-1.3 4.3"/></svg></div>
+            <div class="how-step__text">
+              <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">4</span> Kembali ke wiki, sebagai penunjuk</h3>
+              <p>Skrip kedua menyimpan hasilnya sebagai halaman wiki. Halaman itu menyebutkan usulan di setiap kelompok tetapi tidak menyimpan kata-katanya: Special:BenangMerah membacanya dari halaman usulan itu sendiri setiap kali menampilkannya. Jadi kalau penulisnya memilih keluar, atau halamannya dihapus atau disembunyikan, tampilan berikutnya tidak lagi memuat kata-kata maupun namanya, dan tidak ada revisi hasil yang pernah menyimpan kata-katanya.</p>
+            </div>
+            <div class="how-step__code">
+              <p><b>Kodenya</b> <code>importClusters.php</code> menyimpan halaman <code>BenangMerah:&lt;Wikithon&gt;</code>, dan <code>Special:BenangMerah</code> menampilkannya.</p>
+              <p><b>Dokumentasi (bahasa Inggris)</b> <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#3-import-the-result">Mengimpor hasil</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#privacy">privasi</a></p>
+            </div>
+          </li>
+          <li class="how-step how-step--back how-step--path how-step--end">
+            <div class="how-step__mark"><svg class="how-station" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="hs-disc" cx="32" cy="32" r="30"/><path class="hs-lang" d="M32 2v24"/><path class="hs-red" d="M47 16c-2 5-6 8-10 10"/><rect class="hs-knot" x="43" y="10" width="9" height="6" rx="1.5"/><rect class="hs-knot" x="24" y="24" width="16" height="9" rx="2.5"/><path class="hs-ink" d="M32 33v5"/><path class="hs-ink hs-page" d="M22 38h20v12H22z"/><path class="hs-soft" d="M26 44h12"/><path class="hs-ink" d="M40 55l9.5-9.5 3 3L43 58h-3z"/></svg></div>
+            <div class="how-step__text">
+              <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">5</span> Kurator meninjau, mengganti nama, dan menggabungkan</h3>
+              <p>Kurator adalah staf dan juri yang dipercaya wiki tuan rumah dengan hak kurasi. Mereka mengonfirmasi atau menolak setiap kelompok, mengganti namanya, menggabungkannya ke kelompok lain, menandai prioritas, dan menambahkan catatan. Semua itu suntingan wiki biasa, dengan nama kurator, ringkasan, dan waktu di riwayat halaman, dan semuanya bisa dibatalkan. Kelompok prioritas bisa ditampilkan di halaman wiki mana pun.</p>
+            </div>
+            <div class="how-step__code">
+              <p><b>Kodenya</b> Tindakan kurator di <code>Special:BenangMerah</code>, bagi pengguna dengan hak <code>benangmerah-curate</code>; <code>{{#benangmerah:}}</code> menampilkan prioritasnya.</p>
+              <p><b>Dokumentasi (bahasa Inggris)</b> <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#4-review-the-groups">Meninjau kelompok</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#curation-history">riwayat kurasi</a></p>
+            </div>
+          </li>
+          <li class="how-step how-step--rules">
+            <p class="how-step__zone">Sebelum perubahan masuk</p>
+            <div class="how-step__mark"><svg class="how-station" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="hs-disc hs-disc--open" cx="32" cy="32" r="30"/><circle class="hs-ink hs-dash" cx="20" cy="22" r="4.2"/><circle class="hs-ink hs-dash" cx="32" cy="18" r="4.2"/><circle class="hs-ink hs-dash" cx="44" cy="22" r="4.2"/><path class="hs-ink hs-dash" d="M12.5 36c0-4.5 3.4-7.5 7.5-7.5s7.5 3 7.5 7.5M24.5 32c0-4.5 3.4-7.5 7.5-7.5s7.5 3 7.5 7.5M36.5 36c0-4.5 3.4-7.5 7.5-7.5s7.5 3 7.5 7.5"/><path class="hs-bar" d="M13 45h38"/><path class="hs-ink" d="M18 41v12M46 41v12"/></svg></div>
+            <div class="how-step__text">
+              <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">6</span> Panel anak muda bisa menahan perubahan</h3>
+              <p>Panel berisi delapan sampai dua belas anak muda yang menulis di Wikithon rencananya dibentuk antara Juni dan Agustus 2027, setelah anggotanya bisa dibayar. Panel itu belum ada. Begitu terbentuk, perubahan pada prinsip atau pada apa yang dilihat kontributor menunggu panel, dan kalau panel menolak, perubahan itu tidak digabungkan. Sampai saat itu, setiap keputusan seperti itu dicatat sebagai terbuka untuk ditinjau panel.</p>
+            </div>
+            <div class="how-step__code">
+              <p><b>Kodenya</b> Bukan kode: halaman tata kelola dan catatan keputusan di <code>docs/decisions/</code>.</p>
+              <p><b>Dokumentasi</b> <a href="https://github.com/raulilma/benang-merah/blob/main/GOVERNANCE.id.md#cara-panel-menahan-perubahan">Cara panel menahan perubahan</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/docs/decisions/README.id.md">catatan keputusan</a></p>
+            </div>
+          </li>
+        </ol>
+        <figcaption class="how-map__legend"><span class="how-map__key" aria-hidden="true"><svg class="icon icon--jv" focusable="false"><use href="assets/icons.svg#swatch-jv"/></svg><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#knot"/></svg></span><span>Benang putus-putus di sepanjang jalan ini adalah satu usulan sintetis berbahasa Jawa: usulan yang sama dengan yang tampil di sketsa untuk kontributor di bawah. Simpul merah menandai tempat mesin mengikatnya dengan usulan berbahasa lain yang membawa gagasan yang sama. Setiap langkah punya gambar di benang itu: halaman wiki tempat usulan berawal, ekspor yang meloloskannya sementara benang yang memilih keluar berhenti di bibirnya, simpul mesin, halaman hasil yang menunjuk ke usulan dengan tautan merah, simpul yang digabung dan label yang diganti nama oleh kurator, lalu panel anak muda, digambar putus-putus karena belum terbentuk.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="probes" id="pertanyaan-desain" aria-labelledby="probes-title">
+    <div class="wrap">
+      <svg class="how-defs" aria-hidden="true" focusable="false"><filter id="how-rough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="5" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+      <h2 class="how__title" id="probes-title"><span class="how__kicker">Pertanyaan desain</span> Untuk kontributor dan juri, pertanyaan dulu, baru fitur</h2>
+      <div class="how__lede">
+        <p>Usulan di sebuah wiki punya tiga kelompok pembaca: sesama kontributor, staf, dan juri. Saat ini tampilan alat ini dibuat untuk kurator, yaitu staf dan juri yang meninjau kelompok. Siapa pun bisa membaca hasilnya, tetapi sesama kontributor dan juri belum punya tampilan sendiri, dan di dalam alat ini kontributor hanya bisa memilih keluar. Apa yang sebaiknya dilihat kontributor dan juri adalah pertanyaan untuk dijawab bersama anak muda, bukan fitur yang dirilis pengelola lebih dulu (<a href="https://github.com/raulilma/benang-merah/blob/main/docs/principles.id.md#pertanyaan-untuk-dijawab-bersama-anak-muda">prinsip</a>).</p>
+        <p>Karena itu, dua tampilan di bawah ini berupa sketsa, digambar dari Wikithon sintetis. Keduanya belum dibangun, dan keduanya bisa berubah total atau dibuang. Sketsa ini dibuat sebelum ada percakapan dengan kontributor muda, untuk memulai percakapan itu.</p>
+      </div>
+      <div class="probe" id="sketsa-kontributor">
+        <div class="probe__head">
+          <h3 class="probe__title" id="sketsa-kontributor-title">Untuk sesama kontributor</h3>
+          <p class="probe__sub">“Apakah usulanku ada di kelompok yang tepat?” dan “Ini prioritasku juga.”</p>
+        </div>
+        <div class="probe__body">
+          <figure class="sketch">
+              <div class="sketch__sheet">
+                <p class="sketch__stamp"><svg class="sk-pencil" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 19.5l1-4.25L15.75 5a2 2 0 0 1 2.83 0l.42.42a2 2 0 0 1 0 2.83L8.75 18.5z"/><path d="M14 6.75l3.25 3.25"/></svg>Sketsa, belum dibangun</p>
+                <div class="sk-page">
+                  <p class="sk-head">Usulanmu</p>
+                  <p class="sk-meta"><span class="tag">Sintetis</span><span>Sintetis_007</span></p>
+                  <p class="sk-lang"><svg class="icon icon--jv" aria-hidden="true" focusable="false"><use href="assets/icons.svg#swatch-jv"/></svg><span>Kata-katamu, bahasa Jawa</span></p>
+                  <blockquote class="sk-words" lang="jv"><p>“Arek-arek iku mlebu BK mek pas dipanggil gara-gara salah. Lha yok opo kate wani curhat? Guru BK kudune kerep mlaku-mlaku nang kelas, takon kabar, ben awakdewe kenal.”</p></blockquote>
+                  <div class="sk-box">
+                    <p class="sk-small">Mesin menaruhnya di kelompok</p>
+                    <p class="sk-label">BK, ruang, dipanggil <span class="tag">label saran mesin</span> <span class="sk-q" aria-hidden="true">3</span></p>
+                    <p class="sk-count"><svg class="sk-knot" width="30" height="24" viewBox="0 0 30 24" aria-hidden="true" focusable="false"><path class="sk-t sk-t--id" d="M3 2v20"/><path class="sk-t sk-t--id" d="M9 2v20"/><path class="sk-t sk-t--jv" d="M15 2v20"/><path class="sk-t sk-t--jv" d="M21 2v20"/><path class="sk-t sk-t--en" d="M27 2v20"/><rect class="sk-knot__tie" x="0.5" y="9" width="29" height="6" rx="1.5"/></svg><span>5 usulan: 2 Indonesia, 2 Jawa, 1 Inggris</span></p>
+                    <p class="sk-ask">Apakah usulanmu ada di kelompok yang tepat? <span class="sk-q" aria-hidden="true">1</span></p>
+                    <p class="sk-btns"><span class="sk-btn"><span class="how-vh">Tombol dalam sketsa: </span>Ya</span> <span class="sk-btn"><span class="how-vh">Tombol dalam sketsa: </span>Bukan, tempatnya di kelompok lain</span></p>
+                  </div>
+                  <p class="sk-head sk-head--minor">Gagasan lain di Wikithon ini <span class="sk-q" aria-hidden="true">4</span></p>
+                  <ul class="sk-others">
+                    <li>
+                      <p class="sk-label">kotak, nama, dibaca guru</p>
+                      <p class="sk-count"><svg class="sk-knot" width="30" height="24" viewBox="0 0 30 24" aria-hidden="true" focusable="false"><path class="sk-t sk-t--id" d="M3 2v20"/><path class="sk-t sk-t--id" d="M9 2v20"/><path class="sk-t sk-t--id" d="M15 2v20"/><path class="sk-t sk-t--jv" d="M21 2v20"/><path class="sk-t sk-t--jv" d="M27 2v20"/><rect class="sk-knot__tie" x="0.5" y="9" width="29" height="6" rx="1.5"/></svg><span>5 usulan: 3 Indonesia, 2 Jawa</span></p>
+                      <p class="sk-snippet"><span class="tag">Sintetis</span> <span>“Sediakan kotak curhat anonim di beberapa tempat, bukan cuma di depan ruang BK. Banyak yang…”</span></p>
+                      <p class="sk-btns"><span class="sk-btn"><span class="how-vh">Tombol dalam sketsa: </span>Ini prioritasku juga</span> <span class="sk-q" aria-hidden="true">2</span></p>
+                    </li>
+                    <li>
+                      <p class="sk-label">melapor, pelapor, antiperundungan</p>
+                      <p class="sk-count"><svg class="sk-knot" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="sk-t sk-t--id" d="M3 2v20"/><path class="sk-t sk-t--id" d="M9 2v20"/><path class="sk-t sk-t--id" d="M15 2v20"/><path class="sk-t sk-t--jv" d="M21 2v20"/><rect class="sk-knot__tie" x="0.5" y="9" width="23" height="6" rx="1.5"/></svg><span>4 usulan: 3 Indonesia, 1 Jawa</span></p>
+                      <p class="sk-snippet"><span class="tag">Sintetis</span> <span>“Banyak siswa tidak berani cerita karena pernah melapor perundungan tapi tidak ada…”</span></p>
+                      <p class="sk-btns"><span class="sk-btn"><span class="how-vh">Tombol dalam sketsa: </span>Ini prioritasku juga</span></p>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+              <figcaption class="sketch__caption" id="sketsa-kontributor-cap">Sketsa, belum dibangun. Halaman tempat seorang kontributor menemukan usulannya sendiri (di sini usulan sintetis), kelompok tempat mesin menaruhnya, pertanyaan apakah kelompok itu sudah tepat, dan gagasan lain dari Wikithon yang sama, masing-masing dengan cara untuk mengatakan “ini prioritasku juga”.</figcaption>
+            </figure>
+            <div class="probe__ask">
+              <h4 class="probe__h" id="sketsa-kontributor-ask">Pertanyaan untuk anak muda, sebelum apa pun dibangun</h4>
+              <ol class="probe__qs" aria-labelledby="sketsa-kontributor-ask">
+                <li>Maukah kamu melihat kelompok tempat usulanmu masuk? Kalau menurutmu tempatnya di kelompok lain, siapa yang sebaiknya menjawab, dan di mana semua orang bisa melihat jawabannya?</li>
+                <li>Perlukah ada cara untuk mengatakan “ini prioritasku juga”? Sebaiknya terlihat semua orang, dirahasiakan, atau hanya dihitung, dan bagaimana supaya Wikithon tidak berubah jadi lomba popularitas?</li>
+                <li>Bagaimana halaman ini sebaiknya menjelaskan bahwa kelompok itu saran mesin dan bisa diubah oleh orang, dengan kata-kata yang dipercaya anak berusia enam belas tahun?</li>
+                <li>Apakah tidak apa-apa melihat usulan orang lain di samping usulanmu, termasuk yang ditulis dalam bahasa yang tidak kamu baca?</li>
+              </ol>
+              <h4 class="probe__h" id="sketsa-kontributor-unknown">Yang belum kami ketahui</h4>
+              <ul class="probe__unknowns" aria-labelledby="sketsa-kontributor-unknown">
+                <li>Apakah kontributor memang ingin melihat kelompok buatan mesin, atau lebih memilih tidak.</li>
+                <li>Apakah melihat kelompok mengubah apa yang ditulis orang di Wikithon berikutnya, ke arah yang lebih baik atau lebih buruk.</li>
+                <li>Berapa banyak kontributor yang tidak setuju dengan kelompoknya, dan apakah kurator sanggup menjawab semuanya.</li>
+                <li>Bagaimana hitungan “prioritasku juga” bisa tidak menguntungkan bahasa yang paling banyak dipakai, dan tidak membuat anggota kelompok kecil mudah dikenali.</li>
+              </ul>
+            </div>
+        </div>
+      </div>
+      <div class="probe" id="sketsa-juri">
+        <div class="probe__head">
+          <h3 class="probe__title" id="sketsa-juri-title">Untuk juri</h3>
+          <p class="probe__sub">Prioritas bersama, dengan bahasa asalnya, dan kata-kata penulis lebih dulu.</p>
+        </div>
+        <div class="probe__body">
+          <figure class="sketch">
+              <div class="sketch__sheet">
+                <p class="sketch__stamp"><svg class="sk-pencil" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 19.5l1-4.25L15.75 5a2 2 0 0 1 2.83 0l.42.42a2 2 0 0 1 0 2.83L8.75 18.5z"/><path d="M14 6.75l3.25 3.25"/></svg>Sketsa, belum dibangun</p>
+                <div class="sk-page">
+                  <p class="sk-head">Prioritas bersama <span class="sk-q" aria-hidden="true">1</span></p>
+                  <p class="sk-small">Wikithon sintetis: <q>Apa yang bisa dilakukan sekolah supaya siswa berani bercerita saat sedang tidak baik-baik saja?</q></p>
+                  <p class="sk-note">Dalam sketsa ini: tiga kelompok terbesar yang disarankan mesin. Belum ada yang menandainya sebagai prioritas.</p>
+                  <ul class="sk-prios">
+                    <li>
+                      <p class="sk-label">BK, ruang, dipanggil <span class="tag">label saran mesin</span></p>
+                      <p class="sk-count"><svg class="sk-knot" width="30" height="24" viewBox="0 0 30 24" aria-hidden="true" focusable="false"><path class="sk-t sk-t--id" d="M3 2v20"/><path class="sk-t sk-t--id" d="M9 2v20"/><path class="sk-t sk-t--jv" d="M15 2v20"/><path class="sk-t sk-t--jv" d="M21 2v20"/><path class="sk-t sk-t--en" d="M27 2v20"/><rect class="sk-knot__tie" x="0.5" y="9" width="29" height="6" rx="1.5"/></svg><span>5 usulan: 2 Indonesia, 2 Jawa, 1 Inggris <span class="sk-q" aria-hidden="true">3</span></span></p>
+                      <p class="sk-lang"><svg class="icon icon--jv" aria-hidden="true" focusable="false"><use href="assets/icons.svg#swatch-jv"/></svg><span>Kata-kata penulis, bahasa Jawa</span><span class="tag">Sintetis</span></p>
+                      <blockquote class="sk-words" lang="jv"><p>“Arek-arek iku mlebu BK mek pas dipanggil gara-gara salah. Lha yok opo kate wani curhat? Guru BK kudune kerep mlaku-mlaku nang kelas, takon kabar, ben awakdewe kenal.”</p></blockquote>
+                      <p class="sk-lang sk-lang--aid"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#lens"/></svg><span>Versi bahasa Indonesia dari penulisnya sendiri <span class="sk-q" aria-hidden="true">2</span></span></p>
+                      <blockquote class="sk-aid"><p>“Anak-anak masuk BK cuma waktu dipanggil karena salah. Lha bagaimana mau berani curhat? Guru BK harusnya sering keliling ke kelas, tanya kabar, supaya kita kenal.”</p></blockquote>
+                      <p><span class="sk-link"><span class="how-vh">Tautan dalam sketsa: </span>Baca 5 usulan di kelompok ini</span></p>
+                    </li>
+                    <li>
+                      <p class="sk-label">kotak, nama, dibaca guru <span class="tag">label saran mesin</span></p>
+                      <p class="sk-count"><svg class="sk-knot" width="30" height="24" viewBox="0 0 30 24" aria-hidden="true" focusable="false"><path class="sk-t sk-t--id" d="M3 2v20"/><path class="sk-t sk-t--id" d="M9 2v20"/><path class="sk-t sk-t--id" d="M15 2v20"/><path class="sk-t sk-t--jv" d="M21 2v20"/><path class="sk-t sk-t--jv" d="M27 2v20"/><rect class="sk-knot__tie" x="0.5" y="9" width="29" height="6" rx="1.5"/></svg><span>5 usulan: 3 Indonesia, 2 Jawa</span></p>
+                      <p class="sk-lang"><svg class="icon icon--jv" aria-hidden="true" focusable="false"><use href="assets/icons.svg#swatch-jv"/></svg><span>Kata-kata penulis, bahasa Jawa</span><span class="tag">Sintetis</span></p>
+                      <blockquote class="sk-words" lang="jv"><p>“Akeh bocah sing pengin crita nanging wedi konangan kanca-kancane. Sekolah isa nggawe formulir online tanpa…”</p></blockquote>
+                      <p class="sk-lang sk-lang--aid"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#lens"/></svg><span>Versi bahasa Indonesia dari penulisnya sendiri</span></p>
+                      <blockquote class="sk-aid"><p>“Banyak anak yang ingin cerita tapi takut ketahuan teman-temannya. Sekolah bisa membuat formulir online tanpa…”</p></blockquote>
+                      <p><span class="sk-link"><span class="how-vh">Tautan dalam sketsa: </span>Baca 5 usulan di kelompok ini</span></p>
+                    </li>
+                    <li>
+                      <p class="sk-label">melapor, pelapor, antiperundungan <span class="tag">label saran mesin</span></p>
+                      <p class="sk-count"><svg class="sk-knot" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="sk-t sk-t--id" d="M3 2v20"/><path class="sk-t sk-t--id" d="M9 2v20"/><path class="sk-t sk-t--id" d="M15 2v20"/><path class="sk-t sk-t--jv" d="M21 2v20"/><rect class="sk-knot__tie" x="0.5" y="9" width="23" height="6" rx="1.5"/></svg><span>4 usulan: 3 Indonesia, 1 Jawa</span></p>
+                      <p class="sk-lang"><svg class="icon icon--jv" aria-hidden="true" focusable="false"><use href="assets/icons.svg#swatch-jv"/></svg><span>Kata-kata penulis, bahasa Jawa</span><span class="tag">Sintetis</span></p>
+                      <blockquote class="sk-words" lang="jv"><p>“Kancaku tau dibully nganti ora gelem mlebu sekolah. Wis lapor nanging ora ana sing nanggapi. Sekolah kudu…”</p></blockquote>
+                      <p class="sk-lang sk-lang--aid"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#lens"/></svg><span>Versi bahasa Indonesia dari penulisnya sendiri</span></p>
+                      <blockquote class="sk-aid"><p>“Temanku pernah dibully sampai tidak mau masuk sekolah. Sudah lapor tapi tidak ada yang menanggapi. Sekolah…”</p></blockquote>
+                      <p><span class="sk-link"><span class="how-vh">Tautan dalam sketsa: </span>Baca 4 usulan di kelompok ini</span></p>
+                    </li>
+                  </ul>
+                  <p class="sk-unique"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#single"/></svg><span>Ada juga 16 suara unik: gagasan yang hanya diangkat satu orang. <span class="sk-link"><span class="how-vh">Tautan dalam sketsa: </span>Baca semuanya</span> <span class="sk-q" aria-hidden="true">4</span></span></p>
+                </div>
+              </div>
+              <figcaption class="sketch__caption" id="sketsa-juri-cap">Sketsa, belum dibangun. Halaman untuk juri yang memuat gagasan yang dibagi oleh paling banyak usulan, masing-masing dengan bahasa usulan-usulannya dan satu usulan dalam kata-kata aslinya, lalu versi bahasa Indonesia dari penulisnya sendiri. Di sini tiga kelompok terbesar dari Wikithon sintetis menjadi contoh prioritas.</figcaption>
+            </figure>
+            <div class="probe__ask">
+              <h4 class="probe__h" id="sketsa-juri-ask">Pertanyaan untuk anak muda, sebelum apa pun dibangun</h4>
+              <ol class="probe__qs" aria-labelledby="sketsa-juri-ask">
+                <li>Siapa yang menentukan apa yang menjadi prioritas: banyaknya orang yang mengangkat sebuah gagasan, kurator, atau kontributor yang berkata “ini prioritasku juga”?</li>
+                <li>Bagaimana menampilkan usulan yang hanya ditulis dalam bahasa daerah kepada juri yang hanya membaca bahasa Indonesia, tanpa menghilangkan rasanya?</li>
+                <li>Perlukah juri melihat dari bahasa apa saja sebuah gagasan datang? Apakah itu membantu mereka memperhatikan suara berbahasa daerah, atau malah mengadu bahasa yang satu dengan yang lain?</li>
+                <li>Di mana sebaiknya suara unik ditempatkan, supaya gagasan yang diangkat satu orang tidak kalah oleh jumlah?</li>
+              </ol>
+              <h4 class="probe__h" id="sketsa-juri-unknown">Yang belum kami ketahui</h4>
+              <ul class="probe__unknowns" aria-labelledby="sketsa-juri-unknown">
+                <li>Apakah juri bisa menangkap apa yang diminta sebuah usulan dari versi penulisnya sendiri dan glosa kata per kata, dalam bahasa yang tidak mereka baca. Peta jalan berencana memeriksanya dalam uji coba.</li>
+                <li>Bagaimana juri membaca usulan saat ini. Jalur yang biasa dari Wikithon ke policy brief masih berupa dugaan, yang akan dipetakan bersama staf, fasilitator, dan juri.</li>
+                <li>Apakah menampilkan besar kelompok membuat juri menganggap kelompok besar sebagai gagasan yang lebih baik. Besar kelompok hanya menunjukkan berapa banyak orang yang mengangkatnya.</li>
+                <li>Seberapa sering penulis sungguhan menulis versi bahasa Indonesianya sendiri. Di wiki, saat ini itulah satu-satunya alat bantu baca; glosa kata per kata hanya ada di laporan mesin dan di situs demo.</li>
+              </ul>
+            </div>
+        </div>
+      </div>
+      <p class="probes__closing">Dokumen prinsip menyerahkan pertanyaan seperti ini kepada panel anak muda, yang memutuskannya setelah membahasnya bersama kontributor, staf, dan juri. Panel itu belum ada, jadi belum ada yang diputuskan dari sketsa ini, dan <a href="https://github.com/raulilma/benang-merah/blob/main/docs/roadmap.id.md#kuartal-3-desember-2027-sampai-februari-2028-kontributor-dan-juri">peta jalan</a> baru menyebut tampilan seperti ini sebagai calon yang mungkin dibangun nanti.</p>
+    </div>
+  </section>
+  <!-- how:end -->
 </main>
 
 <footer class="foot">

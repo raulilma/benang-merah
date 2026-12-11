@@ -37,6 +37,8 @@ Their hero is a loom drawn from the engine's synthetic result: each proposal is 
 
 Below it, the language lens shows the step that lets proposals gather by idea rather than by language. Every synthetic proposal the engine embeds is a mark, in its thread's dye and with a shape for its language, on a flat picture of the engine's vectors before and after it subtracts each language's mean vector, from `data/layout.json`; the red thread ties the proposals of each suggested group, so a reader can see where its members sat before the step. A switch moves the marks from one state to the other, at once when the reader asks for less motion, and pointing at a mark, tapping it or reaching it with the keyboard shows the start of its proposal with the Synthetic tag and lights up its group. Beside the picture are the shares of nearest neighbours in the same language before and after, and what chance would give; below it, the same two states for NusaX translations, a caution that a flat picture only approximates the engine's distances, and a table of each picture. Without JavaScript, both states are there as two pictures with all their text.
 
+After the lens, *How it works* follows one synthetic proposal from the wiki and back: written on the wiki, exported without the proposals whose authors opted out, grouped on the organisation's own server, returned as a result page that points to proposals instead of copying them, and reviewed by curators, with the youth panel, once it forms, holding back changes to what contributors see. Each step has an original drawing on the proposal's thread, names the code that does it and links to its docs, and its words say everything the drawing shows. Then *Design questions* shows two views that are not built, one for contributors and one for juries, as pencil sketches on squared paper under a "Sketch, not built" label, drawn from the synthetic result with every proposal tagged Synthetic. Beside each sketch are the questions young people would answer before anything is built, and what is not known yet. Neither section needs JavaScript.
+
 | Path | What |
 |---|---|
 | `next/index.html`, `next/en/index.html` | The two pages. |
@@ -52,6 +54,8 @@ Below it, the language lens shows the step that lets proposals gather by idea ra
 | `next/assets/lens.css` | Styles of the language lens. |
 | `next/assets/lens.js` | Makes the lens live: the switch, the move between the two states, and the cards. |
 | `next/assets/lens-strings.js` | Every text of the lens, in both languages. |
+| `next/assets/how.css` | Styles of *How it works* and the design sketches. |
+| `next/assets/how-strings.js` | Every text of both sections, in both languages. No page script loads it; the tool below does. |
 
 [`tools/site_loom.mjs`](../tools/site_loom.mjs) writes the generated files, and the question, legend and text summary between the `loom:start` and `loom:end` markers of both pages, from `data/synthetic.clusters.json` and [`data/synthetic/responses.jsonl`](../data/synthetic/responses.jsonl), with the same layout code as the page. After a change to either file, or to `weave.js`, `strings.js`, `tokens.css` or the picture's rules in `site.css`, run it from the repository root and commit what it writes:
 
@@ -68,6 +72,14 @@ node tools/site_lens.mjs
 ```
 
 The site workflow runs it with `--check` too.
+
+[`tools/site_how.mjs`](../tools/site_how.mjs) writes *How it works* and the design sketches between the `how:start` and `how:end` markers of both pages, from `data/synthetic.clusters.json`. The proposal that the diagram follows and the contributor sketch shows is one of the largest group, written in a local language, with its author's own Indonesian version where there is one; the jury sketch shows the three largest groups, each with one proposal in its original words first. After a change to that file or to `how-strings.js`, run it the same way and commit what it writes:
+
+```sh
+node tools/site_how.mjs
+```
+
+The site workflow runs it with `--check` as well.
 
 ## Preview it
 
