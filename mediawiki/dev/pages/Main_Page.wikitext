@@ -1,4 +1,4 @@
-This is the development wiki of [https://github.com/raulilma/benang-merah Benang Merah]. '''Everything on it is synthetic''': no question or answer here was written by a real young person.
+This is the development wiki of [https://github.com/raulilma/benang-merah Benang Merah]. '''Everything on it is synthetic''': no question or proposal here was written by a real young person.
 
 * [[Special:BenangMerah]] lists the grouping results, with the curator controls for curators.
 * [[Wikithon:Sintetis Berani Bercerita di Sekolah]] holds the synthetic Wikithon from <code>data/synthetic</code>.

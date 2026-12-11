@@ -1,7 +1,7 @@
 <noinclude>
-The form for a Wikithon response, as a Wikithon wiki would have it. Every page it makes uses [[Template:WikithonResponse]], which stores the fields under the property names that Benang Merah exports.
+The form for a Wikithon response, as a Wikithon wiki would have it: each response page holds one policy proposal. Every page it makes uses [[Template:WikithonResponse]], which stores the fields under the property names that Benang Merah exports.
 
-{{#forminput:form=WikithonResponse|namespace=WikithonResponse|button text=Write a response}}
+{{#forminput:form=WikithonResponse|namespace=WikithonResponse|button text=Write a proposal}}
 </noinclude><includeonly>
 {{{for template|WikithonResponse}}}
 {| class="formtable"
@@ -11,32 +11,32 @@ The form for a Wikithon response, as a Wikithon wiki would have it. Every page i
 ! Title in Indonesian:
 | {{{field|title_id|size=60}}}
 |-
-! Answer in Indonesian:
+! Proposal in Indonesian:
 | {{{field|text_id|input type=textarea|rows=5|cols=60}}}
 |-
 ! Title in Javanese:
 | {{{field|title_jv|size=60}}}
 |-
-! Answer in Javanese:
+! Proposal in Javanese:
 | {{{field|text_jv|input type=textarea|rows=5|cols=60}}}
 |-
 ! Title in Balinese:
 | {{{field|title_ban|size=60}}}
 |-
-! Answer in Balinese:
+! Proposal in Balinese:
 | {{{field|text_ban|input type=textarea|rows=5|cols=60}}}
 |-
 ! Title in English:
 | {{{field|title_en|size=60}}}
 |-
-! Answer in English:
+! Proposal in English:
 | {{{field|text_en|input type=textarea|rows=5|cols=60}}}
 |-
 ! Age band (optional):
 | {{{field|age_band|size=10}}}
 |-
 ! Opt out:
-| {{{field|opt_out|input type=checkbox}}} Leave my words out of Benang Merah. The response stays on the wiki, but it is never exported for grouping and its words are not quoted.
+| {{{field|opt_out|input type=checkbox}}} Leave my words out of Benang Merah. The proposal stays on the wiki, but it is never exported for grouping and its words are not quoted.
 |}
 {{{end template}}}
 

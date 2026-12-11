@@ -4,8 +4,8 @@ Thank you for wanting to help. Benang Merah is small and young, so the most usef
 
 ## Ground rules
 
-1. **Never add real answers written by young people.** Not in issues, tests, fixtures, screenshots or examples, and not paraphrased either. Use [`data/synthetic/`](data/synthetic/) or write new examples that are clearly marked as synthetic. If you find real personal data anywhere in this repository, open a private report (see [SECURITY.md](SECURITY.md)) instead of a public issue.
-2. **Read the [principles](docs/principles.md) first.** A change that profiles people, hides an answer, sends text to a third-party service or presents generated text as someone's words will not be merged, however useful it looks.
+1. **Never add real policy proposals written by young people.** Not in issues, tests, fixtures, screenshots or examples, and not paraphrased either. Use [`data/synthetic/`](data/synthetic/) or write new examples that are clearly marked as synthetic. If you find real personal data anywhere in this repository, open a private report (see [SECURITY.md](SECURITY.md)) instead of a public issue.
+2. **Read the [principles](docs/principles.md) first.** A change that profiles people, hides a proposal, sends text to a third-party service or presents generated text as someone's words will not be merged, however useful it looks.
 3. **Be kind.** Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Writing style
