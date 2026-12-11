@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 import pytest
 from conftest import SYNTHETIC
 
+from benang_merah.aksara import write
 from benang_merah.flags import FlagRules, flag_responses, is_filler, placeholder_key
 from benang_merah.responses import Response, load_responses
 from benang_merah.screen import parse_word_list
@@ -172,6 +173,44 @@ def test_screening_flags_name_what_they_found_without_repeating_it():
     details = " ".join(data["detail"] for data in found.values())
     for secret in ("0812", "9999", "Melati", "example", "tolol", "bangsat"):
         assert secret not in details
+
+
+def test_script_versions_of_the_screening_cases():
+    """Numbers in a script's own digits are masked as written. What only the
+    Latin reading of the script shows cannot be masked, so nothing is quoted."""
+    jawa = {
+        "phone": "Kalau mau curhat WA aku di 0812-0000-1234 ya, aku siap dengerin.",
+        "nik": "Data diri: NIK 9999011203070001, nomor HP +62 857 0000 5678.",
+        "home": "Rumahku di Jl. Melati No. 7 RT 02 RW 05, aku susah tidur.",
+        "care": "Guru BK itu tolol dan bangsat, nggak pantas jadi guru.",
+        "fine": "Sekolah perlu ruang BK yang nyaman dan tenang.",
+    }
+    responses = [r(rid, {"jv": write(text, "jawa")}) for rid, text in jawa.items()]
+    responses.append(r("both", {"ban": write("Guru BK itu goblok,", "bali") + " cek bit.ly/xxxx"}))
+    flags = flag_responses(responses, FlagRules())
+    found = {rid: flag.to_json() for rid, flag in flags.items()}
+    assert {rid: data["reasons"] for rid, data in found.items()} == {
+        "phone": ["personal_data"],
+        "nik": ["personal_data"],
+        "home": ["personal_data"],
+        "care": ["needs_care"],
+        "both": ["link", "needs_care"],
+    }
+    assert found["phone"]["detail"] == "Has what looks like a phone number, masked in quotes."
+    assert found["nik"]["detail"] == (
+        "Has what looks like a phone number and an ID number, masked in quotes."
+    )
+    unquoted = (
+        "Some of this was found only in the Latin reading of its script, "
+        "so none of its words are quoted."
+    )
+    assert found["home"]["detail"] == f"Has what looks like a home address. {unquoted}"
+    assert found["care"]["detail"] == (
+        f"Has 2 words or phrases from the needs_care list. {unquoted}"
+    )
+    assert found["both"]["detail"] == (
+        f"Has 1 link. Has 1 word or phrase from the needs_care list. {unquoted}"
+    )
 
 
 def test_only_text_fields_are_screened():
