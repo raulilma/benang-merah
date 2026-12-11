@@ -27,7 +27,7 @@ Benang Merah membantu orang yang membaca usulan-usulan ini (sesama kontributor, 
 
 ## Yang dilakukan
 
-- **Mengelompokkan usulan berdasarkan gagasan, lintas bahasa.** Model multibahasa yang kecil, berjalan di server CPU biasa, menempatkan usulan yang bermakna sama secara berdekatan walaupun ditulis dalam bahasa berbeda. Usulan beraksara Bali, Jawa, Lontara, atau Makasar dibaca dalam huruf Latin dengan aturan tetap, hanya untuk pencocokan.
+- **Mengelompokkan usulan berdasarkan gagasan, lintas bahasa.** Model multibahasa yang kecil, berjalan di server CPU biasa, menempatkan usulan yang bermakna sama secara berdekatan walaupun ditulis dalam bahasa berbeda. Usulan beraksara Bali, Jawa, Lontara, atau Makasar dibaca dalam huruf Latin dengan aturan tetap, hanya untuk pencocokan dan pemeriksaan sebelum dikutip.
 - **Menjaga setiap suara.** Usulan yang tidak masuk kelompok mana pun ditampilkan sebagai suara unik. Tidak ada yang dibuang.
 - **Kata-kata asli lebih dulu.** Alat bantu baca, entah teks penulis sendiri dalam bahasa lain atau glosa per kata dari kamus komunitas, selalu diberi label dan tidak pernah disajikan sebagai kata-kata penulis.
 - **Menandai entri yang perlu dicek manusia.** Usulan kosong, terlalu pendek, judul templat, duplikat, dan teks yang masuk ke kolom bahasa yang salah diberi tanda, bukan dihapus. Begitu juga usulan yang memuat sesuatu yang tampak seperti data pribadi, tautan, atau kata dari daftar needs_care milik komunitas; kata-kata itu disembunyikan dalam kutipan sampai ada orang yang membaca usulannya. Usulan dengan aksara yang tidak bisa dibaca model juga ditandai, dan ditampilkan sebagai suara unik.
@@ -50,7 +50,7 @@ flowchart LR
 3. Hasilnya disimpan di wiki sebagai halaman JSON, sehingga setiap perubahan punya riwayat.
 4. Kurator meninjau kelompok di `Special:BenangMerah`. Kelompok prioritas bisa disematkan di halaman yang memantau isu tersebut.
 
-Perbandingan dengan Pol.is, Talk to the City, sensemaking tools dari Jigsaw, dan Decidim ada di [docs/related-work.md](docs/related-work.md) (bahasa Inggris).
+Perbandingan dengan alat-alat sejenis, dari Pol.is dan Decidim sampai U-Report dan MinT milik Wikimedia, juga dengan metode seperti BERTopic, ada di [docs/related-work.id.md](docs/related-work.id.md).
 
 ## Prinsip
 
@@ -72,7 +72,7 @@ Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md). Hanya bat
 | [`site/`](site/) | Situs demo publik |
 | [`data/synthetic/`](data/synthetic/) | Wikithon sintetis untuk pengujian dan demo |
 | [`schema/`](schema/) | JSON Schema untuk masukan dan hasil |
-| [`docs/`](docs/) | [Format data](docs/data-format.md), [prinsip](docs/principles.id.md), [peta jalan](docs/roadmap.id.md), [catatan keputusan](docs/decisions/README.id.md), [evaluasi](docs/evaluation.md), [karya terkait](docs/related-work.md) |
+| [`docs/`](docs/) | [Format data](docs/data-format.md), [prinsip](docs/principles.id.md), [peta jalan](docs/roadmap.id.md), [catatan keputusan](docs/decisions/README.id.md), [evaluasi](docs/evaluation.md), [karya terkait](docs/related-work.id.md) |
 | [`tools/`](tools/) | Pemeriksaan repositori, [pemeriksaan situs](tools/site-check/), dan skrip yang mengambil gambar demo di atas |
 
 ## Data

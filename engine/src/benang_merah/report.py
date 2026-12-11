@@ -5,7 +5,9 @@ that says where it comes from, so it is never mistaken for the author's words.
 
 Every string taken from the document is escaped, so a proposal, an id or a
 label edited by hand can never become a link, a heading or HTML in the
-report. Only ``http`` and ``https`` addresses become links.
+report. Only ``http`` and ``https`` addresses become links. A direction
+control in any of them is written as its code, such as ``[U+202E]``, so it
+cannot turn a line around unseen.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import urllib.parse
 from typing import Any
 
 from .responses import is_web_url
+from .textutil import DIRECTION_CONTROLS
 
 LANGUAGES: dict[str, dict[str, str]] = {
     "id": {
@@ -160,11 +163,17 @@ TEXT: dict[str, dict[str, Any]] = {
 _INLINE = re.compile(r"([\\`*_\[\]<>&~|$])")
 _LINE_MARK = re.compile(r"^(\s*)([-+=#])")
 _LINE_NUMBER = re.compile(r"^(\s*\d+)([.)])")
+_SHOWN = {ord(char): f"[U+{ord(char):04X}]" for char in DIRECTION_CONTROLS}
+
+
+def _shown(text: object) -> str:
+    """``text`` with each direction control written as its code, such as [U+202E]."""
+    return str(text).translate(_SHOWN)
 
 
 def _md(text: object, *, inline: bool = True) -> str:
     """``text`` escaped so that it reads as written. Inline text is kept on one line."""
-    value = str(text)
+    value = _shown(text)
     if inline:
         value = " ".join(value.split())
     lines = []
@@ -177,7 +186,7 @@ def _md(text: object, *, inline: bool = True) -> str:
 
 def _code(text: object) -> str:
     """``text`` as a code span, with a fence longer than any run of backticks inside it."""
-    value = re.sub(r"[\r\n]+", " ", str(text))
+    value = re.sub(r"[\r\n]+", " ", _shown(text))
     fence = "`" * (max(map(len, re.findall("`+", value)), default=0) + 1)
     padded = value[:1] == "`" or value[-1:] == "`" or (value[:1] == value[-1:] == " ")
     pad = " " if padded and value.strip() else ""
