@@ -51,7 +51,7 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 
 | Field | Meaning |
 |---|---|
-| `schema_version` | Always `"1.0"` for this version of the schema. |
+| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds three flag reasons (`personal_data`, `link`, `needs_care`) and the `masked` and `truncated` marks on excerpts. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
 | `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. |
 | `wikithon` | The question, in the languages it was asked in, and `source`: `synthetic`, `nusax` or `wiki`. |
 | `summary` | Counts: total, grouped, unique, flagged, and proposals per original language. |
@@ -73,11 +73,11 @@ So `responses_total` equals `responses_grouped + responses_unique` plus the numb
 | Field | Meaning |
 |---|---|
 | `id` | `g1`, `g2`, and so on. Stable once written, so curator edits can refer to it. |
-| `label` | A short label per language. `source` is `auto` when the engine suggested it from the authors' words, `curator` once a person has changed it. |
-| `keywords` | Words and phrases that are frequent in this group and rare in others. |
+| `label` | A short label per language. `source` is `auto` when the engine suggested it from the authors' words, `curator` once a person has changed it. The engine suggests a label only for a group of three or more; a group of two has empty `text` until a curator names it. |
+| `keywords` | Words and phrases that are frequent in this group and rare in others. Each is used by at least two members. Proposals flagged `duplicate`, `personal_data`, `link` or `needs_care` give no words, and words written like names are left out. |
 | `size`, `languages` | Number of members, and members per original language. |
 | `cohesion` | Mean cosine similarity of members to the group centre: a hint for curators, never a score for any person. |
-| `representatives` | A few proposals that show the group well, each in its original language first. |
+| `representatives` | A few proposals that show the group well, each in its original language first. A proposal flagged `duplicate`, `field_mismatch`, `personal_data`, `link` or `needs_care` is picked only when no other member can be. |
 | `members` | Response ids. |
 | `curation` | `status` (`auto`, `confirmed`, `merged`, `rejected`), `priority`, `note`, and `merged_into` when merged. |
 
@@ -90,6 +90,13 @@ An excerpt holds the author's words in their original language (`lang`, `text`).
 
 A gloss is never presented as the author's words, and machine translation is not used.
 
+Two marks say when a quote differs from the proposal's page:
+
+- `"masked": true`: words that look like personal data or a link, or that are on the needs_care list, are replaced by `[…]`, in the original and in the gloss;
+- `"truncated": true`: the quote was cut after about 1,000 characters and ends with `…`. The model reads only the start of a long proposal, so a quote never shows text it did not read.
+
+The full text stays on the proposal's page, which `url` links to.
+
 ### Flags
 
 | Reason | When |
@@ -99,8 +106,11 @@ A gloss is never presented as the author's words, and machine translation is not
 | `placeholder` | The title or text is a form default or filler. |
 | `duplicate` | Nearly identical to an earlier proposal; `duplicate_of` names it. |
 | `field_mismatch` | Text appears to be in a different language from the field it was typed into. |
+| `personal_data` | Something looks like a phone number, an email address, a social media handle, a long ID number or a home address (since 1.1). |
+| `link` | A web address, a bare domain or a short link (since 1.1). |
+| `needs_care` | A word or phrase from the community's needs_care list (since 1.1). |
 
-Flags are suggestions for a human, not judgements, and nothing is deleted because of them.
+Flags are suggestions for a human, not judgements, and nothing is deleted because of them. The last three do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` says what kind of thing was found and never repeats it.
 
 ## Licence
 

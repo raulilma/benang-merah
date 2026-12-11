@@ -178,8 +178,10 @@ Importing the same file twice changes nothing.
 - the question in each language it was asked in;
 - the counts and the languages the proposals were written in;
 - each group with its label, keywords, size, languages, status, curator note, and a few proposals that show it well, **in the contributors' own words first**, in their language, with a reading aid after it that is labelled as the author's own version or as word by word glosses from a dictionary;
-- the unique voices, in full;
+- the unique voices, quoted like the groups' proposals;
 - the flagged proposals and why they were flagged.
+
+A quote stops after about 1,000 characters. Where the engine hid words that look like personal data or a link, or that are on the community's needs_care list, the quote shows `[…]` and a note says so. The proposal's own page, linked under each quote, keeps every word.
 
 ![The engine's result for the synthetic Wikithon on Special:BenangMerah, up to its third group, in Indonesian](../docs/img/mediawiki-result-id.png)
 
@@ -189,7 +191,7 @@ Curators also see, under each group:
 |---|---|
 | Confirm, Reject | Sets the status. A rejected group stays visible, marked as rejected |
 | Mark as priority, Remove priority | Priority groups are what `{{#benangmerah:}}` shows |
-| Label | A label per language; the engine's suggestion becomes the curator's label |
+| Label | A label per language; the engine's suggestion becomes the curator's label. The engine suggests none for a group of two, which shows as "Group g12" until a curator names it |
 | Note | Context for other curators and readers |
 | Merge | Moves a group's proposals into another group. The merged group keeps its own members and can be split off again with Undo merge |
 
@@ -257,6 +259,7 @@ Benang Merah handles the words of young people, so the defaults keep as little a
   - not quoted on `Special:BenangMerah`, even in a result made before the author opted out: the quote is replaced by a short note, and the response is no longer linked. This is checked on every view, so it takes effect at once.
 
   A Page Forms wiki can offer opting out as a checkbox that adds the category; the development wiki's [form](dev/pages/Form-WikithonResponse.wikitext) and [template](dev/pages/Template-WikithonResponse.wikitext) show one way. The proposal itself stays on the wiki, as its author wrote it.
+- **Some words are not quoted before a person has read them.** The engine hides what looks like a phone number, an email address, an ID number, a home address or a link, and words from the community's needs_care list, in every quote of a result, and flags the proposal so a curator reads it on its page. These flags do not judge or score anyone, and the proposal's page is not changed.
 - **Quotes appear only where they can be withdrawn at once.** The result page and `{{#benangmerah:}}` are cached by MediaWiki, so they show counts, labels and notes but no quotes; quotes appear only on `Special:BenangMerah`, which applies opt-outs on every view.
 - **Exports stay private.** A file written with `--output` can be read by its owner only.
 - **Nothing leaves the server.** No external fonts, scripts, images, trackers or third-party services; the styles are Codex design tokens from MediaWiki itself.
