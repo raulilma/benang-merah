@@ -209,7 +209,7 @@ shows the priority groups of that result: label, size, languages and note, with 
 
 ### Screenshots
 
-Taken from the MediaWiki 1.43 development wiki with `dev/screenshots.sh`. They show the synthetic Wikithon as the engine groups it on an Apple M3 Pro: 72 proposals, 50 of them in 19 groups, 20 unique voices and 9 flagged. Another CPU can group a few proposals near the threshold differently, so a development wiki built elsewhere may show other numbers.
+Taken from the MediaWiki 1.43 development wiki with `dev/screenshots.sh`. They show the synthetic Wikithon as the engine grouped it on an Apple M3 Pro before the threshold rule of [#24](https://github.com/raulilma/benang-merah/issues/24): 72 proposals, 50 of them in 19 groups, 20 unique voices and 9 flagged. The engine now puts 54 of them in 19 groups on that Mac and keeps 16 unique voices; new screenshots will come with the borderline mark ([#68](https://github.com/raulilma/benang-merah/issues/68)). Another CPU can group a few proposals near the threshold differently, so a development wiki built elsewhere may show other numbers.
 
 | View | English | Indonesian |
 |---|---|---|
@@ -331,7 +331,7 @@ The CI workflow [`mediawiki.yml`](../.github/workflows/mediawiki.yml) runs `php 
 
 ## Known limits
 
-- The engine's result in the development wiki depends on the CPU it is made on: proposals near the threshold can join other groups, as [issue #24](https://github.com/raulilma/benang-merah/issues/24) measures. The screenshots and the numbers above come from an Apple M3 Pro.
+- The engine's result in the development wiki depends a little on the CPU it is made on. For the synthetic Wikithon an Apple M3 Pro and GitHub's x86 runners choose the same threshold, but two proposals that the runners put in a group of two stay unique voices on the Mac ([how often this happens](../engine/README.md#results-on-other-cpus)). The result marks such groups as borderline; the extension does not show the mark yet ([#68](https://github.com/raulilma/benang-merah/issues/68)). The screenshots and the numbers above come from an Apple M3 Pro.
 - `exportResponses.php` reads at most `$smwgQMaxLimit` responses (10000 by default) in one run and says so when there are more.
 - On MediaWiki 1.47, `exportResponses.php` waits for Semantic MediaWiki to support that release (see [Tested versions](#tested-versions)); everything else runs.
 - Merging is a curator decision about how to show groups; it does not move proposals between groups in the engine's sense, and a new import starts from the engine's groups again.
