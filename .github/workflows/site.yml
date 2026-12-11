@@ -9,8 +9,10 @@ name: site
 # weight budget. First, tools/site_loom.mjs --check makes sure the loom's
 # static pictures and summary on the /next/ pages match the synthetic result,
 # tools/site_lens.mjs --check that the language lens matches
-# site/data/layout.json and the synthetic result, and tools/site_reader.mjs
-# --check that the proposal reader matches the synthetic proposals and result.
+# site/data/layout.json and the synthetic result, tools/site_reader.mjs
+# --check that the proposal reader matches the synthetic proposals and result,
+# and tools/site_how.mjs --check that how it works and the design sketches
+# match the synthetic result.
 
 on:
   push:
@@ -21,6 +23,7 @@ on:
       - "tools/site_loom.mjs"
       - "tools/site_lens.mjs"
       - "tools/site_reader.mjs"
+      - "tools/site_how.mjs"
       - "tools/site-check/**"
       - ".github/workflows/site.yml"
   pull_request:
@@ -30,6 +33,7 @@ on:
       - "tools/site_loom.mjs"
       - "tools/site_lens.mjs"
       - "tools/site_reader.mjs"
+      - "tools/site_how.mjs"
       - "tools/site-check/**"
       - ".github/workflows/site.yml"
 
@@ -60,6 +64,9 @@ jobs:
       - name: The proposal reader matches the synthetic proposals and result
         working-directory: .
         run: node tools/site_reader.mjs --check
+      - name: How it works and the design sketches match the synthetic result
+        working-directory: .
+        run: node tools/site_how.mjs --check
       - name: Install from the lock file
         run: npm ci
       - name: Install the Chromium headless shell and the packages it needs

@@ -39,6 +39,8 @@ Below it, the language lens shows the step that lets proposals gather by idea ra
 
 Below the lens, the proposal reader helps someone read a proposal written in a language they do not read, without putting words in anyone's mouth. It shows one synthetic proposal at a time: the author's words first, with the language named; the author's own versions in other languages, marked as the author's; the engine's dictionary glosses, labelled as a reading aid and never as a translation; then the proposals in other languages that the engine found closest to it (`neighbours`), each in its own author's words, with the similarity and one sentence on what the floor means. Following one makes it the proposal being read. Each proposal has its own link, Back returns to the one read before, and in the list of every proposal the arrow keys, Home and End move between them. A proposal with no close neighbour says so, and one the engine did not compare says why. A proposal flagged for words a person should read first (personal data, a link, the needs_care list), or whose quote the engine masked, is quoted nowhere, as on the wiki: a note and its id stand in. Each page opens on a proposal written in another language than the page's, flagged for nothing, whose closest proposals include the most in the page's language, so its reader can read them. Without JavaScript, that proposal is there in full and every other one follows it in the list, read the same way.
 
+After the reader, *How it works* follows one synthetic proposal from the wiki and back: written on the wiki, exported without the proposals whose authors opted out, grouped on the organisation's own server, returned as a result page that points to proposals instead of copying them, and reviewed by curators, with the youth panel, once it forms, holding back changes to what contributors see. Each step has an original drawing on the proposal's thread, names the code that does it and links to its docs, and its words say everything the drawing shows. Then *Design questions* shows two views that are not built, one for contributors and one for juries, as pencil sketches on squared paper under a "Sketch, not built" label, drawn from the synthetic result with every proposal tagged Synthetic. Beside each sketch are the questions young people would answer before anything is built, and what is not known yet. Neither section needs JavaScript.
+
 | Path | What |
 |---|---|
 | `next/index.html`, `next/en/index.html` | The two pages. |
@@ -57,6 +59,8 @@ Below the lens, the proposal reader helps someone read a proposal written in a l
 | `next/assets/reader.css` | Styles of the proposal reader. |
 | `next/assets/reader.js` | Shows one proposal of the reader at a time and moves between them. |
 | `next/assets/reader-strings.js` | Every text of the reader, in both languages. Only the tool below reads it: the page shows what the tool wrote. |
+| `next/assets/how.css` | Styles of *How it works* and the design sketches. |
+| `next/assets/how-strings.js` | Every text of both sections, in both languages. No page script loads it; the tool below does. |
 
 [`tools/site_loom.mjs`](../tools/site_loom.mjs) writes the generated files, and the question, legend and text summary between the `loom:start` and `loom:end` markers of both pages, from `data/synthetic.clusters.json` and [`data/synthetic/responses.jsonl`](../data/synthetic/responses.jsonl), with the same layout code as the page. After a change to either file, or to `weave.js`, `strings.js`, `tokens.css` or the picture's rules in `site.css`, run it from the repository root and commit what it writes:
 
@@ -78,6 +82,14 @@ The site workflow runs it with `--check` too.
 
 ```sh
 node tools/site_reader.mjs
+```
+
+The site workflow runs it with `--check` like the others.
+
+[`tools/site_how.mjs`](../tools/site_how.mjs) writes *How it works* and the design sketches between the `how:start` and `how:end` markers of both pages, from `data/synthetic.clusters.json`. The proposal that the diagram follows and the contributor sketch shows is one of the largest group, written in a local language, with its author's own Indonesian version where there is one; the jury sketch shows the three largest groups, each with one proposal in its original words first. After a change to that file or to `how-strings.js`, run it the same way and commit what it writes:
+
+```sh
+node tools/site_how.mjs
 ```
 
 The site workflow runs it with `--check` as well.
