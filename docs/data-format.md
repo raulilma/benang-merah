@@ -57,7 +57,7 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 
 | Field | Meaning |
 |---|---|
-| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline` to groups, four flag reasons (`personal_data`, `link`, `needs_care`, `unreadable_script`), the `masked` and `truncated` marks on excerpts, and `neighbours`. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
+| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline` to groups, four flag reasons (`personal_data`, `link`, `needs_care`, `unreadable_script`), the `masked` and `truncated` marks on excerpts, `neighbours` and `glosses`. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
 | `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. With an ONNX model, `settings.machine` records the CPU, the vector instructions it offers and the ONNX Runtime version: the 8-bit models round a little differently on different CPUs, so two results can only be compared knowing where each was made. |
 | `wikithon` | The question, in the languages it was asked in, and `source`: `synthetic`, `nusax` or `wiki`. |
 | `summary` | Counts: total, grouped, unique, flagged, and proposals per original language. |
@@ -65,6 +65,7 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 | `unique` | One excerpt for each proposal that joined no group. These are kept on purpose: a single voice can matter. |
 | `flags` | Proposals that need a human look, with reasons. |
 | `neighbours` | For each proposal the engine compared, up to three proposals in other languages that are closest to it, as pointers (see below). Left out when none are recorded. |
+| `glosses` | With a dictionary, its word glosses for every proposal that may be quoted, quoted in the file or not (see [Glosses for every proposal](#glosses-for-every-proposal)). Words, not pointers, so a wiki leaves the field out. |
 
 ### Accounting
 
@@ -73,7 +74,7 @@ Every response is accounted for exactly once:
 - a response with text is either a member of one group or listed in `unique`;
 - a response with no text in any language appears only in `flags`, with the reason `empty`.
 
-So `responses_total` equals `responses_grouped + responses_unique` plus the number of responses flagged `empty`. A flagged response that has text is still grouped or listed as unique. Every proposal in `neighbours`, as a key or as a neighbour, is grouped or listed as unique too, and none is its own neighbour or named twice in one list.
+So `responses_total` equals `responses_grouped + responses_unique` plus the number of responses flagged `empty`. A flagged response that has text is still grouped or listed as unique. Every proposal in `neighbours`, as a key or as a neighbour, is grouped or listed as unique too, and none is its own neighbour or named twice in one list. Every proposal in `glosses` is grouped or listed as unique as well, and none is flagged `personal_data`, `link` or `needs_care`.
 
 ### Groups
 
@@ -106,6 +107,26 @@ Two marks say when the engine's quote differs from the proposal's page:
 - `"truncated": true`: the quote was cut after about 1,000 characters and ends with `…`. The model reads only the start of a long proposal, so a quote never shows text it did not read. `Special:BenangMerah` cuts the words it reads from a page the same way.
 
 The engine also leaves the direction controls (U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069) out of `text` and `gloss`, without a mark. They change only the order in which a text is shown, so the quote shows its characters in the order the screening rules read them.
+
+### Glosses for every proposal
+
+Excerpts quote only a few proposals of each group. So that whoever shows any proposal can show its reading aid too, the engine also writes `glosses` when it runs with a dictionary: for each proposal that may be quoted, keyed by its response id, the gloss its excerpt would carry.
+
+```json
+"glosses": {
+  "WikithonResponse:Sintetis_023": {
+    "lang": "id",
+    "text": "becike: sebaiknya; nyedhiyani: menyediakan; kothak: kotak; layang: surat; ora usah: tidak usah; nulis: menulis; jeneng: nama; mengko: nanti; mbales: membalas; ing: di",
+    "source": "dictionary"
+  }
+}
+```
+
+- A proposal may be quoted when it has text and no flag `personal_data`, `link` or `needs_care`. A proposal with one of those flags gets no gloss, as it gets no quote. A proposal the export leaves out, because its author has not said yes or has said no, never reaches the engine.
+- A proposal gets an entry when its original is not in Indonesian, its author wrote no Indonesian version, and the dictionary knows some of its words. When the author wrote an Indonesian version, that version is the reading aid, and whoever shows the proposal reads it where it reads the proposal's words.
+- An entry is written and cut as an excerpt's gloss is, and the two are the same for a proposal that has both. `source` is always `dictionary`.
+- Without a dictionary the field is left out. An empty object means that the dictionary knows no word of any proposal that would get one.
+- Glosses are words, not pointers. Each headword repeats the proposal's own words, in order, so together they rebuild much of what it says. A wiki keeps none of them: `importClusters.php` leaves the field out with the excerpts' words, an XML import drops it, and any other save that carries it is refused. On a wiki, a proposal's reading aid is its author's own Indonesian version, read from its page each time.
 
 ### Closest proposals in other languages
 

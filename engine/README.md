@@ -173,6 +173,8 @@ Other local languages have no list of function words yet, so for a proposal with
 
 Every excerpt shows the author's original words first. A reading aid is added only from the author's own Indonesian version (`"source": "author"`), otherwise from the dictionary as word glosses, "headword: gloss" for each known word in order (`"source": "dictionary"`), otherwise not at all. It is never a machine translation. The report prints the aid after the original, with a label that says where it comes from.
 
+Excerpts quote only a few proposals of each group, so with a dictionary the result also holds `glosses`: the same word glosses for every proposal that may be quoted, by response id, whether an excerpt quotes it or not. A view that shows any proposal can then show its reading aid, as the proposal reader on the demo site does. A proposal flagged `personal_data`, `link` or `needs_care` gets none, as it gets no quote. The headwords repeat a proposal's words in order, so a wiki keeps none of the glosses ([data format](../docs/data-format.md#glosses-for-every-proposal)).
+
 A quote is cut after about 1,000 characters, at a space, and ends with "…" and `"truncated": true`. The model reads only the first 512 tokens of a text, so without the cut a long proposal could carry text that no step of the engine looked at into a quote. Words that [screening](#screening) found are replaced by `[…]` in the original and in the reading aid, and the excerpt says `"masked": true`. When screening finds something only in the Latin reading of a traditional script, it cannot point to those words in the script, so the excerpt is `[…]` alone, with `"masked": true` and no reading aid. Direction controls are left out of every quote. The proposal's page keeps the full text.
 
 ### Flags
