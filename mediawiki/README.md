@@ -187,7 +187,7 @@ Importing the same file twice changes nothing.
 
 Long lists come a page at a time, and each page says which items it shows: 50 groups and 50 unique voices of a result, and 50 results on the list. A group lists its first 50 proposals and links to a page of all of them, 500 at a time. Only the proposals a page names or quotes are looked up, so a page of a large Wikithon costs about what a page of a small one does (see [Measured at scale](#measured-at-scale)).
 
-A quote stops after about 1,000 characters, with a note, as the engine's quotes do. A proposal that the engine flagged `personal_data`, `link` or `needs_care` is not quoted at all: a note and a link to its page stand in for its words (see [Privacy](#privacy)). The proposal's own page, linked under each quote, keeps every word.
+A quote stops after about 1,000 characters, with a note, as the engine's quotes do. A proposal that the engine flagged `personal_data`, `link`, `needs_care` or `unscreened_script` is not quoted at all: a note and a link to its page stand in for its words (see [Privacy](#privacy)). The proposal's own page, linked under each quote, keeps every word.
 
 ![The engine's result for the synthetic Wikithon on Special:BenangMerah, up to its third group, in Indonesian](../docs/img/mediawiki-result-id.png)
 
@@ -275,7 +275,7 @@ Benang Merah handles the words of young people, so the defaults keep as little a
   - withdrawn from `Special:BenangMerah` at once, even in a result made before the author opted out: it is neither quoted, linked nor named.
 
   A Page Forms wiki can offer opting out as a checkbox that adds the category; the development wiki's [form](dev/pages/Form-WikithonResponse.wikitext) and [template](dev/pages/Template-WikithonResponse.wikitext) show one way. The proposal itself stays on the wiki, as its author wrote it.
-- **Some proposals are not quoted until a person has read them.** The engine flags what looks like a phone number, an email address, an ID number, a home address or a link, and words from the community's needs_care list. `Special:BenangMerah` quotes no proposal with such a flag: it shows a short note and a link to the proposal's page instead, so a curator reads it there first. These flags do not judge or score anyone, and the proposal's page is not changed.
+- **Some proposals are not quoted until a person has read them.** The engine flags what looks like a phone number, an email address, an ID number, a home address or a link, words from the community's needs_care list, and text in a script it cannot check word by word. `Special:BenangMerah` quotes no proposal with such a flag: it shows a short note and a link to the proposal's page instead, so a curator reads it there first. These flags do not judge or score anyone, and the proposal's page is not changed.
 - **Exports stay private.** A file written with `--output` can be read by its owner only.
 - **Nothing leaves the server.** No external fonts, scripts, images, trackers or third-party services; the styles are Codex design tokens from MediaWiki itself.
 - **Test data is synthetic.** The development wiki holds only the synthetic Wikithon from [`data/synthetic`](../data/synthetic) and the examples from [`docs/examples`](../docs/examples), and every response page says so.

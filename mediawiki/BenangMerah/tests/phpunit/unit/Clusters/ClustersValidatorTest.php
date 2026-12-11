@@ -168,6 +168,20 @@ class ClustersValidatorTest extends TestCase {
 		$this->assertSame( [], self::validate( $data ) );
 	}
 
+	public function testUnscreenedScriptFromSchemaOnePointOne() {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->flags[] = (object)[
+			'response_id' => 'WikithonResponse:Uji_08',
+			'reasons' => [ 'unscreened_script' ],
+			'detail' => 'Has Buginese (Lontara) script, whose Latin reading loses final consonants, ' .
+				'so screening cannot read it word by word and none of its words are quoted.',
+		];
+		$data->summary->responses_flagged = 3;
+		$data->unique[0]->masked = true;
+		$this->assertSame( [], self::validate( $data ) );
+	}
+
 	public static function provideBrokenScreening(): array {
 		return [
 			'a reason the schema does not know' => [
