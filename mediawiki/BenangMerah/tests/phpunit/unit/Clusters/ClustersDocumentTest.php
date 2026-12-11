@@ -147,6 +147,35 @@ class ClustersDocumentTest extends TestCase {
 		$this->assertSame( 'auto', ClustersDocument::getStatus( $g1 ), 'an unknown status reads as auto' );
 	}
 
+	public static function provideBorderline(): array {
+		return [
+			'split only' => [ [ 'split' => true, 'join' => false ], [ 'split' ] ],
+			'join only' => [ [ 'split' => false, 'join' => true ], [ 'join' ] ],
+			'both, split first' => [ [ 'join' => true, 'split' => true ], [ 'split', 'join' ] ],
+			'neither' => [ [ 'split' => false, 'join' => false ], [] ],
+			'only true counts' => [ [ 'split' => 'true', 'join' => 1 ], [] ],
+			'a mark that is not an object' => [ true, [] ],
+		];
+	}
+
+	/**
+	 * @dataProvider provideBorderline
+	 */
+	public function testBorderline( $mark, array $expected ) {
+		$group = self::fixture()->getGroup( 'g1' );
+		$group->borderline = is_array( $mark ) ? (object)$mark : $mark;
+		$this->assertSame( $expected, ClustersDocument::getBorderline( $group ) );
+	}
+
+	public function testNoBorderlineInSchema10() {
+		$doc = self::fixture();
+		$this->assertSame( '1.0', $doc->getData()->schema_version, 'the fixture is a schema 1.0 result' );
+		foreach ( $doc->getGroups() as $group ) {
+			$this->assertSame( [], ClustersDocument::getBorderline( $group ),
+				"group {$group->id} has no mark, so it shows as before" );
+		}
+	}
+
 	public function testLabels() {
 		$g2 = self::fixture()->getGroup( 'g2' );
 		$this->assertSame( [ 'id' => 'teman sebaya', 'en' => 'peer listeners' ], ClustersDocument::getLabels( $g2 ) );
