@@ -39,6 +39,8 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
+from benang_merah.machine import cpu_features, cpu_name
+
 ENGINE = Path(__file__).resolve().parents[1]
 SYNTHETIC = ENGINE.parent / "data" / "synthetic"
 SEED = 2027
@@ -139,20 +141,6 @@ def run_child(responses_path: str, model: str, threads: int | None) -> dict[str,
     }
 
 
-def cpu_name() -> str:
-    if sys.platform == "darwin":
-        found = subprocess.run(
-            ["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True
-        )
-        return found.stdout.strip()
-    cpuinfo = Path("/proc/cpuinfo")
-    if cpuinfo.exists():
-        for line in cpuinfo.read_text().splitlines():
-            if line.startswith("model name"):
-                return line.split(":", 1)[1].strip()
-    return platform.processor()
-
-
 def machine(threads: int | None) -> dict[str, Any]:
     versions = {
         name: metadata.version(name)
@@ -160,6 +148,7 @@ def machine(threads: int | None) -> dict[str, Any]:
     }
     return {
         "cpu": cpu_name(),
+        "cpu_features": cpu_features(),
         "logical_cores": os.cpu_count(),
         "system": f"{platform.system()} {platform.release()} {platform.machine()}",
         "os_version": platform.mac_ver()[0] or platform.version(),

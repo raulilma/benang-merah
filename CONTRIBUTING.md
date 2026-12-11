@@ -1,12 +1,34 @@
 # Contributing to Benang Merah
 
-Thank you for wanting to help. Benang Merah is small and young, so the most useful contributions right now are questions, careful reading and honest feedback, especially from people who write in or work with Indonesia's local languages.
+[Bahasa Indonesia](CONTRIBUTING.id.md)
+
+Thank you for wanting to help. Benang Merah is small and young, so the most useful contributions right now are questions, careful reading and honest feedback, especially from people who write in or work with Indonesia's local languages. You do not need GitHub or English: see [Without GitHub](#without-github).
 
 ## Ground rules
 
-1. **Never add real policy proposals written by young people.** Not in issues, tests, fixtures, screenshots or examples, and not paraphrased either. Use [`data/synthetic/`](data/synthetic/) or write new examples that are clearly marked as synthetic. If you find real personal data anywhere in this repository, open a private report (see [SECURITY.md](SECURITY.md)) instead of a public issue.
-2. **Read the [principles](docs/principles.md) first.** A change that profiles people, hides a proposal, sends text to a third-party service or presents generated text as someone's words will not be merged, however useful it looks.
+1. **Never add real policy proposals written by young people.** Not in issues, tests, fixtures, screenshots or examples, and not paraphrased either. Use [`data/synthetic/`](data/synthetic/) or write new examples that are clearly marked as synthetic. If you find real personal data anywhere in this repository, report it privately (see [SECURITY.md](SECURITY.md), or write to the maintainer as [Without GitHub](#without-github) describes) instead of opening a public issue.
+2. **Read the [principles](docs/principles.md) first.** Their safety floor stays fixed. The rest is a draft that the youth panel and the host wiki can change, but until they do, a change that profiles people, hides a proposal, sends text to a third-party service or presents generated text as someone's words will not be merged, however useful it looks. [GOVERNANCE.md](GOVERNANCE.md) says who decides what.
 3. **Be kind.** Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Without GitHub
+
+You do not need GitHub, or English, to help. Language experts and the people who run Wikithons know things this repository cannot learn any other way, and what they give is credited just like code.
+
+What helps most:
+
+- **Your language.** Synthetic proposals written the way young people in your region write, invented rather than copied from a real Wikithon; a short list of everyday function words the engine should skip in your language (it has lists only for Indonesian, Javanese and English, see [keywords and labels](engine/README.md#keywords-and-labels)); words with Indonesian glosses, like the [Javanese list](data/synthetic/dictionary.tsv) of the synthetic Wikithon.
+- **How Wikithons really work.** Corrections to what the [README assumes](README.md#why): which languages proposals come in, how many there are, and how they are read and turned into a policy brief.
+- **Reading.** Where a group label or keyword makes no sense in your language, or where the Indonesian documents are unclear or stiff.
+
+How it works:
+
+1. Write to the maintainer through the contact details on [raulilma.com](https://raulilma.com), in Indonesian, English or your own language. A message or a document is fine, whichever is easier for you.
+2. The maintainer turns what you send into a pull request, shows you what will be published before it is, and asks you to agree to the [licence](#licences).
+3. You are credited by name, or by the name you choose, in the pull request, in the commit and next to what you made, such as the README of a dataset or a word list. If you would rather not be named, say so.
+
+For a bigger piece of work that the project asks you for, such as a set of synthetic proposals in your language, what you will do, how you are credited and any payment are agreed in writing before you start.
+
+If you are under 18, please talk to a parent or guardian before you write, and copy them in: the maintainer replies to both of you. Whatever your age, never send a real proposal, yours or anyone else's.
 
 ## Writing style
 
@@ -41,9 +63,10 @@ Each part of the project has its own tests and instructions:
 
 - One issue per change. Say what is wrong or missing and why it matters.
 - One pull request per issue, with `Closes #N` in the description. Describe what changed, how you tested it (real commands, real numbers) and any limits.
+- Once the youth panel exists, a pull request that changes the principles or what contributors see waits for its review ([how](GOVERNANCE.md#how-it-can-block-a-change)).
 - Keep commits small and meaningful.
 - Numbers in documentation must come from a run whose script and output are in the repository.
 
 ## Licences
 
-By contributing you agree that your contribution is released under the licence of the part you changed: Apache 2.0 for code, GPL 2.0 or later for `mediawiki/`, CC BY-SA 4.0 for documentation and data.
+By contributing you agree that your contribution is released under the licence of the part you changed: Apache 2.0 for code, GPL 2.0 or later for `mediawiki/`, CC BY-SA 4.0 for documentation and data. This holds for contributions sent without GitHub too, and the maintainer checks it with you before publishing anything.

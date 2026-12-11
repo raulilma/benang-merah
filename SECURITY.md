@@ -6,7 +6,7 @@ Benang Merah is designed to run on servers that hold writing by young people, ma
 
 Please **do not** open a public issue for a vulnerability or for personal data you found in this repository.
 
-Report it privately through GitHub: open the repository's **Security** tab and choose **Report a vulnerability**. This creates a private advisory that only the maintainer can see.
+Report it privately through GitHub: open the repository's **Security** tab and choose **Report a vulnerability**. This creates a private advisory that only the maintainer can see. If you do not use GitHub, write to the maintainer through the contact details on [raulilma.com](https://raulilma.com), in Indonesian or English, and say that it is a security report.
 
 Useful details: what you found, where (file, page or endpoint), how to reproduce it, and what an attacker could do with it. Never include real personal data in the report; describe it instead.
 
