@@ -178,6 +178,7 @@
 .lens__side {
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-s);
   max-width: 46rem;
@@ -293,9 +294,15 @@
   font-weight: 600;
 }
 
+/* A table wider than a narrow window scrolls inside its own box, never the page. */
+.lens-table-box {
+  max-width: 100%;
+  margin-top: var(--space-xs);
+  overflow-x: auto;
+}
+
 .lens-table {
   width: 100%;
-  margin-top: var(--space-xs);
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
