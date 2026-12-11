@@ -159,6 +159,23 @@ def _pick(scores: Mapping[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
     return {key: scores[key] for key in keys}
 
 
+def _with_intervals(scores: Mapping[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
+    """The scores named in ``keys``, each followed by its interval where the result has one."""
+    found: dict[str, Any] = {}
+    for key in keys:
+        found[key] = scores[key]
+        if f"{key}_interval" in scores:
+            found[f"{key}_interval"] = scores[f"{key}_interval"]
+    return found
+
+
+def _bootstrap() -> dict[str, Any] | None:
+    """Resamples and confidence of the NusaX retrieval intervals, or None without them."""
+    path = RESULTS_DIR / "retrieval.json"
+    found: dict[str, Any] | None = read_json(path).get("bootstrap") if path.exists() else None
+    return found
+
+
 def _loraxbench_row(entry: Mapping[str, Any] | None) -> dict[str, Any] | None:
     """Centred LoraxBench retrieval, both ways averaged, with its interval."""
     if entry is None:
@@ -249,7 +266,7 @@ def _row(name: str, results: dict[str, dict[str, Any]]) -> dict[str, Any]:
         "retrieval_by_language": {
             lang: {
                 variant: {
-                    way: {k: found[variant]["languages"][lang][way][k] for k in ("top1", "top5")}
+                    way: _with_intervals(found[variant]["languages"][lang][way], ("top1", "top5"))
                     for way in ("to_id", "from_id", "mean")
                 }
                 for variant in VARIANTS
@@ -331,6 +348,7 @@ def build() -> dict[str, Any]:
             {"code": lang, "name": LANGUAGE_NAMES[lang], "focus": lang in FOCUS}
             for lang in LANGUAGES
         ],
+        "bootstrap": _bootstrap(),
         "limits": LIMITS,
         "machine": environment["machine"],
         "measured_at": environment["measured_at"],
