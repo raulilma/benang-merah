@@ -45,9 +45,19 @@ on Special:BenangMerahConsent, in a log that readers cannot see, and a
 recorded withdrawal wins over the author's yes; a moved proposal is followed,
 with or without a redirect; and a consent setting that cannot be used keeps
 every proposal out of the views and stops the export, saying why. With
-Semantic MediaWiki, the export is checked to agree in each mode. Other
-consent settings go in a file that LocalSettings.dev.php reads, removed
-again whether the checks pass or not.
+Semantic MediaWiki, the export is checked to agree in each mode.
+
+Then which pages are proposals: a page in Writer's user space that uses the
+response template, in a result next to a proposal, is neither quoted, linked
+nor named, and the export leaves it out and only counts it, until the setting
+names the User namespace too; a category narrows the proposal pages down; and
+a namespace or category setting that cannot be used keeps every proposal out
+and stops the export. Then reviewed revisions, on a proposal that Approved
+Revs reviews: it is withdrawn until an administrator approves it, withdrawn
+as soon as its author changes it, back when the change is undone, and quoted
+with its new words once the change is approved and Semantic MediaWiki has
+rebuilt the page's data. Other settings go in a file that LocalSettings.dev.php
+reads, removed again whether the checks pass or not.
 
 Then it measures the result views at scale: make_scale.py writes 3,000
 synthetic proposal pages and results for 72, 1,000 and 3,000 of them, which
@@ -130,12 +140,29 @@ RENAMED_PAGE = "WikithonResponse:Smoke_test_proposal_renamed"
 # Its synthetic words in Javanese, and its author's own Indonesian version.
 WRITER_WORDS = "Iki usulan sintetis kanggo nguji persetujuan"
 WRITER_GLOSS = "Ini usulan sintetis untuk menguji persetujuan"
-# The file in the work folder where LocalSettings.dev.php finds other consent
-# settings, and what the views say about consent.
+# The file in the work folder where LocalSettings.dev.php finds other settings
+# for which proposals are used, and what the views say about consent.
 CONSENT_SETTINGS = "consent-settings.json"
 CONSENT_NOTE = "only with consent"
 OPT_OUT_NOTE = "are left out of every export"
-CONSENT_ERROR = "ext-benangmerah-consent-error"
+SETTINGS_ERROR = "ext-benangmerah-settings-error"
+# A Wikithon that the checks of proposal pages make a result for: a proposal
+# in the WikithonResponse namespace, and a page in Writer's user space that
+# uses the same template, with words of its own. The result quotes the user
+# page and names both.
+PAGES_WIKITHON = "Wikithon:Smoke_test_pages"
+PAGES_RESULT_PAGE = f"BenangMerah:{PAGES_WIKITHON}"
+SCOPE_PAGE = "WikithonResponse:Smoke_test_scope_proposal"
+SCOPE_WORDS = "Usulan sintetis di halaman usulan"
+USER_WORDS = "Usulan sintetis di halaman pengguna"
+# A Wikithon that the checks of reviews make a result for, and a proposal on
+# a page that Approved Revs reviews, as LocalSettings.dev.php has it review
+# only pages whose titles start like this one. The words of each version.
+REVIEW_WIKITHON = "Wikithon:Smoke_test_review"
+REVIEW_RESULT_PAGE = f"BenangMerah:{REVIEW_WIKITHON}"
+REVIEWED_PAGE = "WikithonResponse:Smoke_test_reviewed_proposal"
+FIRST_WORDS = "Versi pertama usulan sintetis yang ditinjau"
+SECOND_WORDS = "Versi kedua usulan sintetis yang ditinjau"
 # The tables with too many columns for a narrow screen, which scroll in a box.
 WIDE_TABLES = ("ext-benangmerah-list", "ext-benangmerah-grouptable")
 SCROLL_BOX = re.compile(r"<div\b[^>]*\bclass=[\"']?ext-benangmerah-scroll\b[^>]*>")
@@ -1456,7 +1483,7 @@ def check_consent(
             use_settings(values)
             html = withdrawn(f"while {setting} is {value}")
             check(
-                CONSENT_ERROR in html and setting in html and problem in html,
+                SETTINGS_ERROR in html and setting in html and problem in html,
                 f"Special:BenangMerah says that {setting} is not usable",
             )
             if smw:
@@ -1474,7 +1501,7 @@ def check_consent(
                 )
         use_settings({"BenangMerahConsentCategory": "Category:Benang Merah consent"})
         html = shown(RENAMED_PAGE, "with the consent category named with its namespace")
-        check(CONSENT_ERROR not in html, "a namespace prefix in the setting is not an error")
+        check(SETTINGS_ERROR not in html, "a namespace prefix in the setting is not an error")
         use_settings(None)
 
         record(RENAMED_PAGE, "withdraw", "Smoke test: the author asked to withdraw it")
@@ -1491,13 +1518,385 @@ def check_consent(
             pass  # A failure above is the one to report.
 
 
+def other_settings(work: Path, values: dict | None) -> None:
+    """Settings for which proposals are used, which LocalSettings.dev.php reads
+    instead of its own; None for its own."""
+    path = work / CONSENT_SETTINGS
+    if values is None:
+        path.unlink(missing_ok=True)
+    else:
+        path.write_text(json.dumps(values), encoding="utf-8")
+
+
+def write_proposal(session: Session, title: str, wikithon: str, words: str, summary: str) -> int:
+    """A proposal in Indonesian whose writer says yes; the id of the revision it makes."""
+    params = {
+        "wikithon": wikithon,
+        "title_id": "Usulan sintetis",
+        "text_id": f"{words}.",
+        "consent": "yes",
+        "synthetic": "yes",
+    }
+    text = "{{WikithonResponse\n" + "".join(f"|{k}={v}\n" for k, v in params.items()) + "}}"
+    answer = session.api(
+        action="edit", title=title, text=text, summary=summary, token=session.token()
+    )
+    if "newrevid" not in answer.get("edit", {}):
+        raise SystemExit(f"FAILED: {summary}: {answer}")
+    return int(answer["edit"]["newrevid"])
+
+
+def import_result(
+    mw: Path, root: Path, work: Path, wikithon: str, proposals: dict[str, str]
+) -> None:
+    """The example result, made over for another Wikithon and other proposals."""
+    example = (root / "docs/examples/clusters.json").read_text(encoding="utf-8")
+    for old, new in proposals.items():
+        example = example.replace(old, new)
+    result = json.loads(example)
+    result["wikithon"]["id"] = wikithon
+    path = work / "smoke.clusters.json"
+    path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+    run_maintenance(mw, "BenangMerah:importClusters", str(path))
+    path.unlink()
+    run_maintenance(mw, "runJobs")
+
+
+def export_wikithon(mw: Path, wikithon: str, *args: str) -> subprocess.CompletedProcess:
+    """exportResponses.php for one Wikithon, which may fail."""
+    return subprocess.run(
+        ["php", "maintenance/run.php", "BenangMerah:exportResponses", "--wikithon", wikithon]
+        + list(args),
+        cwd=mw,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def records_of(answer: subprocess.CompletedProcess) -> list[dict]:
+    """The records an export wrote to standard output."""
+    return [json.loads(line) for line in answer.stdout.splitlines() if line.strip()]
+
+
+def check_proposal_pages(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
+    """Only proposal pages are proposals: a user page that carries the Wikithon
+    property is neither exported, named nor quoted."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    anon = Session(base)
+    user_page = f"User:{credentials['WRITER_USER']}/Smoke_test_user_proposal"
+    path = f"Special:BenangMerah/{PAGES_WIKITHON}"
+
+    def clean_up() -> None:
+        other_settings(work, None)
+        for title in (SCOPE_PAGE, user_page, PAGES_RESULT_PAGE):
+            admin.api(
+                action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
+            )
+
+    def view() -> str:
+        status, _, html = anon.get("index.php", title=path, uselang="en")
+        if status != 200:
+            raise SystemExit(f"FAILED: {path} answered {status}")
+        return html
+
+    clean_up()
+    try:
+        write_proposal(
+            writer, SCOPE_PAGE, PAGES_WIKITHON, SCOPE_WORDS, "Smoke test: write a proposal"
+        )
+        write_proposal(
+            writer,
+            user_page,
+            PAGES_WIKITHON,
+            USER_WORDS,
+            "Smoke test: use the response template on a user page",
+        )
+        run_maintenance(mw, "runJobs")
+        import_result(
+            mw,
+            root,
+            work,
+            PAGES_WIKITHON,
+            {QUOTED_RESPONSE: user_page, "WikithonResponse:Contoh_konselor_teman": SCOPE_PAGE},
+        )
+        html = view()
+        check(
+            WITHDRAWN in html
+            and USER_WORDS not in html
+            and not names(html, user_page)
+            and names(html, SCOPE_PAGE),
+            "Special:BenangMerah neither quotes nor names a user page that carries the Wikithon"
+            " property, and names the proposal next to it",
+        )
+        if smw:
+            answer = export_wikithon(mw, PAGES_WIKITHON, "--verbose")
+            check(
+                answer.returncode == 0
+                and [record["id"] for record in records_of(answer)] == [SCOPE_PAGE]
+                and "Proposal pages: the pages in WikithonResponse." in answer.stderr
+                and "Other pages that carry the Wikithon property, not read: 1" in answer.stderr
+                and f"not a proposal page: {user_page}" in answer.stderr,
+                "exportResponses.php exports the proposal, and leaves the user page out and"
+                " only counts it",
+                answer.stderr.strip()[-400:],
+            )
+
+        # A wiki says which namespaces hold its proposals, by name or by number.
+        other_settings(work, {"BenangMerahProposalNamespaces": ["WikithonResponse", 2]})
+        html = view()
+        check(
+            (USER_WORDS in html if smw else ELSEWHERE in html)
+            and names(html, user_page)
+            and names(html, SCOPE_PAGE)
+            and WITHDRAWN not in html,
+            "once the setting names the User namespace too, by its number, Special:BenangMerah "
+            + ("quotes" if smw else "links to")
+            + " the user page",
+        )
+        if smw:
+            answer = export_wikithon(mw, PAGES_WIKITHON)
+            check(
+                sorted(record["id"] for record in records_of(answer))
+                == sorted([SCOPE_PAGE, user_page])
+                and "Other pages that carry the Wikithon property, not read: 0" in answer.stderr,
+                "and exportResponses.php exports it",
+                answer.stderr.strip()[-400:],
+            )
+
+        # A category narrows the namespaces down. The template puts every page
+        # that uses it in Category:WikithonResponse; no proposal is in Category:Wikithon.
+        other_settings(work, {"BenangMerahProposalCategory": "Category:WikithonResponse"})
+        html = view()
+        check(
+            names(html, SCOPE_PAGE) and not names(html, user_page) and SETTINGS_ERROR not in html,
+            "with the category the template adds, Special:BenangMerah still names the proposal,"
+            " and still not the user page, though the template put it in that category too",
+        )
+        other_settings(work, {"BenangMerahProposalCategory": "Wikithon"})
+        html = view()
+        check(
+            not names(html, SCOPE_PAGE) and not names(html, user_page) and SCOPE_WORDS not in html,
+            "with a category the proposal is not in, Special:BenangMerah does not name it",
+        )
+        if smw:
+            answer = export_wikithon(mw, PAGES_WIKITHON)
+            check(
+                answer.returncode == 0
+                and not records_of(answer)
+                and "Proposal pages: the pages in WikithonResponse that are in Category:Wikithon."
+                in answer.stderr
+                and "Other pages that carry the Wikithon property, not read: 2" in answer.stderr,
+                "nor does exportResponses.php export it: it counts both pages as not read",
+                answer.stderr.strip()[-400:],
+            )
+
+        # A setting that cannot be used keeps every proposal out and stops the
+        # export, saying why, as a consent setting does.
+        for values, problem in (
+            (
+                {"BenangMerahProposalNamespaces": ["WikithonResponse", "Usulan"]},
+                "which is not a namespace on this wiki",
+            ),
+            (
+                {"BenangMerahProposalNamespaces": 3002},
+                "must list the namespaces that hold proposal pages",
+            ),
+            (
+                {"BenangMerahProposalCategory": "Smoke test category without a page"},
+                "which has no page on this wiki",
+            ),
+        ):
+            [(name, value)] = values.items()
+            setting = f"$wg{name}"
+            other_settings(work, values)
+            html = view()
+            check(
+                SETTINGS_ERROR in html
+                and setting in html
+                and problem in html
+                and not names(html, SCOPE_PAGE)
+                and SCOPE_WORDS not in html,
+                f"while {setting} is {json.dumps(value)}, Special:BenangMerah names no proposal"
+                " and says the setting is not usable",
+            )
+            if smw:
+                output = work / "pages-export.jsonl"
+                answer = export_wikithon(mw, PAGES_WIKITHON, "--output", str(output))
+                check(
+                    answer.returncode != 0
+                    and not answer.stdout.strip()
+                    and not output.exists()
+                    and "The export stopped before reading any proposal" in answer.stderr
+                    and setting in answer.stderr
+                    and problem in answer.stderr,
+                    f"exportResponses.php stops, writes nothing and says {setting} is not usable",
+                    answer.stderr.strip()[-300:],
+                )
+    finally:
+        try:
+            clean_up()
+        except SystemExit:
+            pass  # A failure above is the one to report.
+
+
+def check_reviewed(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
+    """Where Approved Revs reviews a proposal's page, Benang Merah uses the
+    proposal only while what its page says now is what a reviewer accepted."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    anon = Session(base)
+    path = f"Special:BenangMerah/{REVIEW_WIKITHON}"
+
+    def clean_up() -> None:
+        for title in (REVIEWED_PAGE, REVIEW_RESULT_PAGE):
+            admin.api(
+                action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
+            )
+
+    def write(words: str, summary: str) -> int:
+        return write_proposal(writer, REVIEWED_PAGE, REVIEW_WIKITHON, words, summary)
+
+    def approve(revision: int) -> None:
+        """Admin, who has the approverevisions right, approves a revision."""
+        answer = admin.api(action="approve", revid=str(revision), token=admin.token())
+        check(
+            answer.get("approve", {}).get("result") == "Revision was successfully approved.",
+            "an administrator approves the revision through Approved Revs' API",
+            json.dumps(answer)[:300],
+        )
+        run_maintenance(mw, "runJobs")
+
+    def view() -> str:
+        status, _, html = anon.get("index.php", title=path, uselang="en")
+        if status != 200:
+            raise SystemExit(f"FAILED: {path} answered {status}")
+        return html
+
+    def shown(words: str, when: str) -> None:
+        html = view()
+        check(
+            (words in html if smw else ELSEWHERE in html)
+            and names(html, REVIEWED_PAGE)
+            and WITHDRAWN not in html,
+            f"{when}, Special:BenangMerah "
+            + ("quotes the words a reviewer accepted" if smw else "links to the proposal"),
+        )
+
+    def withdrawn(when: str) -> None:
+        html = view()
+        check(
+            WITHDRAWN in html
+            and FIRST_WORDS not in html
+            and SECOND_WORDS not in html
+            and not names(html, REVIEWED_PAGE),
+            f"{when}, Special:BenangMerah says the proposal was withdrawn, without its words"
+            " or its name",
+        )
+
+    def exported(words: str, when: str) -> None:
+        answer = export_wikithon(mw, REVIEW_WIKITHON)
+        records = records_of(answer)
+        check(
+            answer.returncode == 0
+            and [record["id"] for record in records] == [REVIEWED_PAGE]
+            and records[0]["text"].get("id") == f"{words}."
+            and "Reviewed revisions, through Approved Revs:" in answer.stderr,
+            f"{when}, exportResponses.php exports the words a reviewer accepted",
+            answer.stderr.strip()[-300:],
+        )
+
+    def left_out(reason: str, when: str) -> None:
+        answer = export_wikithon(mw, REVIEW_WIKITHON, "--verbose")
+        check(
+            answer.returncode == 0
+            and not answer.stdout.strip()
+            and "Left out: 1 (" in answer.stderr
+            and f"{reason}: {REVIEWED_PAGE}" in answer.stderr,
+            f"{when}, exportResponses.php leaves the proposal out, as {reason}",
+            answer.stderr.strip()[-300:],
+        )
+
+    clean_up()
+    try:
+        first = write(FIRST_WORDS, "Smoke test: write a proposal that a reviewer has to accept")
+        run_maintenance(mw, "runJobs")
+        import_result(mw, root, work, REVIEW_WIKITHON, {QUOTED_RESPONSE: REVIEWED_PAGE})
+        withdrawn("before a reviewer accepts it")
+        if smw:
+            left_out("not reviewed yet", "before a reviewer accepts it")
+
+        approve(first)
+        shown(FIRST_WORDS, "once a reviewer accepts it")
+        if smw:
+            exported(FIRST_WORDS, "once a reviewer accepts it")
+
+        # No job runs between an edit and the view that follows it: a change
+        # waits for a reviewer at once.
+        write(SECOND_WORDS, "Smoke test: change the proposal")
+        withdrawn("as soon as its author changes it, until a reviewer accepts the change")
+        if smw:
+            left_out("changed since its last review", "while the change waits for a reviewer")
+
+        write(FIRST_WORDS, "Smoke test: undo the change")
+        run_maintenance(mw, "runJobs")
+        shown(FIRST_WORDS, "once the change is undone, back to the words a reviewer accepted")
+        if smw:
+            exported(FIRST_WORDS, "once the change is undone")
+
+        second = write(SECOND_WORDS, "Smoke test: change the proposal again")
+        withdrawn("when its author changes it again")
+        approve(second)
+        if smw:
+            # Semantic MediaWiki skips the update that Approved Revs makes when it
+            # approves a revision saved earlier, since it already stored data for
+            # that revision: the words approved before. Those are quoted until its
+            # data for the page is rebuilt; words nobody accepted never are.
+            html = view()
+            check(
+                (FIRST_WORDS in html or SECOND_WORDS in html)
+                and names(html, REVIEWED_PAGE)
+                and WITHDRAWN not in html,
+                "once a reviewer accepts the change, Special:BenangMerah quotes words a reviewer"
+                " accepted",
+            )
+            run_maintenance(mw, "SemanticMediaWiki:rebuildData", f"--page={REVIEWED_PAGE}")
+            run_maintenance(mw, "runJobs")
+        shown(
+            SECOND_WORDS,
+            "once a reviewer accepts the change"
+            + (" and Semantic MediaWiki rebuilds the page's data" if smw else ""),
+        )
+        if smw:
+            exported(SECOND_WORDS, "after the rebuild")
+    finally:
+        try:
+            clean_up()
+        except SystemExit:
+            pass  # A failure above is the one to report.
+
+
 def check_extensions(anon: Session, smw: bool) -> None:
-    """The wiki runs Benang Merah, with or without Semantic MediaWiki as expected."""
+    """The wiki runs Benang Merah and Approved Revs, with or without Semantic
+    MediaWiki as expected."""
     extensions = anon.api(action="query", meta="siteinfo", siprop="extensions")
     names = {extension.get("name") for extension in extensions["query"]["extensions"]}
     check(
-        "BenangMerah" in names and ("SemanticMediaWiki" in names) == smw,
-        "the wiki runs Benang Merah " + ("with" if smw else "without") + " Semantic MediaWiki",
+        "BenangMerah" in names
+        and "Approved Revs" in names
+        and ("SemanticMediaWiki" in names) == smw,
+        "the wiki runs Benang Merah and Approved Revs "
+        + ("with" if smw else "without")
+        + " Semantic MediaWiki",
     )
 
 
@@ -2040,6 +2439,8 @@ def main() -> None:
     else:
         check_export_needs_smw(args.mw)
     check_consent(args.base, args.mw, args.root, args.work, credentials, args.smw)
+    check_proposal_pages(args.base, args.mw, args.root, args.work, credentials, args.smw)
+    check_reviewed(args.base, args.mw, args.root, args.work, credentials, args.smw)
     bench_scale(args.mw, args.work, credentials, args.smw)
     check_notices(args.mw, args.work)
     print(f"All {checks} checks passed.")

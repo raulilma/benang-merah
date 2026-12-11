@@ -5,12 +5,13 @@ namespace MediaWiki\Extension\BenangMerah\Maintenance;
 
 use InvalidArgumentException;
 use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
-use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
 use MediaWiki\Extension\BenangMerah\Export\ExportException;
 use MediaWiki\Extension\BenangMerah\Export\ExportResult;
 use MediaWiki\Extension\BenangMerah\Export\FieldMap;
 use MediaWiki\Extension\BenangMerah\Export\ResponseExporter;
+use MediaWiki\Extension\BenangMerah\ProposalPolicy;
+use MediaWiki\Extension\BenangMerah\ProposalRule;
 use MediaWiki\Json\FormatJson;
 use MediaWiki\Maintenance\Maintenance;
 use SMW\StoreFactory;
@@ -27,10 +28,13 @@ require_once "$IP/maintenance/Maintenance.php";
  * Write the responses of a Wikithon as JSON Lines in the responses format, for
  * the grouping engine. Pages are found with Semantic MediaWiki, and fields are
  * read from the properties in $wgBenangMerahFieldMap. Only the pages that
- * ConsentPolicy lets the export use are written: by default, those whose
- * authors said yes ($wgBenangMerahConsentMode). The others are only counted,
- * by why they were left out. A consent setting that is not usable stops the
- * export before it reads any page.
+ * ProposalPolicy lets the export use are written: proposal pages
+ * ($wgBenangMerahProposalNamespaces) whose authors said yes, by default
+ * ($wgBenangMerahConsentMode), and, where FlaggedRevs or Approved Revs reviews
+ * them, whose current text a reviewer accepted. The others are only counted,
+ * by why they were left out, and so are the other pages that carry the
+ * Wikithon property. A setting that is not usable stops the export before it
+ * reads any page.
  *
  * The records go to standard output or --output; everything else goes to
  * standard error, so the two never mix.
@@ -43,7 +47,8 @@ class ExportResponses extends Maintenance {
 		parent::__construct();
 		$this->addDescription(
 			'Export Wikithon responses as JSON Lines for the Benang Merah engine. ' .
-			'By default only responses whose authors said yes are exported; the others are only counted.'
+			'Only proposal pages are read, and by default only responses whose authors said yes are ' .
+			'exported; the others are only counted.'
 		);
 		$this->addOption( 'wikithon', 'Only export responses to this Wikithon, for example ' .
 			'"Wikithon:Sampah_Upacara" (default: every Wikithon)', false, true );
@@ -61,11 +66,11 @@ class ExportResponses extends Maintenance {
 		} catch ( InvalidArgumentException $e ) {
 			$this->fatalError( '$wgBenangMerahFieldMap: ' . $e->getMessage() );
 		}
-		/** @var ConsentPolicy $consent */
-		$consent = $this->getServiceContainer()->get( 'BenangMerah.ConsentPolicy' );
-		$problems = $consent->getProblems();
+		/** @var ProposalPolicy $policy */
+		$policy = $this->getServiceContainer()->get( 'BenangMerah.ProposalPolicy' );
+		$problems = $policy->getProblems();
 		if ( $problems ) {
-			$why = [ wfMessage( 'benangmerah-export-error-consent' )->text() ];
+			$why = [ wfMessage( 'benangmerah-export-error-settings' )->text() ];
 			foreach ( $problems as $problem ) {
 				$why[] = wfMessage( $problem )->text();
 			}
@@ -73,7 +78,7 @@ class ExportResponses extends Maintenance {
 		}
 		$exporter = new ResponseExporter(
 			$fieldMap,
-			$consent,
+			$policy,
 			StoreFactory::getStore(),
 			(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 )
 		);
@@ -110,7 +115,7 @@ class ExportResponses extends Maintenance {
 		$scope = $wikithon === null ? 'every Wikithon' : $exporter->normaliseWikithon( trim( $wikithon ) );
 		$this->report( 'Exported responses: ' . count( $result->records ) . " ($scope)" .
 			( $output === null ? '' : ", written to $output" ) );
-		$this->reportConsent( $consent, $result );
+		$this->reportPolicy( $policy, $result );
 		$fields = [];
 		foreach ( $result->fieldCounts as $field => $count ) {
 			$fields[] = "$field $count";
@@ -122,13 +127,30 @@ class ExportResponses extends Maintenance {
 	}
 
 	/**
-	 * The consent mode, and how many pages were left out for each reason. Only
-	 * with --verbose are their titles listed, here and never in the file.
+	 * Which pages are proposal pages, the consent mode, the review extension
+	 * if one runs, how many proposals were left out for each reason, and how
+	 * many other pages carry the Wikithon property. Only with --verbose are their
+	 * titles listed, here and never in the file.
 	 *
-	 * @param ConsentPolicy $consent
+	 * @param ProposalPolicy $policy
 	 * @param ExportResult $result
 	 */
-	private function reportConsent( ConsentPolicy $consent, ExportResult $result ): void {
+	private function reportPolicy( ProposalPolicy $policy, ExportResult $result ): void {
+		$language = $this->getServiceContainer()->getContentLanguage();
+		$namespaces = [];
+		foreach ( $policy->getPages()->getNamespaces() as $namespace ) {
+			$namespaces[] = $namespace === NS_MAIN
+				? wfMessage( 'blanknamespace' )->text()
+				: $language->getFormattedNsText( $namespace );
+		}
+		$category = $policy->getPages()->getCategory();
+		$this->report( $category
+			? wfMessage( 'benangmerah-export-pages-category' )
+				->plaintextParams( $language->commaList( $namespaces ), $category->getPrefixedText() )->text()
+			: wfMessage( 'benangmerah-export-pages' )->plaintextParams( $language->commaList( $namespaces ) )->text()
+		);
+
+		$consent = $policy->getConsent();
 		$mode = (string)$consent->getMode();
 		$consentCategory = $consent->getConsentCategory();
 		$optOutCategory = $consent->getOptOutCategory();
@@ -140,13 +162,27 @@ class ExportResponses extends Maintenance {
 				$optOutCategory ? $optOutCategory->getPrefixedText() : ''
 			)->text()
 		);
-		$reasons = array_unique( array_merge( ConsentRule::leftOutReasons( $mode ), array_keys( $result->leftOut ) ) );
+		$reviewers = $policy->getReview()->getNames();
+		if ( $reviewers ) {
+			$this->report( wfMessage( 'benangmerah-export-review' )
+				->plaintextParams( $language->listToText( $reviewers ) )->text() );
+		}
+
+		$elsewhere = $result->leftOut[ProposalRule::LEFT_ELSEWHERE] ?? [];
+		$reasons = array_diff(
+			array_unique( array_merge(
+				ProposalRule::leftOutReasons( $mode, (bool)$reviewers ),
+				array_keys( $result->leftOut )
+			) ),
+			[ ProposalRule::LEFT_ELSEWHERE ]
+		);
 		$total = 0;
 		$counts = [];
 		$labels = [];
 		foreach ( $reasons as $reason ) {
 			// Messages: benangmerah-left-out-opted-out, benangmerah-left-out-withdrawn,
 			// benangmerah-left-out-no-consent, benangmerah-left-out-not-author,
+			// benangmerah-left-out-unreviewed, benangmerah-left-out-changed,
 			// benangmerah-left-out-missing, benangmerah-left-out-settings
 			$labels[$reason] = wfMessage( "benangmerah-left-out-$reason" )->text();
 			$count = count( $result->leftOut[$reason] ?? [] );
@@ -154,15 +190,20 @@ class ExportResponses extends Maintenance {
 			$counts[] = wfMessage( 'benangmerah-export-left-out-count' )
 				->plaintextParams( $labels[$reason] )->numParams( $count )->text();
 		}
-		$language = $this->getServiceContainer()->getContentLanguage();
 		$this->report( wfMessage( 'benangmerah-export-left-out' )
 			->numParams( $total )->plaintextParams( $language->commaList( $counts ) )->text() );
+		$this->report( wfMessage( 'benangmerah-export-elsewhere' )->numParams( count( $elsewhere ) )->text() );
 		if ( $this->hasOption( 'verbose' ) ) {
 			foreach ( $reasons as $reason ) {
 				foreach ( $result->leftOut[$reason] ?? [] as $title ) {
 					$this->report( '  ' . wfMessage( 'benangmerah-export-left-out-page' )
 						->plaintextParams( $labels[$reason], $title )->text() );
 				}
+			}
+			$label = wfMessage( 'benangmerah-left-out-elsewhere' )->text();
+			foreach ( $elsewhere as $title ) {
+				$this->report( '  ' . wfMessage( 'benangmerah-export-left-out-page' )
+					->plaintextParams( $label, $title )->text() );
 			}
 		}
 	}
