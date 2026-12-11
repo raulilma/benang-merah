@@ -1,0 +1,361 @@
+# Running Benang Merah on a wiki
+
+[Bahasa Indonesia](runbook.id.md)
+
+This guide is for the wiki's own team: the people who look after the wiki's server, developers or not. It covers installing Benang Merah, the first grouping round, rounds during a Wikithon, what each message means, updating, and removing everything again.
+
+A grouping round has three steps:
+
+1. **Export.** The proposals of one Wikithon are taken from the wiki, only those that may be used (see [Privacy](../mediawiki/README.md#privacy)), together with the Wikithon's question.
+2. **Grouping.** The Benang Merah engine groups the proposals by idea, on this server, with no outside service.
+3. **Saving.** The result is saved on the wiki as the page `BenangMerah:<Wikithon name>`. Curators then review it on `Special:BenangMerah`.
+
+One command, `round.sh`, runs all three. It stops at the first step that fails and says why, never saves half a result, refuses to run twice at once, and keeps a short log of what it did. A round's files hold the words of the proposals' writers, so only the user who runs it can read them, and they are deleted as soon as the round ends, whether it succeeded or not.
+
+- [What you need](#what-you-need)
+- [Install](#install)
+- [The Wikithon's question](#the-wikithons-question)
+- [The first round](#the-first-round)
+- [During a Wikithon](#during-a-wikithon)
+- [What each message means](#what-each-message-means)
+- [Updating](#updating)
+- [Removing everything](#removing-everything)
+
+## What you need
+
+- The Linux server the wiki runs on, and an account that may use `sudo` there.
+- MediaWiki 1.43 with Semantic MediaWiki. The export reads proposals through Semantic MediaWiki, which does not support MediaWiki 1.47 yet; on 1.47 a round stops at step 1 ([tested versions](../mediawiki/README.md#tested-versions)).
+- PHP for the command line, the same one that runs the wiki's maintenance scripts.
+- About 1 GB of free memory while the engine runs, and disk space for the engine's model (135 MB) and its Python environment ([measured figures](compatibility.md#the-smallest-server-for-the-engine)).
+- Internet once, while installing: for the code, uv, the engine's Python packages and its model. After that a round uses no network at all.
+
+The examples in this guide use these places. If your server differs, change them in every command and in the settings:
+
+| What | Example in this guide |
+|---|---|
+| The Benang Merah code | `/opt/benang-merah` |
+| The MediaWiki folder, which holds `LocalSettings.php` | `/var/www/mediawiki` |
+| The web server's user, which runs the rounds | `www-data` (Debian and Ubuntu) |
+| The round's settings | `/etc/benang-merah/round.conf` |
+| The work folder: log, model, a round's files | `/var/lib/benang-merah` |
+| The Wikithon to group | `Wikithon:Sampah_Upacara` |
+
+Always run rounds as the web server's user (`sudo -u www-data ...`), like the wiki's other maintenance scripts. That way the wiki's cache and log files keep their owner, and the model that was downloaded stays readable for the next round.
+
+## Install
+
+### 1. Get the code
+
+```sh
+sudo mkdir /opt/benang-merah
+sudo chown "$USER" /opt/benang-merah
+git clone https://github.com/raulilma/benang-merah.git /opt/benang-merah
+```
+
+### 2. Install the extension on the wiki
+
+```sh
+sudo ln -s /opt/benang-merah/mediawiki/BenangMerah /var/www/mediawiki/extensions/BenangMerah
+```
+
+Then add this line at the end of `/var/www/mediawiki/LocalSettings.php`:
+
+```php
+wfLoadExtension( 'BenangMerah' );
+```
+
+Before the first export, also set in `LocalSettings.php` which namespaces hold proposals, which properties hold each field of a proposal, and the consent mode. The [extension's README](../mediawiki/README.md#configuration) explains all of it, with the [Privacy](../mediawiki/README.md#privacy) section, which comes first. The extension has no database tables, so `update.php` is not needed for it.
+
+### 3. Install the engine
+
+The engine is installed with uv. Install uv as its [installation guide](https://docs.astral.sh/uv/getting-started/installation/) says, for example with:
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Then, in the engine's folder:
+
+```sh
+cd /opt/benang-merah/engine
+UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
+```
+
+This downloads the Python packages the engine needs, once. When the server has no Python 3.11 or newer, uv downloads one as well, into `/opt/benang-merah/python`, so that the `www-data` user can use it too. To check:
+
+```sh
+/opt/benang-merah/engine/.venv/bin/benang-merah --version
+```
+
+### 4. Write the settings
+
+```sh
+sudo mkdir /etc/benang-merah
+sudo cp /opt/benang-merah/mediawiki/round/round.conf.example /etc/benang-merah/round.conf
+sudo nano /etc/benang-merah/round.conf
+```
+
+One setting per line, written `NAME=value`. Lines that start with `#` are notes. Folders and files are written as full paths, starting with `/`. The file is only read, never run.
+
+| Setting | What it holds |
+|---|---|
+| `WIKI` | The MediaWiki folder, which holds `LocalSettings.php`. Required. |
+| `WIKITHON` | The title of the Wikithon's page, such as `Wikithon:Sampah_Upacara`. Required. |
+| `WORK` | The work folder: the round's log (`round.log`), the engine's model, and a round's files while it runs. Required. |
+| `ENGINE` | The engine program, `/opt/benang-merah/engine/.venv/bin/benang-merah`. |
+| `OFFLINE` | `yes`: a round never uses the network, so the model must be downloaded already (step 6). `no`: when the model is missing, the first round downloads it. |
+| `QUESTION` | Optional. A question file written by hand, used instead of the one the export writes (see [The Wikithon's question](#the-wikithons-question)). |
+| `DICTIONARY`, `NEEDS_CARE` | Optional. The community's word list for reading aids and keywords, and its list of words that need care ([the engine's README](../engine/README.md#group-responses)). |
+| `SAVE_AS` | Optional. The wiki user that saves the result. Default: `Maintenance script`. |
+| `PHP`, `MODEL`, `MODELS` | Optional. The PHP program (default `php`), the engine's model (default `e5-small`) and the folder of its files (default `models` in `WORK`). |
+
+### 5. Make the work folder
+
+```sh
+sudo mkdir /var/lib/benang-merah
+sudo chown www-data:www-data /var/lib/benang-merah
+sudo chmod 700 /var/lib/benang-merah
+```
+
+### 6. Download the model, once
+
+```sh
+sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --fetch-model
+```
+
+The default model takes 135 MB and is checked against its SHA-256 once downloaded. A server without internet can use a copy from another machine: download it there with `benang-merah models --fetch e5-small`, copy the `e5-small` folder into `/var/lib/benang-merah/models/`, and make `www-data` its owner ([network once, or an offline copy](compatibility.md#8-network-once-or-an-offline-copy)).
+
+Once the model is there, keep `OFFLINE=yes`. Then a round never uses the network, even when the model is damaged or deleted: the round stops and says so.
+
+### 7. Check everything
+
+```sh
+sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --check
+```
+
+`--check` only checks, without running a round: the settings, PHP, the wiki's folder, the engine, the model and the work folder. It names every problem it finds at once. When all is ready, its last line is `Everything a round needs is in place.`
+
+The commands in this guide leave out `--config`, because `round.sh` reads `/etc/benang-merah/round.conf` unless told otherwise. Settings elsewhere are named with `--config /path/to/round.conf`.
+
+## The Wikithon's question
+
+The engine needs to know the Wikithon's question, in each language it was asked in, so that the result can show it. The export writes it by itself from the Wikithon's page, when that page stores its question as Semantic MediaWiki properties. By default these are `Wikithon question id`, `Wikithon question ban` and `Wikithon question en`. For example, on the page `Wikithon:Sampah_Upacara`:
+
+```
+{{#set:Wikithon question id=Bagaimana sampah upacara bisa dikurangi?
+|Wikithon question en=How can ceremony waste be reduced?
+}}
+```
+
+Create the property pages too, such as `Property:Wikithon question id`, holding `[[Has type::Text]]`. When a Wikithon uses another language, such as Javanese, or the Wikithon template already stores the question in a property with another name, name it in `LocalSettings.php`:
+
+```php
+$wgBenangMerahFieldMap = [
+	'question' => [ 'jv' => 'Wikithon question jv' ],
+];
+```
+
+When the Wikithon's page does not store its question, a round still runs: the export warns, and the result shows no question. Otherwise, write the question file yourself and name it in the settings, `QUESTION=/etc/benang-merah/wikithon.json`. A file written by hand always wins over the one the export writes:
+
+```json
+{
+  "id": "Wikithon:Sampah_Upacara",
+  "question": {
+    "id": "Bagaimana sampah upacara bisa dikurangi?",
+    "en": "How can ceremony waste be reduced?"
+  }
+}
+```
+
+`id` must be exactly the title of the Wikithon's page, with underscores for spaces, as the export writes it.
+
+## The first round
+
+1. **A dry run.** The round runs as usual, but step 3 only checks the result:
+
+   ```sh
+   sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
+   ```
+
+   Read its report. `Exported responses` is the number of proposals exported, and `Left out` (`Tidak diekspor` on an Indonesian wiki) the number left out, with the reasons, such as no consent. The engine's line says how many groups it made. The last line is `Done. This was a dry run, so nothing was saved on the wiki.`
+
+2. **A real round.**
+
+   ```sh
+   sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh
+   ```
+
+   The last line is `Done. The result is on the wiki, on the page BenangMerah:Wikithon:Sampah_Upacara.`
+
+3. **See the result on the wiki**, on `Special:BenangMerah/Wikithon:Sampah_Upacara`.
+
+4. **Read the log** at any time:
+
+   ```sh
+   sudo tail -n 40 /var/lib/benang-merah/round.log
+   ```
+
+   The log keeps its last 1,000 lines: the time and output of each step, and no proposal's words.
+
+## During a Wikithon
+
+While young people are still writing proposals, a round can run every night, so that curators always see a fresh grouping.
+
+### Every night, with systemd
+
+```sh
+sudo cp /opt/benang-merah/mediawiki/round/benang-merah-round.service /opt/benang-merah/mediawiki/round/benang-merah-round.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now benang-merah-round.timer
+```
+
+The timer runs a round at 02:30 by the server's clock. Change the time in `benang-merah-round.timer` (the `OnCalendar` line), and the user or the paths in `benang-merah-round.service`, then run `daemon-reload` again.
+
+| To | Command |
+|---|---|
+| See when the next round runs | `systemctl list-timers benang-merah-round.timer` |
+| See how the last round ended | `systemctl status benang-merah-round.service` |
+| Read its messages | `journalctl -u benang-merah-round.service`, or the log in the work folder |
+| Run a round now | `sudo systemctl start benang-merah-round.service` |
+
+### Or with cron
+
+Write this one line in a new file, `/etc/cron.d/benang-merah`:
+
+```
+30 2 * * * www-data sh /opt/benang-merah/mediawiki/round/round.sh --quiet
+```
+
+With `--quiet`, a round prints nothing when all goes well, so cron only sends mail when something went wrong (if the server can send mail). The log is complete either way.
+
+### By hand
+
+A round can run at any time with the same command as the first one. When another round is running, from the timer for example, the second one stops at once and changes nothing.
+
+### When curators start their review
+
+A new round replaces the whole result with new groups from the engine. So once curators start working (confirming, renaming or merging groups, or writing notes), a round refuses to save over their work and stops at step 3. That is on purpose. At that point, stop the schedule:
+
+```sh
+sudo systemctl disable --now benang-merah-round.timer
+```
+
+or put a `#` in front of the cron line. If the team decides to group again anyway, for example because many new proposals came in, run once with `--force`. The curators' decisions stay in the result page's history, but what it shows starts again from the engine's groups.
+
+### Another Wikithon
+
+Change `WIKITHON` in the settings, or for one run only add `--wikithon Wikithon:Another_Name` to the command.
+
+## What each message means
+
+The messages of `round.sh` itself are in English. The messages of its steps are shown as they are, indented by four spaces, and part of the export's report comes in the wiki's language.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | All went well. |
+| 1 | A step failed, or the round was stopped part way. The wiki shows what it showed before. |
+| 2 | A setting, a file or a program is missing or wrong. Nothing ran yet. |
+| 3 | Another round is running. Nothing ran. |
+
+### Messages from round.sh
+
+| Message | What it means, and what to do |
+|---|---|
+| `Round for … started (process …).` | The round started. The number is this round's process number. |
+| `Step 1 of 3: exporting the proposals of …` | The export started. The message also says where the question comes from: the wiki, or a file written by hand. |
+| `Step 2 of 3: grouping them with the engine.` | The engine is grouping. |
+| `Step 3 of 3: saving the result on the wiki.` | The result is being saved on the wiki. With `--dry-run`: only checked. |
+| `Done. The result is on the wiki, on the page …` | The round succeeded. Open `Special:BenangMerah` to see it. |
+| `Done. This was a dry run, so nothing was saved on the wiki.` | The dry run succeeded. Nothing changed on the wiki. |
+| `The files of this round, which held proposals' words, are deleted.` | The export and the engine's result, which hold proposals' words, are gone. This always happens at the end of a round. |
+| `Stopped at step 1 of 3 (export), which ended with exit code …` | The export failed. The indented lines above it say why (see the next table). Nothing was saved. |
+| `Stopped after step 1 of 3 (export): there is no proposal of … to group.` | No proposal may be used yet: nobody has written one, nobody has said yes, or the name in `WIKITHON` is not the title of the Wikithon's page. Read the export's report in the log. |
+| `Stopped at step 2 of 3 (grouping), which ended with exit code 3. The engine's model files are missing or damaged …` | The engine's model is missing or damaged, and was not downloaded. Run `--fetch-model` once (install step 6). |
+| `Stopped at step 2 of 3 (grouping), which ended with exit code …` | The engine failed. The `benang-merah: error:` line above it says why and what to do. |
+| `Stopped at step 3 of 3 (saving), which ended with exit code …` | The result was not saved. The line above it says why, most often because curators have started working (see [When curators start their review](#when-curators-start-their-review)). |
+| `The round was stopped (TERM) before it ended.` | The round was stopped, for example with Ctrl+C or `systemctl stop`. The wiki shows what it showed before, or the new result if step 3 had saved it already. |
+| `Another round is still running (process …), so this one did not start.` | Another round is running; wait for it to end. If none is running, for example after the server restarted, delete the folder `round.lock` in the work folder and try again. |
+| `A round that stopped without cleaning up (process …) left its lock behind; it was removed.` | An earlier round was cut off, for example when the server went down, and its lock was cleaned up. Nothing to do. |
+| `Settings: …` | Something in the settings file is wrong; the message names the line and the setting. Fix it in `/etc/benang-merah/round.conf`. |
+| `There is no maintenance/run.php in …` | `WIKI` is not the MediaWiki folder. Set it to the folder that holds `LocalSettings.php`. |
+| `PHP is not found as "php".` | PHP for the command line is not installed, or is somewhere else. Install it, or set `PHP` to its full path. |
+| `The engine is not found at …` or `The engine at … does not start.` | The engine is not installed, or needs installing again. Repeat install step 3. |
+| `QUESTION is …, but that file cannot be read.` | The file is not there, or `www-data` may not read it. The same goes for `DICTIONARY` and `NEEDS_CARE`. |
+| `The work folder … cannot be created or written to by this user.` | Repeat install step 5. |
+| `The model … is not downloaded in …, and OFFLINE is yes.` | From `--check`: run `--fetch-model` once. |
+| `The model … could not be downloaded.` | From `--fetch-model`: check the internet connection and try again, or copy the model from another machine (install step 6). |
+
+### Messages from the steps
+
+| Message | What it means, and what to do |
+|---|---|
+| `Exported responses: …` | The number of proposals exported. |
+| `Left out: …` (`Tidak diekspor: …`) | The number of proposals left out, by reason: no consent, opted out, not reviewed yet, and so on. That is the consent rule at work ([Privacy](../mediawiki/README.md#privacy)). |
+| `Records with each field: …` | How many proposals have each field. A 0 usually means a property name in `$wgBenangMerahFieldMap` is not the one the wiki uses. |
+| `Question: in id, en, written to …` | The Wikithon's question was found on its page, in these languages. |
+| `Warning: … holds no question in the properties …` | The Wikithon's page does not store its question. The round still runs, but the result has no question. See [The Wikithon's question](#the-wikithons-question). |
+| `The "SemanticMediaWiki" extension must be installed for this script to run.` | The export needs Semantic MediaWiki, which only runs on MediaWiki 1.43 ([tested versions](../mediawiki/README.md#tested-versions)). |
+| `The export stopped before reading any proposal, because a setting is not usable:` | A Benang Merah setting in `LocalSettings.php` cannot be used, such as a consent category whose page does not exist yet. The next line says which. |
+| `"…" is not a valid value of the property "Response wikithon".` | The name in `WIKITHON` does not fit the Wikithon property. Write the title of the Wikithon's page exactly. |
+| `benang-merah: … proposals: … in … groups …` | The engine's summary: how many proposals, groups, unique voices, and proposals flagged for a person to read. |
+| `benang-merah: error: … the proposals are for …, but the question is …` | The `id` in the question file written by hand is not the Wikithon that was exported. Make them the same. |
+| `Created …` or `Updated …, revision …` | The result is saved on the wiki, with its revision number. |
+| `… already holds this result; nothing to do.` | The wiki already holds exactly this result. |
+| `The page keeps no copy of the words of the … quoted proposals …` | As expected: the result page points to the proposals and keeps none of their words. |
+| `… has curator decisions (labels, statuses, priorities, notes or merges).` | Curators have started working, so the new result was not saved. See [When curators start their review](#when-curators-start-their-review). |
+| `This result would take up …, more than the … that a page on this wiki may hold, so it was not saved.` | The result is too large for one wiki page. A wiki administrator can raise `$wgMaxArticleSize` ([how many proposals](compatibility.md#10-how-many-proposals)). |
+| `There is no user called "…".` | The name in `SAVE_AS` is not a wiki user. Fix it, or remove the setting. |
+
+## Updating
+
+Update outside the hours of a round, or stop the schedule first.
+
+```sh
+cd /opt/benang-merah
+git pull
+cd engine
+UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
+sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --check
+sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
+```
+
+- `git pull` updates the extension, the engine and `round.sh` at once, since the wiki uses the extension through a link to this folder. Read the changes in the [extension's README](../mediawiki/README.md) first, the Configuration and Privacy sections above all.
+- `uv sync --locked` brings the engine's Python packages in line with the new version.
+- When `--check` says the model is not downloaded, the new version uses another model: run `--fetch-model` once more.
+- When `benang-merah-round.service` or `.timer` in the folder `mediawiki/round` changed, copy them to `/etc/systemd/system/` again and run `sudo systemctl daemon-reload`.
+
+## Removing everything
+
+1. **Stop the schedule.**
+
+   ```sh
+   sudo systemctl disable --now benang-merah-round.timer
+   sudo rm /etc/systemd/system/benang-merah-round.service /etc/systemd/system/benang-merah-round.timer
+   sudo systemctl daemon-reload
+   ```
+
+   With cron: `sudo rm /etc/cron.d/benang-merah`.
+
+2. **Decide about the result pages.** The pages `BenangMerah:<Wikithon name>` keep no proposal's words, only pointers to the proposals and the curators' decisions. Decide with the curators whether they stay. If they go, delete them before removing the extension, because without it the wiki can no longer show them.
+
+3. **Remove the extension.** Take `wfLoadExtension( 'BenangMerah' );` and the `$wgBenangMerah...` settings out of `LocalSettings.php`, then the link:
+
+   ```sh
+   sudo rm /var/www/mediawiki/extensions/BenangMerah
+   ```
+
+4. **Delete the settings, the work folder and the code.** The work folder holds the log and the model.
+
+   ```sh
+   sudo rm -r /etc/benang-merah /var/lib/benang-merah /opt/benang-merah
+   ```
+
+5. **Clear uv's cache**, as the account that installed it: `uv cache clean`. To remove uv itself, follow [its guide](https://docs.astral.sh/uv/getting-started/installation/#uninstallation).
+
+What stays on the wiki: the proposal pages, exactly as their writers wrote them, the consent categories and the consent log.
+
+## Licence
+
+This document is licensed under [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt).

@@ -47,7 +47,7 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 
 ### 5. Installing and running maintenance scripts
 
-- **Why it matters.** Installing the extension means adding its folder to `extensions/` and one line to `LocalSettings.php` ([install](../mediawiki/README.md#install)). Each Wikithon then needs two maintenance scripts run on the wiki server: `exportResponses.php` before grouping and `importClusters.php` after it ([using it](../mediawiki/README.md#using-it)). If proposals live in a namespace of their own, Semantic MediaWiki's `rebuildData` runs once as well. Results use the namespace numbers 2440 and 2441, and a wiki that already uses them picks others ([namespace](../mediawiki/README.md#namespace)).
+- **Why it matters.** Installing the extension means adding its folder to `extensions/` and one line to `LocalSettings.php` ([install](../mediawiki/README.md#install)). Each Wikithon then needs two maintenance scripts run on the wiki server: `exportResponses.php` before grouping and `importClusters.php` after it ([using it](../mediawiki/README.md#using-it)). One command, `round.sh`, runs both with the engine in between, by hand or every night, and the [runbook](runbook.md) takes the wiki's team through it. If proposals live in a namespace of their own, Semantic MediaWiki's `rebuildData` runs once as well. Results use the namespace numbers 2440 and 2441, and a wiki that already uses them picks others ([namespace](../mediawiki/README.md#namespace)).
 - **Without it.** The extension cannot be installed, and no proposal can be exported. Curators never need the server: their work happens on `Special:BenangMerah`.
 - **Workaround.** None in Benang Merah. A wiki whose hosting does not let the community add extensions or run scripts has to ask whoever runs that hosting.
 
@@ -55,7 +55,7 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 
 - **Why it matters.** The engine is a Python program, installed with uv, that runs only when a Wikithon is grouped: it reads `responses.jsonl`, writes `clusters.json` and stops ([install](../engine/README.md#install)). The export holds the words of every proposal in it, and the [principles](principles.md#4-it-stays-at-home) keep processing on the organisation's own server, with no third-party AI service. Each machine repeats its own result byte for byte, but another CPU can place a few proposals near the threshold differently ([results on other CPUs](../engine/README.md#results-on-other-cpus)), so it helps to keep to one machine.
 - **Without it.** A hosting plan that runs PHP but not Python can hold the wiki, not the engine.
-- **Workaround.** Run the engine on another machine the host controls. Only `responses.jsonl` and the question, `wikithon.json`, go there, and `clusters.json` comes back. Move the export the way the host moves other private files, and delete it after the run.
+- **Workaround.** Run the engine on another machine the host controls. Only `responses.jsonl` and the question, `wikithon.json`, go there, and `clusters.json` comes back. Move the export the way the host moves other private files, and delete it after the run. `round.sh` needs the engine on the wiki server, so on this path the three steps run by hand.
 
 ### 7. Free memory and disk
 
@@ -67,7 +67,7 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 
 - **Why it matters.** The first run downloads the default model, 135 MB, from Hugging Face, pinned to one commit and checked against its SHA-256 ([model files](../engine/README.md#model-files)). `uv sync` downloads the engine's Python packages once as well. Apart from these downloads the engine uses no network and sends no telemetry, and it turns off ONNX Runtime's own. The extension loads nothing from outside the wiki.
 - **Without it.** A run that cannot get the model stops with exit code 3 and one line that says what went wrong and what to do.
-- **Workaround.** Fetch the model on another machine with `uv run benang-merah models --fetch e5-small`, copy the model folder over, point `BENANG_MERAH_CACHE` at it, and set `BENANG_MERAH_OFFLINE=1` so that the engine never tries the network. A copied file is checked against its SHA-256 the first time it is used. `HF_ENDPOINT` takes the download from a mirror instead. The repository has no offline install for the Python packages.
+- **Workaround.** Fetch the model on another machine with `uv run benang-merah models --fetch e5-small`, copy the model folder over, point `BENANG_MERAH_CACHE` at it, and set `BENANG_MERAH_OFFLINE=1` so that the engine never tries the network. A copied file is checked against its SHA-256 the first time it is used. `HF_ENDPOINT` takes the download from a mirror instead. With `round.sh`, `--fetch-model` downloads the model ahead of time, and `OFFLINE=yes` keeps every round off the network ([runbook](runbook.md#6-download-the-model-once)). The repository has no offline install for the Python packages.
 
 ### 9. Consent mode and consent texts
 
