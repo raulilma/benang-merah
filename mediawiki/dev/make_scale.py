@@ -2,7 +2,7 @@
 """Write synthetic Wikithons of any size, to measure the extension at scale.
 
 Every result has the shape of the engine's result for the synthetic Wikithon
-in data/synthetic (site/data/synthetic.clusters.json): for each 72 proposals,
+in data/synthetic before the threshold rule of #24: for each 72 proposals,
 19 groups (one of five, one of four, seven of three and ten of two), 20 unique
 voices, 2 empty proposals and 9 flags. Groups of two carry no label, as the
 engine leaves them, and larger ones a label made of their keywords. The

@@ -171,6 +171,7 @@ def test_auto_threshold_takes_the_middle_of_a_stable_range():
         "silhouette": round(choice.silhouette, 4),
         "searched": [0.45, 0.55],
         "stable": [0.45, 0.55],
+        "floor": None,
     }
 
 
@@ -279,9 +280,71 @@ def test_identical_proposals_share_a_group():
         assert found.threshold.candidates == (0.94, 0.99)
 
 
+def test_no_threshold_is_below_the_floor():
+    vectors = random_units(30, 8, seed=3)
+    assert group(vectors, "auto", 0.18).threshold.candidates == (0.13, 0.23)
+    choice = group(vectors, "auto", 0.18, floor=0.3).threshold
+    # The start is below the floor: the search starts at the floor and only goes up.
+    assert choice.candidates == (0.3, 0.35)
+    assert choice.value >= 0.3
+    assert choice.settings()["floor"] == 0.3
+    assert group(vectors, "auto", 0.32, floor=0.3).threshold.candidates == (0.3, 0.37)
+    # The same holds for the start that the data give, the 95th percentile.
+    prior = group(vectors, "auto", None).threshold.prior
+    assert prior is not None and prior < 0.7
+    assert group(vectors, "auto", None, floor=0.7).threshold.candidates == (0.7, 0.75)
+    # A fixed threshold below the floor is raised to it, and one above it is kept.
+    assert group(vectors, 0.1, None, floor=0.3).threshold.settings() == {
+        "mode": "fixed",
+        "value": 0.3,
+        "floor": 0.3,
+    }
+    assert group(vectors, 0.5, None, floor=0.3).threshold.value == 0.5
+
+
+def test_every_group_is_at_least_as_alike_as_the_floor_on_average():
+    vectors = random_units(60, 16, seed=7)
+    sims = similarity_matrix(vectors)
+    for floor in (0.2, 0.3, 0.4):
+        labels = group(vectors, "auto", None, floor=floor).labels
+        for label in set(labels):
+            rows = np.flatnonzero(labels == label)
+            if len(rows) > 1:
+                pairs = sims[np.ix_(rows, rows)][np.triu_indices(len(rows), k=1)]
+                assert pairs.mean() >= floor - 1e-9
+
+
+def test_unrelated_proposals_form_no_group_above_their_closest_pair():
+    # Random directions are as unrelated as proposals get, but the closest
+    # 5% of their pairs always shared a group before the floor.
+    vectors = random_units(40, 64, seed=5)
+    closest = similarity_matrix(vectors)[np.triu_indices(40, k=1)].max()
+    assert len(set(group(vectors, "auto", None).labels)) < 40
+    assert len(set(group(vectors, "auto", None, floor=closest + 0.01).labels)) == 40
+
+
+def test_copies_share_a_group_at_every_threshold():
+    # Centring 20 or more copies of one text leaves them as zero vectors, alike to nothing.
+    vectors = np.zeros((4, 3))
+    vectors[3] = [1.0, 0.0, 0.0]
+    copies = [[0, 1, 2]]
+    assert len(set(group(vectors, "auto", None, floor=0.3).labels)) == 4
+    for threshold in ("auto", 0.5, 1.0):
+        found = group(vectors, threshold, None, floor=0.3, copies=copies)
+        assert len(set(found.labels[:3])) == 1
+        assert found.labels[3] != found.labels[0]
+        assert len(set(found.stricter[:3])) == 1
+        # Representatives and neighbours still see how alike the vectors are.
+        assert found.sims[0, 1] == 0.0
+
+
 def test_fixed_threshold_and_small_inputs():
     vectors = two_tight_groups()
-    assert group(vectors, 0.9, None).threshold.settings() == {"mode": "fixed", "value": 0.9}
+    assert group(vectors, 0.9, None).threshold.settings() == {
+        "mode": "fixed",
+        "value": 0.9,
+        "floor": None,
+    }
     with pytest.raises(ValueError, match="between -1 and 1"):
         group(vectors, 1.5, None)
     assert list(group(vectors[:1], "auto", None).labels) == [1]
