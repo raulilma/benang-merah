@@ -701,7 +701,7 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
         not section(html, merged_id)
         and 'class="ext-benangmerah-merged"' in joined
         and f"Group {merged_id}, " in joined
-        and f"<li>{size} responses</li>" in joined,
+        and f"<li>{size} proposals</li>" in joined,
         "readers see the merged group inside the one it joined, which counts both",
     )
 

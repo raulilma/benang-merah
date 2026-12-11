@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#f7f3eb" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#15130f" media="(prefers-color-scheme: dark)">
   <title>Benang Merah: shared ideas in young people's writing, across Indonesia's local languages</title>
-  <meta name="description" content="An open source prototype that groups young people's written answers by idea, across Indonesia's local languages, inside MediaWiki. A demo with synthetic data, evaluation numbers and honest limits.">
+  <meta name="description" content="An open source prototype that groups young people's written policy proposals by idea, across Indonesia's local languages, inside MediaWiki. A demo with synthetic data, evaluation numbers and honest limits.">
   <link rel="canonical" href="https://raulilma.github.io/benang-merah/en/">
   <link rel="alternate" hreflang="id" href="https://raulilma.github.io/benang-merah/">
   <link rel="alternate" hreflang="en" href="https://raulilma.github.io/benang-merah/en/">
@@ -44,8 +44,8 @@
           <p class="eyebrow">An open source prototype for community wikis</p>
           <h1 id="title">Benang Merah</h1>
           <p class="lede">Find the common threads in what young people write, across Indonesia's local languages, inside the wiki they already use.</p>
-          <p class="meaning"><em lang="id">Benang merah</em> is Indonesian for &ldquo;red thread&rdquo;: the line that ties many things together. This tool ties together answers that carry the same idea, whatever their language, without dropping a single voice.</p>
-          <p class="status"><strong>Status:</strong> independent prototype, started December 2026. Not affiliated with or endorsed by any wiki, organisation or funder. Every Wikithon answer on this page is synthetic: written for this project, not by real young people.</p>
+          <p class="meaning"><em lang="id">Benang merah</em> is Indonesian for &ldquo;red thread&rdquo;: the line that ties many things together. This tool ties together policy proposals that carry the same idea, whatever their language, without dropping a single voice.</p>
+          <p class="status"><strong>Status:</strong> independent prototype, started December 2026. Not affiliated with or endorsed by any wiki, organisation or funder. Every Wikithon proposal on this page is synthetic: written for this project, not by real young people.</p>
           <ul class="actions">
             <li><a class="button button--primary" href="#wikithon">See the example</a></li>
             <li><a class="button" href="https://github.com/raulilma/benang-merah">Source code on GitHub</a></li>
@@ -77,7 +77,7 @@
               <circle class="knot" cx="376" cy="208" r="6"/>
             </g>
           </svg>
-          <figcaption class="small">Each dot is one answer. The red thread ties together answers that carry the same idea, even when they are written in different languages.</figcaption>
+          <figcaption class="small">Each dot is one proposal. The red thread ties together proposals that carry the same idea, even when they are written in different languages.</figcaption>
         </figure>
       </div>
 
@@ -102,19 +102,19 @@
       <p class="marker"><span class="num">01</span>The problem</p>
       <h2 id="about-title">Two things that get lost</h2>
       <div class="intro prose">
-        <p>Some community wikis in Indonesia run <em>Wikithons</em>: a civic question is posted, and young people answer it in writing, in a local language such as Balinese, Banjar, Buginese, Javanese or Sasak, often next to Indonesian and English. One question can draw hundreds of answers.</p>
-        <p>Reading all of them by hand is slow, so the usual path is to choose a small set of strong answers and turn their key points into a policy brief. That works, but two things get lost along the way:</p>
+        <p>Some community wikis in Indonesia run <em>Wikithons</em>: a civic question or topic is posted, and young people respond with written policy proposals, in a local language such as Balinese, Banjar, Buginese, Javanese or Sasak, often next to Indonesian and English. One Wikithon can draw hundreds of proposals.</p>
+        <p>For fellow contributors, staff and juries, reading all of them by hand is slow, so the usual path is to choose a small set of strong proposals and turn their key points into a policy brief. That works, but two things get lost along the way:</p>
       </div>
       <div class="pair">
         <ol class="losses">
-          <li><strong>Shared concerns.</strong> An idea that forty young people raised in different words, and in different languages, can look smaller than one well-written winning answer.</li>
-          <li><strong>Local language voices.</strong> An answer written only in a local language reaches fewer readers than one written in Indonesian, so it is easier to overlook.</li>
+          <li><strong>Shared concerns.</strong> An idea that forty young people raised in different words, and in different languages, can look smaller than one well-written winning proposal.</li>
+          <li><strong>Local language voices.</strong> A proposal written only in a local language reaches fewer readers than one written in Indonesian, so it is easier to overlook.</li>
         </ol>
         <div>
           <h3>What Benang Merah does</h3>
           <ul class="does">
-            <li><strong>Groups answers by idea, across languages,</strong> with a small model that runs on an ordinary CPU server.</li>
-            <li><strong>Keeps every voice.</strong> Answers that join no group stay visible as unique voices.</li>
+            <li><strong>Groups proposals by idea, across languages,</strong> with a small model that runs on an ordinary CPU server.</li>
+            <li><strong>Keeps every voice.</strong> Proposals that join no group stay visible as unique voices.</li>
             <li><strong>Shows original words first.</strong> Reading aids are always labelled and never presented as the author's words.</li>
             <li><strong>Flags entries for a human look,</strong> and deletes nothing.</li>
             <li><strong>Keeps decisions with curators, inside the wiki,</strong> as ordinary edits with history that can be undone.</li>
@@ -129,10 +129,10 @@
       <p class="marker"><span class="num">02</span>A synthetic Wikithon</p>
       <h2 id="wikithon-title">A synthetic Wikithon, grouped by the engine</h2>
       <div class="intro prose">
-        <p>Every answer below is invented, written for this project in the style of students filling in a wiki form: casual Indonesian, Javanese <em lang="jv">ngoko</em> and English, some with the author's own Indonesian version alongside. A few are broken on purpose, for example empty, still carrying the form's default title, or sent twice, to show how flags work.</p>
+        <p>Every proposal below is invented, written for this project in the style of students filling in a wiki form: casual Indonesian, Javanese <em lang="jv">ngoko</em> and English, some with the author's own Indonesian version alongside. A few are broken on purpose, for example empty, still carrying the form's default title, or sent twice, to show how flags work.</p>
         <p>The Benang Merah engine grouped them all, and the result is shown as it came out, before any curator touched it. The author's words always come first. Reading aids follow with a label: the author's own version in another language, or a word by word gloss from a small word list made for this dataset (not a community dictionary, and not a translation).</p>
       </div>
-      <p class="synthetic-band"><span class="tag tag--synthetic">Synthetic</span> <span>The question and answers in this part are invented. No real names, schools or places appear.</span></p>
+      <p class="synthetic-band"><span class="tag tag--synthetic">Synthetic</span> <span>The question and proposals in this part are invented. No real names, schools or places appear.</span></p>
       <div class="view" data-view="wikithon">
         <noscript><p class="view-message">This view is built from data with JavaScript. The data can still be read directly as JSON: <a href="../data/synthetic.clusters.json">synthetic.clusters.json</a>.</p></noscript>
       </div>
@@ -172,7 +172,7 @@
       <p class="marker"><span class="num">05</span>Evaluation</p>
       <h2 id="evaluation-title">How well it works, in real numbers</h2>
       <div class="intro prose">
-        <p>The numbers below come from an evaluation run on a CPU with no GPU, through the Benang Merah engine itself: mostly on NusaX sentences, plus a smoke check on the synthetic Wikithon. The scripts and full results are in the repository, so anyone can repeat them. They show how well a model recognises the same meaning across languages in tidy sentences. They do not yet show how well it groups real Wikithon answers.</p>
+        <p>The numbers below come from an evaluation run on a CPU with no GPU, through the Benang Merah engine itself: mostly on NusaX sentences, plus a smoke check on the synthetic Wikithon. The scripts and full results are in the repository, so anyone can repeat them. They show how well a model recognises the same meaning across languages in tidy sentences. They do not yet show how well it groups real Wikithon proposals.</p>
       </div>
       <div class="view" data-view="evaluation">
         <noscript><p class="view-message">These charts and tables are built from data with JavaScript. The numbers can still be read as JSON: <a href="../data/evaluation.json">evaluation.json</a>.</p></noscript>
@@ -183,19 +183,19 @@
   <section class="section" id="how-it-works" aria-labelledby="how-title">
     <div class="wrap">
       <p class="marker"><span class="num">06</span>How it works</p>
-      <h2 id="how-title">From answers on the wiki, back to the wiki</h2>
+      <h2 id="how-title">From proposals on the wiki, back to the wiki</h2>
       <div class="intro prose">
         <p>Benang Merah works inside the wiki young people already use. There is no new app to learn, and no data leaves the organisation's server.</p>
       </div>
       <ol class="steps">
         <li>
           <h3>Export</h3>
-          <p>A maintenance script reads every answer to one Wikithon through Semantic MediaWiki.</p>
+          <p>A maintenance script reads every proposal for one Wikithon through Semantic MediaWiki. Each response page on the wiki holds one proposal.</p>
           <span class="io">exportResponses.php<br>produces responses.jsonl</span>
         </li>
         <li>
           <h3>Group</h3>
-          <p>A Python engine reads the answers and groups them by meaning, with a quantized multilingual model on a CPU.</p>
+          <p>A Python engine reads the proposals and groups them by meaning, with a quantized multilingual model on a CPU.</p>
           <span class="io">benang-merah group<br>produces clusters.json</span>
         </li>
         <li>
@@ -212,12 +212,12 @@
       <div class="block">
         <h3>Inside the engine</h3>
         <ul class="engine-steps">
-          <li><strong>Meaning as vectors.</strong> Each answer, in its original language, becomes a vector from a small multilingual model. Answers with similar meanings end up close together.</li>
-          <li><strong>Ideas, not languages.</strong> Multilingual models tend to place texts in the same language close together, whatever they say. So the vectors of each language are centred first, and answers gather by idea.</li>
-          <li><strong>Groups with an automatic threshold.</strong> Answers are grouped by cosine similarity. The threshold is chosen for each Wikithon: it starts from the similarity that only 5% of the pairs of answers reach, then the engine tries values around it and keeps the grouping with the highest silhouette score. An answer that is not close enough to any other becomes a unique voice.</li>
-          <li><strong>Representative answers.</strong> Each group shows its most central answer plus a few different ones, so the range of ways people wrote it stays visible.</li>
+          <li><strong>Meaning as vectors.</strong> Each proposal, in its original language, becomes a vector from a small multilingual model. Proposals with similar meanings end up close together.</li>
+          <li><strong>Ideas, not languages.</strong> Multilingual models tend to place texts in the same language close together, whatever they say. So the vectors of each language are centred first, and proposals gather by idea.</li>
+          <li><strong>Groups with an automatic threshold.</strong> Proposals are grouped by cosine similarity. The threshold is chosen for each Wikithon: it starts from the similarity that only 5% of the pairs of proposals reach, then the engine tries values around it and keeps the grouping with the highest silhouette score. A proposal that is not close enough to any other becomes a unique voice.</li>
+          <li><strong>Representative proposals.</strong> Each group shows its most central proposal plus a few different ones, so the range of ways people wrote it stays visible.</li>
           <li><strong>Labels from the authors' words.</strong> A label is suggested from words that are frequent in one group and rare in the others. Curators can change it.</li>
-          <li><strong>Flags for a look.</strong> Empty, very short, placeholder, near duplicate and wrong language field answers get a flag. Nothing is deleted.</li>
+          <li><strong>Flags for a look.</strong> Empty, very short, placeholder, near duplicate and wrong language field proposals get a flag. Nothing is deleted.</li>
           <li><strong>Personal context stays out.</strong> Age band, school and anything else in the <code>meta</code> field never reach the result.</li>
         </ul>
       </div>
@@ -235,7 +235,7 @@
       <ul class="principles">
         <li>
           <h3>Local and private</h3>
-          <p>Processing runs on the organisation's own server. No third-party AI service sees the answers.</p>
+          <p>Processing runs on the organisation's own server. No third-party AI service sees the proposals.</p>
         </li>
         <li>
           <h3>Original words first</h3>
@@ -251,7 +251,7 @@
         </li>
         <li>
           <h3>Every voice stays</h3>
-          <p>Answers that stand alone stay on the page as unique voices. Flags ask a person to look; they never delete.</p>
+          <p>Proposals that stand alone stay on the page as unique voices. Flags ask a person to look; they never delete.</p>
         </li>
         <li>
           <h3>Small and cheap</h3>
@@ -272,11 +272,11 @@
         </li>
         <li>
           <h3>Synthetic is not real writing</h3>
-          <p>The example answers were written for this project. Real writing by young people varies more: longer or shorter, with more code mixing, abbreviations and typos.</p>
+          <p>The example proposals were written for this project. Real writing by young people varies more: longer or shorter, with more code mixing, abbreviations and typos.</p>
         </li>
         <li>
           <h3>NusaX is not Wikithon writing</h3>
-          <p>The evaluation sentences are mostly comments and reviews, and were carefully translated from Indonesian. The numbers measure whether the same meaning is recognised across languages, not how well real answers are grouped.</p>
+          <p>The evaluation sentences are mostly comments and reviews, and were carefully translated from Indonesian. The numbers measure whether the same meaning is recognised across languages, not how well real proposals are grouped.</p>
         </li>
         <li>
           <h3>Not every language is measured</h3>
@@ -288,11 +288,11 @@
         </li>
         <li>
           <h3>Not yet the same on every processor</h3>
-          <p>The 8-bit model rounds a little differently on different processors. One server always gives the same result, but on another machine, answers that sit near the threshold can join a different group. The groups on this page were made on an Apple M3 Pro: 19 groups and 20 unique voices. On GitHub's AMD EPYC servers the engine picked a lower threshold and left only 9 or 14 unique voices; every pair of answers grouped together here was grouped together there too. <a href="https://github.com/raulilma/benang-merah/issues/24">Issue #24</a> tracks the fix.</p>
+          <p>The 8-bit model rounds a little differently on different processors. One server always gives the same result, but on another machine, proposals that sit near the threshold can join a different group. The groups on this page were made on an Apple M3 Pro: 19 groups and 20 unique voices. On GitHub's AMD EPYC servers the engine picked a lower threshold and left only 9 or 14 unique voices; every pair of proposals grouped together here was grouped together there too. <a href="https://github.com/raulilma/benang-merah/issues/24">Issue #24</a> tracks the fix.</p>
         </li>
         <li>
           <h3>Centring has a cost</h3>
-          <p>When most answers in one language are about one topic, centring by language can remove part of that topic too, so those answers drift away from answers on the same topic in other languages.</p>
+          <p>When most proposals in one language are about one topic, centring by language can remove part of that topic too, so those proposals drift away from proposals on the same topic in other languages.</p>
         </li>
         <li>
           <h3>A gloss is not a translation</h3>
@@ -316,7 +316,7 @@
     <div class="cols">
       <section aria-labelledby="foot-data">
         <h2 id="foot-data">Data</h2>
-        <p>Every Wikithon answer on this page is synthetic: written for this project, not by real young people, with no real names, schools or places. This repository holds no real answers from any wiki.</p>
+        <p>Every Wikithon proposal on this page is synthetic: written for this project, not by real young people, with no real names, schools or places. This repository holds no real proposals from any wiki.</p>
         <p>The sentences in the cross-language explorer come from NusaX: Genta Indra Winata, Alham Fikri Aji, Samuel Cahyawijaya and colleagues, 2023, <a href="https://aclanthology.org/2023.eacl-main.57/">NusaX: Multilingual Parallel Sentiment Dataset for 10 Indonesian Local Languages</a>, EACL 2023. Used under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
       </section>
       <section aria-labelledby="foot-licences">

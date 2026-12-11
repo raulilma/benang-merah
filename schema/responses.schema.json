@@ -15,7 +15,7 @@
     "wikithon": {
       "type": "string",
       "minLength": 1,
-      "description": "Identifier of the question this response answers, for example Wikithon:Sampah_Upacara."
+      "description": "Identifier of the Wikithon this proposal was written for, for example Wikithon:Sampah_Upacara."
     },
     "title": {
       "$ref": "#/$defs/multitext",

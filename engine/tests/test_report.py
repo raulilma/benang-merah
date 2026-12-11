@@ -14,9 +14,9 @@ def doc():
 def test_indonesian_report(doc):
     text = render(doc, "id")
     assert text.startswith("# Laporan Benang Merah\n")
-    assert "| Jawaban | 72 |" in text
+    assert "| Usulan | 72 |" in text
     assert "### g1: " in text
-    assert "*label usulan mesin, belum ditinjau*" in text
+    assert "*label yang disarankan mesin, belum ditinjau*" in text
     assert "kosong" in text and "duplikat" in text and "mirip dengan" in text
     for english in ("No text in any language", "Nearly identical", "Unique voices"):
         assert english not in text
@@ -25,7 +25,7 @@ def test_indonesian_report(doc):
 def test_english_report(doc):
     text = render(doc, "en")
     assert text.startswith("# Benang Merah report\n")
-    assert "| Responses | 72 |" in text
+    assert "| Proposals | 72 |" in text
     assert "language does not match the field" in text
 
 
