@@ -13,9 +13,11 @@ use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Extension\BenangMerah\View\LanguageLocalizer;
 use MediaWiki\Extension\BenangMerah\WikithonPages;
 use MediaWiki\Html\Html;
+use MediaWiki\Json\FormatJson;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Parser\ParserOutput;
 use MediaWiki\Title\Title;
+use StatusValue;
 use stdClass;
 
 /**
@@ -23,6 +25,12 @@ use stdClass;
  * pages; on top of that, every save is checked against the clusters schema and
  * the accounting rule, and the page shows a readable summary instead of a
  * table of keys.
+ *
+ * A result on the wiki points to proposals and never copies their words: a
+ * save whose excerpts carry text or a gloss is refused with a message that
+ * says where, and an XML import (Special:Import, importDump.php), which skips
+ * the save checks, has them taken out before the revision is stored. Any
+ * other way in is refused by ClustersContent::isValid().
  */
 class ClustersContentHandler extends JsonContentHandler {
 
@@ -53,12 +61,25 @@ class ClustersContentHandler extends JsonContentHandler {
 
 	/** @inheritDoc */
 	public function validateSave( Content $content, ValidationParams $validationParams ) {
+		'@phan-var ClustersContent $content';
+		// Words come first, with a message that says where they are: the parent
+		// would only call the content not valid, as ClustersContent::isValid() does.
+		$parsed = $content->getData();
+		if ( $parsed->isGood() && $parsed->getValue() instanceof stdClass ) {
+			$words = ClustersValidator::wordErrors( new ClustersDocument( $parsed->getValue() ) );
+			if ( $words ) {
+				$status = StatusValue::newGood();
+				foreach ( $words as [ $key, $params ] ) {
+					$status->fatal( $key, ...$params );
+				}
+				return $status;
+			}
+		}
 		$status = parent::validateSave( $content, $validationParams );
 		if ( !$status->isOK() ) {
 			return $status;
 		}
-		'@phan-var ClustersContent $content';
-		$data = $content->getData()->getValue();
+		$data = $parsed->getValue();
 		foreach ( $this->validator->validate( $data ) as [ $key, $params ] ) {
 			$status->fatal( $key, ...$params );
 		}
@@ -71,6 +92,21 @@ class ClustersContentHandler extends JsonContentHandler {
 			}
 		}
 		return $status;
+	}
+
+	/**
+	 * Imported revisions are stored without the save checks, so the proposals'
+	 * words are taken out here instead, whatever the dump holds.
+	 *
+	 * @inheritDoc
+	 */
+	public function importTransform( $blob, $format = null ) {
+		$blob = parent::importTransform( $blob, $format );
+		$data = json_decode( $blob );
+		if ( !$data instanceof stdClass || !( new ClustersDocument( $data ) )->getWordPaths() ) {
+			return $blob;
+		}
+		return FormatJson::encode( ClustersDocument::withoutWords( $data ), "\t", FormatJson::UTF8_OK );
 	}
 
 	/** @inheritDoc */

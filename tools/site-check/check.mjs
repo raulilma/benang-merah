@@ -1,15 +1,20 @@
 /*
   Check the demo site in site/ in a headless Chromium, the way a reader meets
-  it: both pages, in light and dark, at 320 and 1280 px wide, first as loaded
-  and then with every disclosure of the interactive parts open and a toggle
-  pressed in each. A run fails when
+  it: the two pages of the demo and the two of the new design under /next/,
+  in light and dark, at 320 and 1280 px wide, first as loaded and then with
+  every disclosure of the interactive parts open and a toggle pressed in each
+  (on a /next/ page, the first thread of the loom in focus, so its card
+  shows). A run fails when
 
   - axe-core finds a violation of WCAG 2.0, 2.1 or 2.2 at level A or AA,
   - text has less contrast than WCAG AA asks for: 4.5:1, or 3:1 for large
     text (24 px, or 18.66 px bold),
   - the page logs a console error or throws an error,
-  - the page requests anything from outside the site, or
-  - the page is wider than the window, so it scrolls sideways.
+  - the page requests anything from outside the site,
+  - the page is wider than the window, so it scrolls sideways, or
+  - a /next/ page lacks its noindex robots tag, or weighs more on first load
+    than its budget: 250 KB in all and 40 KB of scripts, gzipped as GitHub
+    Pages serves them.
 
   axe-core leaves the contrast of text over the decorative layers (the thread
   lines and dots) for review, so the check measures the contrast of all text
@@ -29,11 +34,16 @@
 
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import axe from "axe-core";
 import { chromium } from "playwright-core";
 
 const SITE = fileURLToPath(new URL("../../site/", import.meta.url));
-const PAGES = ["/", "/en/"];
+const PAGES = ["/", "/en/", "/next/", "/next/en/"];
+/* The new design is built at /next/ and kept out of search engines until it replaces the demo. */
+const PREVIEW = (path) => path.startsWith("/next/");
+/* What a /next/ page may weigh on first load, in KB gzipped: everything, and its scripts. */
+const BUDGET = { total: 250, scripts: 40 };
 const SCHEMES = ["light", "dark"];
 const WIDTHS = [320, 1280];
 const HEIGHT = 900;
@@ -109,6 +119,33 @@ async function openDisclosures(page) {
   await page.evaluate(() => {
     for (const details of document.querySelectorAll("details")) details.open = true;
   });
+  await page.evaluate(() => document.querySelector("[data-loom] .loom-key:not(.loom-key--knot)")?.focus());
+}
+
+/* The weight of what the page loaded, gzipped, in KB: everything, and its scripts. */
+async function weigh(requests) {
+  let total = 0;
+  let scripts = 0;
+  for (const request of requests) {
+    const response = await request.response();
+    if (!response) continue;
+    const body = await response.body().catch(() => Buffer.alloc(0));
+    const size = gzipSync(body, { level: 9 }).length / 1024;
+    total += size;
+    if (request.resourceType() === "script") scripts += size;
+  }
+  return { total, scripts };
+}
+
+async function previewProblems(page, path, requests) {
+  if (!PREVIEW(path)) return { problems: [] };
+  const problems = [];
+  const robots = await page.evaluate(() => document.querySelector('meta[name="robots"]')?.content ?? "");
+  if (!/\bnoindex\b/.test(robots)) problems.push('no <meta name="robots" content="noindex">: the /next/ pages stay out of search engines');
+  const weight = await weigh(requests);
+  if (weight.total > BUDGET.total) problems.push(`page weight ${weight.total.toFixed(1)} KB gzipped on first load, over its budget of ${BUDGET.total} KB`);
+  if (weight.scripts > BUDGET.scripts) problems.push(`scripts ${weight.scripts.toFixed(1)} KB gzipped, over their budget of ${BUDGET.scripts} KB`);
+  return { problems, weight };
 }
 
 /* Runs in the page: how much wider than the window it is, and the innermost elements that stick out. */
@@ -185,7 +222,8 @@ const ratio = (value, need) => `${((value < need ? Math.floor(value * 100) : Mat
   that paints a colour over the same area (a background, or the fill of an SVG
   shape) is composited in paint order over the canvas. What is painted before
   the text is behind it; what is painted after it covers text and background
-  alike. The opacity of an element and its ancestors multiplies into the alpha
+  alike, and an opaque box over a whole line, such as a card that opens over
+  a picture, hides it. The opacity of an element and its ancestors multiplies into the alpha
   of its colours, which is close to what a browser draws but not exact; the
   site sets no opacity on text. Text that is visually hidden, drawn outside the
   page or not drawn at all, like the content of a closed <details>, is left
@@ -300,8 +338,12 @@ async function measureContrast(cdp, scheme) {
         if (l.order < order || (l.order === order && (!l.shape || l.n < n))) background = over(l.color, background);
         else above.push(l);
       }
+      /* An opaque box over the whole line hides it; over part of it, it hides that part, and the rest reads as measured. */
+      const opaque = above.filter((l) => l.color[3] >= 1);
+      if (opaque.some((l) => l.x <= x && l.y <= y && l.x + l.w >= x + w && l.y + l.h >= y + h)) continue;
       let foreground = over(color, background);
       for (const l of above) {
+        if (l.color[3] >= 1) continue;
         foreground = over(l.color, foreground);
         background = over(l.color, background);
       }
@@ -364,12 +406,15 @@ async function checkPage(browser, origin, path, scheme, width) {
     record(`console error: ${message.text()}${url ? ` (${short(url)})` : ""}`);
   });
   page.on("pageerror", (error) => record(`page error: ${error.message}`));
+  const loaded = [];
+  page.on("requestfinished", (request) => loaded.push(request));
   const cdp = await context.newCDPSession(page);
 
   const runs = [];
   const state = () => (runs.length ? "opened" : "as loaded");
   try {
     await page.goto(origin + path, { waitUntil: "networkidle" });
+    const preview = await previewProblems(page, path, loaded.splice(0));
     await page.evaluate(axe.source);
     for (const opened of [false, true]) {
       if (opened) await openDisclosures(page);
@@ -381,7 +426,8 @@ async function checkPage(browser, origin, path, scheme, width) {
       recording = true;
       const overflow = await overflowProblems(page);
       const contrast = contrastReport(await measureContrast(cdp, scheme));
-      runs.push({ path, scheme, width, state: state(), lowest: contrast.lowest, problems: [...found.splice(0), ...violations, ...contrast.problems, ...overflow] });
+      const first = !opened ? preview : { problems: [] };
+      runs.push({ path, scheme, width, state: state(), lowest: contrast.lowest, weight: first.weight, problems: [...found.splice(0), ...first.problems, ...violations, ...contrast.problems, ...overflow] });
     }
   } catch (error) {
     const problem = `could not check: ${error.message.split("\n")[0]}`;
@@ -398,9 +444,10 @@ function lowestOf(m) {
 }
 
 function report(run) {
-  const where = `${run.path.padEnd(5)} ${run.scheme.padEnd(5)} ${String(run.width).padStart(4)} px  ${run.state.padEnd(9)}`;
+  const where = `${run.path.padEnd(9)} ${run.scheme.padEnd(5)} ${String(run.width).padStart(4)} px  ${run.state.padEnd(9)}`;
   const lowest = run.lowest ? `  lowest contrast ${lowestOf(run.lowest)}` : "";
-  console.log(`${run.problems.length ? "FAIL" : "ok  "}  ${where}${lowest}`);
+  const weight = run.weight ? `  weight ${run.weight.total.toFixed(1)} KB, scripts ${run.weight.scripts.toFixed(1)} KB` : "";
+  console.log(`${run.problems.length ? "FAIL" : "ok  "}  ${where}${lowest}${weight}`);
   for (const problem of run.problems) console.log(`      ${problem}`);
 }
 
@@ -412,7 +459,8 @@ async function main() {
     browser = await launch();
     console.log(`Checking site/ at ${server.origin}/ in Chromium ${browser.version()} with axe-core ${axe.version}`);
     console.log("(axe for WCAG 2.0, 2.1 and 2.2 at levels A and AA, and the contrast of all text;");
-    console.log("each page as loaded, then with its disclosures open and a toggle pressed)\n");
+    console.log("each page as loaded, then with its disclosures open and a toggle pressed;");
+    console.log(`the /next/ pages also for noindex and a first load under ${BUDGET.total} KB, ${BUDGET.scripts} KB of it scripts, gzipped)\n`);
     let runs = 0;
     let failed = 0;
     let problems = 0;

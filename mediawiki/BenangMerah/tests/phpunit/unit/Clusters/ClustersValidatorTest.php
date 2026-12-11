@@ -3,6 +3,7 @@
 
 namespace MediaWiki\Extension\BenangMerah\Tests\Unit\Clusters;
 
+use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
 use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
 use PHPUnit\Framework\TestCase;
@@ -111,6 +112,57 @@ class ClustersValidatorTest extends TestCase {
 		$this->assertContains( $expected, self::validate( $data ) );
 	}
 
+	public function testScreeningFromSchemaOnePointOne() {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->flags[] = (object)[
+			'response_id' => 'WikithonResponse:Uji_08',
+			'reasons' => [ 'too_short', 'personal_data', 'link', 'needs_care' ],
+			'detail' => 'Has what looks like a phone number, masked in quotes.',
+		];
+		$data->summary->responses_flagged = 3;
+		$data->unique[0]->masked = true;
+		$data->groups[0]->representatives[0]->truncated = true;
+		$data->groups[1]->label->text = new stdClass();
+		$this->assertSame( [], self::validate( $data ) );
+	}
+
+	public static function provideBrokenScreening(): array {
+		return [
+			'a reason the schema does not know' => [
+				static function ( stdClass $d ) {
+					$d->flags[0]->reasons = [ 'spam' ];
+				},
+				'flags[0].reasons[0]',
+			],
+			'masked as a word' => [
+				static function ( stdClass $d ) {
+					$d->unique[0]->masked = 'yes';
+				},
+				'unique[0].masked',
+			],
+			'truncated as a number' => [
+				static function ( stdClass $d ) {
+					$d->groups[0]->representatives[0]->truncated = 1;
+				},
+				'groups[0].representatives[0].truncated',
+			],
+		];
+	}
+
+	/**
+	 * @dataProvider provideBrokenScreening
+	 */
+	public function testBrokenScreening( callable $break, string $path ) {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$break( $data );
+		$errors = self::validate( $data );
+		$this->assertNotEmpty( $errors );
+		$this->assertSame( 'benangmerah-validation-schema', $errors[0][0] );
+		$this->assertStringContainsString( $path, $errors[0][1][0] );
+	}
+
 	public function testSchemaErrorsComeFirstAndStopTheRules() {
 		$data = self::fixture();
 		unset( $data->groups[0]->members );
@@ -135,6 +187,28 @@ class ClustersValidatorTest extends TestCase {
 			$group->members = 'all';
 		}
 		$this->assertCount( ClustersValidator::MAX_SCHEMA_ERRORS, self::validate( $data ) );
+	}
+
+	public function testTheWordsAreOptional() {
+		$this->assertSame( [], self::validate( ClustersDocument::withoutWords( self::fixture() ) ),
+			'a result without the proposals\' words fits the schema and the rules' );
+	}
+
+	public function testWordsAreRefusedOnTheWiki() {
+		$this->assertSame(
+			[ [ 'benangmerah-validation-words', [ 4, '/groups/0/representatives/0' ] ] ],
+			ClustersValidator::wordErrors( new ClustersDocument( self::fixture() ) )
+		);
+		$data = ClustersDocument::withoutWords( self::fixture() );
+		$this->assertSame( [], ClustersValidator::wordErrors( new ClustersDocument( $data ) ) );
+
+		$data->unique[0]->gloss = (object)[ 'lang' => 'id', 'text' => 'Kata', 'source' => 'dictionary' ];
+		$this->assertSame( [], self::validate( $data ), 'the schema still allows a reading aid' );
+		$this->assertSame(
+			[ [ 'benangmerah-validation-words', [ 1, '/unique/0' ] ] ],
+			ClustersValidator::wordErrors( new ClustersDocument( $data ) ),
+			'but the wiki does not'
+		);
 	}
 
 	public function testNotAnObject() {

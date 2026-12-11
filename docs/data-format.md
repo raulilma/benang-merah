@@ -19,11 +19,15 @@ Text is keyed by language. Keys are BCP 47 primary language subtags: the two-let
 | Sundanese | `su` | Makassarese | `mak` |
 | Madurese | `mad` | Sasak | `sas` |
 
-Corpora that use other codes are mapped on import (NusaX uses `jav`, `sun`, `ind` and `eng`).
+A key is two or three lower case letters, nothing more. Codes that some corpora and programs use are read as the usual key: `ind`, `eng`, `jav` and `sun` (as in NusaX) and `msa` as `id`, `en`, `jv`, `su` and `ms`, and the withdrawn `in` and `jw` as `id` and `jv`.
+
+Besides the table, the engine knows the other NusaX languages, Acehnese (`ace`), Minangkabau (`min`), Toba Batak (`bbc`) and Ngaju (`nij`), and the other languages that the [Unicode CLDR](https://cldr.unicode.org/) lists for Indonesia: `ms`, `bew`, `ljp`, `rej`, `gor`, `kge`, `aoz`, `kvr`, `lbw`, `gay`, `rob`, `mdr`, `sxn`, `sly`, `mwv`, `kaw` and `zh`. Any other code is kept, with a warning, but never outranks Indonesian or English as the original language (see below).
 
 ## Input: `responses.jsonl`
 
 One response per line, in [JSON Lines](https://jsonlines.org/). Each response comes from one response page on the wiki, and a response page holds one policy proposal. Example: [`examples/responses.jsonl`](examples/responses.jsonl).
+
+Save the file as UTF-8; a byte order mark at the start is fine, and so is UTF-16 that starts with one. A line ends with a line feed, optionally after a carriage return.
 
 ```json
 {"id":"WikithonResponse:Contoh_ruang_curhat","wikithon":"Wikithon:Contoh_Kesehatan_Mental_di_Sekolah","title":{"id":"Ruang curhat yang aman","en":"A safe place to talk"},"text":{"jv":"Aku pengin ruang BK sing kepenak lan ora medeni, dudu mung kanggo bocah sing nduwe masalah.","id":"Saya ingin ruang BK yang nyaman dan tidak menakutkan, bukan cuma untuk anak yang bermasalah."},"created":"2026-11-20T09:15:00+08:00","url":"https://wiki.example.org/wiki/WikithonResponse:Contoh_ruang_curhat","meta":{"age_band":"16-18"}}
@@ -31,17 +35,19 @@ One response per line, in [JSON Lines](https://jsonlines.org/). Each response co
 
 | Field | Required | Meaning |
 |---|---|---|
-| `id` | yes | Stable identifier, normally the wiki page title. |
+| `id` | yes | Stable identifier, normally the wiki page title. Read in Unicode NFC without spaces around it, as a wiki reads titles, and unique after that. It must not be only spaces or hold control or invisible characters. |
 | `wikithon` | yes | The Wikithon the proposal was written for. |
 | `text` | yes | The proposal, per language. Empty strings are allowed: they are flagged, never dropped. |
 | `title` | no | The author's title, per language. It may be empty or a form default. |
 | `created` | no | RFC 3339 timestamp. |
-| `url` | no | Link back to the response page on its wiki. |
+| `url` | no | Link back to the response page on its wiki: a full `http` or `https` address, without spaces, quotes or the brackets `<>[]{}`. Anything else is left out, with a warning. |
 | `meta` | no | Context such as an age band. **Never copied into any output.** |
+
+Other fields are left out, with a warning.
 
 ### Original language
 
-A response can carry the same proposal in several languages, for example the author's Javanese text and the author's own Indonesian version. The engine treats the first non-empty local language field as the original, then Indonesian, then English. The original is what curators see first; another language written by the same author becomes a reading aid with `"source": "author"`.
+A response can carry the same proposal in several languages, for example the author's Javanese text and the author's own Indonesian version. The engine treats the first non-empty field in a local language it knows as the original, then Indonesian, then English, then any other field. The original is what curators see first; another language written by the same author becomes a reading aid with `"source": "author"`.
 
 This is an assumption about how wiki forms are used, not a fact about every proposal. A curator can always open the response page on its wiki.
 
@@ -51,7 +57,7 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 
 | Field | Meaning |
 |---|---|
-| `schema_version` | Always `"1.0"` for this version of the schema. |
+| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds three flag reasons (`personal_data`, `link`, `needs_care`) and the `masked` and `truncated` marks on excerpts. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
 | `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. |
 | `wikithon` | The question, in the languages it was asked in, and `source`: `synthetic`, `nusax` or `wiki`. |
 | `summary` | Counts: total, grouped, unique, flagged, and proposals per original language. |
@@ -73,22 +79,29 @@ So `responses_total` equals `responses_grouped + responses_unique` plus the numb
 | Field | Meaning |
 |---|---|
 | `id` | `g1`, `g2`, and so on. Stable once written, so curator edits can refer to it. |
-| `label` | A short label per language. `source` is `auto` when the engine suggested it from the authors' words, `curator` once a person has changed it. |
-| `keywords` | Words and phrases that are frequent in this group and rare in others. |
+| `label` | A short label per language. `source` is `auto` when the engine suggested it from the authors' words, `curator` once a person has changed it. The engine suggests a label only for a group of three or more whose members share words; otherwise `text` is empty until a curator names the group. |
+| `keywords` | Words and phrases that are frequent in this group and rare in others. Each is used by at least two members. Proposals flagged `duplicate`, `personal_data`, `link` or `needs_care` give no words, and words written like names are left out. |
 | `size`, `languages` | Number of members, and members per original language. |
 | `cohesion` | Mean cosine similarity of members to the group centre: a hint for curators, never a score for any person. |
-| `representatives` | A few proposals that show the group well, each in its original language first. |
+| `representatives` | A few proposals that show the group well, each in its original language first. A proposal flagged `duplicate`, `field_mismatch`, `personal_data`, `link` or `needs_care` is picked only when no other member can be. |
 | `members` | Response ids. |
 | `curation` | `status` (`auto`, `confirmed`, `merged`, `rejected`), `priority`, `note`, and `merged_into` when merged. |
 
 ### Excerpts and reading aids
 
-An excerpt holds the author's words in their original language (`lang`, `text`). It can carry one `gloss` to help readers who do not know that language:
+An excerpt points to one response (`response_id`) and says the language of its original words (`lang`). In the engine's output it also holds those words (`text`), and it can carry one `gloss` to help readers who do not know that language:
 
 - `"source": "author"`: the author's own text in another language, taken from another field of the same response;
 - `"source": "dictionary"`: word-level glosses from a community dictionary.
 
 A gloss is never presented as the author's words, and machine translation is not used.
+
+`text` and `gloss` are optional in the schema, because a wiki keeps the pointer only. `importClusters.php` leaves them out when it saves a result, and the wiki refuses a result page that carries them. `Special:BenangMerah` reads the words from the response page each time it shows them, so a proposal whose author opts out, or whose page is deleted, is no longer quoted anywhere. The engine's report and the demo site read the words from the file, as before.
+
+Two marks say when the engine's quote differs from the proposal's page:
+
+- `"masked": true`: words that look like personal data or a link, or that are on the needs_care list, are replaced by `[…]`, in the original and in the gloss. A wiki keeps the mark but not the words, and `Special:BenangMerah` quotes no proposal flagged `personal_data`, `link` or `needs_care`;
+- `"truncated": true`: the quote was cut after about 1,000 characters and ends with `…`. The model reads only the start of a long proposal, so a quote never shows text it did not read. `Special:BenangMerah` cuts the words it reads from a page the same way.
 
 ### Flags
 
@@ -99,8 +112,11 @@ A gloss is never presented as the author's words, and machine translation is not
 | `placeholder` | The title or text is a form default or filler. |
 | `duplicate` | Nearly identical to an earlier proposal; `duplicate_of` names it. |
 | `field_mismatch` | Text appears to be in a different language from the field it was typed into. |
+| `personal_data` | Something looks like a phone number, an email address, a social media handle, a long ID number or a home address (since 1.1). |
+| `link` | A web address, a bare domain or a short link (since 1.1). |
+| `needs_care` | A word or phrase from the community's needs_care list (since 1.1). |
 
-Flags are suggestions for a human, not judgements, and nothing is deleted because of them.
+Flags are suggestions for a human, not judgements, and nothing is deleted because of them. The last three do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` says what kind of thing was found and never repeats it.
 
 ## Licence
 

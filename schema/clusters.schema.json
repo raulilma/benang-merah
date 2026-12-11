@@ -2,13 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/raulilma/benang-merah/blob/main/schema/clusters.schema.json",
   "title": "Benang Merah grouping result for one Wikithon",
-  "description": "Produced by the engine, stored on the wiki as a JSON page, read by Special:BenangMerah and by the demo site. Curators change it through ordinary wiki edits, so every change has history.",
+  "description": "Produced by the engine, stored on the wiki as a JSON page without the proposals' words, read by Special:BenangMerah and by the demo site. Curators change it through ordinary wiki edits, so every change has history.",
   "type": "object",
   "required": ["schema_version", "generated_at", "generator", "wikithon", "summary", "groups", "unique", "flags"],
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "const": "1.0"
+      "enum": ["1.0", "1.1"],
+      "description": "1.1 adds the flag reasons personal_data, link and needs_care, and masked and truncated to excerpts. A reader of 1.1 also reads 1.0, where none of them appear."
     },
     "generated_at": {
       "type": "string",
@@ -130,7 +131,8 @@
     },
     "excerpt": {
       "type": "object",
-      "required": ["response_id", "lang", "text"],
+      "description": "One proposal shown as an example: which one, the language of its original words, and, in the engine's output, the words themselves. A wiki stores the pointer only.",
+      "required": ["response_id", "lang"],
       "additionalProperties": false,
       "properties": {
         "response_id": {
@@ -141,11 +143,11 @@
         },
         "text": {
           "type": "string",
-          "description": "The author's own words, shown first."
+          "description": "The author's own words, shown first. The engine writes them for its report and the demo site, with words that the screening rules found replaced by […], and cut after 1,000 characters with … at the end. The wiki does not keep them: importClusters.php leaves them out, and the wiki reads the words from the proposal's page each time it shows them."
         },
         "gloss": {
           "type": "object",
-          "description": "Reading aid shown after the original. source author means the author's own text in another language; source dictionary means word level glosses from a community dictionary. Never presented as the author's words.",
+          "description": "Reading aid shown after the original. source author means the author's own text in another language; source dictionary means word level glosses from a community dictionary. Never presented as the author's words. Like text, it is left out on a wiki.",
           "required": ["lang", "text", "source"],
           "additionalProperties": false,
           "properties": {
@@ -162,6 +164,14 @@
         },
         "url": {
           "type": "string"
+        },
+        "masked": {
+          "type": "boolean",
+          "description": "true when words that look like personal data, a link, or words from the needs_care list are replaced by […] here. Renderers say so next to the quote. The full text stays on the response page. Since schema 1.1."
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "true when the text or the reading aid was cut to keep the quote within what the model read. Renderers say so next to the quote. Since schema 1.1."
         }
       }
     },
@@ -176,6 +186,7 @@
         },
         "label": {
           "type": "object",
+          "description": "source auto means the engine suggested the label from words that at least two members use. A group of two, or a group without such words, gets an empty text until a curator names it.",
           "required": ["text", "source"],
           "additionalProperties": false,
           "properties": {
@@ -189,6 +200,7 @@
         },
         "keywords": {
           "type": "array",
+          "description": "Words and phrases that at least two members use, frequent in this group and rare in others. Proposals flagged duplicate, personal_data, link or needs_care give no words, and words written like names are left out.",
           "items": {
             "type": "string"
           }
@@ -253,8 +265,9 @@
           "type": "array",
           "minItems": 1,
           "items": {
-            "enum": ["empty", "too_short", "placeholder", "duplicate", "field_mismatch"]
-          }
+            "enum": ["empty", "too_short", "placeholder", "duplicate", "field_mismatch", "personal_data", "link", "needs_care"]
+          },
+          "description": "personal_data, link and needs_care (since schema 1.1) do not judge anyone: they keep words from being quoted before a person has read the proposal."
         },
         "duplicate_of": {
           "type": "string"

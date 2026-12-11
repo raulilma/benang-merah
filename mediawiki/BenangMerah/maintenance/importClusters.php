@@ -23,6 +23,10 @@ require_once "$IP/maintenance/Maintenance.php";
  * BenangMerah:<Wikithon id>. The file is checked before anything is saved, and
  * a result that curators have already worked on is only replaced with --force.
  *
+ * The page keeps a pointer to each quoted proposal and none of its words: the
+ * excerpts' text and reading aids are left out, and Special:BenangMerah reads
+ * the words from the proposal pages when it shows them.
+ *
  * Usage: php maintenance/run.php BenangMerah:importClusters path/to/clusters.json
  */
 class ImportClusters extends Maintenance {
@@ -31,7 +35,8 @@ class ImportClusters extends Maintenance {
 		parent::__construct();
 		$this->addDescription(
 			'Save a Benang Merah grouping result (clusters.json) as the page BenangMerah:<Wikithon id>. ' .
-			'The file is checked against the clusters schema and the accounting rule first.'
+			'The file is checked against the clusters schema and the accounting rule first. ' .
+			'The proposals\' words in it are not saved: the page points to the proposal pages.'
 		);
 		$this->addArg( 'file', 'Path to the clusters.json file' );
 		$this->addOption( 'user', 'User to save the edit as (default: Maintenance script)', false, true );
@@ -68,6 +73,9 @@ class ImportClusters extends Maintenance {
 		if ( !$title ) {
 			$this->fatalError( "No valid page title can be made from the Wikithon id \"{$doc->getWikithonId()}\"." );
 		}
+		$quoted = count( $doc->getWordPaths() );
+		// What the page will hold: the result without the proposals' words.
+		$doc = new ClustersDocument( ClustersDocument::withoutWords( $doc->getData() ) );
 		$current = $pages->loadLatest( $title );
 		$encode = static fn ( $data ) => FormatJson::encode( $data, "\t", FormatJson::UTF8_OK );
 		if ( $current && $encode( $current->document->getData() ) === $encode( $doc->getData() ) ) {
@@ -84,6 +92,11 @@ class ImportClusters extends Maintenance {
 		$counts = sprintf( '%d responses, %d groups, %d unique voices, %d flagged',
 			$doc->getCount( 'responses_total' ), count( $doc->getGroups() ),
 			$doc->getCount( 'responses_unique' ), $doc->getCount( 'responses_flagged' ) );
+		if ( $quoted ) {
+			$this->output( 'The page keeps no copy of the words of ' .
+				( $quoted === 1 ? 'the quoted proposal' : "the $quoted quoted proposals" ) .
+				'; Special:BenangMerah reads them from the proposal pages.' . "\n" );
+		}
 		if ( $this->hasOption( 'dry-run' ) ) {
 			$this->output( 'Dry run: would ' . ( $current ? 'update' : 'create' ) .
 				" {$title->getPrefixedText()} ($counts).\n" );

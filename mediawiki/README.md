@@ -40,11 +40,11 @@ CI builds the [development wiki](#development-wiki-and-tests) on each long-term 
 | MediaWiki | PHP in CI | Semantic MediaWiki | Page Forms | `justinrainbow/json-schema` | What works |
 |---|---|---|---|---|---|
 | 1.43.13 | 8.1 | 7.4.1 | 6.0.11 | 5.3.4 | Everything |
-| 1.47.0 | 8.3 | Not installed | 6.0.11 | 6.14.0 | Everything but `exportResponses.php` |
+| 1.47.0 | 8.3 | Not installed | 6.0.11 | 6.14.0 | Everything but `exportResponses.php`, and `Special:BenangMerah` links to proposals instead of quoting them |
 
-On MediaWiki 1.47, `setup.sh` and the smoke test do the same as on 1.43, apart from the export: importing results with `importClusters.php`, the result pages, `Special:BenangMerah` and its curator actions, merges and their undo, the API, opt-out, and `{{#benangmerah:}}`, which 1.47 renders with Parsoid, its default parser since that release. On both releases the smoke test found no PHP warning or deprecation notice from the extension.
+On MediaWiki 1.47, `setup.sh` and the smoke test do the same as on 1.43, apart from the export and the quotes: importing results with `importClusters.php`, the result pages, `Special:BenangMerah` and its curator actions, merges and their undo, the API, opt-out, withdrawing a deleted proposal, and `{{#benangmerah:}}`, which 1.47 renders with Parsoid, its default parser since that release. On both releases the smoke test found no PHP warning or deprecation notice from the extension.
 
-`exportResponses.php` does not run on 1.47, because it reads the response pages through Semantic MediaWiki, which does not support MediaWiki 1.47 yet: version 7.4 is tested with MediaWiki 1.43.4 to 1.46 (its [compatibility table](https://github.com/SemanticMediaWiki/SemanticMediaWiki/blob/master/docs/COMPATIBILITY.md)), and support for Parsoid, which 1.47 uses by default, is still open as [SemanticMediaWiki issue 7205](https://github.com/SemanticMediaWiki/SemanticMediaWiki/issues/7205) (checked on 4 December 2026). The development wiki does not force Semantic MediaWiki onto 1.47 but goes without it there, and the smoke test checks instead that `exportResponses.php` stops with a message that it needs Semantic MediaWiki and writes nothing. A Wikithon wiki that uses Semantic MediaWiki stays on 1.43 until Semantic MediaWiki supports 1.47, and the extension runs there in full.
+`exportResponses.php` does not run on 1.47, because it reads the response pages through Semantic MediaWiki, which does not support MediaWiki 1.47 yet: version 7.4 is tested with MediaWiki 1.43.4 to 1.46 (its [compatibility table](https://github.com/SemanticMediaWiki/SemanticMediaWiki/blob/master/docs/COMPATIBILITY.md)), and support for Parsoid, which 1.47 uses by default, is still open as [SemanticMediaWiki issue 7205](https://github.com/SemanticMediaWiki/SemanticMediaWiki/issues/7205) (checked on 4 December 2026). The development wiki does not force Semantic MediaWiki onto 1.47 but goes without it there, and the smoke test checks instead that `exportResponses.php` stops with a message that it needs Semantic MediaWiki and writes nothing. `Special:BenangMerah` reads the words it quotes through Semantic MediaWiki too (see [Privacy](#privacy)), so on 1.47 it links to each proposal it would quote, and the smoke test checks that it does. A Wikithon wiki that uses Semantic MediaWiki stays on 1.43 until Semantic MediaWiki supports 1.47, and the extension runs there in full.
 
 ## Install
 
@@ -104,6 +104,8 @@ $wgBenangMerahFieldMap = [
 
 Language codes must be two or three lowercase letters, as in the responses format. `exportResponses.php` stops with a clear message when the map is not usable.
 
+`Special:BenangMerah` reads the words it quotes through the same `text` properties, each time it shows them (see [Privacy](#privacy)). When the map is not usable, it links to the proposals instead of quoting them and logs a warning in the `BenangMerah` log channel.
+
 `Creation date` is Semantic MediaWiki's own record of when a page was created. It is only kept when the wiki asks for it:
 
 ```php
@@ -162,6 +164,8 @@ php maintenance/run.php BenangMerah:importClusters clusters.json
 
 The file is checked first (see [What is checked on save](#what-is-checked-on-save)); a file that fails is not saved, and the reasons are printed. The result goes to `BenangMerah:<Wikithon id>`, with an edit summary that gives its counts and the engine version, and the tag `benangmerah-import`.
 
+The page keeps a pointer to each proposal the result quotes, not its words: the script leaves out each excerpt's `text` and `gloss`, says how many proposals that concerns, and `Special:BenangMerah` reads the words from the proposal pages when it shows them (see [Privacy](#privacy)).
+
 | Option | Effect |
 |---|---|
 | `--dry-run` | Check the file and say whether the page would be created or updated, without saving |
@@ -177,9 +181,11 @@ Importing the same file twice changes nothing.
 
 - the question in each language it was asked in;
 - the counts and the languages the proposals were written in;
-- each group with its label, keywords, size, languages, status, curator note, and a few proposals that show it well, **in the contributors' own words first**, in their language, with a reading aid after it that is labelled as the author's own version or as word by word glosses from a dictionary;
-- the unique voices, in full;
+- each group with its label, keywords, size, languages, status, curator note, and a few proposals that show it well, **in the contributors' own words first**, in their language, as their pages hold them at that moment, with the author's own Indonesian version after them when there is one, labelled as such (word by word glosses from a dictionary are in the engine's report and the demo site only);
+- the unique voices, quoted like the groups' proposals;
 - the flagged proposals and why they were flagged.
+
+A quote stops after about 1,000 characters, with a note, as the engine's quotes do. A proposal that the engine flagged `personal_data`, `link` or `needs_care` is not quoted at all: a note and a link to its page stand in for its words (see [Privacy](#privacy)). The proposal's own page, linked under each quote, keeps every word.
 
 ![The engine's result for the synthetic Wikithon on Special:BenangMerah, up to its third group, in Indonesian](../docs/img/mediawiki-result-id.png)
 
@@ -189,7 +195,7 @@ Curators also see, under each group:
 |---|---|
 | Confirm, Reject | Sets the status. A rejected group stays visible, marked as rejected |
 | Mark as priority, Remove priority | Priority groups are what `{{#benangmerah:}}` shows |
-| Label | A label per language; the engine's suggestion becomes the curator's label |
+| Label | A label per language; the engine's suggestion becomes the curator's label. The engine suggests none for a group of two, or for a group whose members share no keyword; such a group shows as "Group g12" until a curator names it |
 | Note | Context for other curators and readers |
 | Merge | Moves a group's proposals into another group. The merged group keeps its own members and can be split off again with Undo merge |
 
@@ -252,15 +258,34 @@ The answer gives the old and new revision ids and the edit summary, or `nochange
 Benang Merah handles the words of young people, so the defaults keep as little as they can:
 
 - **No personal context leaves the wiki by default.** `meta` in `$wgBenangMerahFieldMap` is empty, so age bands, schools or user names are not exported unless a wiki maps them on purpose. Even then, the engine never copies `meta` into a result.
+- **Result pages point to proposals and keep none of their words.** A result names the proposals it groups and quotes. The engine's file also carries the words of the ones it quotes, for its report and the demo site, but the wiki does not keep them: `importClusters.php` and every curator action leave each excerpt's `text` and `gloss` out, an XML import drops them, and any other save that carries them is refused (see [What is checked on save](#what-is-checked-on-save)). No revision of a result page holds a proposal's words, only its id and the language it was written in, so neither do its diffs, raw view, API answers, search index or exports.
+- **Quotes are read from the proposal, each time.** `Special:BenangMerah` is the only view that quotes proposals. On every view it reads the quoted proposals' words from their pages, through Semantic MediaWiki and `$wgBenangMerahFieldMap`, as `exportResponses.php` reads them, and neither MediaWiki nor the browser keeps a copy of the view. It shows a proposal's words, and links or names it, only while all of these hold:
+  - its page exists and is not a redirect;
+  - the text of its current revision is not hidden;
+  - the reader may read it;
+  - it is not in the opt-out category.
+
+  Otherwise it says the proposal was withdrawn, with neither its words nor its name. An edit, an opt-out, a deletion or a hidden revision shows on the next view. The result page and `{{#benangmerah:}}` are cached by MediaWiki, so they show counts, labels and notes and quote nobody.
+
+  On a wiki without Semantic MediaWiki there is nowhere to read the words from, so `Special:BenangMerah` links to each proposal it would quote, under the same conditions, and says the author's own words are on that page.
 - **Contributors can opt out.** A response page in the opt-out category (`$wgBenangMerahOptOutCategory`, default `Category:Benang Merah opt-out`) is:
   - skipped by `exportResponses.php` before any of its data is read. The report gives only the number skipped; the titles are listed only with `--verbose`, for the person running the export;
-  - not quoted on `Special:BenangMerah`, even in a result made before the author opted out: the quote is replaced by a short note, and the response is no longer linked. This is checked on every view, so it takes effect at once.
+  - withdrawn from `Special:BenangMerah` at once, even in a result made before the author opted out: it is neither quoted, linked nor named.
 
   A Page Forms wiki can offer opting out as a checkbox that adds the category; the development wiki's [form](dev/pages/Form-WikithonResponse.wikitext) and [template](dev/pages/Template-WikithonResponse.wikitext) show one way. The proposal itself stays on the wiki, as its author wrote it.
-- **Quotes appear only where they can be withdrawn at once.** The result page and `{{#benangmerah:}}` are cached by MediaWiki, so they show counts, labels and notes but no quotes; quotes appear only on `Special:BenangMerah`, which applies opt-outs on every view.
+- **Some proposals are not quoted until a person has read them.** The engine flags what looks like a phone number, an email address, an ID number, a home address or a link, and words from the community's needs_care list. `Special:BenangMerah` quotes no proposal with such a flag: it shows a short note and a link to the proposal's page instead, so a curator reads it there first. These flags do not judge or score anyone, and the proposal's page is not changed.
 - **Exports stay private.** A file written with `--output` can be read by its owner only.
 - **Nothing leaves the server.** No external fonts, scripts, images, trackers or third-party services; the styles are Codex design tokens from MediaWiki itself.
 - **Test data is synthetic.** The development wiki holds only the synthetic Wikithon from [`data/synthetic`](../data/synthetic) and the examples from [`docs/examples`](../docs/examples), and every response page says so.
+
+### Results saved by earlier versions
+
+Earlier versions of the extension kept the words of the quoted proposals in the result page. No view shows them any more, but the revisions saved then still hold them, and so do their diffs, the raw page and the API. To clean such a result up:
+
+1. **Save a version without the words.** Run `importClusters.php` again with the same file if curators have not worked on the result yet. Otherwise take any curator action on `Special:BenangMerah`, such as a note, or edit the page and take `text` and `gloss` out of each excerpt; either saves the result without the words. MediaWiki does not hide the text of a page's current revision, so this comes first.
+2. **Hide the text of every older revision.** On the page's history, tick each revision before that save, choose **Change visibility of selected revisions**, tick **Revision text**, give a reason and apply. This needs the `deleterevision` right, which administrators have. A user with the `suppressrevision` right (oversight) can also tick **Suppress data from administrators as well as others**, so that administrators cannot read them either. The API does the same with `action=revisiondelete&type=revision&target=<page>&ids=<revision ids>&hide=content`, adding `suppress=yes` to suppress.
+
+The hidden revisions stay in the history with their date, user and edit summary, so curators can still see who decided what and when.
 
 ## Mapping onto a Semantic MediaWiki and Page Forms wiki
 
@@ -288,12 +313,15 @@ and its namespaces, properties and settings are in [`dev/LocalSettings.dev.php`]
 
 ## What is checked on save
 
-Every save of a result page, whatever its source, is checked by the content handler, and a page that fails is not saved:
+Every edit of a result page, through the wiki, the API, a curator action or `importClusters.php`, is checked by the content handler, and a page that fails is not saved:
 
 - **The schema.** The page must fit [`schema/clusters.schema.json`](../schema/clusters.schema.json). The check uses the JSON Schema library that MediaWiki core ships, `justinrainbow/json-schema` (5.3.4 in MediaWiki 1.43, 6.14.0 in 1.47), in its default mode, which follows draft 4. The schema is written in draft 2020-12, which neither version knows, so it is translated on load: `const` becomes a one-value `enum`, and `propertyNames` with `additionalProperties` becomes `patternProperties`. Both translations accept exactly the same documents; any keyword without an exact translation stops the check instead of being skipped. The extension keeps its own copy of the schema files, and CI fails if they drift from `schema/`.
 - **The accounting rule** of the [data format](../docs/data-format.md#accounting): every response is in one group, among the unique voices, or flagged empty, exactly once, and the summary counts match.
 - **Merges**: a merged group names the group it is merged into, that group exists and is not itself merged. Merging never chains: groups already merged into the one being merged move along with it.
 - **The page title**: the result's `wikithon.id` must match the page it is saved on.
+- **No words**: each excerpt points to a proposal with its `response_id` and `lang` and carries no `text` or `gloss`. An edit that has them is refused with the number of excerpts that carry them and where the first one is; `importClusters.php` and the curator actions take them out before they save.
+
+An XML import (`Special:Import`, `importDump.php`) stores revisions without these checks. It takes the words out of each result page it brings in, and checks nothing else. Whatever else stores a revision without them, such as `importTextFiles.php`, is still refused when the result carries words: the content model counts such a page as not valid, and MediaWiki does not store content that is not valid.
 
 ## Development wiki and tests
 
@@ -315,7 +343,7 @@ php -S 127.0.0.1:8080 -t mediawiki/dev/.work-1.47/mediawiki
 
 `setup.sh` downloads MediaWiki 1.43.13 (or 1.47.0) and checks its SHA-256, installs Semantic MediaWiki 7.4.1 (on 1.43 only) and Page Forms 6.0.11 with Composer, installs the wiki on SQLite, links this extension in, creates an `Admin` and a `Curator` account (random passwords in `credentials.env` in the work folder), imports the properties (on 1.43 only), template, form, both Wikithons and their 76 response pages (72 from `data/synthetic`, 3 from `docs/examples`, and 1 synthetic page that opts out), rebuilds the Semantic MediaWiki data (on 1.43) and imports two results: `docs/examples/clusters.json`, and the synthetic Wikithon as the [engine](../engine/README.md) groups it with its default model and settings (`uv run --directory engine benang-merah group ...`, kept as `synthetic.clusters.json` in the work folder). The engine's first run downloads that model (135 MB) into its cache folder, `$BENANG_MERAH_CACHE` when set. Groups that sit near the threshold can come out differently on another CPU (see the engine's README), so the number of groups in the development wiki depends on the machine. Everything else stays in the work folder, `mediawiki/dev/.work` or `mediawiki/dev/.work-1.47`, which git ignores; run it again to pick up changes, or delete the folder to start over.
 
-`smoke.sh` starts PHP's web server on a free port and checks, over HTTP: that the wiki runs the extension, with Semantic MediaWiki on 1.43 and without it on 1.47; the list and result views in English and Indonesian, and the styles they load; that the wide tables, the list of results and the table of groups, sit in a box that scrolls on a narrow screen, with `role="region"`, a tab stop and a name, and that this check fails when the box loses any of them; that the result page itself shows its groups and quotes nobody; curator actions with login and CSRF token, through the form and through the API, each making a new revision with the right summary, user and tag; that a stale base revision is refused and an undo works; that a reader without the right is refused; that the issue page follows a priority decision once the job queue has run; that opting a response out hides its words at once. On the engine's result for the synthetic Wikithon it checks that every synthetic response is placed exactly once, then merges the smallest group into the largest through the merge control and undoes it with Undo merge: each step is a tagged revision by the curator with its edit summary, the merge changes nothing but the merged group's status, readers see the merged group inside the one it joined, and after the undo the result is exactly as before. These checks pick their groups from the result and never expect a number of groups, because that number depends on the CPU. Then it runs `exportResponses.php` and checks that the 72 synthetic responses come back, valid against the schema, with the same Wikithon, titles, texts and times as `data/synthetic/responses.jsonl`, and that the opted-out page is skipped and only counted. On 1.47 it checks instead that `exportResponses.php` says it needs Semantic MediaWiki and writes nothing. Last, it checks that the extension raised no PHP warning or deprecation notice since `setup.sh` started; `LocalSettings.dev.php` has MediaWiki log both to `logs/error.log` in the work folder.
+`smoke.sh` starts PHP's web server on a free port and checks, over HTTP: that the wiki runs the extension, with Semantic MediaWiki on 1.43 and without it on 1.47; the list and result views in English and Indonesian, and the styles they load; that the wide tables, the list of results and the table of groups, sit in a box that scrolls on a narrow screen, with `role="region"`, a tab stop and a name, and that this check fails when the box loses any of them; that `Special:BenangMerah` quotes a proposal as its page holds it, original words first (on 1.47, links to it instead); that the result page itself shows its groups and quotes nobody, and that both result pages keep pointers and none of the words, in the API and the raw view; that an edit that puts the words back is refused, and so is `importTextFiles.php`, while an XML import drops them; curator actions with login and CSRF token, through the form and through the API, each making a new revision with the right summary, user and tag; that a stale base revision is refused and an undo works; that a reader without the right is refused; that the issue page follows a priority decision once the job queue has run; that once a quoted proposal is opted out, and once its page is deleted, `Special:BenangMerah` says it was withdrawn, without its words or its name, a curator action then makes a revision whose content, diff, raw view and API answers hold none of the words, nor does the page that embeds the result, and the proposal comes back when it is restored; and that no revision of either result page ever held a proposal's words. On the engine's result for the synthetic Wikithon it checks that every synthetic response is placed exactly once, then merges the smallest group into the largest through the merge control and undoes it with Undo merge: each step is a tagged revision by the curator with its edit summary, the merge changes nothing but the merged group's status, readers see the merged group inside the one it joined, and after the undo the result is exactly as before. These checks pick their groups from the result and never expect a number of groups, because that number depends on the CPU. Then it runs `exportResponses.php` and checks that the 72 synthetic responses come back, valid against the schema, with the same Wikithon, titles, texts and times as `data/synthetic/responses.jsonl`, and that the opted-out page is skipped and only counted. On 1.47 it checks instead that `exportResponses.php` says it needs Semantic MediaWiki and writes nothing. Last, it checks that the extension raised no PHP warning or deprecation notice since `setup.sh` started; `LocalSettings.dev.php` has MediaWiki log both to `logs/error.log` in the work folder.
 
 `screenshots.sh <path to chrome-headless-shell>` takes the pictures in `docs/img` with Playwright and a headless Chromium in a throwaway profile, after `smoke.sh` has left a priority decision on the example result for the list to show. Each picture is reduced to 256 colours.
 
@@ -333,6 +361,9 @@ The CI workflow [`mediawiki.yml`](../.github/workflows/mediawiki.yml) runs `php 
 
 - The engine's result in the development wiki depends on the CPU it is made on: proposals near the threshold can join other groups, as [issue #24](https://github.com/raulilma/benang-merah/issues/24) measures. The screenshots and the numbers above come from an Apple M3 Pro.
 - `exportResponses.php` reads at most `$smwgQMaxLimit` responses (10000 by default) in one run and says so when there are more.
-- On MediaWiki 1.47, `exportResponses.php` waits for Semantic MediaWiki to support that release (see [Tested versions](#tested-versions)); everything else runs.
+- On MediaWiki 1.47, `exportResponses.php` waits for Semantic MediaWiki to support that release (see [Tested versions](#tested-versions)), and `Special:BenangMerah` links to proposals instead of quoting them; everything else runs.
+- A quoted proposal whose page was moved counts as withdrawn, because the result still points to its old title, which is now a redirect.
+- Word by word glosses from a dictionary are not shown on the wiki, because it keeps no copy of the excerpts and has no dictionary to make them again. The engine's report and the demo site show them.
+- A result page saved by an earlier version still holds the words in its history until an administrator hides them (see [Results saved by earlier versions](#results-saved-by-earlier-versions)).
 - Merging is a curator decision about how to show groups; it does not move proposals between groups in the engine's sense, and a new import starts from the engine's groups again.
 - The interface is in English and Indonesian.

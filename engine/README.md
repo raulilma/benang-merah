@@ -30,29 +30,35 @@ The first run downloads the default model (135 MB, see [Model files](#model-file
 
 - `responses.jsonl`: one response per line, as described in [docs/data-format.md](../docs/data-format.md) and [schema/responses.schema.json](../schema/responses.schema.json). Each response comes from one response page on the wiki and holds one proposal. All responses must be for the same Wikithon. Errors name the file and line.
 - `--wikithon`: a JSON file with the question, written like the `wikithon` object of the clusters format: `id`, `question` per language, and optionally `source` and `url`. It is copied into the output.
-- `--dictionary` (optional): a word list, tab separated, with the header `headword`, `lang`, `gloss_id`. Lines that start with `#` are comments. A headword can be several words; the longest match wins.
+- `--dictionary` (optional): a word list, tab separated, with the header `headword`, `lang`, `gloss_id`. Lines that start with `#` are comments. A headword can be several words; the longest match wins. Cells in double quotes, as spreadsheets export them, are read without the quotes.
+- `--needs-care` (optional, repeatable): the community's word list for the `needs_care` flag, one word or phrase per line, with `#` for comments. See [Screening](#screening).
 
-It writes a `clusters.json` that follows [schema/clusters.schema.json](../schema/clusters.schema.json). `report` turns it into Markdown for reading, in Indonesian (default) or English.
+The files can be saved as UTF-8, with or without a byte order mark (Excel and Notepad add one), or as UTF-16 with one (Excel's "Unicode Text"). For a file that an older Windows program saved as Windows-1252, pass `--encoding cp1252`. A line that cannot be read stops the run and is named, and a JSON error also gives the column and a hint, such as "it seems cut off, or has a line break inside a text". These checks, the check that the proposals are for this question, and the check that the output can be written all run before the model loads, so a problem shows within a second or two.
+
+It writes a `clusters.json` that follows [schema/clusters.schema.json](../schema/clusters.schema.json), through a temporary file next to it that only this run uses and that is moved into place once complete, so the file is never half written. `report` turns it into Markdown for reading, in Indonesian (default) or English. The report escapes every string it takes from the file, so a proposal, an id or a label edited by hand cannot become a link, a heading or HTML, and only `http` and `https` addresses become links.
 
 | Option | Default | What it does |
 |---|---|---|
 | `--model NAME` | `e5-small` | Embedding model from the [registry](#embedding-models). |
-| `--threshold auto` or a number | `auto` | How similar two proposals must be, as a cosine similarity, to share a group. See [Groups and the threshold](#groups-and-the-threshold). |
+| `--threshold auto` or a number | `auto` | How similar two proposals must be, as a cosine similarity above 0 and at most 1, to share a group. See [Groups and the threshold](#groups-and-the-threshold). |
 | `--centre`, `--no-centre` | on | Centre the vectors of each language. See [Centring by language](#centring-by-language). |
 | `--dictionary FILE` | none | Word list for reading aids and keywords. |
 | `--dictionary-signal` | off | Also embed the dictionary rendering of local language proposals that have no Indonesian version. Needs `--dictionary`. |
 | `--min-words N` | 4 | Fewer words than this in the longest text is `too_short`. |
-| `--duplicate-similarity R` | 0.9 | Word sequence similarity from which a proposal is a `duplicate` of an earlier one. |
+| `--duplicate-similarity R` | 0.9 | Word sequence similarity, above 0 and at most 1, from which a proposal is a `duplicate` of an earlier one. |
 | `--placeholder TEXT` | none | One more form default or filler text. Repeat it for more. |
+| `--needs-care FILE` | the starting list | The community's word list for the `needs_care` flag, one word or phrase per line. It replaces the [starting list](src/benang_merah/needs_care.txt); repeat it to combine lists. See [Screening](#screening). |
 | `--threads N` | automatic | ONNX Runtime threads. |
-| `--batch-size N` | 1 | Texts per model call. The default encodes each text on its own. Larger batches are faster but make each vector depend slightly on its batch mates. |
+| `--batch-size N` | 1 | Texts per model call. The default encodes each text on its own. Larger batches can be faster, but every text in a batch is padded to the longest one, so one long text slows its whole batch, and each vector depends slightly on its batch mates. |
 | `--cache-dir DIR` | `$BENANG_MERAH_CACHE` | Folder with model files. |
 | `--generated-at TIME` | now | Fixed time for `generated_at`, for reproducible files. `SOURCE_DATE_EPOCH` works too. |
+| `--encoding NAME` | `utf-8` | Encoding of input files without a byte order mark, such as `cp1252` for files from older Windows programs. `report` has it too. |
 | `-o FILE` | standard output | Where to write. |
+| `--debug` | off | When something goes wrong, also print the traceback. Works before or after the command name. |
 
 Every setting that shapes the result is recorded in `generator.settings` of the output, including the threshold that was chosen and why.
 
-The exit code is 0 when all went well, 2 for a problem with the input (a missing file, an invalid line, responses for another Wikithon) and 3 when a model download failed.
+Every problem ends the run with one line on standard error that says what went wrong and what to do; `--debug` adds the traceback. The exit code is 0 when all went well, 2 for a problem with the input, the output path or a setting (a missing file, an invalid line, proposals for another Wikithon, a folder that cannot be written), and also for anything unexpected, 3 when the model files are missing, damaged or could not be downloaded, and 1 when the program reading standard output stopped early, as `head` does.
 
 From Python:
 
@@ -76,7 +82,9 @@ doc = build_document(
 
 ### What is read
 
-The engine reads `id`, `wikithon`, `text`, `title`, `created` and `url` of each response. It never reads `meta`, so an age band, a school or anything else kept there cannot reach the output; a test puts a marker in `meta` and checks that it does not appear. The original language follows the data format: the first non-empty local language field, then Indonesian, then English.
+The engine reads `id`, `wikithon`, `text`, `title`, `created` and `url` of each response, and warns about any other field (`teks` gets "did you mean text?"). It never reads `meta`, so an age band, a school or anything else kept there cannot reach the output; a test puts a marker in `meta` and checks that it does not appear. The original language follows the data format: the first non-empty field in a local language the engine knows, then Indonesian, then English, then any other field, so a typo or a test code such as `zzz` cannot push the author's Indonesian aside.
+
+Ids are compared the way a wiki compares page titles: in Unicode NFC and without spaces around them, so an accent written in two ways is still one id. An id that is only spaces or holds a control or invisible character stops the run, as does a language key that is not two or three lower case letters. Some input is repaired or left out, and the engine says so: half of a character, as a form leaves when it cuts an emoji in two, becomes the replacement character U+FFFD; a `url` that is not a full `http` or `https` address is left out; and the codes `ind`, `eng`, `jav`, `sun` and `msa`, and the withdrawn `in` and `jw`, are read as `id`, `en`, `jv`, `su` and `ms`. See [Language codes](../docs/data-format.md#language-codes) for the codes the engine knows.
 
 ### One vector per response
 
@@ -126,25 +134,27 @@ It then tries every threshold within 0.05 of the prior, in steps of 0.01, and ke
 
 ### Order and ids
 
-Groups are numbered by size, largest first (`g1`), and groups of equal size by their earliest member. Members are listed earliest first: by `created` where it is given, then by position in the file. The tests check that the output does not depend on the order of the input lines when every response has a time, and that the `hash` backend gives the same file every time.
+Groups are numbered by size, largest first (`g1`), and groups of equal size by their earliest member. A group whose every member has a `personal_data`, `link` or `needs_care` flag comes after all the others, so a burst of spam is never `g1`. Members are listed earliest first: by `created` where it is given, then by position in the file. The tests check that the output does not depend on the order of the input lines when every response has a time, and that the `hash` backend gives the same file every time.
 
 ### Representatives
 
-Each group shows up to three representatives, in their original words. The first is the medoid, the member with the highest total similarity to the others. Each further pick prefers an original language that is not shown yet, then the member that is close to the group centre but unlike the picks so far (maximal marginal relevance, with equal weight on both). Duplicates and field mismatches are shown only when nothing else is left.
+Each group shows up to three representatives, in their original words. The first is the medoid, the member with the highest total similarity to the others. Each further pick prefers an original language that is not shown yet, then the member that is close to the group centre but unlike the picks so far (maximal marginal relevance, with equal weight on both). A member flagged `duplicate`, `field_mismatch`, `personal_data`, `link` or `needs_care` is shown only when no other member is left, and then one without a screening flag comes first.
 
 ### Keywords and labels
 
 Keywords come from class-based TF-IDF: each group is one document, and all unique voices together form one more, so words that every proposal uses score low. The text used for a proposal is the author's Indonesian where there is one, otherwise the dictionary rendering of a local language proposal (each known word replaced by its gloss, other words kept), otherwise the original text.
 
-Terms are single words and pairs of adjacent words, after removing short lists of function words for Indonesian, Javanese and English (in [`textutil.py`](src/benang_merah/textutil.py)). Terms used by at least two members rank first, so one long proposal cannot fill a group's keywords alone. On equal scores a pair of words ranks before its single words ("ruang BK" rather than "ruang" and "BK"), and a word with the ending "-nya", "-ne" or "-e" counts as its stem when the stem is also used.
+Terms are single words and pairs of adjacent words, after removing short lists of function words for Indonesian, Javanese and English (in [`textutil.py`](src/benang_merah/textutil.py)). Only terms used by at least two members count, so one long proposal cannot fill a group's keywords alone, and one person's words, such as the name of their street, never become a keyword. Proposals flagged `duplicate`, `personal_data`, `link` or `needs_care` give no words. A word written with a capital letter in the middle of a sentence, and never in lower case anywhere in the Wikithon, is taken for a name and left out, so "Andi Pratama" does not label a group about bullying even when three proposals name him. On equal scores a pair of words ranks before its single words ("ruang BK" rather than "ruang" and "BK"), and a word with the ending "-nya", "-ne" or "-e" counts as its stem when the stem is also used.
 
-The label is the top three keywords, in the language that most members' keyword text is in, marked `"source": "auto"` so a curator can replace it.
+The label is the top three keywords, in the language that most members' keyword text is in, marked `"source": "auto"` so a curator can replace it. A group of two gets no label from its words (its `text` is empty) until a curator names it: in a pair, a word that two members share may still point at the two of them. Its keywords are still listed. A larger group whose members share no keyword gets no label either.
 
 Other local languages have no list of function words yet, so for a proposal without an Indonesian version or dictionary words, its keywords can include words like "and" or "the" in that language.
 
 ### Reading aids
 
 Every excerpt shows the author's original words first. A reading aid is added only from the author's own Indonesian version (`"source": "author"`), otherwise from the dictionary as word glosses, "headword: gloss" for each known word in order (`"source": "dictionary"`), otherwise not at all. It is never a machine translation. The report prints the aid after the original, with a label that says where it comes from.
+
+A quote is cut after about 1,000 characters, at a space, and ends with "…" and `"truncated": true`. The model reads only the first 512 tokens of a text, so without the cut a long proposal could carry text that no step of the engine looked at into a quote. Words that [screening](#screening) found are replaced by `[…]` in the original and in the reading aid, and the excerpt says `"masked": true`. The proposal's page keeps the full text.
 
 ### Flags
 
@@ -157,6 +167,21 @@ Flags are suggestions for a human look. Nothing is deleted.
 | `placeholder` | The title or a text is a form default or filler: a known default such as "Judul Jawaban" or "Write your answer here", a word typed to try the form such as "tes" or "asdf", no letters at all, or one character repeated. | When every text is filler, listed under `unique` and not grouped. A real proposal under a default title is grouped as usual. |
 | `duplicate` | Same original language and a word sequence similarity of at least 0.9 with an earlier proposal, named in `duplicate_of`. | Grouped, but shown as a representative only when nothing else is left. |
 | `field_mismatch` | An `id`, `jv` or `en` field clearly reads as one of the other two: at least 3 function words of that language, and at least 3 times as many as of its own. | As for `duplicate`. |
+| `personal_data` | A text has what looks like a phone number, an email address, a social media handle, a long ID number or a home address. | Grouped as usual. The words are masked in quotes, the proposal is a representative only when no other member is left, and it gives no words to keywords or labels. |
+| `link` | A text has a web address, a bare domain such as `contoh.id/daftar`, or a short link. | As for `personal_data`. |
+| `needs_care` | A text has a word or phrase from the needs_care list. | As for `personal_data`. |
+
+### Screening
+
+The last three flags do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` names what kind of thing was found ("Has what looks like a phone number, masked in quotes.") and never repeats it. They are found with plain patterns in [`screen.py`](src/benang_merah/screen.py), in the text fields only:
+
+- phone numbers: a number starting with `08` or `628` with 9 to 14 digits, or `+` and 8 to 15 digits, written with spaces, dots, hyphens or brackets;
+- ID numbers: a run of 15 or more digits, such as a NIK or a family card number;
+- email addresses, and social media handles such as `@nama_akun`;
+- home addresses: a marker such as `Jl.`, `Gg.`, `Jalan` or `Gang` followed by a house number, `RT 02 RW 05`, `RT/RW` or `Blok C3`, together with the capitalised name before it and the street, number and area after it;
+- links: anything starting with `http://`, `https://` or `www.`, and bare domains with a common ending such as `.com`, `.id` or `.ly`.
+
+The `needs_care` list is a plain text file the community controls, one word or phrase per line. A trailing `*` matches any word that starts with it, and case, accents and hyphens do not matter. The engine ships a [short starting list](src/benang_merah/needs_care.txt) in Indonesian and English with a few insults, threats and words about self harm, and no slurs. It is a starting point, meant to be replaced: give the community's own list with `--needs-care FILE`. The result records how many entries the list had and its SHA-256 checksum, never the words.
 
 On the synthetic Wikithon these rules flag exactly the nine entries that [data/synthetic/README.md](../data/synthetic/README.md) lists, with the expected reasons, and nothing else; a test checks this.
 
@@ -164,7 +189,8 @@ What simple rules cannot catch:
 
 - The language check knows only Indonesian, Javanese and English, through short lists of function words. A Sundanese proposal in the Javanese field, or a Balinese field written in Indonesian, is not caught, and a text with only a few function words cannot be judged.
 - Duplicates are found by their words, so a proposal repeated in another language, or reworded, is not flagged; it usually joins the same group instead.
-- The filler list knows the defaults in [`flags.py`](src/benang_merah/flags.py) and the texts given with `--placeholder`. A wiki with its own form defaults should add them.
+- The filler list knows the defaults in [`flags.py`](src/benang_merah/flags.py), for forms that ask for an answer or for a proposal ("Judul Usulan", "Write your proposal here"), and the texts given with `--placeholder`. A wiki with its own form defaults should add them.
+- Screening knows only the patterns above. A phone number written in words, an address without a marker, a name, or a link with an unusual ending is not caught, and amounts such as 1.500.000 or years are left alone on purpose. The needs_care list catches only the words on it, in the forms written there, and it does not read context: "anjing" about a dog is flagged too. So every proposal still needs to be read by a person.
 - `too_short` counts words. A short but clear proposal, such as "Hapus ranking kelas", is listed as a unique voice rather than grouped. Lower `--min-words` for a Wikithon that invites short proposals.
 
 ## Speed and memory
@@ -257,12 +283,12 @@ print(float(vectors[0] @ vectors[1]))  # cosine similarity: rows have length 1
 
 ## Model files
 
-Model files are downloaded on first use, never at import time. A download is written to a `.part` file, resumed from where it stopped if the connection drops, checked against its SHA-256, and only then moved into place.
+Model files are downloaded on first use, never at import time. A download is written to a `.part` file, resumed from where it stopped if the connection drops, checked against its SHA-256, and only then moved into place. A file that is already in place, for example copied from another machine, is checked against its SHA-256 the first time it is used; a small `.verified` file next to it remembers its size and time, so it is hashed again only when it changes. A damaged file is downloaded again. `benang-merah models --fetch NAME` always checks the hash.
 
 | Setting | Effect |
 |---|---|
 | `BENANG_MERAH_CACHE` | Folder for model files. Default: `~/Library/Caches/benang-merah/models` on macOS, `$XDG_CACHE_HOME/benang-merah/models` or `~/.cache/benang-merah/models` on Linux, `%LOCALAPPDATA%\benang-merah\models` on Windows. |
-| `BENANG_MERAH_OFFLINE=1` or `HF_HUB_OFFLINE=1` | Never use the network. A missing file is an error. |
+| `BENANG_MERAH_OFFLINE=1` or `HF_HUB_OFFLINE=1` | Never use the network. A missing, incomplete or damaged file stops the run with a message that says which one it is and how to get a good copy. |
 | `HF_ENDPOINT` | Download from a Hugging Face mirror. |
 
 To fetch a model ahead of time, for example on a server that will later run offline, or to free the space again:

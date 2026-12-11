@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -136,12 +137,55 @@ def test_missing_file_is_not_retried(server, tmp_path):
     assert len(server.ranges) == 1
 
 
-def test_verify_rehashes_a_file_in_place(server, tmp_path):
+def test_a_copied_file_is_hashed_once(server, tmp_path, monkeypatch):
+    path = local_path(remote(), tmp_path)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(PAYLOAD)  # copied from another machine
+    monkeypatch.setenv("BENANG_MERAH_OFFLINE", "1")
+    hashed = []
+    real = download.sha256_of
+    monkeypatch.setattr(download, "sha256_of", lambda p: hashed.append(p) or real(p))
+    assert fetch(remote(), tmp_path) == path
+    assert fetch(remote(), tmp_path) == path
+    assert hashed == [path]  # remembered by size and modification time
+    assert fetch(remote(), tmp_path, verify=True) == path
+    assert hashed == [path, path]
+    assert server.ranges == []
+
+
+def test_a_damaged_file_is_named_offline_and_downloaded_again_online(server, tmp_path, monkeypatch):
     path = fetch(remote(), tmp_path)
     path.write_bytes(b"y" * len(PAYLOAD))  # same size, different bytes
-    assert fetch(remote(), tmp_path) == path  # size check only
-    with pytest.raises(DownloadError, match="does not match"):
-        fetch(remote(), tmp_path, verify=True)
+    os.utime(path, ns=(1, 1))
+    monkeypatch.setenv("BENANG_MERAH_OFFLINE", "1")
+    with pytest.raises(OfflineError, match=r"is damaged \(its SHA-256 does not match\)"):
+        fetch(remote(), tmp_path, model="example")
+    monkeypatch.delenv("BENANG_MERAH_OFFLINE")
+    assert fetch(remote(), tmp_path) == path
+    assert path.read_bytes() == PAYLOAD
+    assert len(server.ranges) == 2
+
+
+def test_offline_messages_tell_missing_from_incomplete(server, tmp_path, monkeypatch):
+    monkeypatch.setenv("BENANG_MERAH_OFFLINE", "1")
+    with pytest.raises(OfflineError, match="the example model is not downloaded") as missing:
+        fetch(remote(), tmp_path, model="example")
+    assert "run `benang-merah models --fetch example` where there is internet" in str(missing.value)
+    path = local_path(remote(), tmp_path)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(PAYLOAD[:1000])  # an interrupted copy
+    with pytest.raises(OfflineError, match=r"is incomplete \(1,000 of 102,400 bytes"):
+        fetch(remote(), tmp_path, model="example")
+
+
+def test_cache_folder_problems_say_what_to_do(server, tmp_path):
+    not_a_folder = tmp_path / "models.json"
+    not_a_folder.write_text("{}")
+    with pytest.raises(DownloadError, match="is a file, not a folder"):
+        fetch(remote(), not_a_folder)
+    server.status = 404
+    with pytest.raises(DownloadError, match="HTTP 404; check the internet connection"):
+        fetch(remote(), tmp_path)
 
 
 def test_offline_mode(server, tmp_path, monkeypatch):

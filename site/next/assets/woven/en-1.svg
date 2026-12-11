@@ -1,0 +1,267 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1096 420" width="1096" height="420" role="img" lang="en">
+  <title>A weave of 70 synthetic proposals, one thread for each: 39 in Indonesian, 20 in Javanese and 11 in English. The red thread ties 50 proposals into 19 groups. The other 20 stay single threads: unique voices.</title>
+  <style>.beam{fill: none;stroke: #8a8173;stroke-width: 1.5;stroke-linecap: round;}.thread{fill: none;}.thread--id{stroke: #41489a;}.thread--jv{stroke: #996e00;stroke-dasharray: 5 2.5;}.thread--en{stroke: #1a7f60;stroke-dasharray: 0.1 4;stroke-linecap: round;}.thread--und{stroke: #6f6759;stroke-dasharray: 1 2;}.weft{fill: none;stroke: #a52a1f;stroke-width: 2.2;stroke-linecap: round;stroke-linejoin: round;}.weft--over{stroke-width: 2.4;stroke-linecap: butt;}.stop--id{fill: #41489a;}.stop--jv{fill: #996e00;}.stop--en{fill: #1a7f60;}.stop--und{fill: #6f6759;}.knot rect, .spool__core{fill: #a52a1f;}.knot__wrap, .spool__wrap{fill: none;stroke: #f7f3eb;stroke-width: 1;stroke-opacity: 0.6;}.spool__rim{fill: none;stroke: #1c1a16;stroke-width: 1.75;stroke-linecap: round;}.tag__string{fill: none;stroke: #a52a1f;stroke-width: 1;}.tag__card{fill: #fbf8f2;stroke: #8a8173;stroke-width: 1;}.tag__eyelet{fill: #f7f3eb;stroke: #a52a1f;stroke-width: 1;}.tag__text{font: 500 12.5px system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;fill: #1c1a16;}@media (prefers-color-scheme: dark){.beam{fill: none;stroke: #857c6d;stroke-width: 1.5;stroke-linecap: round;}.thread{fill: none;}.thread--id{stroke: #8b93e3;}.thread--jv{stroke: #a8871c;stroke-dasharray: 5 2.5;}.thread--en{stroke: #34a69c;stroke-dasharray: 0.1 4;stroke-linecap: round;}.thread--und{stroke: #a39a89;stroke-dasharray: 1 2;}.weft{fill: none;stroke: #ef6f61;stroke-width: 2.2;stroke-linecap: round;stroke-linejoin: round;}.weft--over{stroke-width: 2.4;stroke-linecap: butt;}.stop--id{fill: #8b93e3;}.stop--jv{fill: #a8871c;}.stop--en{fill: #34a69c;}.stop--und{fill: #a39a89;}.knot rect, .spool__core{fill: #ef6f61;}.knot__wrap, .spool__wrap{fill: none;stroke: #15130f;stroke-width: 1;stroke-opacity: 0.6;}.spool__rim{fill: none;stroke: #ede6d7;stroke-width: 1.75;stroke-linecap: round;}.tag__string{fill: none;stroke: #ef6f61;stroke-width: 1;}.tag__card{fill: #1c1915;stroke: #857c6d;stroke-width: 1;}.tag__eyelet{fill: #15130f;stroke: #ef6f61;stroke-width: 1;}.tag__text{font: 500 12.5px system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;fill: #ede6d7;}}</style>
+  <g class="loom-weave">
+    <g class="beams">
+      <path class="beam" d="M24 9H1084"/>
+    </g>
+    <path class="weft" d="M17 125.9H1084.8c5 0 8 3 9 9" pathLength="1078.8"/>
+    <g class="warp">
+      <path class="thread thread--id" data-t="0" d="M35.2 15C35.2 70.4 51.5 70.4 51.5 125.9C51.5 202.4 35.2 202.4 35.2 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="1" d="M45.7 15C45.7 70.4 53.8 70.4 53.8 125.9C53.8 202.4 45.7 202.4 45.7 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="2" d="M56.1 15C56.1 70.4 56.1 70.4 56.1 125.9C56.1 202.4 56.1 202.4 56.1 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="3" d="M66.5 15C66.5 70.4 58.4 70.4 58.4 125.9C58.4 202.4 66.5 202.4 66.5 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="4" d="M77 15C77 70.4 60.7 70.4 60.7 125.9C60.7 202.4 77 202.4 77 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="5" d="M98.9 15C98.9 70.4 111.1 70.4 111.1 125.9C111.1 202.4 98.9 202.4 98.9 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="6" d="M109.3 15C109.3 70.4 113.4 70.4 113.4 125.9C113.4 202.4 109.3 202.4 109.3 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="7" d="M119.8 15C119.8 70.4 115.7 70.4 115.7 125.9C115.7 202.4 119.8 202.4 119.8 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="8" d="M130.2 15C130.2 70.4 118 70.4 118 125.9C118 202.4 130.2 202.4 130.2 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="9" d="M152.1 15C152.1 70.4 160.3 70.4 160.3 125.9C160.3 202.4 152.1 202.4 152.1 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="10" d="M162.6 15C162.6 70.4 162.6 70.4 162.6 125.9C162.6 202.4 162.6 202.4 162.6 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="11" d="M173 15C173 70.4 164.9 70.4 164.9 125.9C164.9 202.4 173 202.4 173 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="12" d="M194.9 15C194.9 70.4 203.1 70.4 203.1 125.9C203.1 202.4 194.9 202.4 194.9 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="13" d="M205.4 15C205.4 70.4 205.4 70.4 205.4 125.9C205.4 202.4 205.4 202.4 205.4 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="14" d="M215.8 15C215.8 70.4 207.7 70.4 207.7 125.9C207.7 202.4 215.8 202.4 215.8 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="15" d="M237.7 15C237.7 70.4 245.9 70.4 245.9 125.9C245.9 202.4 237.7 202.4 237.7 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="16" d="M248.2 15C248.2 70.4 248.2 70.4 248.2 125.9C248.2 202.4 248.2 202.4 248.2 279" stroke-width="1.8"/>
+      <path class="thread thread--en" data-t="17" d="M258.6 15C258.6 70.4 250.5 70.4 250.5 125.9C250.5 202.4 258.6 202.4 258.6 279" stroke-width="2.5"/>
+      <path class="thread thread--id" data-t="18" d="M280.5 15C280.5 70.4 288.7 70.4 288.7 125.9C288.7 202.4 280.5 202.4 280.5 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="19" d="M291 15C291 70.4 291 70.4 291 125.9C291 202.4 291 202.4 291 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="20" d="M301.4 15C301.4 70.4 293.3 70.4 293.3 125.9C293.3 202.4 301.4 202.4 301.4 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="21" d="M323.3 15C323.3 70.4 331.5 70.4 331.5 125.9C331.5 202.4 323.3 202.4 323.3 279" stroke-width="1.8"/>
+      <path class="thread thread--en" data-t="22" d="M333.8 15C333.8 70.4 333.8 70.4 333.8 125.9C333.8 202.4 333.8 202.4 333.8 279" stroke-width="2.5"/>
+      <path class="thread thread--en" data-t="23" d="M344.2 15C344.2 70.4 336.1 70.4 336.1 125.9C336.1 202.4 344.2 202.4 344.2 279" stroke-width="2.5"/>
+      <path class="thread thread--id" data-t="24" d="M366.1 15C366.1 70.4 374.2 70.4 374.2 125.9C374.2 202.4 366.1 202.4 366.1 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="25" d="M376.5 15C376.5 70.4 376.5 70.4 376.5 125.9C376.5 202.4 376.5 202.4 376.5 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="26" d="M387 15C387 70.4 378.8 70.4 378.8 125.9C378.8 202.4 387 202.4 387 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="27" d="M408.9 15C408.9 70.4 417 70.4 417 125.9C417 202.4 408.9 202.4 408.9 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="28" d="M419.3 15C419.3 70.4 419.3 70.4 419.3 125.9C419.3 202.4 419.3 202.4 419.3 279" stroke-width="1.8"/>
+      <path class="thread thread--en" data-t="29" d="M429.8 15C429.8 70.4 421.6 70.4 421.6 125.9C421.6 202.4 429.8 202.4 429.8 279" stroke-width="2.5"/>
+      <path class="thread thread--id" data-t="30" d="M451.7 15C451.7 70.4 455.8 70.4 455.8 125.9C455.8 202.4 451.7 202.4 451.7 279" stroke-width="1.8"/>
+      <path class="thread thread--en" data-t="31" d="M462.1 15C462.1 70.4 458.1 70.4 458.1 125.9C458.1 202.4 462.1 202.4 462.1 279" stroke-width="2.5"/>
+      <path class="thread thread--id" data-t="32" d="M484.1 15C484.1 70.4 488.1 70.4 488.1 125.9C488.1 202.4 484.1 202.4 484.1 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="33" d="M494.5 15C494.5 70.4 490.4 70.4 490.4 125.9C490.4 202.4 494.5 202.4 494.5 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="34" d="M516.4 15C516.4 70.4 520.5 70.4 520.5 125.9C520.5 202.4 516.4 202.4 516.4 279" stroke-width="1.8"/>
+      <path class="thread thread--en" data-t="35" d="M526.9 15C526.9 70.4 522.8 70.4 522.8 125.9C522.8 202.4 526.9 202.4 526.9 279" stroke-width="2.5"/>
+      <path class="thread thread--id" data-t="36" d="M548.8 15C548.8 70.4 552.9 70.4 552.9 125.9C552.9 202.4 548.8 202.4 548.8 279" stroke-width="1.8"/>
+      <path class="thread thread--en" data-t="37" d="M559.2 15C559.2 70.4 555.2 70.4 555.2 125.9C555.2 202.4 559.2 202.4 559.2 279" stroke-width="2.5"/>
+      <path class="thread thread--id" data-t="38" d="M581.1 15C581.1 70.4 585.2 70.4 585.2 125.9C585.2 202.4 581.1 202.4 581.1 279" stroke-width="1.8"/>
+      <path class="thread thread--en" data-t="39" d="M591.6 15C591.6 70.4 587.5 70.4 587.5 125.9C587.5 202.4 591.6 202.4 591.6 279" stroke-width="2.5"/>
+      <path class="thread thread--id" data-t="40" d="M613.5 15C613.5 70.4 617.6 70.4 617.6 125.9C617.6 202.4 613.5 202.4 613.5 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="41" d="M623.9 15C623.9 70.4 619.9 70.4 619.9 125.9C619.9 202.4 623.9 202.4 623.9 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="42" d="M645.9 15C645.9 70.4 649.9 70.4 649.9 125.9C649.9 202.4 645.9 202.4 645.9 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="43" d="M656.3 15C656.3 70.4 652.2 70.4 652.2 125.9C652.2 202.4 656.3 202.4 656.3 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="44" d="M678.2 15C678.2 70.4 682.3 70.4 682.3 125.9C682.3 202.4 678.2 202.4 678.2 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="45" d="M688.7 15C688.7 70.4 684.6 70.4 684.6 125.9C684.6 202.4 688.7 202.4 688.7 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="46" d="M710.6 15C710.6 70.4 714.6 70.4 714.6 125.9C714.6 202.4 710.6 202.4 710.6 279" stroke-width="1.8"/>
+      <path class="thread thread--en" data-t="47" d="M721 15C721 70.4 716.9 70.4 716.9 125.9C716.9 202.4 721 202.4 721 279" stroke-width="2.5"/>
+      <path class="thread thread--jv" data-t="48" d="M742.9 15C742.9 70.4 747 70.4 747 125.9C747 202.4 742.9 202.4 742.9 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="49" d="M753.4 15C753.4 70.4 749.3 70.4 749.3 125.9C749.3 202.4 753.4 202.4 753.4 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="50" d="M775.3 15C775.3 70.4 775.3 70.4 775.3 125.9C775.3 202.4 775.3 202.4 775.3 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="51" d="M790.9 15C790.9 70.4 790.9 70.4 790.9 125.9C790.9 202.4 790.9 202.4 790.9 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="52" d="M806.6 15C806.6 70.4 806.6 70.4 806.6 125.9C806.6 202.4 806.6 202.4 806.6 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="53" d="M822.3 15C822.3 70.4 822.3 70.4 822.3 125.9C822.3 202.4 822.3 202.4 822.3 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="54" d="M837.9 15C837.9 70.4 837.9 70.4 837.9 125.9C837.9 202.4 837.9 202.4 837.9 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="55" d="M853.6 15C853.6 70.4 853.6 70.4 853.6 125.9C853.6 202.4 853.6 202.4 853.6 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="56" d="M869.2 15C869.2 70.4 869.2 70.4 869.2 125.9C869.2 202.4 869.2 202.4 869.2 279" stroke-width="1.8"/>
+      <path class="thread thread--en" data-t="57" d="M884.9 15C884.9 70.4 884.9 70.4 884.9 125.9C884.9 202.4 884.9 202.4 884.9 279" stroke-width="2.5"/>
+      <path class="thread thread--id" data-t="58" d="M900.5 15C900.5 70.4 900.5 70.4 900.5 125.9C900.5 202.4 900.5 202.4 900.5 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="59" d="M916.2 15C916.2 70.4 916.2 70.4 916.2 125.9C916.2 202.4 916.2 202.4 916.2 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="60" d="M931.9 15C931.9 70.4 931.9 70.4 931.9 125.9C931.9 202.4 931.9 202.4 931.9 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="61" d="M947.5 15C947.5 70.4 947.5 70.4 947.5 125.9C947.5 202.4 947.5 202.4 947.5 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="62" d="M963.2 15C963.2 70.4 963.2 70.4 963.2 125.9C963.2 202.4 963.2 202.4 963.2 279" stroke-width="1.8"/>
+      <path class="thread thread--jv" data-t="63" d="M978.8 15C978.8 70.4 978.8 70.4 978.8 125.9C978.8 202.4 978.8 202.4 978.8 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="64" d="M994.5 15C994.5 70.4 994.5 70.4 994.5 125.9C994.5 202.4 994.5 202.4 994.5 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="65" d="M1010.2 15C1010.2 70.4 1010.2 70.4 1010.2 125.9C1010.2 202.4 1010.2 202.4 1010.2 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="66" d="M1025.8 15C1025.8 70.4 1025.8 70.4 1025.8 125.9C1025.8 202.4 1025.8 202.4 1025.8 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="67" d="M1041.5 15C1041.5 70.4 1041.5 70.4 1041.5 125.9C1041.5 202.4 1041.5 202.4 1041.5 279" stroke-width="1.8"/>
+      <path class="thread thread--id" data-t="68" d="M1057.1 15C1057.1 70.4 1057.1 70.4 1057.1 125.9C1057.1 202.4 1057.1 202.4 1057.1 279" stroke-width="1.8"/>
+      <path class="thread thread--en" data-t="69" d="M1072.8 15C1072.8 70.4 1072.8 70.4 1072.8 125.9C1072.8 202.4 1072.8 202.4 1072.8 279" stroke-width="2.5"/>
+    </g>
+    <g class="overs">
+      <path class="weft weft--over" data-t="50" d="M772.9 125.9H777.7"/>
+      <path class="weft weft--over" data-t="52" d="M804.2 125.9H809"/>
+      <path class="weft weft--over" data-t="54" d="M835.5 125.9H840.3"/>
+      <path class="weft weft--over" data-t="56" d="M866.8 125.9H871.6"/>
+      <path class="weft weft--over" data-t="58" d="M898.1 125.9H902.9"/>
+      <path class="weft weft--over" data-t="60" d="M929.5 125.9H934.3"/>
+      <path class="weft weft--over" data-t="62" d="M960.8 125.9H965.6"/>
+      <path class="weft weft--over" data-t="64" d="M992.1 125.9H996.9"/>
+      <path class="weft weft--over" data-t="66" d="M1023.4 125.9H1028.2"/>
+      <path class="weft weft--over" data-t="68" d="M1054.7 125.9H1059.5"/>
+    </g>
+    <g class="stops">
+      <circle class="stop stop--id" data-t="50" cx="775.3" cy="281.6" r="2.6"/>
+      <circle class="stop stop--jv" data-t="51" cx="790.9" cy="281.6" r="2.6"/>
+      <circle class="stop stop--id" data-t="52" cx="806.6" cy="281.6" r="2.6"/>
+      <circle class="stop stop--id" data-t="53" cx="822.3" cy="281.6" r="2.6"/>
+      <circle class="stop stop--id" data-t="54" cx="837.9" cy="281.6" r="2.6"/>
+      <circle class="stop stop--id" data-t="55" cx="853.6" cy="281.6" r="2.6"/>
+      <circle class="stop stop--jv" data-t="56" cx="869.2" cy="281.6" r="2.6"/>
+      <circle class="stop stop--en" data-t="57" cx="884.9" cy="281.6" r="2.6"/>
+      <circle class="stop stop--id" data-t="58" cx="900.5" cy="281.6" r="2.6"/>
+      <circle class="stop stop--id" data-t="59" cx="916.2" cy="281.6" r="2.6"/>
+      <circle class="stop stop--id" data-t="60" cx="931.9" cy="281.6" r="2.6"/>
+      <circle class="stop stop--id" data-t="61" cx="947.5" cy="281.6" r="2.6"/>
+      <circle class="stop stop--id" data-t="62" cx="963.2" cy="281.6" r="2.6"/>
+      <circle class="stop stop--jv" data-t="63" cx="978.8" cy="281.6" r="2.6"/>
+      <circle class="stop stop--id" data-t="64" cx="994.5" cy="281.6" r="2.6"/>
+      <circle class="stop stop--id" data-t="65" cx="1010.2" cy="281.6" r="2.6"/>
+      <circle class="stop stop--id" data-t="66" cx="1025.8" cy="281.6" r="2.6"/>
+      <circle class="stop stop--id" data-t="67" cx="1041.5" cy="281.6" r="2.6"/>
+      <circle class="stop stop--id" data-t="68" cx="1057.1" cy="281.6" r="2.6"/>
+      <circle class="stop stop--en" data-t="69" cx="1072.8" cy="281.6" r="2.6"/>
+    </g>
+    <g class="knots">
+      <g class="knot" data-g="0">
+        <rect x="47.6" y="120.9" width="17" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M48.6 129.6l2.6 -7.5M51.8 129.6l2.6 -7.5M55 129.6l2.6 -7.5M58.2 129.6l2.6 -7.5M61.4 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="1">
+        <rect x="107.2" y="120.9" width="14.7" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M108.2 129.6l2.6 -7.5M111.4 129.6l2.6 -7.5M114.6 129.6l2.6 -7.5M117.8 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="2">
+        <rect x="156.4" y="120.9" width="12.4" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M157.4 129.6l2.6 -7.5M160.6 129.6l2.6 -7.5M163.8 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="3">
+        <rect x="199.2" y="120.9" width="12.4" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M200.2 129.6l2.6 -7.5M203.4 129.6l2.6 -7.5M206.6 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="4">
+        <rect x="242" y="120.9" width="12.4" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M243 129.6l2.6 -7.5M246.2 129.6l2.6 -7.5M249.4 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="5">
+        <rect x="284.8" y="120.9" width="12.4" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M285.8 129.6l2.6 -7.5M289 129.6l2.6 -7.5M292.2 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="6">
+        <rect x="327.6" y="120.9" width="12.4" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M328.6 129.6l2.6 -7.5M331.8 129.6l2.6 -7.5M335 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="7">
+        <rect x="370.3" y="120.9" width="12.4" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M371.3 129.6l2.6 -7.5M374.5 129.6l2.6 -7.5M377.7 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="8">
+        <rect x="413.1" y="120.9" width="12.4" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M414.1 129.6l2.6 -7.5M417.3 129.6l2.6 -7.5M420.5 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="9">
+        <rect x="451.9" y="120.9" width="10.1" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M452.9 129.6l2.6 -7.5M456.1 129.6l2.6 -7.5M459.3 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="10">
+        <rect x="484.2" y="120.9" width="10.1" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M485.2 129.6l2.6 -7.5M488.4 129.6l2.6 -7.5M491.6 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="11">
+        <rect x="516.6" y="120.9" width="10.1" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M517.6 129.6l2.6 -7.5M520.8 129.6l2.6 -7.5M524 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="12">
+        <rect x="549" y="120.9" width="10.1" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M550 129.6l2.6 -7.5M553.2 129.6l2.6 -7.5M556.4 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="13">
+        <rect x="581.3" y="120.9" width="10.1" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M582.3 129.6l2.6 -7.5M585.5 129.6l2.6 -7.5M588.7 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="14">
+        <rect x="613.7" y="120.9" width="10.1" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M614.7 129.6l2.6 -7.5M617.9 129.6l2.6 -7.5M621.1 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="15">
+        <rect x="646" y="120.9" width="10.1" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M647 129.6l2.6 -7.5M650.2 129.6l2.6 -7.5M653.4 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="16">
+        <rect x="678.4" y="120.9" width="10.1" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M679.4 129.6l2.6 -7.5M682.6 129.6l2.6 -7.5M685.8 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="17">
+        <rect x="710.7" y="120.9" width="10.1" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M711.7 129.6l2.6 -7.5M714.9 129.6l2.6 -7.5M718.1 129.6l2.6 -7.5"/>
+      </g>
+      <g class="knot" data-g="18">
+        <rect x="743.1" y="120.9" width="10.1" height="9.9" rx="2.5"/>
+        <path class="knot__wrap" d="M744.1 129.6l2.6 -7.5M747.3 129.6l2.6 -7.5M750.5 129.6l2.6 -7.5"/>
+      </g>
+    </g>
+    <g class="spool">
+      <rect class="spool__core" x="9" y="118.9" width="8" height="14" rx="1"/>
+      <path class="spool__wrap" d="M9 122.4h8M9 125.9h8M9 129.4h8"/>
+      <path class="spool__rim" d="M6 117.4h14M6 134.4h14"/>
+    </g>
+    <g class="tags">
+      <g class="tag" data-g="0">
+        <path class="tag__string" d="M56.1 282V391"/>
+        <rect class="tag__card" x="48.1" y="391" width="168" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="56.1" cy="391.5" r="2"/>
+        <text class="tag__text" x="55.1" y="404.2" lang="id">kotak, nama, dibaca guru</text>
+      </g>
+      <g class="tag" data-g="1">
+        <path class="tag__string" d="M114.5 282V366"/>
+        <rect class="tag__card" x="106.5" y="366" width="224" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="114.5" cy="366.5" r="2"/>
+        <text class="tag__text" x="113.5" y="379.2" lang="id">melapor, pelapor, antiperundungan</text>
+      </g>
+      <g class="tag" data-g="2">
+        <path class="tag__string" d="M162.6 282V341"/>
+        <rect class="tag__card" x="154.6" y="341" width="170" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="162.6" cy="341.5" r="2"/>
+        <text class="tag__text" x="161.6" y="354.2" lang="id">ruang BK, dipanggil, anak</text>
+      </g>
+      <g class="tag" data-g="3">
+        <path class="tag__string" d="M205.4 282V316"/>
+        <rect class="tag__card" x="197.4" y="316" width="214" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="205.4" cy="316.5" r="2"/>
+        <text class="tag__text" x="204.4" y="329.2" lang="id">teman, gampang cerita, konselor</text>
+      </g>
+      <g class="tag" data-g="4">
+        <path class="tag__string" d="M248.2 282V291"/>
+        <rect class="tag__card" x="240.2" y="291" width="156" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="248.2" cy="291.5" r="2"/>
+        <text class="tag__text" x="247.2" y="304.2" lang="id">minta, psikolog, mental</text>
+      </g>
+      <g class="tag" data-g="8">
+        <path class="tag__string" d="M419.3 282V341"/>
+        <rect class="tag__card" x="411.3" y="341" width="164" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="419.3" cy="341.5" r="2"/>
+        <text class="tag__text" x="418.3" y="354.2" lang="id">orang tua, anak, sekolah</text>
+      </g>
+      <g class="tag" data-g="9">
+        <path class="tag__string" d="M456.9 282V291"/>
+        <rect class="tag__card" x="448.9" y="291" width="33" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="456.9" cy="291.5" r="2"/>
+        <text class="tag__text" x="455.9" y="304.2">BK</text>
+      </g>
+      <g class="tag" data-g="10">
+        <path class="tag__string" d="M489.3 282V316"/>
+        <rect class="tag__card" x="481.3" y="316" width="180" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="489.3" cy="316.5" r="2"/>
+        <text class="tag__text" x="488.3" y="329.2">mendengarkan, cerita, guru</text>
+      </g>
+      <g class="tag" data-g="11">
+        <path class="tag__string" d="M521.6 282V291"/>
+        <rect class="tag__card" x="513.6" y="291" width="41" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="521.6" cy="291.5" r="2"/>
+        <text class="tag__text" x="520.6" y="304.2">peer</text>
+      </g>
+      <g class="tag" data-g="14">
+        <path class="tag__string" d="M618.7 282V291"/>
+        <rect class="tag__card" x="610.7" y="291" width="77" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="618.7" cy="291.5" r="2"/>
+        <text class="tag__text" x="617.7" y="304.2">wali kelas</text>
+      </g>
+      <g class="tag" data-g="18">
+        <path class="tag__string" d="M748.2 282V291"/>
+        <rect class="tag__card" x="740.2" y="291" width="209" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="748.2" cy="291.5" r="2"/>
+        <text class="tag__text" x="747.2" y="304.2">kesehatan mental, hati, sekolah</text>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -18,12 +18,15 @@
 .ext-benangmerah-section-intro,
 .ext-benangmerah-help,
 .ext-benangmerah-optout-note,
+.ext-benangmerah-excerpt-note,
 .ext-benangmerah-excerpt-source,
 .ext-benangmerah-pageview-intro,
 .ext-benangmerah-embed-source,
 .ext-benangmerah-list-question,
-.ext-benangmerah-optedout,
-.ext-benangmerah-optedout-id {
+.ext-benangmerah-withdrawn,
+.ext-benangmerah-withdrawn-name,
+.ext-benangmerah-elsewhere,
+.ext-benangmerah-screened {
 	color: @color-subtle;
 }
 
@@ -220,9 +223,14 @@
 	margin: @spacing-25 0 0;
 }
 
+.ext-benangmerah-excerpt-note,
 .ext-benangmerah-excerpt-source {
 	margin: @spacing-25 0 0 @spacing-100;
 	font-size: @font-size-small;
+}
+
+.ext-benangmerah-excerpt-note {
+	font-style: italic;
 }
 
 .ext-benangmerah-members,
@@ -364,6 +372,7 @@
 	}
 
 	.ext-benangmerah-gloss,
+	.ext-benangmerah-excerpt-note,
 	.ext-benangmerah-excerpt-source {
 		margin-left: 0;
 	}

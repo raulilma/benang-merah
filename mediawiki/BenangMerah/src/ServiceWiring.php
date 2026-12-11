@@ -4,9 +4,15 @@
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
 use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
 use MediaWiki\Extension\BenangMerah\CurationService;
+use MediaWiki\Extension\BenangMerah\Export\FieldMap;
+use MediaWiki\Extension\BenangMerah\Export\ResponseExporter;
 use MediaWiki\Extension\BenangMerah\OptOut;
+use MediaWiki\Extension\BenangMerah\ProposalLookup;
 use MediaWiki\Extension\BenangMerah\WikithonPages;
+use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Registration\ExtensionRegistry;
+use SMW\StoreFactory;
 
 /** @phpcs-require-sorted-array */
 return [
@@ -28,6 +34,33 @@ return [
 		return new OptOut(
 			(string)$services->getMainConfig()->get( 'BenangMerahOptOutCategory' ),
 			$services->getTitleFactory()
+		);
+	},
+
+	'BenangMerah.ProposalLookup' => static function ( MediaWikiServices $services ): ProposalLookup {
+		$logger = LoggerFactory::getInstance( 'BenangMerah' );
+		// Views read the words of proposals where exportResponses.php does: through
+		// Semantic MediaWiki and the field map. Without it, they quote nobody.
+		$source = null;
+		if ( ExtensionRegistry::getInstance()->isLoaded( 'SemanticMediaWiki' ) ) {
+			try {
+				$source = new ResponseExporter(
+					new FieldMap( (array)$services->getMainConfig()->get( 'BenangMerahFieldMap' ) ),
+					$services->get( 'BenangMerah.OptOut' ),
+					StoreFactory::getStore(),
+					(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 )
+				);
+			} catch ( InvalidArgumentException $e ) {
+				$logger->warning( '$wgBenangMerahFieldMap: {message}', [ 'message' => $e->getMessage() ] );
+			}
+		}
+		return new ProposalLookup(
+			$services->get( 'BenangMerah.OptOut' ),
+			$services->getLinkBatchFactory(),
+			$services->getConnectionProvider(),
+			$services->getTitleFactory(),
+			$source,
+			$logger
 		);
 	},
 

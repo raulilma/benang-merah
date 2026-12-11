@@ -8,19 +8,19 @@ Usulan kebijakan yang diolah Benang Merah ditulis oleh orang berusia sekitar 16 
 
 Kata-kata penulis selalu tampil lebih dulu. Alat bantu baca, entah teks penulis sendiri dalam bahasa lain atau glosa per kata dari kamus komunitas, ditampilkan setelah teks asli dan diberi label asal-usulnya. Terjemahan mesin tidak dipakai, dan tidak ada hasil buatan alat ini yang disajikan sebagai ucapan seorang anak muda. Label kelompok menyebutkan apakah label itu disarankan mesin atau ditulis kurator.
 
-*Di dalam kode:* setiap kutipan memuat teks penulis dalam bahasa aslinya; glosa punya `source` bernilai `author` atau `dictionary`; label punya `source` bernilai `auto` atau `curator` ([format data](data-format.md)).
+*Di dalam kode:* dalam hasil dari mesin, setiap kutipan memuat teks penulis dalam bahasa aslinya; glosa punya `source` bernilai `author` atau `dictionary`; label punya `source` bernilai `auto` atau `curator` ([format data](data-format.md)). Di wiki, hasil hanya menyimpan penunjuk ke setiap kutipan, dan `Special:BenangMerah` membaca kata-kata aslinya, lalu versi bahasa Indonesia dari penulisnya sendiri, dari halaman usulan itu setiap kali menampilkannya.
 
 ## 2. Setiap suara berarti, termasuk yang berbeda
 
-Pengelompokan berguna karena memperlihatkan apa yang dirasakan banyak orang. Pengelompokan berbahaya kalau membuat satu usulan yang berbeda menjadi hilang. Usulan yang tidak masuk kelompok mana pun ditampilkan sebagai suara unik, dengan perhatian yang sama seperti kelompok. Tanda hanyalah saran untuk dicek manusia; tidak ada yang disembunyikan atau dihapus karena tanda itu. Besarnya kelompok menunjukkan berapa banyak orang yang mengangkat suatu gagasan, bukan apakah gagasan itu benar.
+Pengelompokan berguna karena memperlihatkan apa yang dirasakan banyak orang. Pengelompokan berbahaya kalau membuat satu usulan yang berbeda menjadi hilang. Usulan yang tidak masuk kelompok mana pun ditampilkan sebagai suara unik, dengan perhatian yang sama seperti kelompok. Tanda hanyalah saran untuk dicek manusia; tidak ada usulan yang dibuang karena tanda itu. Usulan bertanda tetap dihitung dan dicantumkan, dan halamannya di wiki tetap memuat setiap kata, meskipun sebagian kata disembunyikan dalam kutipan (prinsip 8). Besarnya kelompok menunjukkan berapa banyak orang yang mengangkat suatu gagasan, bukan apakah gagasan itu benar.
 
 *Di dalam kode:* setiap usulan harus menjadi anggota satu kelompok, suara unik, atau ditandai kosong, tepat satu kali; `tools/validate_json.py` memeriksanya di setiap pull request.
 
 ## 3. Gagasan, bukan orang
 
-Benang Merah mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, atau memprofilkan siapa pun. Alat ini tidak menebak suasana hati, kondisi mental, identitas, suku, agama, atau pandangan politik seseorang. Konteks seperti rentang usia atau sekolah tidak pernah masuk ke hasil; jumlah hanya disajikan per bahasa.
+Benang Merah mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, atau memprofilkan siapa pun. Alat ini tidak menebak suasana hati, kondisi mental, identitas, suku, agama, atau pandangan politik seseorang. Konteks seperti rentang usia atau sekolah tidak pernah masuk ke hasil; jumlah hanya disajikan per bahasa. Sebuah kata baru menjadi kata kunci, atau bagian dari label yang disarankan mesin, kalau dipakai sedikitnya dua orang dalam kelompok itu, dan kata yang ditulis seperti nama orang tidak dipakai, sehingga label tidak pernah mengulang kata-kata satu orang atau menyebut nama teman sekelas. Kelompok berisi dua usulan tidak mendapat label dari kata-katanya sampai kurator memberinya nama.
 
-*Di dalam kode:* kolom opsional `meta` pada masukan tidak pernah disalin ke keluaran mana pun, dan ada pengujian yang memastikannya.
+*Di dalam kode:* kolom opsional `meta` pada masukan tidak pernah disalin ke keluaran mana pun, dan ada pengujian yang memastikannya. Pengujian juga memastikan setiap kata kunci dipakai dua anggota kelompoknya.
 
 ## 4. Tetap di rumah sendiri
 
@@ -46,11 +46,19 @@ Usulan Wikithon terbit di wiki publik, tetapi mengelompokkannya dengan perangkat
 - mengizinkan kontributor mana pun mengeluarkan usulannya dari pengelompokan, tanpa perlu memberi alasan;
 - mengikuti proses persetujuannya sendiri untuk kontributor di bawah 18 tahun, dengan melibatkan orang tua atau wali bila diwajibkan hukum. Undang-Undang Pelindungan Data Pribadi (UU Nomor 27 Tahun 2022) menggolongkan data anak sebagai data pribadi yang bersifat spesifik dan mewajibkan persetujuan orang tua atau wali untuk memprosesnya.
 
-*Di dalam kode:* skrip ekspor melewati setiap halaman respons (halaman wiki yang memuat satu usulan) yang masuk kategori keluar (opt-out) dan melaporkan berapa banyak yang dilewati. Hanya dengan `--verbose` skrip itu juga mencantumkan judul halamannya, di konsol operator dan tidak pernah di berkas hasil ekspor.
+*Di dalam kode:* skrip ekspor melewati setiap halaman respons (halaman wiki yang memuat satu usulan) yang masuk kategori keluar (opt-out) dan melaporkan berapa banyak yang dilewati. Hanya dengan `--verbose` skrip itu juga mencantumkan judul halamannya, di konsol operator dan tidak pernah di berkas hasil ekspor. Sejak tampilan berikutnya, `Special:BenangMerah` tidak lagi mengutip, menautkan, atau menyebut usulan yang memilih keluar, juga dalam hasil yang dibuat sebelumnya, dan tidak ada halaman hasil yang menyimpan salinan kata-katanya.
 
 ## 8. Peduli saat seseorang sedang tidak baik-baik saja
 
-Sebagian usulan memperlihatkan bahwa penulisnya sedang kesulitan, terutama kalau Wikithon itu membahas kesejahteraan. Benang Merah bukan pendeteksi krisis dan tidak boleh dipakai sebagai pendeteksi krisis: deteksi risiko otomatis akan melewatkan sebagian orang dan salah melabeli yang lain. Yang bisa dilakukan alat ini adalah memastikan setiap usulan dibaca oleh manusia. Wiki yang mengadakan Wikithon dengan topik sensitif sebaiknya menyepakati sebelum mulai: kepada siapa kurator melapor kalau ada usulan yang mengkhawatirkan, dan bagaimana orang itu menindaklanjutinya.
+Sebagian usulan memperlihatkan bahwa penulisnya sedang kesulitan, terutama kalau Wikithon itu membahas kesejahteraan. Benang Merah bukan pendeteksi krisis dan tidak boleh dipakai sebagai pendeteksi krisis: deteksi risiko otomatis akan melewatkan sebagian orang dan salah melabeli yang lain. Yang bisa dilakukan alat ini adalah memastikan setiap usulan dibaca oleh manusia, dan tidak ada kata-kata seseorang yang dikutip sebelum dibaca oleh manusia.
+
+Tiga tanda membantu untuk itu. `personal_data` menandai sesuatu yang tampak seperti nomor telepon, alamat email, akun media sosial, nomor identitas yang panjang, atau alamat rumah. `link` menandai alamat situs web dan tautan pendek. `needs_care` menandai kata dan frasa dari daftar yang dikelola komunitas, misalnya makian, ancaman, dan kata-kata tentang menyakiti diri. Tanda-tanda baru ini tidak menilai atau memberi skor siapa pun: tanda ini menjaga agar kata-kata tidak dikutip sebelum ada manusia yang membacanya. Usulan bertanda tetap dihitung dan dicantumkan, dan halamannya tetap memuat setiap kata. Dalam kutipan dari mesin, kata yang cocok disembunyikan, `Special:BenangMerah` sama sekali tidak mengutip usulan seperti itu tetapi menautkan ke halamannya, dan usulan bertanda tidak pernah dipilih mewakili kelompok selama masih ada anggota tanpa tanda yang bisa mewakilinya.
+
+Daftar yang ikut terpasang bersama mesin itu pendek dan sederhana, dan memang hanya titik awal yang perlu diganti: setiap komunitas menulis daftarnya sendiri, dalam bahasa yang dipakai kontributornya, dan menyepakati siapa yang mengelolanya. Kata yang ada di daftar tidak membuktikan apa pun. "Anjing" bisa saja tentang hewan, dan usulan yang menyebut soal menyakiti diri bisa jadi sedang meminta layanan konseling yang lebih baik. Daftar juga melewatkan setiap kata yang tidak ada di dalamnya, satu alasan lagi mengapa setiap usulan perlu dibaca.
+
+Wiki yang mengadakan Wikithon dengan topik sensitif sebaiknya menyepakati sebelum mulai: kepada siapa kurator melapor kalau ada usulan yang mengkhawatirkan, dan bagaimana orang itu menindaklanjutinya.
+
+*Di dalam kode:* `screen.py` memuat pola-polanya dan membaca daftar itu; `benang-merah group --needs-care BERKAS` memakai daftar komunitas sebagai pengganti daftar awal, dan hasilnya mencatat jumlah entri daftar itu beserta checksum-nya.
 
 ## 9. Kecil dan terjangkau
 
@@ -59,6 +67,8 @@ Mesinnya berjalan di server CPU kecil dengan memori beberapa gigabita, memakai m
 ## 10. Apa yang disimpan
 
 Mesin membaca satu berkas ekspor dan menulis satu berkas hasil. Mesin tidak menyimpan salinan usulan dan tidak mencatat isi teksnya di log. Wiki tetap menyimpan riwayat suntingan halaman hasil seperti biasa, dan memang itu tujuannya: keputusan tentang gagasan siapa yang dikelompokkan bersama, dan alasannya, tetap terlihat.
+
+Riwayat itu menyimpan penunjuk ke usulan, bukan kata-katanya. Halaman hasil menyebut usulan mana yang dikutip, dan kata-katanya dibaca dari halaman usulan itu sendiri setiap kali ditampilkan. Jadi usulan yang memilih keluar, atau yang halamannya dihapus atau disembunyikan, langsung hilang dari semua tampilan, dan tidak ada revisi hasil yang menyimpannya. Halaman hasil yang disimpan oleh versi ekstensi sebelumnya masih memuat kata-kata di riwayatnya sampai pengurus menyembunyikan revisi-revisi itu; [README ekstensi](../mediawiki/README.md#results-saved-by-earlier-versions) menjelaskan caranya.
 
 ## Yang tidak akan dilakukan Benang Merah
 
@@ -73,6 +83,7 @@ Mesin membaca satu berkas ekspor dan menulis satu berkas hasil. Mesin tidak meny
 Prinsip ini adalah titik awal. Ada pertanyaan yang tidak semestinya diputuskan pengelola sendirian, dan perlu dijawab bersama kontributor, staf, dan juri:
 
 - Bagaimana kelompok sebaiknya diberi nama, dan siapa yang berhak menamainya?
+- Kata apa saja yang layak masuk daftar needs_care, dan siapa yang mengelolanya?
 - Perlukah kontributor melihat kelompok tempat usulannya masuk, dan bisa menyatakan tidak setuju?
 - Bagaimana menampilkan usulan yang hanya ditulis dalam bahasa daerah kepada pembaca yang hanya membaca bahasa Indonesia, tanpa menghilangkan rasanya?
 - Kalimat seperti apa yang membuat pilihan keluar (opt-out) jelas bagi anak berusia enam belas tahun?

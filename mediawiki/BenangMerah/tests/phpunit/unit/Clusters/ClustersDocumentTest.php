@@ -29,6 +29,21 @@ class ClustersDocumentTest extends TestCase {
 		$this->assertCount( 2, $doc->getFlags() );
 	}
 
+	public function testScreened() {
+		$doc = self::fixture();
+		$this->assertSame( [], $doc->getScreened(), 'empty and duplicate do not hold back a quote' );
+		$data = $doc->getData();
+		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_08', 'reasons' => [ 'too_short', 'link' ] ];
+		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_04', 'reasons' => [ 'needs_care' ] ];
+		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_05', 'reasons' => [ 'personal_data' ] ];
+		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_06', 'reasons' => [ 'placeholder' ] ];
+		$this->assertSame( [
+			'WikithonResponse:Uji_08' => true,
+			'WikithonResponse:Uji_04' => true,
+			'WikithonResponse:Uji_05' => true,
+		], ( new ClustersDocument( $data ) )->getScreened() );
+	}
+
 	public function testStatusAndPriority() {
 		$doc = self::fixture();
 		$g1 = $doc->getGroup( 'g1' );
@@ -55,6 +70,79 @@ class ClustersDocumentTest extends TestCase {
 		$this->assertSame( [ 'id', 'Indonesia' ], ClustersDocument::pick( $texts, [ 'en', 'id' ] ) );
 		$this->assertSame( [ 'jv', 'Jawa' ], ClustersDocument::pick( $texts, [ 'ban' ] ) );
 		$this->assertNull( ClustersDocument::pick( [ 'en' => ' ' ], [ 'en' ] ) );
+	}
+
+	public function testResponseIds() {
+		$doc = self::fixture();
+		$this->assertSame( [
+			'WikithonResponse:Uji_01', 'WikithonResponse:Uji_02', 'WikithonResponse:Uji_03',
+			'WikithonResponse:Uji_04', 'WikithonResponse:Uji_05', 'WikithonResponse:Uji_06',
+			'WikithonResponse:Uji_07', 'WikithonResponse:Uji_08', 'WikithonResponse:Uji_09',
+		], $doc->getResponseIds(), 'members, unique voices and flags, each once' );
+		$this->assertSame( [
+			'WikithonResponse:Uji_01', 'WikithonResponse:Uji_04', 'WikithonResponse:Uji_06',
+			'WikithonResponse:Uji_08',
+		], $doc->getQuotedIds(), 'the representatives of every group, then the unique voices' );
+	}
+
+	public function testWordPaths() {
+		$this->assertSame( [
+			'/groups/0/representatives/0', '/groups/1/representatives/0', '/groups/2/representatives/0',
+			'/unique/0',
+		], self::fixture()->getWordPaths(), 'the engine writes the words of every excerpt' );
+
+		$data = self::fixture()->getData();
+		unset( $data->groups[0]->representatives[0]->text, $data->groups[1]->representatives[0]->text );
+		unset( $data->groups[2]->representatives[0]->text, $data->unique[0]->text );
+		$this->assertSame( [ '/groups/0/representatives/0' ], ( new ClustersDocument( $data ) )->getWordPaths(),
+			'a reading aid alone still carries words' );
+	}
+
+	public function testWithoutWordsKeepsThePointersOnly() {
+		$data = self::fixture()->getData();
+		$before = json_encode( $data );
+		$kept = ClustersDocument::withoutWords( $data );
+
+		$this->assertSame( $before, json_encode( $data ), 'the data given is not changed' );
+		$this->assertSame( [], ( new ClustersDocument( $kept ) )->getWordPaths() );
+		$this->assertEquals(
+			(object)[ 'response_id' => 'WikithonResponse:Uji_01', 'lang' => 'jv' ],
+			$kept->groups[0]->representatives[0]
+		);
+		$this->assertEquals( (object)[ 'response_id' => 'WikithonResponse:Uji_08', 'lang' => 'en' ], $kept->unique[0] );
+
+		// Everything but the words stays as it was.
+		foreach ( $data->groups as $group ) {
+			foreach ( $group->representatives as $excerpt ) {
+				unset( $excerpt->text, $excerpt->gloss );
+			}
+		}
+		unset( $data->unique[0]->text );
+		$this->assertSame( json_encode( $data ), json_encode( $kept ) );
+	}
+
+	public function testWithoutWordsKeepsAUrl() {
+		$data = self::fixture()->getData();
+		$data->unique[0]->url = 'https://wiki.example.org/wiki/WikithonResponse:Uji_08';
+		$this->assertSame(
+			'https://wiki.example.org/wiki/WikithonResponse:Uji_08',
+			ClustersDocument::withoutWords( $data )->unique[0]->url
+		);
+	}
+
+	public function testWithoutWordsToleratesDataOfAnyShape() {
+		// An XML import is not validated, so the words are taken out of whatever arrives.
+		$data = json_decode( '{"groups": [3, {"representatives": "none"}, {"representatives": [7, ' .
+			'{"response_id": "A", "lang": "jv", "text": "Kata"}]}], "unique": {"text": "Kata"}}' );
+		$this->assertSame( [ '/groups/2/representatives/1' ], ( new ClustersDocument( $data ) )->getWordPaths() );
+		$kept = ClustersDocument::withoutWords( $data );
+		$this->assertSame(
+			'{"groups":[3,{"representatives":"none"},{"representatives":[7,{"response_id":"A","lang":"jv"}]}],' .
+				'"unique":{"text":"Kata"}}',
+			json_encode( $kept ),
+			'only excerpts where the schema puts them are changed'
+		);
+		$this->assertSame( [], ( new ClustersDocument( json_decode( '{}' ) ) )->getWordPaths() );
 	}
 
 	public function testRejectsTextThatIsNotAnObject() {

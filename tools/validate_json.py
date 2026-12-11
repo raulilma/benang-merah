@@ -74,15 +74,20 @@ def accounting_errors(doc: dict) -> list[str]:
     return errors
 
 
+def json_lines(path: Path) -> list[tuple[int, str]]:
+    """Numbered non-blank lines of a JSON Lines file. Lines end at \\n only, so a
+    U+2028 inside a JSON string, which is valid, does not split a record."""
+    lines = path.read_text(encoding="utf-8").split("\n")
+    return [(number, line) for number, line in enumerate(lines, 1) if line.strip()]
+
+
 def main() -> int:
     responses = load_validator("responses.schema.json")
     clusters = load_validator("clusters.schema.json")
     failures = 0
     checked = 0
     for path in tracked(is_responses):
-        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            if not line.strip():
-                continue
+        for number, line in json_lines(path):
             checked += 1
             for error in responses.iter_errors(json.loads(line)):
                 failures += 1
