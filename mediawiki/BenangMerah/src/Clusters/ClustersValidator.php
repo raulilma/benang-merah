@@ -13,7 +13,8 @@ use stdClass;
  * as tools/validate_json.py: every response is a member of one group, a unique
  * voice, or flagged empty, exactly once, and the summary counts agree. On top of
  * that, merges must point at a group that can take members, so curator edits
- * can never leave a result that readers cannot show.
+ * can never leave a result that readers cannot show. wordErrors() adds the rule
+ * for results kept on the wiki: excerpts point to proposals without their words.
  *
  * This class has no MediaWiki dependencies, so it can be unit tested on its own.
  */
@@ -49,6 +50,20 @@ class ClustersValidator {
 			return $errors;
 		}
 		return self::ruleErrors( new ClustersDocument( $data ) );
+	}
+
+	/**
+	 * A result saved on the wiki points to proposals and never carries their
+	 * words, so that a proposal that is withdrawn leaves no copy of its words in
+	 * the page history. The engine's file does carry them; importClusters.php
+	 * leaves them out before it saves.
+	 *
+	 * @param ClustersDocument $doc
+	 * @return array<int,array{0:string,1:array<int,string|int>}> One problem, or none
+	 */
+	public static function wordErrors( ClustersDocument $doc ): array {
+		$paths = $doc->getWordPaths();
+		return $paths ? [ [ 'benangmerah-validation-words', [ count( $paths ), $paths[0] ] ] ] : [];
 	}
 
 	/**

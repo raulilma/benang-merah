@@ -10,8 +10,8 @@ use MediaWiki\Title\TitleFactory;
 /**
  * Contributors can opt out by putting their response page in a category
  * ($wgBenangMerahOptOutCategory, "Benang Merah opt-out" by default).
- * exportResponses.php leaves those pages out, and Special:BenangMerah does not
- * show their words even when an older result still lists them.
+ * exportResponses.php leaves those pages out, and Special:BenangMerah neither
+ * quotes nor names them, even when an older result still points to them.
  */
 class OptOut {
 
