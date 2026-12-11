@@ -23,6 +23,7 @@ from benang_merah.screen import (
     screen,
     screen_reading,
     starting_list,
+    unscreened,
 )
 from benang_merah.textutil import DIRECTION_CONTROLS
 
@@ -323,6 +324,55 @@ def test_a_link_with_script_in_it_is_found_in_the_latin_reading():
 
 def test_text_without_script_has_no_reading_to_screen():
     assert screen_reading("Guru BK itu goblok, WA 0812-0000-1234.", starting_list()) == {}
+
+
+# Script that cannot be read word by word ------------------------------------
+
+CARE = "Guru BK itu goblok, ruang BK harus nyaman dan tenang supaya siswa berani cerita."
+
+
+@pytest.mark.parametrize("script", ["bali", "jawa"])
+def test_script_written_without_spaces_is_not_read_word_by_word(script):
+    """Read as one long word, script without spaces hides the words of the list."""
+    care = starting_list()
+    spaced, unspaced = write(CARE, script), write(CARE, script, spaces=False)
+    assert kinds(screen_reading(spaced, care)) == ["needs_care"]
+    assert unscreened(spaced) == []
+    assert screen_reading(unspaced, care) == {}
+    assert unscreened(unspaced) == [script]
+    # Two short words run together are enough, and words kept apart only by a
+    # zero width space are read together, as screening reads them.
+    assert unscreened(write("aja goblok", script, spaces=False)) == [script]
+    assert unscreened(spaced.replace(" ", "\u200b")) == [script]
+    # So is one long run inside text that is written with spaces.
+    joined = write("Ruang BK harus nyaman,", script) + " "
+    joined += write("dan tenang supaya siswa berani cerita.", script, spaces=False)
+    assert unscreened(joined) == [script]
+
+
+@pytest.mark.parametrize("script", ["lontara", "makasar"])
+def test_lontara_and_makasar_are_never_read_word_by_word(script):
+    """Their reading loses final consonants, so almost no word of the list
+    survives it, with spaces or without."""
+    care = starting_list()
+    assert screen_reading(write(CARE, script), care) == {}
+    assert unscreened(write(CARE, script)) == [script]
+    assert unscreened(write("Ruang BK harus nyaman.", script, spaces=False)) == [script]
+
+
+def test_script_that_can_be_read_word_by_word():
+    assert unscreened("Guru BK itu goblok, ruang BK harus nyaman.") == []
+    assert unscreened(write("Ruang BK harus nyaman dan tenang.", "jawa")) == []
+    # Long words written with spaces, a word or two in script inside Latin
+    # text, and numbers in a script's own digits are read as they are.
+    long_words = "Pemerintah perlu memperjuangkan kesejahteraan siswa di sekolah."
+    assert unscreened(write(long_words, "bali")) == []
+    assert unscreened("Kami ingin belajar " + write("aksara Jawa", "jawa") + " di sekolah.") == []
+    assert unscreened(write("WA 0812-0000-1234", "jawa")) == []
+    # Each script is judged on its own words.
+    both = write("Ruang BK harus nyaman.", "bali") + " " + write(CARE, "jawa", spaces=False)
+    assert unscreened(both) == ["jawa"]
+    assert unscreened(write(CARE, "bali") + " " + write(CARE, "lontara")) == ["lontara"]
 
 
 # Direction controls and other format characters -----------------------------

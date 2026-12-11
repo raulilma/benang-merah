@@ -33,6 +33,11 @@ as written (:func:`screen`), and in the Latin letters that matching reads
 (:func:`screen_reading`, :mod:`benang_merah.aksara`). What the Latin
 reading alone finds cannot be pointed to in the script, so no word of that
 proposal is quoted at all.
+
+Some script cannot be read word by word even so (:func:`unscreened`):
+Lontara and Makasar, whose reading loses final consonants, and Balinese or
+Javanese written without spaces between words, which the reading gives as
+one long word. No word of a proposal with such text is quoted either.
 """
 
 from __future__ import annotations
@@ -417,6 +422,62 @@ def screen_reading(text: str, care: WordList) -> dict[str, list[Span]]:
     spans = [span for found in screen(text, care).values() for span in found]
     rest = mask(text, spans) if spans else text
     return _find(_digits(aksara.read(_SKIPPED.sub("", rest))), care)
+
+
+# Script that cannot be read word by word -------------------------------------
+
+OPEN_SYLLABLES = ("lontara", "makasar")
+"""Scripts that write open syllables only, so their reading loses final consonants."""
+UNSPACED_AVERAGE = 4
+UNSPACED_LONGEST = 10
+"""Balinese or Javanese script is taken as written without spaces between words
+when the words of its reading average ``UNSPACED_AVERAGE`` syllables or more,
+or one of them has ``UNSPACED_LONGEST`` or more. Written in script with spaces,
+no sentence of NusaX or LoraxBench in Javanese, Balinese or Indonesian meets
+either rule; written without spaces, every one does (scripts/unspaced_check.py)."""
+_RUNS = {key: script.run_pattern() for key, script in aksara.SCRIPTS.items()}
+_VOWEL = re.compile("[aiueoé]")
+
+
+def syllables(word: str) -> int:
+    """Syllables of a word of a reading, counted as its vowels."""
+    return len(_VOWEL.findall(word))
+
+
+def reading_words(text: str, script: str) -> list[str]:
+    """The words of the Latin reading of every run of ``script`` (a key of
+    :data:`benang_merah.aksara.SCRIPTS`) in ``text``, as screening sees them."""
+    return [
+        word
+        for run in _RUNS[script].findall(text)
+        for word in _WORD.findall(aksara.read(run, (script,)))
+    ]
+
+
+def unscreened(text: str) -> list[str]:
+    """Keys of the scripts in ``text`` that screening cannot read word by word,
+    in the order of :data:`benang_merah.aksara.SCRIPTS`.
+
+    Lontara and Makasar always: their reading loses final consonants, so
+    almost no word of a list survives it. Balinese and Javanese when they
+    are written without spaces between words, which their reading gives as
+    one long word (``UNSPACED_AVERAGE``, ``UNSPACED_LONGEST``). Format
+    characters are skipped first, as screening skips them, so words kept
+    apart only by a zero width space count as written together."""
+    seen = _SKIPPED.sub("", text)
+    found: list[str] = []
+    for key in aksara.scripts_in(seen):
+        words = reading_words(seen, key)
+        if not words:
+            continue  # only digits or punctuation: nothing to read
+        counts = [syllables(word) for word in words]
+        if (
+            key in OPEN_SYLLABLES
+            or sum(counts) >= UNSPACED_AVERAGE * len(counts)
+            or max(counts) >= UNSPACED_LONGEST
+        ):
+            found.append(key)
+    return found
 
 
 def mask(text: str, spans: Iterable[Span]) -> str:

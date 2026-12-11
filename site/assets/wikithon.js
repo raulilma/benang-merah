@@ -12,7 +12,7 @@ import { LANG, h, num, fixed, threshold, isNumber, bar, langName, shortId, annou
 import { T } from "./strings.js";
 
 /* Flags that hide words in quotes until a person has read the proposal. */
-const SCREENING = ["personal_data", "link", "needs_care"];
+const SCREENING = ["personal_data", "link", "needs_care", "unscreened_script"];
 
 function syntheticTag() {
   return h("span", { class: "tag tag--synthetic" }, T.synthetic);
