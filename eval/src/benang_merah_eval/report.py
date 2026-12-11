@@ -16,7 +16,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from benang_merah_eval import loraxbench
+from benang_merah_eval import aksara, loraxbench
 from benang_merah_eval.engine import default_model, in_registry_order
 from benang_merah_eval.jsonio import read_json
 from benang_merah_eval.nusax import FOCUS, LANGUAGE_NAMES, LANGUAGES, PIVOT
@@ -41,6 +41,7 @@ def load() -> Results:
     lorax = read_json(RESULTS_DIR / "loraxbench.json")
     found["loraxbench"] = lorax["models"]
     found["loraxbench_data"] = lorax["data"]
+    found["aksara"] = read_json(RESULTS_DIR / "aksara.json")["models"]
     return found
 
 
@@ -486,6 +487,47 @@ def loraxbench_checks_table(results: Results) -> str:
     return _table(header, rows)
 
 
+SCRIPT_NAMES = {"bali": "Balinese", "jawa": "Javanese", "lontara": "Lontara", "makasar": "Makasar"}
+
+
+def _script_variety(lang: str, results: Results) -> str:
+    name = loraxbench.LANGUAGE_NAMES[lang]["en"]
+    if results["loraxbench_data"]["checks"]["function_words"][lang]["matches_label"] is False:
+        return f"{name} as labelled, its words Buginese"
+    return name
+
+
+def aksara_table(results: Results) -> str:
+    """Top 1 to Indonesian for each variety in each form, for the default model."""
+    found = results["aksara"][default_model()]["result"]["languages"]
+    rows = []
+    for lang in aksara.IN_SCRIPT:
+        entry = found[lang]
+        name = _script_variety(lang, results)
+        cells = [_interval(entry["to_id"][form]) for form in aksara.FORMS]
+        rows.append([f"{name}, in {SCRIPT_NAMES[entry['script']]} script", *cells])
+    header = [
+        "Sentences",
+        "Latin, as translated",
+        "Script, read back",
+        "Script without spaces, read back",
+        "Script, not read",
+    ]
+    return _table(header, rows)
+
+
+def aksara_words_table(results: Results) -> str:
+    found = results["aksara"][default_model()]["result"]["languages"]
+    rows = [
+        [
+            f"{_script_variety(lang, results)}, in {SCRIPT_NAMES[found[lang]['script']]} script",
+            f"{found[lang]['words_read_back']:.3f}",
+        ]
+        for lang in aksara.IN_SCRIPT
+    ]
+    return _table(["Sentences", "Words that come back as written"], rows)
+
+
 TABLES: dict[str, Callable[[Results], str]] = {
     "models": model_table,
     "retrieval": retrieval_table,
@@ -502,6 +544,8 @@ TABLES: dict[str, Callable[[Results], str]] = {
     "loraxbench": loraxbench_table,
     "loraxbench_nusax": loraxbench_nusax_table,
     "loraxbench_checks": loraxbench_checks_table,
+    "aksara": aksara_table,
+    "aksara_words": aksara_words_table,
 }
 
 
