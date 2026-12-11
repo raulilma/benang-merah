@@ -551,6 +551,11 @@
   margin-top: 0.2rem;
 }
 
+.sk-lang--aid .sk-q {
+  margin-left: 0.3rem;
+  vertical-align: middle;
+}
+
 .sk-words {
   font: var(--step-0)/1.5 var(--font-serif);
   color: var(--ink);

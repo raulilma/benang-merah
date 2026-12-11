@@ -353,7 +353,7 @@ function juryProbe(page, pick) {
     lines.push(`                    <blockquote class="sk-words"${langAttr(page, rep.lang)}><p>${esc(quote(rep.text, room))}</p></blockquote>`);
     if (gloss) {
       const aid = gloss.source === "author" ? J.authorVersion : J.dictionary;
-      lines.push(`                    <p class="sk-lang sk-lang--aid">${icon(page, "lens")}<span>${esc(aid)}</span>${i === 0 ? ` ${mark(2)}` : ""}</p>`);
+      lines.push(`                    <p class="sk-lang sk-lang--aid">${icon(page, "lens")}<span>${esc(aid)}${i === 0 ? ` ${mark(2)}` : ""}</span></p>`);
       lines.push(`                    <blockquote class="sk-aid"${langAttr(page, gloss.lang)}><p>${esc(quote(gloss.text, room))}</p></blockquote>`);
     }
     lines.push(`                    <p>${sketchLink(P, J.readAll(S.num(group.size)))}</p>`);
