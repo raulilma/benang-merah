@@ -1,8 +1,8 @@
 # BenangMerah, the MediaWiki extension
 
-This folder holds the wiki side of Benang Merah: a MediaWiki extension that takes the responses to a Wikithon question out of a Semantic MediaWiki wiki, stores the grouping result that the engine makes from them, lets curators review the groups on the wiki, and shows the groups that matter most on any page.
+This folder holds the wiki side of Benang Merah: a MediaWiki extension that takes the policy proposals written for a Wikithon out of a Semantic MediaWiki wiki, stores the grouping result that the engine makes from them, lets curators review the groups on the wiki, and shows the groups that matter most on any page.
 
-1. `exportResponses.php` writes the responses to a Wikithon as `responses.jsonl`.
+1. `exportResponses.php` writes the proposals for a Wikithon to `responses.jsonl`. Each response page on the wiki holds one proposal and becomes one line.
 2. The engine groups them into `clusters.json`.
 3. `importClusters.php` saves that result as the page `BenangMerah:<Wikithon id>`.
 4. Curators review the groups on `Special:BenangMerah`.
@@ -29,7 +29,7 @@ Every curator decision is an ordinary edit to a page, with an edit summary, a ch
 
 - MediaWiki 1.43 LTS or newer, and PHP 8.1 or newer (8.3 or newer on MediaWiki 1.47, which needs it). Both long-term support releases are tested: 1.43, which has security support until December 2027, and 1.47, released on 30 November 2026 (see the [version lifecycle](https://www.mediawiki.org/wiki/Version_lifecycle), checked on 4 December 2026).
 - [Semantic MediaWiki](https://www.semantic-mediawiki.org/) for `exportResponses.php` only. It is tested with Semantic MediaWiki 7.4.1 on MediaWiki 1.43 and uses class names that versions 5 and 6 also have.
-- [Page Forms](https://www.mediawiki.org/wiki/Extension:Page_Forms) is not needed by the extension; the development wiki uses it, as Wikithon wikis do, to write responses.
+- [Page Forms](https://www.mediawiki.org/wiki/Extension:Page_Forms) is not needed by the extension; the development wiki uses it, as Wikithon wikis do, to write proposals.
 
 No other extension, library or external service is needed. JSON Schema checks use `justinrainbow/json-schema`, which MediaWiki core already ships.
 
@@ -44,7 +44,7 @@ CI builds the [development wiki](#development-wiki-and-tests) on each long-term 
 
 On MediaWiki 1.47, `setup.sh` and the smoke test do the same as on 1.43, apart from the export: importing results with `importClusters.php`, the result pages, `Special:BenangMerah` and its curator actions, merges and their undo, the API, opt-out, and `{{#benangmerah:}}`, which 1.47 renders with Parsoid, its default parser since that release. On both releases the smoke test found no PHP warning or deprecation notice from the extension.
 
-`exportResponses.php` does not run on 1.47, because it reads the responses through Semantic MediaWiki, which does not support MediaWiki 1.47 yet: version 7.4 is tested with MediaWiki 1.43.4 to 1.46 (its [compatibility table](https://github.com/SemanticMediaWiki/SemanticMediaWiki/blob/master/docs/COMPATIBILITY.md)), and support for Parsoid, which 1.47 uses by default, is still open as [SemanticMediaWiki issue 7205](https://github.com/SemanticMediaWiki/SemanticMediaWiki/issues/7205) (checked on 4 December 2026). The development wiki does not force Semantic MediaWiki onto 1.47 but goes without it there, and the smoke test checks instead that `exportResponses.php` stops with a message that it needs Semantic MediaWiki and writes nothing. A Wikithon wiki that uses Semantic MediaWiki stays on 1.43 until Semantic MediaWiki supports 1.47, and the extension runs there in full.
+`exportResponses.php` does not run on 1.47, because it reads the response pages through Semantic MediaWiki, which does not support MediaWiki 1.47 yet: version 7.4 is tested with MediaWiki 1.43.4 to 1.46 (its [compatibility table](https://github.com/SemanticMediaWiki/SemanticMediaWiki/blob/master/docs/COMPATIBILITY.md)), and support for Parsoid, which 1.47 uses by default, is still open as [SemanticMediaWiki issue 7205](https://github.com/SemanticMediaWiki/SemanticMediaWiki/issues/7205) (checked on 4 December 2026). The development wiki does not force Semantic MediaWiki onto 1.47 but goes without it there, and the smoke test checks instead that `exportResponses.php` stops with a message that it needs Semantic MediaWiki and writes nothing. A Wikithon wiki that uses Semantic MediaWiki stays on 1.43 until Semantic MediaWiki supports 1.47, and the extension runs there in full.
 
 ## Install
 
@@ -92,7 +92,7 @@ Which Semantic MediaWiki property holds each field of a response. `title` and `t
 | `text.id`, `text.ban`, `text.en` | `Response text id`, `Response text ban`, `Response text en` |
 | `meta` | (nothing) |
 
-A wiki's own setting is merged into the defaults, so it only names what differs. `null` drops a field. For example, a wiki whose responses are in Javanese rather than Balinese, and whose date is a property of its own:
+A wiki's own setting is merged into the defaults, so it only names what differs. `null` drops a field. For example, a wiki whose proposals are in Javanese rather than Balinese, and whose date is a property of its own:
 
 ```php
 $wgBenangMerahFieldMap = [
@@ -112,7 +112,7 @@ $smwgPageSpecialProperties = [ '_MDAT', '_CDAT' ];
 
 ### `$wgBenangMerahOptOutCategory`
 
-The name of the category, without the `Category:` prefix, that a response joins when its author opts out. Default: `Benang Merah opt-out`. See [Privacy](#privacy).
+The name of the category, without the `Category:` prefix, that a response page joins when its author opts out. Default: `Benang Merah opt-out`. See [Privacy](#privacy).
 
 ## Rights
 
@@ -176,10 +176,10 @@ Importing the same file twice changes nothing.
 `Special:BenangMerah` lists every Wikithon with a result: its counts, its priority groups and its last change. `Special:BenangMerah/<Wikithon id>` shows one result:
 
 - the question in each language it was asked in;
-- the counts and the languages the responses were written in;
-- each group with its label, keywords, size, languages, status, curator note, and a few responses that show it well, **in the contributors' own words first**, in their language, with a reading aid after it that is labelled as the author's own version or as word by word glosses from a dictionary;
+- the counts and the languages the proposals were written in;
+- each group with its label, keywords, size, languages, status, curator note, and a few proposals that show it well, **in the contributors' own words first**, in their language, with a reading aid after it that is labelled as the author's own version or as word by word glosses from a dictionary;
 - the unique voices, in full;
-- the flagged responses and why they were flagged.
+- the flagged proposals and why they were flagged.
 
 ![The engine's result for the synthetic Wikithon on Special:BenangMerah, up to its third group, in Indonesian](../docs/img/mediawiki-result-id.png)
 
@@ -191,7 +191,7 @@ Curators also see, under each group:
 | Mark as priority, Remove priority | Priority groups are what `{{#benangmerah:}}` shows |
 | Label | A label per language; the engine's suggestion becomes the curator's label |
 | Note | Context for other curators and readers |
-| Merge | Moves a group's responses into another group. The merged group keeps its own members and can be split off again with Undo merge |
+| Merge | Moves a group's proposals into another group. The merged group keeps its own members and can be split off again with Undo merge |
 
 ![The curator controls of one group, merge included, in English](../docs/img/mediawiki-curate-en.png)
 
@@ -209,7 +209,7 @@ shows the priority groups of that result: label, size, languages and note, with 
 
 ### Screenshots
 
-Taken from the MediaWiki 1.43 development wiki with `dev/screenshots.sh`. They show the synthetic Wikithon as the engine groups it on an Apple M3 Pro: 72 responses, 50 of them in 19 groups, 20 unique voices and 9 flagged. Another CPU can group a few responses near the threshold differently, so a development wiki built elsewhere may show other numbers.
+Taken from the MediaWiki 1.43 development wiki with `dev/screenshots.sh`. They show the synthetic Wikithon as the engine groups it on an Apple M3 Pro: 72 proposals, 50 of them in 19 groups, 20 unique voices and 9 flagged. Another CPU can group a few proposals near the threshold differently, so a development wiki built elsewhere may show other numbers.
 
 | View | English | Indonesian |
 |---|---|---|
@@ -256,7 +256,7 @@ Benang Merah handles the words of young people, so the defaults keep as little a
   - skipped by `exportResponses.php` before any of its data is read. The report gives only the number skipped; the titles are listed only with `--verbose`, for the person running the export;
   - not quoted on `Special:BenangMerah`, even in a result made before the author opted out: the quote is replaced by a short note, and the response is no longer linked. This is checked on every view, so it takes effect at once.
 
-  A Page Forms wiki can offer opting out as a checkbox that adds the category; the development wiki's [form](dev/pages/Form-WikithonResponse.wikitext) and [template](dev/pages/Template-WikithonResponse.wikitext) show one way. The response itself stays on the wiki, as its author wrote it.
+  A Page Forms wiki can offer opting out as a checkbox that adds the category; the development wiki's [form](dev/pages/Form-WikithonResponse.wikitext) and [template](dev/pages/Template-WikithonResponse.wikitext) show one way. The proposal itself stays on the wiki, as its author wrote it.
 - **Quotes appear only where they can be withdrawn at once.** The result page and `{{#benangmerah:}}` are cached by MediaWiki, so they show counts, labels and notes but no quotes; quotes appear only on `Special:BenangMerah`, which applies opt-outs on every view.
 - **Exports stay private.** A file written with `--output` can be read by its owner only.
 - **Nothing leaves the server.** No external fonts, scripts, images, trackers or third-party services; the styles are Codex design tokens from MediaWiki itself.
@@ -331,8 +331,8 @@ The CI workflow [`mediawiki.yml`](../.github/workflows/mediawiki.yml) runs `php 
 
 ## Known limits
 
-- The engine's result in the development wiki depends on the CPU it is made on: responses near the threshold can join other groups, as [issue #24](https://github.com/raulilma/benang-merah/issues/24) measures. The screenshots and the numbers above come from an Apple M3 Pro.
+- The engine's result in the development wiki depends on the CPU it is made on: proposals near the threshold can join other groups, as [issue #24](https://github.com/raulilma/benang-merah/issues/24) measures. The screenshots and the numbers above come from an Apple M3 Pro.
 - `exportResponses.php` reads at most `$smwgQMaxLimit` responses (10000 by default) in one run and says so when there are more.
 - On MediaWiki 1.47, `exportResponses.php` waits for Semantic MediaWiki to support that release (see [Tested versions](#tested-versions)); everything else runs.
-- Merging is a curator decision about how to show groups; it does not move responses between groups in the engine's sense, and a new import starts from the engine's groups again.
+- Merging is a curator decision about how to show groups; it does not move proposals between groups in the engine's sense, and a new import starts from the engine's groups again.
 - The interface is in English and Indonesian.
