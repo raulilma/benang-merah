@@ -33,6 +33,19 @@ class FieldMapTest extends TestCase {
 			'id' => 'Response text id', 'ban' => 'Response text ban', 'en' => 'Response text en',
 		], $map->getTextProperties() );
 		$this->assertSame( [], $map->getMetaProperties(), 'no personal context by default' );
+		$this->assertSame( [
+			'id' => 'Wikithon question id', 'ban' => 'Wikithon question ban', 'en' => 'Wikithon question en',
+		], $map->getQuestionProperties() );
+	}
+
+	public function testAWikiCanDropTheQuestion() {
+		$config = array_replace_recursive( self::defaults(), [
+			'question' => [ 'id' => null, 'ban' => null, 'en' => null ],
+		] );
+		$this->assertSame( [], ( new FieldMap( $config ) )->getQuestionProperties(),
+			'a wiki without a question on its Wikithon pages can name none' );
+		$this->assertSame( [], ( new FieldMap( [ 'wikithon' => 'W', 'text' => [ 'id' => 'T' ] ] ) )
+			->getQuestionProperties() );
 	}
 
 	public function testAWikiCanAddAndDrop() {
@@ -48,6 +61,8 @@ class FieldMapTest extends TestCase {
 		$this->assertSame( [ 'id', 'en', 'jv' ], array_keys( $map->getTitleProperties() ) );
 		$this->assertSame( 'Response text jv', $map->getTextProperties()['jv'] );
 		$this->assertSame( [ 'school_type' => 'School type' ], $map->getMetaProperties() );
+		$this->assertSame( [ 'id', 'ban', 'en' ], array_keys( $map->getQuestionProperties() ),
+			'a setting without "question" keeps its default' );
 	}
 
 	public static function provideBadMaps(): array {
@@ -59,6 +74,12 @@ class FieldMapTest extends TestCase {
 			'language code with capitals' => [ [ 'wikithon' => 'W', 'text' => [ 'JV' => 'T' ] ], 'JV' ],
 			'language name instead of code' => [ [ 'wikithon' => 'W', 'text' => [ 'javanese' => 'T' ] ], 'javanese' ],
 			'map that is not an array' => [ [ 'wikithon' => 'W', 'text' => 'T' ], 'text' ],
+			'question in a language name' => [
+				[ 'wikithon' => 'W', 'text' => [ 'id' => 'T' ], 'question' => [ 'Indonesian' => 'Q' ] ], 'Indonesian',
+			],
+			'question that is not an array' => [
+				[ 'wikithon' => 'W', 'text' => [ 'id' => 'T' ], 'question' => 'Q' ], 'question',
+			],
 		];
 	}
 

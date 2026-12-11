@@ -1,10 +1,11 @@
 # Data format
 
-Benang Merah has one input format and one output format. Both are defined as JSON Schema (draft 2020-12) in [`schema/`](../schema/), and every example in this repository is validated against them.
+Benang Merah has one input format and one output format. Both are defined as JSON Schema (draft 2020-12) in [`schema/`](../schema/), and every example in this repository is validated against them. The engine also reads the question the proposals answer, written like the `wikithon` object of the output, and checks it when it reads it.
 
 | File | Schema | Written by | Read by |
 |---|---|---|---|
 | `responses.jsonl` | [`responses.schema.json`](../schema/responses.schema.json) | `exportResponses.php`, or any script | the engine |
+| `wikithon.json` | the `wikithon` object of [`clusters.schema.json`](../schema/clusters.schema.json) | `exportResponses.php --question-output`, or by hand | the engine |
 | `clusters.json` | [`clusters.schema.json`](../schema/clusters.schema.json) | the engine, then curators through the wiki | `Special:BenangMerah`, the demo site |
 
 ## Language codes
@@ -50,6 +51,24 @@ Other fields are left out, with a warning.
 A response can carry the same proposal in several languages, for example the author's Javanese text and the author's own Indonesian version. The engine treats the first non-empty field in a local language it knows as the original, then Indonesian, then English, then any other field. The original is what curators see first; another language written by the same author becomes a reading aid with `"source": "author"`.
 
 This is an assumption about how wiki forms are used, not a fact about every proposal. A curator can always open the response page on its wiki.
+
+## Input: the question, `wikithon.json`
+
+The engine also reads the question the proposals answer, as one JSON object written like the `wikithon` object of `clusters.json` (see below), and copies it into the result:
+
+```json
+{
+  "id": "Wikithon:Sintetis_Berani_Bercerita_di_Sekolah",
+  "question": {
+    "id": "Apa yang bisa dilakukan sekolah supaya siswa berani bercerita saat sedang tidak baik-baik saja?",
+    "jv": "Apa sing isa ditindakake sekolah ben siswa wani crita nalika atine lagi ora kepenak?",
+    "en": "What can schools do so that students feel able to speak up when they are not okay?"
+  },
+  "source": "synthetic"
+}
+```
+
+`id` must be the Wikithon that every proposal names in its `wikithon` field. On a wiki, `exportResponses.php --question-output` writes this file from the Wikithon's page, with its `url` and without `source`, which the wiki cannot know ([how](../mediawiki/README.md#1-export-the-responses)). A file written by hand works as well. The example is [`data/synthetic/wikithon.json`](../data/synthetic/wikithon.json).
 
 ## Output: `clusters.json`
 

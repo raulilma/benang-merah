@@ -92,6 +92,7 @@ Which Semantic MediaWiki property holds each field of a response. `title` and `t
 | `title.id`, `title.ban`, `title.en` | `Response title id`, `Response title ban`, `Response title en` |
 | `text.id`, `text.ban`, `text.en` | `Response text id`, `Response text ban`, `Response text en` |
 | `meta` | (nothing) |
+| `question.id`, `question.ban`, `question.en` | `Wikithon question id`, `Wikithon question ban`, `Wikithon question en` |
 
 A wiki's own setting is merged into the defaults, so it only names what differs. `null` drops a field. For example, a wiki whose proposals are in Javanese rather than Balinese, and whose date is a property of its own:
 
@@ -104,6 +105,8 @@ $wgBenangMerahFieldMap = [
 ```
 
 Language codes must be two or three lowercase letters, as in the responses format. `exportResponses.php` stops with a clear message when the map is not usable.
+
+`question` names properties of the Wikithon page itself, not of a response: `exportResponses.php --question-output` reads the Wikithon's question from them (see [Export the responses](#1-export-the-responses)). A wiki whose Wikithon pages do not store their question can leave them as they are, or set each to `null`.
 
 `Special:BenangMerah` reads the words it quotes through the same `text` properties, each time it shows them (see [Privacy](#privacy)). When the map is not usable, it links to the proposals instead of quoting them and logs a warning in the `BenangMerah` log channel.
 
@@ -167,6 +170,14 @@ Pages are found with the Semantic MediaWiki query `[[Response wikithon::Wikithon
 
 The records go to standard output or to `--output`; counts and warnings go to standard error, so the two never mix. A file written with `--output` appears whole or not at all, and only its owner can read it.
 
+With `--question-output wikithon.json`, the export also writes the question file that the engine reads (see [Group them](#2-group-them)), from what the wiki knows, so that nobody has to write it by hand:
+
+- `id` is the Wikithon, as the records name it;
+- `question` holds the question in each language of `question` in [`$wgBenangMerahFieldMap`](#wgbenangmerahfieldmap) that the Wikithon page has a value for;
+- `url` is the Wikithon page's address.
+
+It leaves out `source`, since the wiki cannot tell a real Wikithon from a test. A Wikithon page that does not exist, or holds no question, gives a file without one and a warning; the engine still groups the proposals, and the result shows no question. `--question-output` needs `--wikithon`, and its file, too, appears whole or not at all.
+
 The report says how many responses were exported, which pages are proposal pages, the consent mode, and on a wiki that reviews pages, through which extension; how many proposals were left out for each reason (opted out, consent withdrawn, and in opt-in mode no consent, or consent not given by the author; where pages are reviewed, not reviewed yet, or changed since its last review); how many other pages carry the Wikithon property and were not read; and how many records have each field. With `--verbose` it also lists the titles of the pages left out and of those other pages, on standard error only. A field with a count of 0 usually means a property name in the field map does not match the wiki. While a setting of Benang Merah cannot be used, the export stops before it reads any proposal, writes nothing, says which setting is wrong and exits with an error.
 
 ### 2. Group them
@@ -178,7 +189,7 @@ cd engine
 uv run benang-merah group responses.jsonl --wikithon wikithon.json -o clusters.json
 ```
 
-`wikithon.json` holds the question, written like the `wikithon` object of the [clusters format](../docs/data-format.md); the engine's README describes it and the other options, such as a community word list for reading aids.
+`wikithon.json` holds the question, written like the `wikithon` object of the [clusters format](../docs/data-format.md). `exportResponses.php --question-output wikithon.json` writes it from the Wikithon page; a file written by hand works as well, for example one that says `"source": "synthetic"`. The engine's README describes it and the other options, such as a community word list for reading aids.
 
 ### 3. Import the result
 
@@ -332,6 +343,7 @@ The extension reads Semantic MediaWiki properties, so it works with whatever tem
 3. **Semantic annotations in the response namespace.** If responses live in their own namespace, add it to `$smwgNamespacesWithSemanticLinks`, then run `php maintenance/run.php SemanticMediaWiki:rebuildData`, and name it in `$wgBenangMerahProposalNamespaces`, so that Benang Merah reads proposals there and nowhere else.
 4. **A date**, if the engine should know when responses were written: `Creation date` with `$smwgPageSpecialProperties[] = '_CDAT'`, or a Date property of the wiki's own.
 5. **A consent question**, such as a yes or no field in the form whose yes adds the consent category and whose no adds the opt-out category. Create both category pages: a setting that names a category without a page stops the export.
+6. **The question on the Wikithon page**, if the export should write the engine's question file: one property per language, such as `Wikithon question id`, of type Text, set on the page the Wikithon property points to. Map them under `question` in `$wgBenangMerahFieldMap`.
 
 The development wiki is a complete example. Its template stores the fields with `#set`:
 
@@ -345,7 +357,7 @@ The development wiki is a complete example. Its template stores the fields with 
 [[Category:WikithonResponse]]{{#switch:{{lc:{{{consent|}}}}}|yes|ya=[[Category:Benang Merah consent]]|no|tidak=[[Category:Benang Merah opt-out]]}}
 ```
 
-and its namespaces, properties and settings are in [`dev/LocalSettings.dev.php`](dev/LocalSettings.dev.php) and [`dev/make_seed.py`](dev/make_seed.py).
+Its Wikithon pages store their question the same way, with `{{#set:Wikithon question id=...}}`, and its namespaces, properties and settings are in [`dev/LocalSettings.dev.php`](dev/LocalSettings.dev.php) and [`dev/make_seed.py`](dev/make_seed.py).
 
 ## What is checked on save
 
