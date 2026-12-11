@@ -6,6 +6,7 @@ namespace MediaWiki\Extension\BenangMerah\Export;
 use Exception;
 use MediaWiki\Extension\BenangMerah\OptOut;
 use MediaWiki\Json\FormatJson;
+use MediaWiki\Title\Title;
 use SMW\DataValueFactory;
 use SMW\DIProperty;
 use SMW\DIWikiPage;
@@ -124,6 +125,22 @@ class ResponseExporter {
 		$optedOut = array_keys( $optedOut );
 		sort( $optedOut, SORT_STRING );
 		return new ExportResult( array_values( $records ), $optedOut, $counts, $warnings );
+	}
+
+	/**
+	 * The words of one response page, read as an export reads them. This is
+	 * where Special:BenangMerah takes the words it quotes, each time it shows
+	 * them, so a result never needs a copy. It does not look at the opt-out
+	 * category or at who may read the page; the caller does.
+	 *
+	 * @param Title $page A response page, or a subobject of one as "Page#name"
+	 * @return array<string,string> Language code => text, in the order of the
+	 *  field map, for the languages that have text
+	 * @throws ExportException When a property in the field map is not usable
+	 */
+	public function readTexts( Title $page ): array {
+		$data = $this->store->getSemanticData( DIWikiPage::newFromTitle( $page ) );
+		return $this->languageTexts( $data, $this->fieldMap->getTextProperties() );
 	}
 
 	/**

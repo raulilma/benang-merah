@@ -3,17 +3,19 @@
 
 namespace MediaWiki\Extension\BenangMerah\Special;
 
-use MediaWiki\Cache\LinkBatchFactory;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\LoadedResult;
 use MediaWiki\Extension\BenangMerah\OptOut;
+use MediaWiki\Extension\BenangMerah\ProposalLookup;
+use MediaWiki\Extension\BenangMerah\ProposalSet;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Extension\BenangMerah\View\CurationForms;
 use MediaWiki\Extension\BenangMerah\WikithonPages;
 use MediaWiki\Html\Html;
 use MediaWiki\Languages\LanguageNameUtils;
 use MediaWiki\Linker\Linker;
+use MediaWiki\Permissions\PermissionStatus;
 use MediaWiki\Revision\RevisionLookup;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\SpecialPage\SpecialPage;
@@ -25,6 +27,10 @@ use stdClass;
  * Special:BenangMerah lists the Wikithons that have a grouping result.
  * Special:BenangMerah/<Wikithon id> shows one result in full and, for users with
  * the benangmerah-curate right, the curator controls.
+ *
+ * This is the only view that quotes proposals. Their words are read from the
+ * proposal pages on every view (see ProposalLookup), never from the result,
+ * and the page is not cached, so a withdrawn proposal leaves it at once.
  */
 class SpecialBenangMerah extends SpecialPage {
 
@@ -36,9 +42,9 @@ class SpecialBenangMerah extends SpecialPage {
 
 	private OptOut $optOut;
 
-	private LanguageNameUtils $languageNameUtils;
+	private ProposalLookup $proposalLookup;
 
-	private LinkBatchFactory $linkBatchFactory;
+	private LanguageNameUtils $languageNameUtils;
 
 	private RevisionLookup $revisionLookup;
 
@@ -46,24 +52,24 @@ class SpecialBenangMerah extends SpecialPage {
 	 * @param WikithonPages $pages
 	 * @param CurationService $curation
 	 * @param OptOut $optOut
+	 * @param ProposalLookup $proposalLookup
 	 * @param LanguageNameUtils $languageNameUtils
-	 * @param LinkBatchFactory $linkBatchFactory
 	 * @param RevisionLookup $revisionLookup
 	 */
 	public function __construct(
 		WikithonPages $pages,
 		CurationService $curation,
 		OptOut $optOut,
+		ProposalLookup $proposalLookup,
 		LanguageNameUtils $languageNameUtils,
-		LinkBatchFactory $linkBatchFactory,
 		RevisionLookup $revisionLookup
 	) {
 		parent::__construct( 'BenangMerah' );
 		$this->pages = $pages;
 		$this->curation = $curation;
 		$this->optOut = $optOut;
+		$this->proposalLookup = $proposalLookup;
 		$this->languageNameUtils = $languageNameUtils;
-		$this->linkBatchFactory = $linkBatchFactory;
 		$this->revisionLookup = $revisionLookup;
 	}
 
@@ -97,6 +103,13 @@ class SpecialBenangMerah extends SpecialPage {
 			$this->getOutput()->addHTML( Html::errorBox(
 				$this->msg( 'benangmerah-error-badtitle' )->plaintextParams( $subPage )->parse()
 			) );
+			return;
+		}
+		// A wiki can keep its results out of some readers' reach; this page must not
+		// show them a result their wiki would not.
+		$readStatus = PermissionStatus::newEmpty();
+		if ( !$this->getAuthority()->authorizeRead( 'read', $title, $readStatus ) ) {
+			$this->getOutput()->showPermissionStatus( $readStatus, 'read' );
 			return;
 		}
 		$error = null;
@@ -156,7 +169,11 @@ class SpecialBenangMerah extends SpecialPage {
 	 */
 	private function showList(): void {
 		$out = $this->getOutput();
-		$results = $this->pages->listResults();
+		$authority = $this->getAuthority();
+		$results = array_filter(
+			$this->pages->listResults(),
+			static fn ( LoadedResult $result ) => $authority->probablyCan( 'read', $result->title )
+		);
 		if ( !$results ) {
 			$out->addHTML( Html::noticeBox(
 				$this->msg( 'benangmerah-list-empty' )->parse(), 'ext-benangmerah-empty'
@@ -164,7 +181,7 @@ class SpecialBenangMerah extends SpecialPage {
 			$out->addHTML( $this->optOutNote() );
 			return;
 		}
-		$renderer = $this->newRenderer();
+		$renderer = $this->newRenderer( null );
 		$rows = '';
 		foreach ( $results as $result ) {
 			$rows .= $this->listRow( $result, $renderer );
@@ -280,9 +297,13 @@ class SpecialBenangMerah extends SpecialPage {
 		}
 
 		$doc = $result->document;
-		$this->preloadLinks( $doc );
-		$renderer = $this->newRenderer();
+		// The view quotes proposals as they are now, for this reader: it must not
+		// be kept by the browser either.
+		$out->disableClientCache();
 		$authority = $this->getAuthority();
+		$renderer = $this->newRenderer(
+			$this->proposalLookup->load( $authority, $doc->getResponseIds(), $doc->getQuotedIds() )
+		);
 		$forms = null;
 		if ( $authority->isAllowed( CurationService::RIGHT ) && $authority->probablyCan( 'edit', $title ) ) {
 			$forms = new CurationForms(
@@ -376,41 +397,17 @@ class SpecialBenangMerah extends SpecialPage {
 	}
 
 	/**
-	 * Look up all linked pages in one query instead of one per link.
-	 *
-	 * @param ClustersDocument $doc
-	 */
-	private function preloadLinks( ClustersDocument $doc ): void {
-		$batch = $this->linkBatchFactory->newLinkBatch()->setCaller( __METHOD__ );
-		$ids = [ $doc->getWikithonId() ];
-		foreach ( $doc->getGroups() as $group ) {
-			$ids = array_merge( $ids, $group->members ?? [] );
-		}
-		foreach ( array_merge( $doc->getUnique(), $doc->getFlags() ) as $item ) {
-			$ids[] = (string)( $item->response_id ?? '' );
-			if ( isset( $item->duplicate_of ) ) {
-				$ids[] = (string)$item->duplicate_of;
-			}
-		}
-		foreach ( array_unique( $ids ) as $id ) {
-			$title = Title::newFromText( (string)$id );
-			if ( $title && $title->canExist() ) {
-				$batch->addObj( $title );
-			}
-		}
-		$batch->execute();
-	}
-
-	/**
+	 * @param ProposalSet|null $proposals What the reader may see of the proposals, for
+	 *  a view that names or quotes them
 	 * @return ClustersRenderer
 	 */
-	private function newRenderer(): ClustersRenderer {
+	private function newRenderer( ?ProposalSet $proposals ): ClustersRenderer {
 		return new ClustersRenderer(
 			$this->getContext(),
 			$this->getLanguage(),
 			$this->getLinkRenderer(),
 			$this->languageNameUtils,
-			$this->optOut
+			$proposals
 		);
 	}
 

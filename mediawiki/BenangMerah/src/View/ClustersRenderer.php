@@ -7,7 +7,8 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
-use MediaWiki\Extension\BenangMerah\OptOut;
+use MediaWiki\Extension\BenangMerah\Clusters\LiveExcerpt;
+use MediaWiki\Extension\BenangMerah\ProposalSet;
 use MediaWiki\Html\Html;
 use MediaWiki\Language\Language;
 use MediaWiki\Languages\LanguageNameUtils;
@@ -24,7 +25,8 @@ use stdClass;
  *
  * Original words always come first, in an element marked with their language.
  * A reading aid follows, introduced by a label that says what it is, so it is
- * never mistaken for the author's words.
+ * never mistaken for the author's words. The words come from the proposal's
+ * page, through ProposalSet, never from the result.
  */
 class ClustersRenderer {
 
@@ -36,7 +38,7 @@ class ClustersRenderer {
 
 	private LanguageNameUtils $languageNameUtils;
 
-	private ?OptOut $optOut;
+	private ?ProposalSet $proposals;
 
 	/** @var array<string,Title> Pages linked from the output, by prefixed DB key */
 	private array $linkedTitles = [];
@@ -46,21 +48,22 @@ class ClustersRenderer {
 	 * @param Language $language Language of the output, for numbers and dates
 	 * @param LinkRenderer $linkRenderer
 	 * @param LanguageNameUtils $languageNameUtils
-	 * @param OptOut|null $optOut When given, the words of opted out responses are not shown.
-	 *  Leave it out for output that is cached, which never shows excerpts.
+	 * @param ProposalSet|null $proposals What the reader may see of the proposals, for the
+	 *  views that name and quote them. Leave it out for output that is cached, which
+	 *  names and quotes no proposal; without it, every proposal reads as withdrawn.
 	 */
 	public function __construct(
 		MessageLocalizer $localizer,
 		Language $language,
 		LinkRenderer $linkRenderer,
 		LanguageNameUtils $languageNameUtils,
-		?OptOut $optOut = null
+		?ProposalSet $proposals = null
 	) {
 		$this->localizer = $localizer;
 		$this->language = $language;
 		$this->linkRenderer = $linkRenderer;
 		$this->languageNameUtils = $languageNameUtils;
-		$this->optOut = $optOut;
+		$this->proposals = $proposals;
 	}
 
 	/**
@@ -534,36 +537,62 @@ class ClustersRenderer {
 	}
 
 	/**
-	 * Original words first, then the labelled reading aid, then where it came from.
+	 * Original words first, then the labelled reading aid, then where they came
+	 * from. The words are read from the proposal's page for this view; a
+	 * withdrawn proposal gets a short note instead, without its words.
 	 *
-	 * @param stdClass $excerpt
+	 * @param stdClass $excerpt A pointer to a proposal
 	 * @return string HTML
 	 */
 	private function renderExcerpt( stdClass $excerpt ): string {
 		$responseId = (string)( $excerpt->response_id ?? '' );
 		$lang = (string)( $excerpt->lang ?? '' );
-		if ( $this->optOut && $this->optOut->isOptedOut( $responseId ) ) {
-			return Html::element( 'p', [ 'class' => 'ext-benangmerah-optedout' ],
-				$this->msg( 'benangmerah-opted-out' )->text() );
+		$page = $this->proposals ? $this->proposals->getPage( $responseId ) : null;
+		if ( !$page ) {
+			return $this->withdrawn();
 		}
-		$html = Html::rawElement( 'blockquote', [ 'class' => 'ext-benangmerah-original', 'lang' => $lang ],
-			Html::element( 'p', [], (string)( $excerpt->text ?? '' ) ) );
-		$gloss = $excerpt->gloss ?? null;
-		if ( $gloss instanceof stdClass && isset( $gloss->text ) && isset( $gloss->lang ) ) {
-			// Messages: benangmerah-gloss-author, benangmerah-gloss-dictionary
-			$source = ( $gloss->source ?? '' ) === 'dictionary' ? 'dictionary' : 'author';
-			$html .= Html::rawElement( 'div', [ 'class' => "ext-benangmerah-gloss ext-benangmerah-gloss--$source" ],
+		if ( !$this->proposals->canQuote() ) {
+			// No source of words on this wiki: send the reader to the proposal itself.
+			return Html::element( 'p', [ 'class' => 'ext-benangmerah-elsewhere' ],
+				$this->msg( 'benangmerah-words-elsewhere' )->text() ) .
+				$this->excerptSource( $lang, $page );
+		}
+		$words = $this->proposals->getExcerpt( $responseId, $lang );
+		if ( !$words ) {
+			return $this->withdrawn();
+		}
+		$html = Html::rawElement( 'blockquote', [ 'class' => 'ext-benangmerah-original', 'lang' => $words->lang ],
+			Html::element( 'p', [], $words->text ) );
+		if ( $words->gloss !== null ) {
+			$html .= Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-gloss ext-benangmerah-gloss--author' ],
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-gloss-label' ],
-					$this->msg( "benangmerah-gloss-$source", $this->languageName( (string)$gloss->lang ) )->text() ) .
-				Html::element( 'p', [ 'class' => 'ext-benangmerah-gloss-text', 'lang' => (string)$gloss->lang ],
-					(string)$gloss->text )
+					$this->msg( 'benangmerah-gloss-author', $this->languageName( LiveExcerpt::GLOSS_LANGUAGE ) )
+						->text() ) .
+				Html::element( 'p', [ 'class' => 'ext-benangmerah-gloss-text', 'lang' => LiveExcerpt::GLOSS_LANGUAGE ],
+					$words->gloss )
 			);
 		}
-		$html .= Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-excerpt-source' ],
+		return $html . $this->excerptSource( $words->lang, $page );
+	}
+
+	/**
+	 * @return string HTML that stands in for a withdrawn proposal's words
+	 */
+	private function withdrawn(): string {
+		return Html::element( 'p', [ 'class' => 'ext-benangmerah-withdrawn' ],
+			$this->msg( 'benangmerah-withdrawn' )->text() );
+	}
+
+	/**
+	 * @param string $lang Language of the original words
+	 * @param Title $page The proposal's page
+	 * @return string HTML: the language, and a link to the proposal
+	 */
+	private function excerptSource( string $lang, Title $page ): string {
+		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-excerpt-source' ],
 			$this->msg( 'benangmerah-written-in', $this->languageName( $lang ) )->escaped() . ' ' .
-			$this->responseLink( $responseId, $excerpt->url ?? null )
+			$this->link( $page )
 		);
-		return $html;
 	}
 
 	/**
@@ -583,28 +612,19 @@ class ClustersRenderer {
 	}
 
 	/**
-	 * A link to a response: to its page when the id is a page title, otherwise to
-	 * its URL when the result has one. Opted out responses are named, not linked.
+	 * A link to a proposal's page, or, when the proposal is withdrawn, a short
+	 * note that neither links nor names it.
 	 *
 	 * @param string $responseId
-	 * @param mixed $url
 	 * @return string HTML
 	 */
-	private function responseLink( string $responseId, $url = null ): string {
-		if ( $this->optOut && $this->optOut->isOptedOut( $responseId ) ) {
-			return Html::element( 'span', [ 'class' => 'ext-benangmerah-optedout-id' ],
-				$this->msg( 'benangmerah-opted-out-short' )->text() );
+	private function responseLink( string $responseId ): string {
+		$page = $this->proposals ? $this->proposals->getPage( $responseId ) : null;
+		if ( !$page ) {
+			return Html::element( 'span', [ 'class' => 'ext-benangmerah-withdrawn-name' ],
+				$this->msg( 'benangmerah-withdrawn-short' )->text() );
 		}
-		$title = Title::newFromText( $responseId );
-		$hasUrl = is_string( $url ) && preg_match( '#^https?://#i', $url );
-		// A result made on another wiki links back there, unless the page also exists here.
-		if ( $title && !$title->isExternal() && $title->canExist() && ( !$hasUrl || $title->exists() ) ) {
-			return $this->link( $title );
-		}
-		if ( $hasUrl ) {
-			return Html::element( 'a', [ 'href' => $url, 'class' => 'external', 'rel' => 'nofollow' ], $responseId );
-		}
-		return htmlspecialchars( $responseId );
+		return $this->link( $page );
 	}
 
 	/**
