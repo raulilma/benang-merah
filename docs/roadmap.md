@@ -26,8 +26,8 @@ Done is measured against the problem the [README](../README.md#why) describes, n
 
 For these signs to be checked at all:
 
-- on at least one community wiki, curators use Benang Merah on real Wikithons, with contributors informed and able to opt out;
-- young contributors decided how key parts work (how groups are named, what contributors see, how the opt-out is worded), and the youth panel reviews changes;
+- on at least one community wiki, curators use Benang Merah on real Wikithons, with the consent of the contributors whose proposals are used, which each of them can take back;
+- young contributors decided how key parts work (how groups are named, what contributors see, how consent is asked for), and the youth panel reviews changes;
 - the evaluation covers the languages people actually write in on the wiki, using a test set written and checked by speakers, published under an open licence;
 - the wiki's own team installs, runs and updates the tool without the maintainer.
 
@@ -101,7 +101,7 @@ What never makes room: the safety floor, paying the youth panel, the consent and
 |---|---|
 | The community wants something different | The prototype is a probe. Quarter 1 can change direction, and [what gets cut first](#if-co-design-changes-the-direction) is already written down. Only the safety floor in the principles is fixed; the rest is a draft for the youth panel and the host wiki. |
 | Models are weak in some languages | Dictionary glosses, speaker-made test sets, and people deciding in the end. Weak results are published, not hidden. |
-| Proposals reveal distress or personal details | The principles: no profiling, opt-out, local processing, and a safeguarding procedure agreed before sensitive topics. |
+| Proposals reveal distress or personal details | The principles: no profiling, consent by default, local processing, and a safeguarding procedure agreed before sensitive topics. |
 | Running costs | CPU only, small models, [measured costs](../engine/README.md#speed-and-memory). |
 | The host wiki runs an older MediaWiki | The extension needs MediaWiki 1.43 LTS or newer, and CI tests it on both long-term support releases, 1.43 and 1.47 (released in November 2026). Everything runs on both, except exporting the proposals on 1.47: the export reads them through Semantic MediaWiki, which does not support 1.47 yet. A Wikithon wiki that uses Semantic MediaWiki can stay on 1.43, which has security support until December 2027, and move to 1.47 once Semantic MediaWiki supports it. If an upgrade is needed, it is planned with the wiki's team before the pilot and tried on a staging copy first; it also brings the wiki back under security support. |
 | Everything depends on one person | The last quarter is a handover, with maintainers from the community and written guides. |

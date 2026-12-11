@@ -7,6 +7,8 @@
 - **Tanggal:** 2026-12
 - **Tinjauan panel:** belum
 
+Sejak [006](006-consent-by-default.id.md), secara bawaan usulan hanya dipakai dengan persetujuan penulisnya, dan usulan yang halamannya dipindahkan diikuti ke judul barunya.
+
 ## Latar belakang
 
 Versi ekstensi sebelumnya menyimpan salinan kata-kata setiap usulan yang dikutip sebuah hasil. Memilih keluar memang menyembunyikan kutipannya, tetapi kata-kata itu tetap ada di halaman hasil, riwayatnya, diff-nya, tampilan mentahnya, dan API, dan usulan yang halamannya sudah dihapus masih dikutip utuh ([#63](https://github.com/raulilma/benang-merah/issues/63)).

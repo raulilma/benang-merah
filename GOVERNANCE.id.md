@@ -101,7 +101,7 @@ Setelah setiap pertemuan panel, pengelola, atau anggota yang mau, menuliskan apa
 ## Yang berlaku sekarang, selama panel belum ada
 
 - Batas aman berlaku, seperti seterusnya.
-- Pengelola memutuskan dan menggabungkan perubahan. Setiap keputusan penting dicatat sebagai keputusan pengelola yang terbuka untuk ditinjau panel; lima yang pertama ada di [`docs/decisions/`](docs/decisions/README.id.md).
+- Pengelola memutuskan dan menggabungkan perubahan. Setiap keputusan penting dicatat sebagai keputusan pengelola yang terbuka untuk ditinjau panel; enam yang pertama ada di [`docs/decisions/`](docs/decisions/README.id.md).
 - Pengelola masih bisa mengubah rancangan prinsip dan apa yang akan dilihat kontributor. Setiap perubahan seperti itu dicatat dengan cara yang sama, dan pengelola membawa semua catatan itu ke pertemuan-pertemuan pertama panel.
 - Tidak ada usulan asli yang dipakai. Uji coba pertama proyek ini di Wikithon sungguhan tidak dimulai sebelum wiki tuan rumah menyetujuinya dan panel meninjau teks persetujuan dan pilihan keluar, seperti direncanakan di kuartal 1 dan 2 [peta jalan](docs/roadmap.id.md#rencana-per-kuartal).
 - Laporan keamanan dan laporan pelanggaran kode etik hanya sampai ke pengelola. Itu celah, bukan pilihan yang disengaja. Celah itu menyempit ketika narahubung perlindungan panel sudah ditunjuk, dan tertutup ketika ada pengelola kedua.

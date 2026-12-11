@@ -1,7 +1,7 @@
-Responses whose authors chose to leave their words out of Benang Merah.
+Responses whose authors said no to Benang Merah using their words.
 
-* <code>exportResponses.php</code> skips every page in this category and only reports how many it skipped.
-* [[Special:BenangMerah]] neither quotes nor names these responses, even in results made before the author opted out. Results keep no copy of their words.
+* <code>exportResponses.php</code> leaves out every page in this category and only counts it, in both consent modes, even when the page also says yes or a curator recorded consent.
+* [[Special:BenangMerah]] neither quotes nor names these responses, even in results made before the author said no. Results keep no copy of their words.
 * The response itself stays on the wiki, as the author wrote it.
 
-A response joins this category when its author ticks the opt out box in [[Form:WikithonResponse]]. The category name is set with <code>$wgBenangMerahOptOutCategory</code>.
+A response joins this category when its author answers no in [[Form:WikithonResponse]]. The category name is set with <code>$wgBenangMerahOptOutCategory</code>; while this category page is missing, the export stops and Special:BenangMerah names no proposal.
