@@ -225,11 +225,13 @@ def cmd_group(args: argparse.Namespace) -> int:
     doc = build_document(responses, wikithon, embedder, options, generated_at=generated_at)
     _write(_dumps(doc), args.output)
     summary = doc["summary"]
+    borderline = sum(1 for g in doc["groups"] if any(g["borderline"].values()))
     log.info(
-        "%d proposals: %d in %d groups, %d unique, %d flagged (threshold %s)",
+        "%d proposals: %d in %d groups (%d borderline), %d unique, %d flagged (threshold %s)",
         summary["responses_total"],
         summary["responses_grouped"],
         len(doc["groups"]),
+        borderline,
         summary["responses_unique"],
         summary["responses_flagged"],
         doc["generator"]["settings"]["threshold"].get("value"),

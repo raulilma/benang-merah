@@ -20,7 +20,7 @@ Mesin berjalan di CPU biasa, lewat penyedia CPU dari ONNX Runtime, dengan model 
 - Server kecil sudah cukup, dan berapa waktu serta memori yang dibutuhkan diukur, bukan ditebak ([kecepatan dan memori](../../engine/README.md#speed-and-memory), bahasa Inggris).
 - Tidak ada yang keluar dari server, dan tidak ada layanan luar yang bisa berubah tanpa sepengetahuan komunitas.
 - Hanya model kecil yang muat. Dalam [evaluasi](../evaluation.md#default-model) (bahasa Inggris), model yang lebih besar sedikit lebih baik menemukan terjemahan, tetapi butuh memori dan waktu beberapa kali lipat, dan bahasa Bugis serta Madura tertinggal dari bahasa fokus lainnya.
-- Hasil perhitungan di CPU dibulatkan sedikit berbeda dari satu mesin ke mesin lain, jadi usulan yang berada di tepi sebuah kelompok bisa masuk kelompok lain di mesin lain ([alasannya](../../engine/README.md#results-differ-a-little-between-cpus), [#24](https://github.com/raulilma/benang-merah/issues/24)).
+- Hasil perhitungan di CPU dibulatkan sedikit berbeda dari satu mesin ke mesin lain. Sejak [#24](https://github.com/raulilma/benang-merah/issues/24), mesin memilih ambangnya dari langkah yang tetap, sehingga perbedaan kecil lebih jarang menggesernya, tetapi usulan yang berada di tepi sebuah kelompok masih bisa masuk kelompok lain di mesin lain. Setiap hasil mencatat CPU tempat ia dibuat dan menandai kelompok yang berada di tepi ([seberapa sering ini terjadi](../../engine/README.md#results-on-other-cpus), bahasa Inggris).
 
 ## Pertanyaan terbuka untuk panel
 

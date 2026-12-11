@@ -112,6 +112,35 @@ class ClustersValidatorTest extends TestCase {
 		$this->assertContains( $expected, self::validate( $data ) );
 	}
 
+	public function testBorderlineMarksFromSchemaOnePointOne() {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->groups[0]->borderline = (object)[ 'split' => true, 'join' => false ];
+		$data->groups[1]->borderline = (object)[ 'split' => false, 'join' => true ];
+		$this->assertSame( [], self::validate( $data ) );
+	}
+
+	public static function provideBrokenBorderlineMarks(): array {
+		return [
+			'a word instead of true or false' => [ [ 'split' => 'yes', 'join' => false ] ],
+			'a side left out' => [ [ 'split' => true ] ],
+			'a side the schema does not know' => [ [ 'split' => true, 'join' => false, 'merge' => true ] ],
+		];
+	}
+
+	/**
+	 * @dataProvider provideBrokenBorderlineMarks
+	 */
+	public function testBrokenBorderlineMarks( array $borderline ) {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->groups[0]->borderline = (object)$borderline;
+		$errors = self::validate( $data );
+		$this->assertNotEmpty( $errors );
+		$this->assertSame( 'benangmerah-validation-schema', $errors[0][0] );
+		$this->assertStringContainsString( 'groups[0].borderline', $errors[0][1][0] );
+	}
+
 	public function testScreeningFromSchemaOnePointOne() {
 		$data = self::fixture();
 		$data->schema_version = '1.1';

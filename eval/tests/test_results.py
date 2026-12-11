@@ -6,6 +6,7 @@ import pytest
 
 from benang_merah_eval import engine, loraxbench, report, summary
 from benang_merah_eval.jsonio import read_json, rounded
+from benang_merah_eval.metrics import CONFIDENCE, RESAMPLES
 from benang_merah_eval.paths import EVAL_ROOT, RESULTS_DIR
 from benang_merah_eval.run import SEED
 
@@ -65,6 +66,29 @@ def test_loraxbench_results_name_the_data_and_code_they_come_from() -> None:
         assert environment["repository_commit"]
         assert environment["code_changed_since_commit"] is False
         assert environment["machine"]["cpu"] and environment["software"]["onnxruntime"]
+
+
+def test_nusax_retrieval_intervals_are_drawn_as_for_loraxbench() -> None:
+    found = read_json(RESULTS_DIR / "retrieval.json")
+    lorax = read_json(RESULTS_DIR / "loraxbench.json")
+    assert found["seed"] == lorax["seed"] == SEED
+    bootstrap = {"resamples": RESAMPLES, "confidence": CONFIDENCE}
+    assert found["bootstrap"] == lorax["bootstrap"] == bootstrap
+    # The default model and the spelling baseline, the two the site draws, have
+    # an interval next to every score by language; the summary passes them on.
+    rows = {row["name"]: row for row in read_json(RESULTS_DIR / "summary.json")["models"]}
+    for name in (engine.default_model(), "hash"):
+        entry = found["models"][name]
+        assert entry["environment"]["code_changed_since_commit"] is False
+        for variant in ("raw", "centred"):
+            for lang, ways in entry["result"][variant]["languages"].items():
+                for way, scores in ways.items():
+                    for metric in ("top1", "top5", "mrr"):
+                        low, high = scores[f"{metric}_interval"]
+                        assert low <= scores[metric] <= high
+                    shown = rows[name]["retrieval_by_language"][lang][variant][way]
+                    assert shown["top1_interval"] == scores["top1_interval"]
+    assert read_json(RESULTS_DIR / "summary.json")["bootstrap"] == bootstrap
 
 
 def test_summary_is_built_from_the_committed_results() -> None:
