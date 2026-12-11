@@ -102,8 +102,10 @@ A gloss is never presented as the author's words, and machine translation is not
 
 Two marks say when the engine's quote differs from the proposal's page:
 
-- `"masked": true`: words that look like personal data or a link, or that are on the needs_care list, are replaced by `[…]`, in the original and in the gloss. A wiki keeps the mark but not the words, and `Special:BenangMerah` quotes no proposal flagged `personal_data`, `link` or `needs_care`;
+- `"masked": true`: words that look like personal data or a link, or that are on the needs_care list, are replaced by `[…]`, in the original and in the gloss. When they were found only in the Latin reading of a text in Balinese, Javanese, Lontara or Makasar script, the engine cannot point to them in the script, so `text` is `[…]` alone and there is no `gloss`. A wiki keeps the mark but not the words, and `Special:BenangMerah` quotes no proposal flagged `personal_data`, `link` or `needs_care`;
 - `"truncated": true`: the quote was cut after about 1,000 characters and ends with `…`. The model reads only the start of a long proposal, so a quote never shows text it did not read. `Special:BenangMerah` cuts the words it reads from a page the same way.
+
+The engine also leaves the direction controls (U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069) out of `text` and `gloss`, without a mark. They change only the order in which a text is shown, so the quote shows its characters in the order the screening rules read them.
 
 ### Closest proposals in other languages
 
@@ -140,7 +142,7 @@ Two marks say when the engine's quote differs from the proposal's page:
 | `needs_care` | A word or phrase from the community's needs_care list (since 1.1). |
 | `unreadable_script` | Every text is in a script the matching model cannot read, even after the engine has written the scripts it knows in Latin letters, so the proposal is listed in `unique` for a person to read (since 1.1). |
 
-Flags are suggestions for a human, not judgements, and nothing is deleted because of them. `personal_data`, `link` and `needs_care` do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` says what kind of thing was found and never repeats it. `unreadable_script` says nothing about the writer or the script either, only about the model.
+Flags are suggestions for a human, not judgements, and nothing is deleted because of them. `personal_data`, `link` and `needs_care` do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` says what kind of thing was found, and whether only the Latin reading of a traditional script showed it, and never repeats it. `unreadable_script` says nothing about the writer or the script either, only about the model.
 
 ## Licence
 
