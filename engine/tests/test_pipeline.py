@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 from conftest import FIXED_TIME, FIXTURES, SYNTHETIC
 
+from benang_merah.aksara import write
 from benang_merah.dictionary import Dictionary, load_dictionary
 from benang_merah.embed import load_embedder
 from benang_merah.flags import SCREENING
@@ -552,6 +553,54 @@ def test_quotes_mask_what_the_screen_found_and_say_so():
     assert "truncated" not in item
     clean = excerpt(Response("b", "W", {"id": "Sekolah perlu ruang BK yang nyaman."}), None)
     assert "masked" not in clean
+
+
+def test_quotes_mask_numbers_in_a_scripts_own_digits():
+    words = write("Yen arep curhat WA aku ing", "jawa")
+    response = Response("a", "W", {"jv": f"{words} {write('0812-0000-1234', 'jawa')}"})
+    item = excerpt(response, None)
+    assert item["text"] == f"{words} {MASK}"
+    assert item["masked"] is True
+
+
+def test_a_proposal_whose_script_hides_a_match_is_not_quoted(words, hash_embedder):
+    """The needs_care word is found only in the Latin reading of the Balinese
+    script, which cannot be masked, so no word of the proposal is quoted, not
+    even the author's Indonesian version."""
+    response = Response(
+        "a",
+        "W",
+        {
+            "ban": write("Guru BK goblok, ruang BK harus nyaman dan tenang.", "bali"),
+            "id": "Guru BK kurang peduli, ruang BK harus nyaman dan tenang.",
+        },
+        url="https://wiki.example.org/wiki/WikithonResponse:A",
+    )
+    assert excerpt(response, words) == {
+        "response_id": "a",
+        "lang": "ban",
+        "text": MASK,
+        "url": "https://wiki.example.org/wiki/WikithonResponse:A",
+        "masked": True,
+    }
+    out = build_document([response, *proposals(*PAIR)], W, hash_embedder)
+    assert [f["reasons"] for f in out["flags"]] == [["needs_care"]]
+    assert "Latin reading" in out["flags"][0]["detail"]
+    shown = [*out["unique"], *(rep for g in out["groups"] for rep in g["representatives"])]
+    assert [item["text"] for item in shown if item["response_id"] == "a"] == [MASK]
+    # A field in script with nothing to find is quoted as usual.
+    clean = Response("b", "W", {"ban": write("Ruang BK harus nyaman dan tenang.", "bali")})
+    assert excerpt(clean, None)["text"] == clean.texts["ban"]
+
+
+def test_quotes_leave_out_direction_controls():
+    """A right to left override can show a word or a number backwards. The quote
+    leaves the controls out, so it shows in the order the screen read it."""
+    item = excerpt(Response("a", "W", {"id": "Sekolah perlu \u202eruang BK\u202c nyaman."}), None)
+    assert item["text"] == "Sekolah perlu ruang BK nyaman."
+    assert "masked" not in item
+    hidden = Response("b", "W", {"id": "WA aku di 0812-\u202e0000-1234 atau bit\u2066.ly/xxxx."})
+    assert excerpt(hidden, None)["text"] == f"WA aku di {MASK} atau {MASK}."
 
 
 def test_link_only_and_number_only_proposals_are_screened(hash_embedder):
