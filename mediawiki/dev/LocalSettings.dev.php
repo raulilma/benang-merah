@@ -70,3 +70,16 @@ $wgBenangMerahFieldMap = [
 	'title' => [ 'jv' => 'Response title jv' ],
 	'text' => [ 'jv' => 'Response text jv' ],
 ];
+
+// The smoke test tries other consent settings, such as opt-out mode or a
+// category that has no page, by writing them to this file, and removes it
+// again. Only the three consent settings are read from it.
+$benangMerahDevConsent = "$benangMerahDevWork/consent-settings.json";
+if ( is_file( $benangMerahDevConsent ) ) {
+	$benangMerahDevSettings = json_decode( (string)file_get_contents( $benangMerahDevConsent ), true );
+	foreach ( [ 'BenangMerahConsentMode', 'BenangMerahConsentCategory', 'BenangMerahOptOutCategory' ] as $name ) {
+		if ( is_array( $benangMerahDevSettings ) && array_key_exists( $name, $benangMerahDevSettings ) ) {
+			$GLOBALS["wg$name"] = $benangMerahDevSettings[$name];
+		}
+	}
+}

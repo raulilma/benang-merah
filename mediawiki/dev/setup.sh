@@ -61,6 +61,8 @@ mkdir -p "$STATE" "$WORK/data" "$WORK/cache" "$WORK/logs"
 # that MediaWiki logged since this build started; LocalSettings.dev.php sends
 # them here.
 rm -f "$WORK/logs/error.log"
+# Other consent settings that an interrupted smoke test left behind.
+rm -f "$WORK/consent-settings.json"
 
 # 1. MediaWiki, without what the dev wiki does not use.
 if [ ! -f "$STATE/mediawiki-$MW_VERSION" ]; then
@@ -115,19 +117,22 @@ if [ ! -f "$composer_state" ]; then
 	touch "$composer_state"
 fi
 
-# 3. Accounts: an administrator and a curator, with random passwords kept in
-# credentials.env in the work folder.
+# 3. Accounts: an administrator, a curator, and two writers without any
+# special right (the smoke test writes a proposal as Writer and edits it as
+# Classmate), with random passwords kept in credentials.env in the work
+# folder. A work folder from before gets the accounts it lacks.
 if [ ! -f "$WORK/credentials.env" ]; then
-	(
-		umask 077
-		{
-			echo "ADMIN_USER=Admin"
-			echo "ADMIN_PASS=$(php -r 'echo bin2hex(random_bytes(12));')"
-			echo "CURATOR_USER=Curator"
-			echo "CURATOR_PASS=$(php -r 'echo bin2hex(random_bytes(12));')"
-		} >"$WORK/credentials.env"
-	)
+	(umask 077 && : >"$WORK/credentials.env")
 fi
+for account in ADMIN:Admin CURATOR:Curator WRITER:Writer CLASSMATE:Classmate; do
+	key="${account%%:*}"
+	if ! grep -q "^${key}_USER=" "$WORK/credentials.env"; then
+		{
+			echo "${key}_USER=${account#*:}"
+			echo "${key}_PASS=$(php -r 'echo bin2hex(random_bytes(12));')"
+		} >>"$WORK/credentials.env"
+	fi
+done
 # shellcheck source=/dev/null
 . "$WORK/credentials.env"
 
@@ -149,6 +154,8 @@ fi
 log "Updating the database${SMW_VERSION:+ (Semantic MediaWiki tables included)}"
 run update update --quick
 run curator createAndPromote --force --custom-groups benangmerah-curator "$CURATOR_USER" "$CURATOR_PASS"
+run writer createAndPromote --force "$WRITER_USER" "$WRITER_PASS"
+run classmate createAndPromote --force "$CLASSMATE_USER" "$CLASSMATE_PASS"
 
 # 5. Pages: properties (only with Semantic MediaWiki), template, form,
 # Wikithons and responses.

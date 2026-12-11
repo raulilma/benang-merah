@@ -1,0 +1,7 @@
+Responses whose authors said yes to Benang Merah using their words.
+
+* In the default opt-in mode, <code>exportResponses.php</code> exports a response, and [[Special:BenangMerah]] quotes or names it, only when the page's author saved that yes in an edit of their own. A yes that someone else adds to the page does not count, and neither does a yes saved without an account. A yes given outside the wiki, such as a parent's or guardian's, counts once a curator records it on [[Special:BenangMerahConsent]].
+* A response that also says no, in [[:Category:Benang Merah opt-out]], stays out.
+* When the author takes the yes back, Benang Merah stops using the response from the next view and the next export.
+
+A response joins this category when its author answers yes in [[Form:WikithonResponse]]. The category name is set with <code>$wgBenangMerahConsentCategory</code>; while this category page is missing, the export stops and Special:BenangMerah names no proposal.
