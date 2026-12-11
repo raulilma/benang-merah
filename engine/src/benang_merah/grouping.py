@@ -87,7 +87,7 @@ STRICTER_MARGIN = 0.005
 to it from the range that holds the rounded prior. In 400 random subsets of
 the synthetic Wikithon, the CPU alone moved the silhouette of one threshold by
 a median of 0.0048 (scripts/threshold_scan.py, on an Apple M3 Pro and on x86
-CPUs with and without AVX-512 VNNI)."""
+CPUs with and without AVX-512 VNNI), before the floor was added."""
 LOOSER_MARGIN = 0.02
 """How much higher the silhouette of a looser stable range must be to move to
 it. In the same subsets the CPU moved the silhouette by less than 0.015 in 95%
