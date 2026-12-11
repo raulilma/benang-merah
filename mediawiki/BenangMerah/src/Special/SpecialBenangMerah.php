@@ -5,11 +5,11 @@ namespace MediaWiki\Extension\BenangMerah\Special;
 
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
-use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
 use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\LoadedResult;
 use MediaWiki\Extension\BenangMerah\ProposalLookup;
+use MediaWiki\Extension\BenangMerah\ProposalPolicy;
 use MediaWiki\Extension\BenangMerah\ProposalSet;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Extension\BenangMerah\View\CurationForms;
@@ -59,7 +59,7 @@ class SpecialBenangMerah extends SpecialPage {
 
 	private CurationService $curation;
 
-	private ConsentPolicy $consent;
+	private ProposalPolicy $policy;
 
 	private ProposalLookup $proposalLookup;
 
@@ -70,7 +70,7 @@ class SpecialBenangMerah extends SpecialPage {
 	/**
 	 * @param WikithonPages $pages
 	 * @param CurationService $curation
-	 * @param ConsentPolicy $consent
+	 * @param ProposalPolicy $policy
 	 * @param ProposalLookup $proposalLookup
 	 * @param LanguageNameUtils $languageNameUtils
 	 * @param RevisionLookup $revisionLookup
@@ -78,7 +78,7 @@ class SpecialBenangMerah extends SpecialPage {
 	public function __construct(
 		WikithonPages $pages,
 		CurationService $curation,
-		ConsentPolicy $consent,
+		ProposalPolicy $policy,
 		ProposalLookup $proposalLookup,
 		LanguageNameUtils $languageNameUtils,
 		RevisionLookup $revisionLookup
@@ -86,7 +86,7 @@ class SpecialBenangMerah extends SpecialPage {
 		parent::__construct( 'BenangMerah' );
 		$this->pages = $pages;
 		$this->curation = $curation;
-		$this->consent = $consent;
+		$this->policy = $policy;
 		$this->proposalLookup = $proposalLookup;
 		$this->languageNameUtils = $languageNameUtils;
 		$this->revisionLookup = $revisionLookup;
@@ -110,7 +110,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$this->outputHeader();
 		$this->addHelpLink( self::HELP_URL, true );
 		$this->getOutput()->addModuleStyles( [ 'ext.benangMerah.styles' ] );
-		$this->getOutput()->addHTML( $this->consentProblems() );
+		$this->getOutput()->addHTML( $this->settingsProblems() );
 
 		$subPage = trim( (string)$subPage );
 		if ( $subPage === '' ) {
@@ -589,14 +589,15 @@ class SpecialBenangMerah extends SpecialPage {
 	 *  mode, those whose authors said yes; in opt-out mode, all but those that opted out
 	 */
 	private function optOutNote(): string {
-		$consent = $this->consent->getConsentCategory();
-		$optOut = $this->consent->getOptOutCategory();
-		if ( $this->consent->getProblems() || !$consent || !$optOut ) {
-			// consentProblems() says what is wrong, at the top of the page.
+		$policy = $this->policy->getConsent();
+		$consent = $policy->getConsentCategory();
+		$optOut = $policy->getOptOutCategory();
+		if ( $this->policy->getProblems() || !$consent || !$optOut ) {
+			// settingsProblems() says what is wrong, at the top of the page.
 			return '';
 		}
 		$linkRenderer = $this->getLinkRenderer();
-		$message = $this->consent->getMode() === ConsentRule::OPT_OUT
+		$message = $policy->getMode() === ConsentRule::OPT_OUT
 			? $this->msg( 'benangmerah-optout-note' )->rawParams(
 				$linkRenderer->makeLink( $optOut, $optOut->getText() ) )
 			: $this->msg( 'benangmerah-consent-note' )->rawParams(
@@ -606,13 +607,14 @@ class SpecialBenangMerah extends SpecialPage {
 	}
 
 	/**
-	 * While a consent setting is not usable, no proposal is named or quoted, and
-	 * this says why, so that an administrator can fix it.
+	 * While a setting that decides which proposals may be used is not usable, no
+	 * proposal is named or quoted, and this says why, so that an administrator
+	 * can fix it.
 	 *
 	 * @return string HTML error box, or an empty string when the settings are fine
 	 */
-	private function consentProblems(): string {
-		$problems = $this->consent->getProblems();
+	private function settingsProblems(): string {
+		$problems = $this->policy->getProblems();
 		if ( !$problems ) {
 			return '';
 		}
@@ -621,9 +623,9 @@ class SpecialBenangMerah extends SpecialPage {
 			$items .= Html::element( 'li', [], $this->msg( $problem )->text() );
 		}
 		return Html::errorBox(
-			$this->msg( 'benangmerah-consent-error-views' )->escaped() . Html::rawElement( 'ul', [], $items ),
+			$this->msg( 'benangmerah-settings-error-views' )->escaped() . Html::rawElement( 'ul', [], $items ),
 			'',
-			'ext-benangmerah-consent-error'
+			'ext-benangmerah-settings-error'
 		);
 	}
 

@@ -4,10 +4,11 @@
 namespace MediaWiki\Extension\BenangMerah\Consent;
 
 /**
- * The rule that decides whether a proposal may be used: exported for
- * grouping, named and quoted. ConsentPolicy gathers what the rule needs from
- * the wiki; the rule itself has no MediaWiki dependencies, so it can be unit
- * tested on its own.
+ * The rule that decides whether the consent of a proposal counts, so that it
+ * may be used: exported for grouping, named and quoted (ProposalRule asks the
+ * other questions). ConsentPolicy gathers what the rule needs from the wiki;
+ * the rule itself has no MediaWiki dependencies, so it can be unit tested on
+ * its own.
  *
  * - Opt-in, the default: a proposal is used only when its author said yes in
  *   a revision of their own, or when a curator recorded consent that was
@@ -45,7 +46,7 @@ class ConsentRule {
 	public const LEFT_NOT_AUTHOR = 'not-author';
 	/** Left out: its page is not there any more */
 	public const LEFT_MISSING = 'missing';
-	/** Left out: the consent settings are not usable, so no proposal is used */
+	/** Left out: a setting is not usable, so no proposal is used (see ProposalPolicy) */
 	public const LEFT_SETTINGS = 'settings';
 
 	/**
