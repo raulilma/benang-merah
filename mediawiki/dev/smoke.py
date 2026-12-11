@@ -136,6 +136,17 @@ CONSENT_SETTINGS = "consent-settings.json"
 CONSENT_NOTE = "only with consent"
 OPT_OUT_NOTE = "are left out of every export"
 CONSENT_ERROR = "ext-benangmerah-consent-error"
+# A Wikithon whose result, and a proposal whose page and title, hold the
+# direction controls, which no view shows; and a page that embeds the result.
+# A title can hold only the isolates and U+061C: MediaWiki leaves the others out.
+DIRECTION_CONTROLS = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+DIRECTION_WIKITHON = "Wikithon:Smoke_test_direction"
+DIRECTION_RESULT_PAGE = f"BenangMerah:{DIRECTION_WIKITHON}"
+DIRECTION_PAGE = "WikithonResponse:Smoke_test_direction_\u2067kanan\u2069_\u061ckiri"
+DIRECTION_ISSUE_PAGE = "Smoke_test_direction_issue"
+# The proposal's synthetic words in Javanese, and its author's own Indonesian version.
+DIRECTION_WORDS = "Usulan sintetis kanggo nguji arah tulisan, kelas 12"
+DIRECTION_GLOSS = "Usulan sintetis untuk menguji arah tulisan, kelas 12"
 # The tables with too many columns for a narrow screen, which scroll in a box.
 WIDE_TABLES = ("ext-benangmerah-list", "ext-benangmerah-grouptable")
 SCROLL_BOX = re.compile(r"<div\b[^>]*\bclass=[\"']?ext-benangmerah-scroll\b[^>]*>")
@@ -1491,6 +1502,236 @@ def check_consent(
             pass  # A failure above is the one to report.
 
 
+def with_controls(text: str, first: str, last: str = "") -> str:
+    """The text with a direction control inside its first word, and another
+    inside its last word or number."""
+    words = list(re.finditer(r"\w{2,}", text))
+    head, tail = words[0].start() + 1, words[-1].start() + 1
+    if not last:
+        return text[:head] + first + text[head:]
+    return text[:head] + first + text[head:tail] + last + text[tail:]
+
+
+def content_of(html: str) -> str:
+    """The part of a page that MediaWiki fills with the page's content."""
+    start = max(html.find('id="mw-content-text"'), 0)
+    end = html.find('class="printfooter"', start)
+    return html[start : end if end > 0 else len(html)]
+
+
+def check_direction_controls(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
+    """No view shows a direction control from a proposal's page or a result, so a
+    right to left override cannot show a word or a number backwards; each such
+    text is isolated from the words around it; and a curator's label or note is
+    saved without them, as is the edit summary."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    anon = Session(base)
+    controls = list(DIRECTION_CONTROLS)
+    shown_title = "".join(ch for ch in DIRECTION_PAGE if ch not in DIRECTION_CONTROLS)
+    shown_title = shown_title.replace("_", " ")
+
+    def clean_up() -> None:
+        for title in (DIRECTION_PAGE, DIRECTION_RESULT_PAGE, DIRECTION_ISSUE_PAGE):
+            admin.api(
+                action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
+            )
+
+    def view(session: Session, title: str, **params: str) -> str:
+        status, _, html = session.get("index.php", title=title, uselang="en", **params)
+        if status != 200:
+            raise SystemExit(f"FAILED: {title} answered {status}")
+        return content_of(html)
+
+    clean_up()
+    try:
+        # The author's own words and Indonesian version, each with controls inside a
+        # word and a number, on a page whose title holds controls too.
+        params = {
+            "wikithon": DIRECTION_WIKITHON,
+            "title_jv": "Usulan sintetis",
+            "text_jv": with_controls(DIRECTION_WORDS, "\u202e", "\u2066"),
+            "title_id": "Usulan sintetis",
+            "text_id": with_controls(DIRECTION_GLOSS, "\u200f", "\u2068"),
+            "consent": "yes",
+            "synthetic": "yes",
+        }
+        text = "{{WikithonResponse\n" + "".join(f"|{k}={v}\n" for k, v in params.items()) + "}}"
+        answer = writer.api(
+            action="edit",
+            title=DIRECTION_PAGE,
+            text=text,
+            summary="Smoke test: a proposal with direction controls",
+            token=writer.token(),
+        )
+        if "newrevid" not in answer.get("edit", {}):
+            raise SystemExit(f"FAILED: could not write {DIRECTION_PAGE}: {answer}")
+
+        # A result edited by hand, with controls in its question, a label, a keyword,
+        # a note and a flag's detail. Every one of the twelve is somewhere.
+        example = json.loads((root / "docs/examples/clusters.json").read_text(encoding="utf-8"))
+        result = json.loads(json.dumps(example).replace(QUOTED_RESPONSE, DIRECTION_PAGE))
+        result["wikithon"]["id"] = DIRECTION_WIKITHON
+        question = dict(result["wikithon"]["question"])
+        result["wikithon"]["question"] = {
+            "en": with_controls(question["en"], "\u202b", "\u202c"),
+            "id": with_controls(question["id"], "\u202d", "\u2067"),
+        }
+        entry = result["groups"][0]
+        label = entry["label"]["text"]["id"]
+        entry["label"]["text"]["id"] = with_controls(label, "\u202a", "\u2069")
+        keyword = entry["keywords"][0]
+        entry["keywords"][0] = with_controls(keyword, "\u200e")
+        note = "Catatan sintetis untuk kelas 24"
+        entry["curation"] = {
+            "status": "auto",
+            "priority": True,
+            "note": with_controls(note, "\u061c"),
+        }
+        detail = result["flags"][0]["detail"]
+        result["flags"][0]["detail"] = with_controls(detail, "\u202e")
+        stored = json.dumps(result, ensure_ascii=False)
+        check(
+            all(control in stored + text + DIRECTION_PAGE for control in controls),
+            "the proposal and the result hold each of the twelve direction controls",
+        )
+        result_file = work / "direction.clusters.json"
+        result_file.write_text(stored, encoding="utf-8")
+        run_maintenance(mw, "BenangMerah:importClusters", str(result_file))
+        result_file.unlink()
+        answer = admin.api(
+            action="edit",
+            title=DIRECTION_ISSUE_PAGE,
+            text=f"{{{{#benangmerah:{DIRECTION_WIKITHON}}}}}\n\nEverything here is synthetic.",
+            summary="Smoke test: embed a result with direction controls",
+            token=admin.token(),
+        )
+        if "newrevid" not in answer.get("edit", {}):
+            raise SystemExit(f"FAILED: could not write {DIRECTION_ISSUE_PAGE}: {answer}")
+        run_maintenance(mw, "runJobs")
+
+        path = f"Special:BenangMerah/{DIRECTION_WIKITHON}"
+        pages = {
+            "the result view": view(anon, path),
+            "the curator view": view(curator, path),
+            "the page of the group's proposals": view(anon, path, **{"bm-members": "g1"}),
+            "the result page": view(anon, DIRECTION_RESULT_PAGE),
+            "the page that embeds the result": view(anon, DIRECTION_ISSUE_PAGE),
+            "the list of results": view(anon, "Special:BenangMerah"),
+        }
+        for what, html in pages.items():
+            found = sorted({f"U+{ord(ch):04X}" for ch in html if ch in DIRECTION_CONTROLS})
+            check(not found, f"{what} shows no direction control", ", ".join(found))
+
+        reader = unescape(pages["the result view"])
+        texts = {
+            "the question": question["en"],
+            "its other language": question["id"],
+            "the label": label,
+            "the keyword": keyword,
+            "the note": note,
+            "the flag's detail": detail,
+            "the proposal's title": shown_title,
+        }
+        missing = [what for what, value in texts.items() if value not in reader]
+        check(
+            not missing,
+            "the result view shows the question, label, keyword, note, flag detail and"
+            " proposal title as stored, in the same order, without the controls",
+            ", ".join(missing),
+        )
+        isolated = {
+            "the question": f'<q lang="en" dir="auto">{question["en"]}</q>',
+            "the label": f'<span lang="id" dir="auto">{label}</span>',
+            "the keyword": f"<bdi>{keyword}</bdi>",
+            "the note": f'<span class="ext-benangmerah-note-text" dir="auto">{note}</span>',
+            "the flag's detail": f"<bdi>{detail}</bdi>",
+        }
+        missing = [what for what, value in isolated.items() if value not in reader]
+        if not re.search(rf'<a [^>]*dir="auto"[^>]*>{re.escape(shown_title)}</a>', reader):
+            missing.append("the proposal's title")
+        check(
+            not missing,
+            "each text from the result or a page is isolated, in an element of its own with"
+            ' dir="auto" or in bdi',
+            ", ".join(missing),
+        )
+        if smw:
+            check(
+                DIRECTION_WORDS in reader and DIRECTION_GLOSS in reader,
+                "the proposal is quoted, with its author's Indonesian version, in the order its"
+                " page stores them, without the controls",
+            )
+        else:
+            check(
+                ELSEWHERE in reader and DIRECTION_WORDS not in reader,
+                "without Semantic MediaWiki, the view links to the proposal instead",
+            )
+        check(
+            label in unescape(pages["the result page"])
+            and label in unescape(pages["the page that embeds the result"])
+            and note in unescape(pages["the page that embeds the result"])
+            and question["en"] in unescape(pages["the list of results"])
+            and shown_title in unescape(pages["the page of the group's proposals"]),
+            "the result page, the embed, the list of results and the page of a group's"
+            " proposals show the same texts without the controls",
+        )
+        forms = unescape(pages["the curator view"])
+        check(
+            f'value="{label}"' in forms and f">{note}</textarea>" in forms,
+            "the curator's form shows the label and the note as the view does",
+        )
+
+        # A curator's label and note are saved without the controls.
+        before = latest_revision(curator, DIRECTION_RESULT_PAGE)
+        renamed = with_controls("arah tulisan sintetis", "\u202e", "\u2067")
+        curator.api(
+            action="benangmerah",
+            wikithon=DIRECTION_WIKITHON,
+            op="rename",
+            group="g1",
+            lang="id",
+            label=renamed,
+            baserevid=str(before["revid"]),
+            token=curator.token(),
+        )
+        after = latest_revision(curator, DIRECTION_RESULT_PAGE)
+        check(
+            after["revid"] > before["revid"]
+            and group(after, "g1")["label"]["text"] == {"id": "arah tulisan sintetis"}
+            and "arah tulisan sintetis" in after["comment"]
+            and not any(ch in DIRECTION_CONTROLS for ch in after["comment"]),
+            "a curator's label is saved without the controls, and so is the edit summary",
+            json.dumps(group(after, "g1").get("label"), ensure_ascii=False),
+        )
+        curator.api(
+            action="benangmerah",
+            wikithon=DIRECTION_WIKITHON,
+            op="note",
+            group="g1",
+            note=with_controls("Baca lagi kelas 24", "\u2067", "\u202e"),
+            baserevid=str(after["revid"]),
+            token=curator.token(),
+        )
+        noted = latest_revision(curator, DIRECTION_RESULT_PAGE)
+        check(
+            group(noted, "g1").get("curation", {}).get("note") == "Baca lagi kelas 24",
+            "a curator's note is saved without the controls",
+            json.dumps(group(noted, "g1").get("curation"), ensure_ascii=False),
+        )
+    finally:
+        try:
+            clean_up()
+        except SystemExit:
+            pass  # A failure above is the one to report.
+
+
 def check_extensions(anon: Session, smw: bool) -> None:
     """The wiki runs Benang Merah, with or without Semantic MediaWiki as expected."""
     extensions = anon.api(action="query", meta="siteinfo", siprop="extensions")
@@ -2040,6 +2281,7 @@ def main() -> None:
     else:
         check_export_needs_smw(args.mw)
     check_consent(args.base, args.mw, args.root, args.work, credentials, args.smw)
+    check_direction_controls(args.base, args.mw, args.root, args.work, credentials, args.smw)
     bench_scale(args.mw, args.work, credentials, args.smw)
     check_notices(args.mw, args.work)
     print(f"All {checks} checks passed.")
