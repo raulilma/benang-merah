@@ -15,6 +15,9 @@ from typing import Any
 import numpy as np
 
 QUANTILES = (0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.99)
+# Every bootstrap interval in the evaluation, NusaX and LoraxBench alike.
+RESAMPLES = 10_000
+CONFIDENCE = 0.95
 
 
 def retrieval_ranks(queries: np.ndarray, candidates: np.ndarray) -> np.ndarray:
@@ -33,6 +36,15 @@ def retrieval_ranks(queries: np.ndarray, candidates: np.ndarray) -> np.ndarray:
 
 def top_k(ranks: np.ndarray, k: int) -> float:
     return float(np.mean(ranks <= k))
+
+
+def per_query(ranks: np.ndarray) -> dict[str, np.ndarray]:
+    """Top 1, top 5 and reciprocal rank of each query: each retrieval score is their mean."""
+    return {
+        "top1": (ranks <= 1).astype(np.float64),
+        "top5": (ranks <= 5).astype(np.float64),
+        "mrr": 1.0 / ranks,
+    }
 
 
 def bootstrap_counts(n: int, resamples: int, seed: int) -> np.ndarray:

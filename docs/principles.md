@@ -41,7 +41,7 @@ Benang Merah groups ideas. It does not score, rank or profile anyone. It does no
 
 Processing runs on the organisation's own server. Proposals are not sent to any third-party AI service. Models are downloaded once, from public sources with pinned versions, and then run offline on an ordinary CPU. There is no telemetry, and the demo site has no analytics or trackers.
 
-*In the code:* the embedding backends use ONNX Runtime locally; the model registry pins each model to a specific revision.
+*In the code:* the embedding backends use ONNX Runtime locally, with its telemetry switched off before the runtime starts; the model registry pins each model to a specific revision.
 
 ## 5. People decide, and can undo
 
