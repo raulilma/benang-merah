@@ -9,11 +9,11 @@ Usulan kebijakan yang diolah Benang Merah ditulis oleh orang berusia sekitar 16 
 Enam hal ini berlaku apa pun yang berubah. Panel anak muda dan wiki tuan rumah bisa menambahnya atau memperketatnya; perubahan yang melonggarkan salah satunya tidak akan digabungkan, siapa pun yang memintanya ([tata kelola](../GOVERNANCE.id.md)).
 
 1. **Persetujuan.** Tidak ada tulisan asli anak muda yang dipakai tanpa persetujuan mereka, atau tanpa persetujuan orang tua atau wali bila mereka belum 18 tahun (prinsip 7).
-2. **Tidak ada yang dibuang.** Setiap usulan yang dibaca mesin dihitung dan dicantumkan tepat satu kali, dan tanda tidak pernah menyembunyikannya (prinsip 2).
+2. **Tidak ada yang dibuang.** Setiap usulan yang dibaca mesin dihitung dan dicantumkan tepat satu kali, dan tanda tidak pernah membuangnya (prinsip 2).
 3. **Gagasan, bukan orang.** Tidak ada yang diberi skor, diperingkat, atau diprofilkan (prinsip 3).
 4. **Tetap di rumah sendiri.** Usulan diproses di server milik komunitas sendiri dan tidak pernah dikirim ke layanan pihak ketiga (prinsip 4).
 5. **Penunjuk, bukan salinan.** Halaman hasil menunjuk ke usulan, bukan menyalin kata-katanya (prinsip 10).
-6. **Dibaca sebelum dikutip.** Tidak ada kata-kata seseorang yang dikutip sebelum dibaca oleh manusia (prinsip 8).
+6. **Dibaca sebelum dikutip.** Apa pun yang tampak seperti data pribadi, tautan, atau kata dari daftar needs_care yang dikelola komunitas diberi tanda untuk dibaca manusia dan tidak ikut dikutip; tanda itu bukan skor dan bukan deteksi krisis (prinsip 8).
 
 ## Selebihnya masih rancangan
 

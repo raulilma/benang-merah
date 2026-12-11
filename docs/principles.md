@@ -9,11 +9,11 @@ The policy proposals Benang Merah works with are written by people aged roughly 
 These six lines hold whatever else changes. The youth panel and the host wiki can add to them or make them stricter; a change that weakens one is not merged, whoever asks for it ([governance](../GOVERNANCE.md)).
 
 1. **Consent.** No real writing by young people is used without their consent, or without a parent's or guardian's when they are under 18 (principle 7).
-2. **Nothing dropped.** Every proposal the engine reads is counted and listed exactly once, and a flag never hides one (principle 2).
+2. **Nothing dropped.** Every proposal the engine reads is counted and listed exactly once, and a flag never drops one (principle 2).
 3. **Ideas, not people.** No one is scored, ranked or profiled (principle 3).
 4. **Words stay home.** Proposals are processed on the community's own server and never sent to a third-party service (principle 4).
 5. **Pointers, not copies.** Result pages point to proposals instead of copying their words (principle 10).
-6. **Read before quoted.** No one's words are quoted before a person has read them (principle 8).
+6. **Read before quoted.** What looks like personal data, a link or a word from the community's needs_care list is flagged for a person to read and kept out of quotes; a flag is not a score and not crisis detection (principle 8).
 
 ## Everything else is a draft
 
