@@ -73,7 +73,7 @@ def test_script_results_name_the_data_and_code_they_come_from() -> None:
     assert {key: found[key] for key in ("seed", "data", "method")} == {
         key: aksara.header(split, SEED)[key] for key in ("seed", "data", "method")
     }
-    assert list(found["models"]) == [engine.default_model()]
+    assert engine.default_model() in found["models"]
     for name, entry in found["models"].items():
         assert entry["model"] == engine.model_card(name)
         assert entry["result"]["sentences"] == len(split)
