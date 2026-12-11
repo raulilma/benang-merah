@@ -87,7 +87,7 @@ Masa fellowship berjalan dari Juni 2027 sampai Mei 2028. Setiap kuartal punya ha
 
 ## Kalau rancang bersama mengubah arah
 
-Kuartal 1 bisa mengubah rencana ini, dan memang sebaiknya begitu kalau kontributor muda menunjuk ke arah lain. Pekerjaan yang sudah direncanakan lalu memberi ruang dengan urutan berikut, kecuali panel anak muda dan wiki tuan rumah memilih urutan lain:
+Kuartal 1 bisa mengubah rencana ini, dan memang sebaiknya begitu kalau kontributor muda menunjuk ke arah lain. Kalau itu terjadi, pekerjaan yang sudah direncanakan dipangkas dengan urutan berikut, kecuali panel anak muda dan wiki tuan rumah memilih urutan lain:
 
 1. Pekerjaan mesin dan tampilan yang tidak diminta dalam sesi rancang bersama, misalnya menguji lebih banyak model, penyetelan lebih lanjut, atau salah satu tampilan kuartal 3.
 2. Pemolesan untuk orang di luar komunitas: pendaftaran di mediawiki.org, dan menyebut sebuah rilis sebagai versi 1.0.
