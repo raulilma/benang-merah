@@ -161,7 +161,7 @@ def check_question_file(rounds: Rounds) -> None:
         json.dumps(written, ensure_ascii=False),
     )
     check(
-        "Question: in id, jv, en, written to" in answer.stderr,
+        "Question: in id, en, jv, written to" in answer.stderr,
         "the export's report says which languages the question is in",
         answer.stderr,
     )
@@ -235,7 +235,7 @@ def check_with_smw(rounds: Rounds, credentials: dict[str, str]) -> None:
         answer.returncode == 0
         and f"Dry run: would update {RESULT_PAGE.replace('_', ' ')}" in answer.stdout
         and "Done. This was a dry run, so nothing was saved on the wiki." in answer.stdout
-        and "Question: in id, jv, en" in answer.stdout,
+        and "Question: in id, en, jv" in answer.stdout,
         "a dry run with the question from the wiki checks a new result",
         output(answer),
     )
