@@ -13,6 +13,9 @@ use InvalidArgumentException;
  * - created: the date property, or null to leave dates out
  * - title, text: language code => property; null drops a language
  * - meta: key => property; empty unless a wiki asks for more context
+ * - question: language code => property of the Wikithon page itself that
+ *   holds its question, for the question file the export can write; it may be
+ *   empty
  *
  * Kept free of MediaWiki classes so it can be tested on its own.
  */
@@ -21,7 +24,7 @@ class FieldMap {
 	/** Language codes as the responses schema accepts them. */
 	public const LANGUAGE_PATTERN = '/^[a-z]{2,3}$/';
 
-	private const KEYS = [ 'wikithon', 'created', 'title', 'text', 'meta' ];
+	private const KEYS = [ 'wikithon', 'created', 'title', 'text', 'meta', 'question' ];
 
 	private string $wikithon;
 
@@ -35,6 +38,9 @@ class FieldMap {
 
 	/** @var array<string,string> */
 	private array $meta;
+
+	/** @var array<string,string> */
+	private array $question;
 
 	/**
 	 * @param array $config The value of $wgBenangMerahFieldMap
@@ -59,6 +65,7 @@ class FieldMap {
 			throw new InvalidArgumentException( '"text" must map at least one language code to a property.' );
 		}
 		$this->meta = self::map( $config['meta'] ?? [], 'meta' );
+		$this->question = self::languageMap( $config['question'] ?? [], 'question' );
 	}
 
 	public function getWikithonProperty(): string {
@@ -88,6 +95,13 @@ class FieldMap {
 	 */
 	public function getMetaProperties(): array {
 		return $this->meta;
+	}
+
+	/**
+	 * @return array<string,string> Language code => property of the Wikithon page
+	 */
+	public function getQuestionProperties(): array {
+		return $this->question;
 	}
 
 	/**

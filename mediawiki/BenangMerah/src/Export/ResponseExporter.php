@@ -188,6 +188,50 @@ class ResponseExporter {
 	}
 
 	/**
+	 * The question file the engine reads with --wikithon, from what the wiki
+	 * knows about one Wikithon: its id, as the records name it; its question,
+	 * in each language of "question" in the field map that the Wikithon page
+	 * holds; and the address of that page. It leaves out "source": the wiki
+	 * cannot tell a real Wikithon from a test, and a file written by hand can
+	 * say "synthetic".
+	 *
+	 * @param string $wikithon
+	 * @return array{0:stdClass,1:string[]} The question file's object, and
+	 *  warnings about what it lacks
+	 * @throws ExportException When the value does not fit the Wikithon property
+	 */
+	public function describeWikithon( string $wikithon ): array {
+		$item = $this->parseValue( $this->property( $this->fieldMap->getWikithonProperty() ), $wikithon );
+		$id = self::toText( $item, true );
+		$described = (object)[ 'id' => $id, 'question' => (object)[] ];
+		$properties = $this->fieldMap->getQuestionProperties();
+		$title = $item instanceof DIWikiPage ? $item->getTitle() : null;
+		if ( !$title ) {
+			return [ $described, [ "The Wikithon property \"{$this->fieldMap->getWikithonProperty()}\" " .
+				'is not of type Page, so there is no Wikithon page to read the question from, and the ' .
+				'question file holds none. Write the file by hand instead.' ] ];
+		}
+		if ( !$title->exists() ) {
+			return [ $described, [ "There is no page {$title->getPrefixedText()}, so the question file " .
+				'holds no question. Create the page with its question, or write the file by hand.' ] ];
+		}
+		$question = $this->languageTexts( $this->store->getSemanticData( $item ), $properties );
+		$described->question = (object)$question;
+		$described->url = $title->getCanonicalURL();
+		if ( $question ) {
+			return [ $described, [] ];
+		}
+		if ( !$properties ) {
+			return [ $described, [ '"question" in $wgBenangMerahFieldMap names no property, so the question ' .
+				'file holds no question. Name the properties of the Wikithon page that hold it, or write ' .
+				'the file by hand.' ] ];
+		}
+		$names = implode( ', ', array_map( static fn ( $name ) => "\"$name\"", $properties ) );
+		return [ $described, [ "{$title->getPrefixedText()} holds no question in the properties $names, " .
+			'so the question file holds none. Store the question there, or write the file by hand.' ] ];
+	}
+
+	/**
 	 * @return string[] Every field the field map asks for, as named in the counts
 	 */
 	public function getFieldNames(): array {

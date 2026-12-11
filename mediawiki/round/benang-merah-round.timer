@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# A new grouping every night while a Wikithon runs, at 02:30 by the server's
+# clock. Copy it to /etc/systemd/system/ with benang-merah-round.service, then:
+#   systemctl daemon-reload
+#   systemctl enable --now benang-merah-round.timer
+# and when the Wikithon closes, or curators start their review:
+#   systemctl disable --now benang-merah-round.timer
+
+[Unit]
+Description=Benang Merah grouping round every night
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+# A night missed while the server was off runs soon after it starts again.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
