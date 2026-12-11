@@ -78,11 +78,14 @@ class ProposalLookup {
 	 * @param Authority $reader Who the view is for
 	 * @param string[] $responseIds Every proposal the view names
 	 * @param string[] $quotedIds The proposals it quotes
+	 * @param string[] $titledIds The proposals whose titles it shows, as the reading box does
 	 * @return ProposalSet
 	 */
-	public function load( Authority $reader, array $responseIds, array $quotedIds ): ProposalSet {
+	public function load(
+		Authority $reader, array $responseIds, array $quotedIds, array $titledIds = []
+	): ProposalSet {
 		$titles = [];
-		foreach ( array_unique( array_merge( $responseIds, $quotedIds ) ) as $id ) {
+		foreach ( array_unique( array_merge( $responseIds, $quotedIds, $titledIds ) ) as $id ) {
 			$title = $this->titleFactory->newFromText( (string)$id );
 			// Only a page of this wiki can be checked; anything else counts as withdrawn.
 			if ( $title && $title->canExist() ) {
@@ -109,9 +112,15 @@ class ProposalLookup {
 		}
 
 		$texts = [];
+		$named = [];
 		$canQuote = $this->source !== null;
 		if ( $this->source ) {
 			try {
+				foreach ( array_unique( $titledIds ) as $id ) {
+					if ( isset( $shown[$id] ) ) {
+						$named[$id] = $this->source->readTitles( $shown[$id] );
+					}
+				}
 				foreach ( array_unique( $quotedIds ) as $id ) {
 					if ( !isset( $shown[$id] ) ) {
 						continue;
@@ -129,10 +138,11 @@ class ProposalLookup {
 					'message' => $e->getMessage(),
 				] );
 				$texts = [];
+				$named = [];
 				$canQuote = false;
 			}
 		}
-		return new ProposalSet( $shown, $texts, $canQuote );
+		return new ProposalSet( $shown, $texts, $canQuote, $named );
 	}
 
 	/**

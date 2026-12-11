@@ -62,6 +62,9 @@ class ClustersDocument {
 	 */
 	public const BORDERLINE = [ 'split', 'join' ];
 
+	/** The reading box on a proposal's page lists at most this many close proposals. */
+	public const READING_LIST = 3;
+
 	private stdClass $data;
 
 	/** @var stdClass[] All groups, in stored order */
@@ -354,6 +357,42 @@ class ClustersDocument {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * The close proposals in other languages that the reading box on a
+	 * proposal's page may list: the engine's neighbours of the proposal (since
+	 * schema 1.1), closest first, at most READING_LIST. A proposal the engine
+	 * flagged for words that a person should read first (SCREENING) is left
+	 * out, as is a pointer without an id or a language. Whether each of the
+	 * rest may be shown to a reader is decided when the box is shown, page by
+	 * page, as in every view.
+	 *
+	 * @param string $responseId
+	 * @return stdClass[]|null Pointers with response_id and lang, in order; null
+	 *  when the result has no neighbours for the proposal
+	 */
+	public function getReadingList( string $responseId ): ?array {
+		$neighbours = $this->data->neighbours ?? null;
+		if ( !$neighbours instanceof stdClass || !property_exists( $neighbours, $responseId ) ) {
+			return null;
+		}
+		$screened = $this->getScreened();
+		$list = [];
+		foreach ( self::objectList( $neighbours->$responseId ) as $pointer ) {
+			$id = $pointer->response_id ?? null;
+			$lang = $pointer->lang ?? null;
+			if ( !is_string( $id ) || $id === '' || $id === $responseId || isset( $list[$id] )
+				|| isset( $screened[$id] ) || !is_string( $lang ) || $lang === ''
+			) {
+				continue;
+			}
+			$list[$id] = $pointer;
+			if ( count( $list ) === self::READING_LIST ) {
+				break;
+			}
+		}
+		return array_values( $list );
 	}
 
 	/**
