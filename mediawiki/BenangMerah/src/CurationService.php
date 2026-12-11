@@ -4,6 +4,7 @@
 namespace MediaWiki\Extension\BenangMerah;
 
 use MediaWiki\CommentStore\CommentStoreComment;
+use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\Curation;
 use MediaWiki\Extension\BenangMerah\Clusters\CurationException;
 use MediaWiki\Extension\BenangMerah\Content\ClustersContent;
@@ -114,9 +115,14 @@ class CurationService {
 	 * Save a whole result. Does not check permissions; apply() and the import
 	 * script do that.
 	 *
+	 * The proposals' words are left out: the page keeps a pointer to each
+	 * proposal, and views read its words from the proposal's page. A result
+	 * imported before the wiki worked that way loses its copy of the words with
+	 * its next save, a curator action included.
+	 *
 	 * @param Authority|UserIdentity $performer
 	 * @param Title $title
-	 * @param stdClass $data The result to save
+	 * @param stdClass $data The result to save; the engine's file may still carry words
 	 * @param string $summary Edit summary
 	 * @param string $tag Change tag
 	 * @param RevisionRecord|null $expectedParent The revision the change was made against,
@@ -126,7 +132,9 @@ class CurationService {
 	public function save(
 		$performer, Title $title, stdClass $data, string $summary, string $tag, ?RevisionRecord $expectedParent
 	): StatusValue {
-		$content = new ClustersContent( FormatJson::encode( $data, "\t", FormatJson::UTF8_OK ) );
+		$content = new ClustersContent(
+			FormatJson::encode( ClustersDocument::withoutWords( $data ), "\t", FormatJson::UTF8_OK )
+		);
 		$updater = $this->wikiPageFactory->newFromTitle( $title )->newPageUpdater( $performer );
 		// Compare and swap: refuse to overwrite an edit that came in after the result was read.
 		if ( $updater->hasEditConflict( $expectedParent ? $expectedParent->getId() : 0 ) ) {

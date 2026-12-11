@@ -162,6 +162,7 @@
 	"benangmerah-validation-merge-missing": "Kelompok $1 berstatus digabungkan, tetapi tidak menyebut kelompok tujuannya.",
 	"benangmerah-validation-merge-unexpected": "Kelompok $1 menyebut kelompok tujuan penggabungan, padahal statusnya \"$2\".",
 	"benangmerah-validation-merge-target": "Kelompok $1 digabungkan ke \"$2\", yang bukan kelompok yang bisa menerimanya.",
+	"benangmerah-validation-words": "Hasil di wiki hanya menunjuk ke usulan dan tidak menyimpan kata-katanya, tetapi ada $1 kutipan yang memuat \"text\" atau \"gloss\", mulai dari $2. Hapus keduanya, atau simpan hasil dengan importClusters.php, yang membuangnya untuk Anda.",
 	"benangmerah-embed-intro": "Gagasan prioritas untuk $1",
 	"benangmerah-embed-facts": "$1 jawaban: $2",
 	"benangmerah-embed-none": "Belum ada kelompok yang ditandai sebagai prioritas.",
