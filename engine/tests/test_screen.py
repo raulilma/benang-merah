@@ -174,6 +174,11 @@ def test_a_community_list_replaces_the_starting_list(tmp_path):
         "sok pinternya",
     ]
     assert parse_word_list("# only a comment\n", "x").find(text) == []
+    # Case and accents do not matter, on either side.
+    accents = parse_word_list("kepénak*\n", "x")
+    assert accents.entries == (("kepenak*",),)
+    assert [s.end - s.start for s in words.find("Dia BODÓH, ra kepenak")] == [5]
+    assert len(accents.find("Ora KEPENAKÉ, ora kepènak")) == 2
     bad = tmp_path / "latin1.txt"
     bad.write_bytes("caf\xe9\n".encode("latin-1"))
     with pytest.raises(InputError, match="UTF-8"):

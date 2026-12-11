@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from functools import cache, cached_property
@@ -35,7 +36,7 @@ from importlib import resources
 from pathlib import Path
 
 from .responses import InputError
-from .textutil import ALL_STOPWORDS, normalise
+from .textutil import ALL_STOPWORDS
 
 MASK = "[…]"
 """Stands in for masked words in quotes. It is not the author's text, so
@@ -234,12 +235,18 @@ _WORD = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)*")
 _ENTRY_WORD = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)*\*?")
 
 
+def _fold(word: str) -> str:
+    """Case folded and without accents, so "Bodóh" matches "bodoh"."""
+    decomposed = unicodedata.normalize("NFKD", word.casefold())
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
 @dataclass(frozen=True)
 class WordList:
     """Words and phrases for the ``needs_care`` flag.
 
-    Each entry is a tuple of case folded words. A word that ends in ``*``
-    matches every word that starts with it.
+    Each entry is a tuple of words, case folded and without accents. A word
+    that ends in ``*`` matches every word that starts with it.
     """
 
     entries: tuple[tuple[str, ...], ...] = ()
@@ -261,7 +268,7 @@ class WordList:
         return [entry for entry in self.entries if entry[0].endswith("*")]
 
     def find(self, text: str) -> list[Span]:
-        tokens = [(normalise(m.group()), m.start(), m.end()) for m in _WORD.finditer(text)]
+        tokens = [(_fold(m.group()), m.start(), m.end()) for m in _WORD.finditer(text)]
         spans: list[Span] = []
         for position, (word, start, _) in enumerate(tokens):
             candidates = self._by_first.get(word, []) + [
@@ -287,7 +294,7 @@ def parse_word_list(text: str, sha256: str) -> WordList:
         line = line.strip()
         if not line or line.startswith("#"):
             continue
-        entry = tuple(normalise(word) for word in _ENTRY_WORD.findall(line))
+        entry = tuple(_fold(word) for word in _ENTRY_WORD.findall(line))
         if entry and entry not in entries:
             entries.append(entry)
     return WordList(tuple(entries), sha256)
