@@ -1312,14 +1312,14 @@ def check_consent(
         status, _, html = curator.get("index.php", title=f"Special:BenangMerahConsent/{title}")
         form = next((f for f in forms_of(html) if "wpReason" in f["fields"]), None)
         filled = form["fields"].get("wpPage", "") if form else None
-        content = html[html.find('id="firstHeading"') :]
+        content = html[max(html.find('id="firstHeading"'), html.find("<body"), 0) :]
         check(
             status == 200
             and filled is not None
             and filled.replace("_", " ") == title.replace("_", " "),
             "a curator gets the form on Special:BenangMerahConsent, with the page filled in",
             f"HTTP {status}, page field {filled!r}: "
-            + " ".join(re.sub(r"<[^>]+>", " ", content).split())[:400],
+            + " ".join(re.sub(r"<[^>]+>", " ", content).split())[:800],
         )
         assert form is not None
         _, _, html = submit(curator, base, form, wpRecord=kind, wpReason=reason)

@@ -27,6 +27,9 @@ $wgCacheDirectory = "$benangMerahDevWork/cache";
 // for any that the extension caused: what this release deprecates, a later
 // one removes.
 $wgDebugLogGroups['error'] = "$benangMerahDevWork/logs/error.log";
+// Exceptions, with their traces, go to a log of their own, which CI prints
+// when a check fails.
+$wgDebugLogGroups['exception'] = "$benangMerahDevWork/logs/exception.log";
 
 // Jobs run only when smoke.sh or a person runs runJobs.php, so every check
 // sees a known state.
