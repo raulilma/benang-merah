@@ -51,8 +51,8 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 
 | Field | Meaning |
 |---|---|
-| `schema_version` | Always `"1.0"` for this version of the schema. |
-| `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. |
+| `schema_version` | `"1.1"` for this version of the schema. Files written as `"1.0"`, before groups had `borderline`, are still valid. |
+| `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. With an ONNX model, `settings.machine` records the CPU, the vector instructions it offers and the ONNX Runtime version: the 8-bit models round a little differently on different CPUs, so two results can only be compared knowing where each was made. |
 | `wikithon` | The question, in the languages it was asked in, and `source`: `synthetic`, `nusax` or `wiki`. |
 | `summary` | Counts: total, grouped, unique, flagged, and responses per original language. |
 | `groups` | Responses that share an idea (see below). |
@@ -77,6 +77,7 @@ So `responses_total` equals `responses_grouped + responses_unique` plus the numb
 | `keywords` | Words and phrases that are frequent in this group and rare in others. |
 | `size`, `languages` | Number of members, and members per original language. |
 | `cohesion` | Mean cosine similarity of members to the group centre: a hint for curators, never a score for any person. |
+| `borderline` | Whether the group sits at the edge of the threshold. `split` is true when a threshold 0.01 higher would split it, `join` when a threshold 0.01 lower would put more proposals in it, from another group or from the unique voices. Either one means the group is less certain than it looks: another CPU, or a small change in the proposals, can draw it differently. Written by the engine since schema 1.1. |
 | `representatives` | A few answers that show the group well, each in its original language first. |
 | `members` | Response ids. |
 | `curation` | `status` (`auto`, `confirmed`, `merged`, `rejected`), `priority`, `note`, and `merged_into` when merged. |

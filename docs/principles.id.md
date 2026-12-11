@@ -36,7 +36,7 @@ Alat ini mengusulkan; manusia yang memutuskan. Kurator mengganti nama kelompok, 
 
 ## 6. Terbuka untuk diperiksa
 
-Kodenya open source. Setiap hasil mencatat versi mesin, model embedding, dan pengaturan yang menghasilkannya, sehingga siapa pun bisa menjalankannya ulang. Di CPU yang berbeda, jawaban yang berada tepat di batas ambang bisa masuk kelompok lain; [dokumentasi mesin](../engine/README.md#results-differ-a-little-between-cpus) menunjukkan seberapa besar bedanya. Evaluasinya diterbitkan lengkap dengan metode, angka, dan keterbatasannya, termasuk di bagian mana alat ini lemah.
+Kodenya open source. Setiap hasil mencatat versi mesin, model embedding, dan pengaturan yang menghasilkannya, sehingga siapa pun bisa menjalankannya ulang. Hasil yang dibuat di CPU berbeda masih bisa sedikit berbeda di dekat ambang, jadi setiap hasil juga mencatat CPU tempat ia dijalankan dan menandai kelompok yang berada di tepi; [dokumentasi mesin](../engine/README.md#results-on-other-cpus) menunjukkan seberapa sering. Evaluasinya diterbitkan lengkap dengan metode, angka, dan keterbatasannya, termasuk di bagian mana alat ini lemah.
 
 ## 7. Persetujuan dan hak untuk tidak diikutkan
 

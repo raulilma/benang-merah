@@ -122,7 +122,11 @@ With `--threshold auto` the engine starts from a prior:
 - the model's `threshold` in the registry, when one is set and the vectors are centred. None is set yet. The NusaX evaluation gives each model a translation threshold, the similarity that best puts the translations of one sentence together, but answers that share an idea in different words are less alike than translations, so that value is a ceiling for grouping by idea rather than a start ([why](../docs/evaluation.md#why-the-engine-does-not-start-from-it));
 - otherwise the similarity that only 5% of the pairs of responses in this Wikithon reach. This adapts to the model's similarity scale, but not to how many ideas the answers really contain. A prior from answers that speakers have labelled by idea is on the roadmap.
 
-It then tries every threshold within 0.05 of the prior, in steps of 0.01, and keeps the one whose grouping has the highest mean silhouette (on cosine distance, with unique voices counting 0). A tie goes to the stricter threshold: a wrong merge hides what people said, while a wrong split only leaves a curator one more merge to make. The output records the mode, the value, the prior and where it came from, the silhouette and the range searched.
+It then rounds the prior to a multiple of 0.01 and tries every multiple of 0.01 within 0.05 of it. Neighbouring thresholds that give the same groups form a stable range. The engine keeps the range that holds the rounded prior, unless the grouping of another range has a mean silhouette (on cosine distance, with unique voices counting 0) more than 0.02 higher, and takes the threshold in the middle of the range it keeps. When the middle falls between two values, or two ranges score the same, the stricter one wins: a wrong merge hides what people said, while a wrong split only leaves a curator one more merge to make. The output records the mode, the value, the prior and where it came from, the silhouette, the range searched and the stable range the value sits in.
+
+The rule is built to give the same result on different CPUs, where the 8-bit models round a little differently ([Results on other CPUs](#results-on-other-cpus)). The CPU moves the prior by a few ten thousandths, which no longer moves the thresholds tried, since they are fixed multiples of 0.01. It moves the silhouette of one threshold by less than 0.015 in 95% of the cases measured, so another range must beat the start by 0.02, not by any amount. And the middle of a stable range is as far as the search can get from the values where the groups change. Where the data clearly favour another range, the engine still moves there.
+
+Each group also says whether it is `borderline`. `split` is true when a threshold 0.01 higher would divide the group, `join` when a threshold 0.01 lower would bring in proposals from another group or from the unique voices. These are the groups that a rerun on another CPU, or a few more proposals, is most likely to draw differently, so they deserve a closer look.
 
 ### Order and ids
 
@@ -178,11 +182,11 @@ What simple rules cannot catch:
 
 Measured with `e5-small` on an Apple M3 Pro (12 logical cores) under macOS 26.5.2 on arm64, with CPython 3.12.13 (built with Clang 22.1.3), ONNX Runtime 1.32.0, NumPy 2.5.5 and SciPy 1.18.1. ONNX Runtime used 2 threads and the linear algebra libraries were asked to use 2, so CPU time can exceed wall time. Each text was encoded on its own, as the engine ships. Loading the model took a median of 0.35 s and 0.37 s. The Mac was shared with other work (load average 9.0 at the start and 8.6 at the end), so an idle machine may be a little faster. The three runs of each input wrote byte-identical files. In batches of 32, as the engine ran before [#28](https://github.com/raulilma/benang-merah/issues/28), the same inputs took 0.9 s and 6.3 s, with peaks of 648 MB and 692 MB, at a load average of 6.8 to 8.1.
 
-On the synthetic Wikithon this run formed 19 groups, kept 20 unique voices and flagged 9 responses, with an automatic threshold of 0.2076. In batches of 32 it formed 21 groups and kept 9 unique voices, with a threshold of 0.159; [Results differ a little between CPUs](#results-differ-a-little-between-cpus) explains why this Wikithon moves so easily.
+This run predates the threshold rule of [#24](https://github.com/raulilma/benang-merah/issues/24): it grouped the synthetic Wikithon at 0.2076, in 19 groups with 20 unique voices. The engine now chooses 0.18 there, and forms 19 groups with 16 unique voices on this Mac, flagging the same 9 responses. The new search adds well under 0.1 s for 1,000 responses, so the times above still hold.
 
 ### On x86
 
-The same script ran on GitHub's standard Linux runner, through the hand-started [benchmark workflow](../.github/workflows/benchmark.yml): 2 threads, 4 logical cores, Linux 7.0 on x86_64, CPython 3.12.16 and the same package versions as on the Mac. The runners do not all have the same CPU. Six runs turned up three: two runs got an AMD EPYC 9V45, three an EPYC 9V74 and one an EPYC 7763. One of the three 9V74 runners behaved like the 7763 rather than like the other two (see the next section), so it has a file of its own:
+The same script ran on GitHub's standard Linux runner, through the hand-started [benchmark workflow](../.github/workflows/benchmark.yml): 2 threads, 4 logical cores, Linux 7.0 on x86_64, CPython 3.12.16 and the same package versions as on the Mac. The runners do not all have the same CPU. Six runs turned up three: two runs got an AMD EPYC 9V45, three an EPYC 9V74 and one an EPYC 7763. One of the three 9V74 runners wrote the same results as the 7763 rather than the other two, probably because it offered no AVX-512 (see the next section), so it has a file of its own:
 
 | CPU | Input | Wall time | CPU time | Peak memory |
 |---|---|---:|---:|---:|
@@ -195,20 +199,34 @@ The same script ran on GitHub's standard Linux runner, through the hand-started 
 | AMD EPYC 9V74, the runner like the 7763 ([run](benchmarks/cpu-linux-x86_64-epyc-9v74-like-7763.json)) | Synthetic Wikithon | 1.85 s | 2.88 s | 557 MB |
 | | 1,000 recombined | 12.14 s | 22.68 s | 596 MB |
 
-Each text was encoded on its own, as on the Mac. Loading the model took a median of 0.58 s to 0.87 s. A shared cloud runner is not a small dedicated server, so read these as the order of magnitude on x86, not a promise for any particular machine: the same CPU name came with 7.3 s and with 12.1 s for the 1,000 responses. On every machine measured so far, peak memory stayed under 700 MB.
+Each text was encoded on its own, as on the Mac. Loading the model took a median of 0.58 s to 0.87 s. A shared cloud runner is not a small dedicated server, so read these as the order of magnitude on x86, not a promise for any particular machine: the same CPU name came with 7.3 s and with 12.1 s for the 1,000 responses. These six runs predate the threshold rule of [#24](https://github.com/raulilma/benang-merah/issues/24). Eight later runs with it, on the CPUs in the next section, took 5.1 s to 11.0 s for the 1,000 responses, with a peak of 586 MB. On every machine measured so far, peak memory stayed under 700 MB.
 
-### Results differ a little between CPUs
+### Results on other CPUs
 
-Each runner repeats its own result byte for byte, and the six x86 runs fell into two sets of identical results. The two EPYC 9V45 runners and two of the EPYC 9V74 runners wrote the same files, and the EPYC 7763 and the third 9V74 runner wrote other, again identical, files. So the CPU's name alone does not decide the result. A likely cause, which these files cannot confirm, is the set of vector instructions each virtual machine offers ONNX Runtime. The vectors match the published reference vectors equally closely everywhere (lowest cosine 0.9966 on the Mac and on every runner). Across machines the groups still differ:
+Each machine repeats its own result byte for byte, but the 8-bit models round a little differently on different CPUs. What decides it is the set of vector instructions the CPU offers ONNX Runtime, not the CPU's name. In 16 runs of the benchmark workflow, every runner with AVX-512 VNNI (AMD EPYC 9V45 and 9V74, Intel Xeon Platinum 8573C and Xeon 6975P-C) produced exactly the same vectors, the AMD EPYC 7763, which has AVX2 but no AVX-512, produced another set, and the Apple M3 Pro a third. The vectors match the published reference vectors equally closely everywhere (lowest cosine 0.9966). Every result made with an ONNX model now records the CPU, those instructions and the ONNX Runtime version in `generator.settings.machine`.
 
-| Machine | Threshold | Groups | Unique voices | Pairs in one group | Of those, in one group on the Mac |
-|---|---|---:|---:|---:|---:|
-| Apple M3 Pro | automatic, chose 0.2076 | 19 | 20 | 47 | 47 |
-| AMD EPYC 9V45, and two of the 9V74 runners | automatic, chose 0.1478 | 21 | 9 | 70 | 47 |
-| AMD EPYC 7763, and the third 9V74 runner | automatic, chose 0.1781 | 20 | 14 | 59 | 47 |
-| AMD EPYC 9V74, both kinds of runner | fixed at 0.2076 | 19 | 20 | 47 | 45 |
+Centring by language takes away what the proposals share, so what is left is small and the rounding weighs more. On the synthetic Wikithon the similarity of two proposals differs between the Mac and an x86 runner by a median of 0.0065 and at most 0.058, and between the two kinds of x86 runner by a median of 0.0007 and at most 0.029. Before [#24](https://github.com/raulilma/benang-merah/issues/24) that was enough to move the threshold itself: the search tried values at fixed distances from a prior that moved with the vectors, and kept the single best silhouette, which is nearly flat on this Wikithon. The current rule ([Groups and the threshold](#groups-and-the-threshold)) chooses 0.18 on every machine:
 
-At their own automatic thresholds the runners keep every pair the Mac puts in one group, and add more answers to groups. Two things add up, as before [#28](https://github.com/raulilma/benang-merah/issues/28). The 8-bit kernels round differently on each machine, so even at the Mac's threshold two answers trade places: one joins a group and another leaves it. And on this Wikithon the silhouette is nearly flat: on the Mac it stays between 0.122 and 0.133 for every threshold the search tries from 0.148 to 0.228, so a tiny shift in the similarities moves the choice from one end of that range to the other. Encoding each answer on its own removed the dependence on other answers, not this. A wiki gets the same result every time from its own server, but a rerun on another machine can move answers that sit near the threshold. The results are in [`benchmarks/cross-cpu/`](benchmarks/cross-cpu/), [`scripts/compare_groupings.py`](scripts/compare_groupings.py) compares two of them, and [#24](https://github.com/raulilma/benang-merah/issues/24) tracks the fix.
+| Machine | Threshold before #24 | Groups | Unique voices | Threshold now | Groups | Unique voices | Borderline groups |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Apple M3 Pro | 0.2076 | 19 | 20 | 0.18 | 19 | 16 | 1 |
+| AVX-512 VNNI runners: EPYC 9V45, EPYC 9V74, Xeon Platinum 8573C, Xeon 6975P-C | 0.1478 | 21 | 9 | 0.18 | 20 | 14 | 2 |
+| AMD EPYC 7763 | 0.1781 | 20 | 14 | 0.18 | 20 | 14 | 2 |
+
+All eight x86 runs with the current rule formed the same groups; the two kinds of runner differ only in the third decimal of a few cohesion values. The Mac forms the same groups but one. `Sintetis_056` and `Sintetis_060`, whose similarity is 0.152 on the Mac and 0.180 or 0.181 on x86, form a group of two on x86 and stay unique voices on the Mac. On x86 that group is marked borderline, because a threshold 0.01 higher splits it. Which groups carry the mark can differ too: the Mac marks a group of three that x86 leaves unmarked, and x86 marks a group of two that the Mac leaves unmarked.
+
+The synthetic Wikithon is one sample. [`scripts/threshold_scan.py`](scripts/threshold_scan.py) replays the grouping on the vectors each machine produced, saved in [`benchmarks/cross-cpu/`](benchmarks/cross-cpu/), for 400 random subsets of 44 to 67 of its proposals:
+
+| In 400 random subsets | Rule before #24 | Current rule |
+|---|---:|---:|
+| Same threshold on all three machines | 0% | 60% |
+| Same groups on all three machines | 6% | 6% |
+| Pairs of proposals grouped differently, Mac and AVX-512 VNNI, on average | 10.7 | 4.3 |
+| Same, Mac and EPYC 7763 | 10.4 | 4.5 |
+| Same, AVX-512 VNNI and EPYC 7763 | 4.7 | 2.1 |
+| Proposals placed differently that sit in a borderline group | 55% | 63% |
+
+So the rule halves the differences but does not remove them. As long as the vectors differ, a proposal near the threshold can land on either side, and the mark only looks 0.01 either way. On large, crowded inputs it catches even less: on the 1,000 recombined proposals, stitched from the same few sentences, every machine chose 0.27, but no two neighbouring thresholds gave the same groups, and 674 proposals had a different set of group mates on the Mac than on a VNNI runner, only 201 of them in a borderline group. The same groups on every CPU would need the same vectors on every CPU, which a model without 8-bit rounding might give; [#FULLPRECISION](https://github.com/raulilma/benang-merah/issues/FULLPRECISION) measures that. Until then, a wiki gets the same result every time from its own server, a rerun elsewhere can move proposals near the threshold, and `generator.settings.machine` tells two such results apart. [`scripts/compare_groupings.py`](scripts/compare_groupings.py) compares two `clusters.json` files of the same Wikithon.
 
 ## Embedding models
 
