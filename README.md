@@ -8,36 +8,36 @@
 
 *Benang merah* is Indonesian for "red thread": the line that ties many things together.
 
-> **Status: early prototype, started December 2026.** This is an independent open source project. It is not affiliated with or endorsed by any wiki, organisation or funder named here. The repository holds no real responses from young people: tests and demos use a synthetic dataset written for this project, and the evaluation uses an openly licensed research corpus.
+> **Status: early prototype, started December 2026.** This is an independent open source project. It is not affiliated with or endorsed by any wiki, organisation or funder named here. The repository holds no real policy proposals from young people: tests and demos use a synthetic dataset written for this project, and the evaluation uses an openly licensed research corpus.
 
-**Try it.** The [demo site](https://raulilma.github.io/benang-merah/en/) shows what a curator would see for a synthetic Wikithon: 72 invented answers in Indonesian, Javanese and English, grouped by idea. How well the engine matches the same sentence across twelve languages, and what that costs on an ordinary CPU, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the same result in the wiki, where curators confirm, rename and merge groups as ordinary edits.
+**Try it.** The [demo site](https://raulilma.github.io/benang-merah/en/) shows what a curator would see for a synthetic Wikithon: 72 invented proposals in Indonesian, Javanese and English, grouped by idea. How well the engine matches the same sentence across twelve languages, and what that costs on an ordinary CPU, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the same result in the wiki, where curators confirm, rename and merge groups as ordinary edits.
 
-![The demo site on the synthetic Wikithon: the question, how many answers fell into groups or stood alone, and the largest group with its languages, keywords and the authors' own words](docs/img/site-en.png)
+![The demo site on the synthetic Wikithon: the question, how many proposals fell into groups or stood alone, and the largest group with its languages, keywords and the authors' own words](docs/img/site-en.png)
 
 ## Why
 
-Some community wikis in Indonesia run *Wikithons*: a civic question is posted, and young people answer it in writing, in a local language such as Balinese, Banjar, Buginese, Javanese or Sasak, often next to Indonesian and English. One question can draw hundreds of answers.
+Some community wikis in Indonesia run *Wikithons*: a civic question or topic is posted, and young people respond with written policy proposals, in a local language such as Balinese, Banjar, Buginese, Javanese or Sasak, often next to Indonesian and English. One Wikithon can draw hundreds of proposals.
 
-Reading all of them by hand is slow, so the usual path is to choose a small set of strong answers and turn their key points into a policy brief. That works, but two things get lost along the way:
+Reading all of them by hand is slow, so the usual path is to choose a small set of strong proposals and turn their key points into a policy brief. That works, but two things get lost along the way:
 
-1. **Shared concerns.** An idea that forty young people raised in different words, and in different languages, can look smaller than one well-written winning answer.
-2. **Local language voices.** An answer written only in a local language reaches fewer readers than one written in Indonesian, so it is easier to overlook.
+1. **Shared concerns.** An idea that forty young people raised in different words, and in different languages, can look smaller than one well-written winning proposal.
+2. **Local language voices.** A proposal written only in a local language reaches fewer readers than one written in Indonesian, so it is easier to overlook.
 
-Benang Merah helps the people who read these answers see the whole picture: which ideas come up again and again, how many people raised them, in which languages, and which voices stand alone.
+Benang Merah helps the people who read these proposals (fellow contributors, staff and juries) see the whole picture: which ideas come up again and again, how many people raised them, in which languages, and which voices stand alone.
 
 ## What it does
 
-- **Groups answers by idea, across languages.** A small multilingual model, running on an ordinary CPU server, places answers that mean the same thing close together even when they are written in different languages.
-- **Keeps every voice.** Answers that join no group are listed as unique voices. Nothing is dropped.
+- **Groups proposals by idea, across languages.** A small multilingual model, running on an ordinary CPU server, places proposals that mean the same thing close together even when they are written in different languages.
+- **Keeps every voice.** Proposals that join no group are listed as unique voices. Nothing is dropped.
 - **Shows original words first.** Any reading aid, either the author's own text in another language or a word-level gloss from a community dictionary, is labelled as such and never presented as the author's words.
-- **Flags entries for a human look.** Empty answers, very short ones, placeholder titles, near duplicates and text typed into the wrong language field are flagged, never deleted.
+- **Flags entries for a human look.** Empty proposals, very short ones, placeholder titles, near duplicates and text typed into the wrong language field are flagged, never deleted.
 - **Keeps decisions with people, in the wiki.** Curators rename groups, confirm or merge them, mark priorities and add notes. Each action is an ordinary wiki edit, so it has history and can be reverted.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    A["Wikithon answers<br/>(Semantic MediaWiki)"] -->|exportResponses.php| B["responses.jsonl"]
+    A["Wikithon proposals<br/>(Semantic MediaWiki)"] -->|exportResponses.php| B["responses.jsonl"]
     B --> C["Engine<br/>(Python, ONNX on CPU)"]
     C --> D["clusters.json"]
     D -->|importClusters.php| E["BenangMerah: page<br/>(JSON, with history)"]
@@ -45,8 +45,8 @@ flowchart LR
     E --> G["{{#benangmerah:}}<br/>(on an issue page)"]
 ```
 
-1. A maintenance script reads the answers to one Wikithon through Semantic MediaWiki and writes them as JSON Lines ([format](docs/data-format.md)).
-2. The engine embeds every answer with a quantized multilingual model, groups answers by meaning, picks representative answers for each group, suggests a label from the authors' own words, and flags entries that need a look.
+1. A maintenance script reads the proposals for one Wikithon through Semantic MediaWiki and writes them as JSON Lines ([format](docs/data-format.md)). On the wiki, each response page holds one proposal.
+2. The engine embeds every proposal with a quantized multilingual model, groups proposals by meaning, picks representative proposals for each group, suggests a label from the authors' own words, and flags entries that need a look.
 3. The result is stored on the wiki as a JSON page, so every change to it has history.
 4. Curators review the groups on `Special:BenangMerah`. Priority groups can be embedded on the page that tracks the issue.
 
@@ -54,11 +54,11 @@ How this compares with Pol.is, Talk to the City, Jigsaw's sensemaking tools and 
 
 ## Principles
 
-- **Local and private.** Processing runs on the organisation's own server. No third-party AI service sees the answers.
+- **Local and private.** Processing runs on the organisation's own server. No third-party AI service sees the proposals.
 - **Original words first.** Translations and glosses are reading aids, always labelled.
 - **People decide.** The tool suggests; curators decide. Every action can be undone.
 - **Ideas, not people.** The tool groups ideas. It does not score, rank or profile anyone. Age band and school never reach the results.
-- **Small and cheap.** No GPU. Grouping 1,000 short answers took 4.3 to 12.1 seconds on a two-thread x86 cloud runner, depending on the CPU it got, with a peak memory of about 600 MB ([measurements](engine/README.md#on-x86)).
+- **Small and cheap.** No GPU. Grouping 1,000 short proposals took 4.3 to 12.1 seconds on a two-thread x86 cloud runner, depending on the CPU it got, with a peak memory of about 600 MB ([measurements](engine/README.md#on-x86)).
 
 The full text is in [docs/principles.md](docs/principles.md).
 
@@ -77,13 +77,13 @@ The full text is in [docs/principles.md](docs/principles.md).
 
 ## Data
 
-- **No real answers here.** Young people's writing is not republished in this repository, in tests or in the demo.
-- **Synthetic Wikithon.** Tests and the demo use invented answers, marked as synthetic in every file.
+- **No real proposals here.** Young people's writing is not republished in this repository, in tests or in the demo.
+- **Synthetic Wikithon.** Tests and the demo use invented proposals, marked as synthetic in every file.
 - **NusaX** ([Winata et al., 2023](https://aclanthology.org/2023.eacl-main.57/)) provides the same sentences in Indonesian, English and ten local languages. It is used to measure whether the same sentence, written in different languages, lands close together, and how often translations of one sentence end up in one group ([findings](docs/evaluation.md)).
 
 ## What comes next
 
-The plan for the next twelve months, including who decides what, is in [docs/roadmap.md](docs/roadmap.md). Its first step is to put the prototype in front of young contributors, facilitators and juries and let them reshape it.
+The plan for the next twelve months, including who decides what, is in [docs/roadmap.md](docs/roadmap.md). Its first step is to put the prototype in front of young contributors, staff and juries and let them reshape it.
 
 ## Licence
 

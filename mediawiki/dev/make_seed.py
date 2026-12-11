@@ -50,9 +50,9 @@ LANGUAGES = {"id": "Indonesian", "jv": "Javanese", "ban": "Balinese", "en": "Eng
 OPT_OUT_RESPONSE = {
     "id": "WikithonResponse:Sintetis_opt_out",
     "wikithon": "Wikithon:Sintetis_Berani_Bercerita_di_Sekolah",
-    "title": {"id": "Jawaban sintetis yang tidak diikutkan"},
+    "title": {"id": "Usulan sintetis yang tidak diikutkan"},
     "text": {
-        "id": "Ini jawaban sintetis untuk menguji opt-out. Penulisnya memilih agar kata-katanya "
+        "id": "Ini usulan sintetis untuk menguji opt-out. Penulisnya memilih agar kata-katanya "
         "tidak ikut diekspor dan tidak dikutip oleh Benang Merah."
     },
     "created": "2026-11-16T12:00:00+07:00",
@@ -67,7 +67,7 @@ def property_pages() -> list[tuple[str, str]]:
     pages = [
         (
             "Property:Response wikithon",
-            f"The Wikithon question a response answers. {READ_BY_EXPORT}\n\n[[Has type::Page]]",
+            f"The Wikithon a response page belongs to. {READ_BY_EXPORT}\n\n[[Has type::Page]]",
         ),
         (
             "Property:Response age band",
@@ -90,7 +90,7 @@ def property_pages() -> list[tuple[str, str]]:
 
 def wikithon_page(question: dict[str, str]) -> str:
     lines = [
-        "A synthetic Wikithon: the question and every answer were written for testing.",
+        "A synthetic Wikithon: the question and every policy proposal were written for testing.",
         "",
         "== Question ==",
     ]
@@ -99,10 +99,10 @@ def wikithon_page(question: dict[str, str]) -> str:
         lines.append(f'* {name}: <span lang="{code}">{text}</span>')
     lines += [
         "",
-        "== Answers ==",
+        "== Proposals ==",
         "{{#ifexist:Special:Ask|"
-        "{{#ask:[[Response wikithon::{{FULLPAGENAME}}]]|format=count}} answers so far.&#32;}}"
-        "[[Form:WikithonResponse|Write an answer]].",
+        "{{#ask:[[Response wikithon::{{FULLPAGENAME}}]]|format=count}} proposals so far.&#32;}}"
+        "[[Form:WikithonResponse|Write a proposal]].",
         "",
         "== Priority ideas ==",
         "{{#benangmerah:{{FULLPAGENAME}}}}",
