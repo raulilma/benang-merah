@@ -20,6 +20,7 @@ from benang_merah.pipeline import (
     EXCERPT_CHARS,
     Options,
     build_document,
+    dictionary_gloss,
     excerpt,
     keyword_text,
     pick_representatives,
@@ -319,6 +320,95 @@ def test_indonesian_and_english_originals_get_no_gloss(words):
         assert item["url"] == "https://example.org/a"
 
 
+def test_a_dictionary_gloss_is_the_one_an_excerpt_would_carry(words):
+    alone = Response("a", "W", {"jv": "Aku \u202epengin\u202c ruang BK sing kepenak"})
+    assert dictionary_gloss(alone, words) == excerpt(alone, words)["gloss"]
+    assert dictionary_gloss(alone, words)["text"] == "pengin: ingin; sing: yang; kepenak: nyaman"
+    for text in (
+        {"jv": "Aku pengin", "id": "Saya ingin"},
+        {"id": "Saya pengin ruang BK"},
+        {"jv": "Mboh"},
+        {"su": "Abdi pengin"},
+    ):
+        assert dictionary_gloss(Response("a", "W", text), words) is None
+    assert dictionary_gloss(alone, None) is None
+    many = [f"tembung{chr(97 + n // 26)}{chr(97 + n % 26)}" for n in range(200)]
+    long = Dictionary()
+    for word in many:
+        long.add("jv", word, f"kata {word}")
+    gloss = dictionary_gloss(Response("a", "W", {"jv": " ".join(many)}), long)
+    assert gloss is not None and len(gloss["text"]) <= EXCERPT_CHARS + 1
+    assert gloss["text"].startswith("tembungaa: kata tembungaa; ")
+    assert gloss["text"].endswith("\u2026")
+
+
+def test_glosses_cover_every_proposal_that_may_be_quoted(doc, synthetic):
+    responses, _, dictionary = synthetic
+    screened = {f["response_id"] for f in doc["flags"] if set(f["reasons"]) & set(SCREENING)}
+    expected = {
+        r.id: dictionary_gloss(r, dictionary)
+        for r in responses
+        if not r.is_empty and r.id not in screened and dictionary_gloss(r, dictionary)
+    }
+    assert doc["glosses"] == expected
+    assert list(doc["glosses"]) == sorted(doc["glosses"], key=lambda rid: short(rid))
+    quoted = [*(rep for g in doc["groups"] for rep in g["representatives"]), *doc["unique"]]
+    for item in quoted:
+        if item.get("gloss", {}).get("source") == "dictionary":
+            assert doc["glosses"][item["response_id"]] == item["gloss"]
+
+
+def test_screened_proposals_get_no_glosses(words, hash_embedder):
+    texts = [
+        "Aku pengin ruang BK sing kepenak lan tenang.",
+        "Aku pengin ruang BK sing kepenak, WA aku ing 0812-0000-1234.",
+        "Aku pengin ruang BK sing kepenak, daftar ing https://example.com/bk.",
+        "Ruang BK kudu kepenak, guru BK goblok.",
+    ]
+    responses = [Response(f"r{n}", "W", {"jv": text}, index=n) for n, text in enumerate(texts)]
+    responses.append(Response("r4", "W", {"jv": ""}, index=4))
+    # Lontara is never screened word by word, so it is not glossed even when
+    # the dictionary knows its words.
+    lontara = write("Ruang BK harus nyaman dan tenang supaya siswa berani bercerita.", "lontara")
+    responses.append(Response("r5", "W", {"bug": lontara}, index=5))
+    knows = replace(words, entries=dict(words.entries))
+    knows.add("bug", write("nyaman", "lontara"), "nyaman")
+    assert dictionary_gloss(responses[-1], knows) is not None
+    out = build_document(responses, W, hash_embedder, Options(dictionary=knows))
+    assert {f["response_id"] for f in out["flags"]} == {"r1", "r2", "r3", "r4", "r5"}
+    assert out["glosses"] == {
+        "r0": {
+            "lang": "id",
+            "text": "pengin: ingin; sing: yang; kepenak: nyaman",
+            "source": "dictionary",
+        }
+    }
+    for secret in ("0812", "example.com", "goblok"):
+        assert secret not in json.dumps(out["glosses"])
+
+
+def test_proposals_the_result_does_not_quote_get_glosses_too(words, hash_embedder):
+    """Javanese 023 and 071 had no reading aid in the proposal reader: the engine
+    glossed only the proposals it picked as quotes."""
+    texts = [f"Aku pengin ruang BK sing kepenak kanggo murid kelas {n}." for n in "abcdef"]
+    responses = [Response(f"r{n}", "W", {"jv": text}, index=n) for n, text in enumerate(texts)]
+    out = build_document(responses, W, hash_embedder, Options(threshold=0.3, dictionary=words))
+    quoted = {rep["response_id"] for g in out["groups"] for rep in g["representatives"]}
+    quoted |= {u["response_id"] for u in out["unique"]}
+    assert len(quoted) < len(responses)
+    assert list(out["glosses"]) == [r.id for r in responses]
+    assert {gloss["text"] for gloss in out["glosses"].values()} == {
+        "pengin: ingin; sing: yang; kepenak: nyaman"
+    }
+
+
+def test_glosses_are_written_only_with_a_dictionary(hash_embedder):
+    responses = [Response("a", "W", {"jv": "Aku pengin ruang BK sing kepenak"})]
+    assert "glosses" not in build_document(responses, W, hash_embedder)
+    knows_nothing = Options(dictionary=Dictionary())
+    assert build_document(responses, W, hash_embedder, knows_nothing)["glosses"] == {}
+
+
 def test_keywords_read_the_authors_indonesian_where_present(words):
     both = Response("a", "W", {"jv": "Aku pengin", "id": "Saya ingin"})
     assert keyword_text(both, words) == ("Saya ingin", "id")
@@ -591,6 +681,51 @@ def test_a_proposal_whose_script_hides_a_match_is_not_quoted(words, hash_embedde
     # A field in script with nothing to find is quoted as usual.
     clean = Response("b", "W", {"ban": write("Ruang BK harus nyaman dan tenang.", "bali")})
     assert excerpt(clean, None)["text"] == clean.texts["ban"]
+
+
+def test_script_that_screening_cannot_read_is_grouped_but_never_quoted(
+    hash_embedder, monkeypatch, clusters_validator, accounting
+):
+    """Javanese without spaces and Lontara are grouped, counted and listed as
+    usual. Only quoting waits for a person: no word of them is quoted, not
+    even the author's Indonesian, and they give no words to keywords."""
+    bk = (
+        "Ruang BK harus nyaman dan tenang. Siswa perlu berani bercerita. "
+        "Guru BK harus mendengar. Sekolah wajib peduli."
+    )
+    responses = [
+        *proposals(*PAIR),
+        Response("jawa", "W", {"jv": write(bk, "jawa", spaces=False), "id": bk}, index=2),
+        Response("lontara", "W", {"bug": write(bk, "lontara")}, index=3),
+        Response("plain", "W", {"id": bk.replace("wajib", "harus")}, index=4),
+        Response("bali", "W", {"ban": write(PAIR[0], "bali", spaces=False)}, index=5),
+    ]
+    out = build_document(responses, W, hash_embedder, Options(threshold=0.3))
+    assert [error.message for error in clusters_validator.iter_errors(out)] == []
+    assert accounting(out) == []
+    assert {f["response_id"]: f["reasons"] for f in out["flags"]} == {
+        "jawa": ["unscreened_script"],
+        "lontara": ["unscreened_script"],
+        "bali": ["too_short", "unscreened_script"],  # one sentence reads as one word
+    }
+    assert [g["members"] for g in out["groups"]] == [["jawa", "lontara", "plain"], ["r0", "r1"]]
+    assert [rep["response_id"] for rep in out["groups"][0]["representatives"]] == ["plain"]
+    assert out["groups"][0]["keywords"] == []  # one member left that may give words
+    assert out["unique"] == [{"response_id": "bali", "lang": "ban", "text": MASK, "masked": True}]
+    for response in responses[2:4]:
+        assert excerpt(response, None) == {
+            "response_id": response.id,
+            "lang": response.original_lang,
+            "text": MASK,
+            "masked": True,
+        }
+    # Without the rule the same proposals land in the same places.
+    monkeypatch.setattr("benang_merah.flags.unscreened", lambda text: [])
+    monkeypatch.setattr("benang_merah.pipeline.unscreened", lambda text: [])
+    plain = build_document(responses, W, hash_embedder, Options(threshold=0.3))
+    assert [g["members"] for g in plain["groups"]] == [g["members"] for g in out["groups"]]
+    assert [u["response_id"] for u in plain["unique"]] == ["bali"]
+    assert plain["unique"][0]["text"] == responses[-1].texts["ban"]
 
 
 def test_quotes_leave_out_direction_controls():

@@ -16,10 +16,10 @@
 
   The words come from data/synthetic/responses.jsonl and the glosses and
   neighbours from site/data/synthetic.clusters.json; the texts around them are
-  in site/next/assets/reader-strings.js. A proposal the engine flagged for
-  words a person should read first (personal data, a link, the needs_care
-  list), or whose quote it masked, is not quoted anywhere, as on the wiki: a
-  note and its id stand in. assets/reader.js then shows one proposal at a
+  in site/next/assets/reader-strings.js. A proposal that may not be quoted,
+  by the rule in site/next/assets/quoting.js that the loom and the lens follow
+  too (flagged for a person to read first, or quoted masked), is not quoted
+  anywhere, as on the wiki: a note and its id stand in. assets/reader.js then shows one proposal at a
   time and moves between them; it reads nothing but what this tool wrote.
 
   Usage, from the repository root: node tools/site_reader.mjs
@@ -31,6 +31,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LANGS, excerpt, originalLanguage, shortId } from "../site/next/assets/weave.js";
+import { mayQuote } from "../site/next/assets/quoting.js";
 import { STRINGS } from "../site/next/assets/strings.js";
 import { READER } from "../site/next/assets/reader-strings.js";
 
@@ -43,8 +44,6 @@ const PAGES = [
 ];
 const START = "<!-- reader:start -->";
 const END = "<!-- reader:end -->";
-/* Flags that keep a proposal's words from being quoted until a person has read it (docs/data-format.md#flags). */
-const SCREENING = ["personal_data", "link", "needs_care"];
 /* Flags that explain why the engine compared a proposal with no other one. */
 const UNCOMPARED = ["empty", "too_short", "placeholder", "unreadable_script"];
 /* The languages a reader of either page reads; a proposal in any other gets a word about its reading aids. */
@@ -94,6 +93,8 @@ function buildModel(doc, jsonl) {
   for (const g of list(doc.groups)) for (const r of list(g.representatives)) excerpts.set(r.response_id, r);
   for (const u of list(doc.unique)) excerpts.set(u.response_id, u);
   const flags = new Map(list(doc.flags).map((f) => [f.response_id, f]));
+  /* Dictionary glosses for every proposal that may be quoted; a result without them has glosses only in its quotes. */
+  const glosses = doc.glosses && typeof doc.glosses === "object" ? doc.glosses : null;
   const placed = new Set([...list(doc.groups).flatMap((g) => list(g.members)), ...list(doc.unique).map((u) => u.response_id)]);
 
   const proposals = [];
@@ -111,7 +112,8 @@ function buildModel(doc, jsonl) {
     if (quote && quote.lang !== lang) fail(`${record.id}: the result says ${quote.lang}, responses.jsonl gives ${lang}`);
     const flag = flags.get(record.id);
     const reasons = flag ? list(flag.reasons) : [];
-    const gloss = quote && quote.gloss && quote.gloss.source === "dictionary" ? quote.gloss : null;
+    const aid = glosses ? glosses[record.id] : quote && quote.gloss;
+    const gloss = aid && aid.source === "dictionary" && aid.text ? aid : null;
     proposals.push({
       id: record.id,
       short: shortId(record.id),
@@ -124,7 +126,7 @@ function buildModel(doc, jsonl) {
       quoted: Boolean(quote),
       reasons,
       duplicateOf: flag && typeof flag.duplicate_of === "string" ? flag.duplicate_of : "",
-      screened: reasons.some((r) => SCREENING.includes(r)) || Boolean(quote && quote.masked),
+      screened: !mayQuote(doc, record.id),
       near: null,
     });
   }
@@ -162,6 +164,7 @@ function buildModel(doc, jsonl) {
     byId,
     floor: recorded ? settings.floor : null,
     dictionary: Boolean(doc.generator && doc.generator.settings && doc.generator.settings.dictionary),
+    glossesForAll: Boolean(glosses),
     counts: { read: proposals.length, total: records.length, empty },
   };
 }
@@ -250,7 +253,7 @@ function block(page, model) {
         "</div>");
     }
     if (!out.length && !NATIONAL.includes(p.lang)) {
-      const why = !model.dictionary ? "none" : p.quoted ? "unknown" : "unquoted";
+      const why = !model.dictionary ? "none" : p.quoted || model.glossesForAll ? "unknown" : "unquoted";
       out.push(`<p class="reader-note">${esc(R.noAid[why])}</p>`);
     }
     return out;

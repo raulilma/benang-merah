@@ -1734,5 +1734,47 @@
         "similarity": 0.142
       }
     ]
+  },
+  "glosses": {
+    "WikithonResponse:Sintetis_005": {
+      "lang": "id",
+      "text": "mung: hanya; pengin: ingin; ana: ada; sing: yang; gelem: mau; ngrungokake: mendengarkan; nyeneni: memarahi; yen: kalau; crita: cerita; diseneni: dimarahi; mbesuk: nanti; ora: tidak; bakal: akan; maneh: lagi",
+      "source": "dictionary"
+    },
+    "WikithonResponse:Sintetis_014": {
+      "lang": "id",
+      "text": "kudu: harus; nduwe: punya; saka: dari; dhewe: sendiri; yen: kalau; kancane: temannya; sing: yang; takon: bertanya; luwih: lebih; wani: berani; crita: cerita",
+      "source": "dictionary"
+    },
+    "WikithonResponse:Sintetis_023": {
+      "lang": "id",
+      "text": "becike: sebaiknya; nyedhiyani: menyediakan; kothak: kotak; layang: surat; ora usah: tidak usah; nulis: menulis; jeneng: nama; mengko: nanti; mbales: membalas; ing: di",
+      "source": "dictionary"
+    },
+    "WikithonResponse:Sintetis_031": {
+      "lang": "id",
+      "text": "kudu: harus; ngerti: mengerti; yen: kalau; bocah: anak; meneng: diam; wae: saja; ing: di; iku: itu; durung: belum; mesthi: pasti; kesed: malas; bisa wae: bisa saja; dheweke: dia; lagi: sedang; nduwe: punya; omah: rumah",
+      "source": "dictionary"
+    },
+    "WikithonResponse:Sintetis_038": {
+      "lang": "id",
+      "text": "aja: jangan; dibarengke: dibarengkan; kabeh: semua; ing: di; sing: yang; padha: sama; yen: kalau; numpuk: menumpuk; akeh: banyak; kanca: teman; ora: tidak; isa: bisa; turu: tidur; lan: dan; dadi: jadi",
+      "source": "dictionary"
+    },
+    "WikithonResponse:Sintetis_045": {
+      "lang": "id",
+      "text": "aja: jangan; mung: hanya; meneng: diam; yen: kalau; weruh: melihat; ana: ada; bocah: anak; dipoyoki: diejek; sing: yang; rumangsa: merasa; ora: tidak; mbelani: membela",
+      "source": "dictionary"
+    },
+    "WikithonResponse:Sintetis_052": {
+      "lang": "id",
+      "text": "prakara: perkara; ati: hati; kudune: seharusnya; ora: tidak; dadi: jadi; wewadi: rahasia; isa: bisa; nganakake: mengadakan; sinau: belajar; bareng: bersama; babagan: tentang; saben: setiap; sasi: bulan",
+      "source": "dictionary"
+    },
+    "WikithonResponse:Sintetis_063": {
+      "lang": "id",
+      "text": "saben: setiap; esuk: pagi; ana: ada; bareng: bersama; lan: dan; dolanan: permainan; ora usah: tidak usah; dibiji: dinilai; awak: badan; seger: segar; ati: hati; seneng: senang; kanca: teman; dadi: jadi; raket: akrab",
+      "source": "dictionary"
+    }
   }
 }

@@ -414,7 +414,8 @@ class ClustersRenderer {
 			foreach ( $flag->reasons ?? [] as $reason ) {
 				// Messages: benangmerah-flag-empty, benangmerah-flag-too_short, benangmerah-flag-placeholder,
 				// benangmerah-flag-duplicate, benangmerah-flag-field_mismatch, benangmerah-flag-personal_data,
-				// benangmerah-flag-link, benangmerah-flag-needs_care, benangmerah-flag-unreadable_script
+				// benangmerah-flag-link, benangmerah-flag-needs_care, benangmerah-flag-unscreened_script,
+				// benangmerah-flag-unreadable_script
 				$reasons[] = Html::element( 'li', [], $this->msg( "benangmerah-flag-$reason" )->text() );
 			}
 			$details = [];
@@ -646,7 +647,8 @@ class ClustersRenderer {
 	 * withdrawn proposal gets a short note instead, without its words.
 	 *
 	 * The engine masks words that look like personal data or a link, or that are
-	 * on the community's needs_care list, in its own quotes. The wiki reads the
+	 * on the community's needs_care list, in its own quotes, and quotes nothing of
+	 * a proposal in a script it cannot check word by word. The wiki reads the
 	 * words from the page instead, so it does not quote such a proposal at all:
 	 * a note and a link to its page stand in for the words, so that a person
 	 * reads it there first. A long quote stops after LiveExcerpt::MAX_CHARS

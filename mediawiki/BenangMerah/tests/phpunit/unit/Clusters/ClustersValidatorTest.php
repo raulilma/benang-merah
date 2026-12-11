@@ -168,6 +168,20 @@ class ClustersValidatorTest extends TestCase {
 		$this->assertSame( [], self::validate( $data ) );
 	}
 
+	public function testUnscreenedScriptFromSchemaOnePointOne() {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->flags[] = (object)[
+			'response_id' => 'WikithonResponse:Uji_08',
+			'reasons' => [ 'unscreened_script' ],
+			'detail' => 'Has Buginese (Lontara) script, whose Latin reading loses final consonants, ' .
+				'so screening cannot read it word by word and none of its words are quoted.',
+		];
+		$data->summary->responses_flagged = 3;
+		$data->unique[0]->masked = true;
+		$this->assertSame( [], self::validate( $data ) );
+	}
+
 	public static function provideBrokenScreening(): array {
 		return [
 			'a reason the schema does not know' => [
@@ -366,6 +380,23 @@ class ClustersValidatorTest extends TestCase {
 			ClustersValidator::wordErrors( new ClustersDocument( $data ) ),
 			'but the wiki does not'
 		);
+	}
+
+	public function testDictionaryGlossesAreRefusedOnTheWiki() {
+		$data = ClustersDocument::withoutWords( self::fixture() );
+		$data->glosses = (object)[
+			'WikithonResponse:Uji_02' => (object)[
+				'lang' => 'id', 'text' => 'kepenak: nyaman', 'source' => 'dictionary',
+			],
+		];
+		$this->assertSame( [], self::validate( $data ), 'the engine writes them, and the schema allows them' );
+		$this->assertSame(
+			[ [ 'benangmerah-validation-words', [ 1, '/glosses' ] ] ],
+			ClustersValidator::wordErrors( new ClustersDocument( $data ) ),
+			'but the wiki does not keep them'
+		);
+		$data->glosses->{'WikithonResponse:Uji_02'}->source = 'author';
+		$this->assertNotEmpty( self::validate( $data ), 'they come from the dictionary only' );
 	}
 
 	public function testNotAnObject() {

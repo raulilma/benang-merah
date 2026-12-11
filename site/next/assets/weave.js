@@ -13,6 +13,8 @@
   pictures cannot drift apart.
 */
 
+import { mayQuote } from "./quoting.js";
+
 /* Languages in the order the legend and every group list them. */
 export const LANGS = ["id", "jv", "en"];
 const NATIONAL = ["id", "en"];
@@ -90,6 +92,8 @@ function tally(threads) {
   the proposals' own words ({ response_id: { lang, words, cut } }). Fields the
   loom does not know are ignored, and a missing one never stops it: without its
   words, a proposal is still drawn, from what the result itself says about it.
+  The words come from the proposals' own data only, and only for a proposal
+  that may be quoted (quoting.js); `quoted` says which.
 */
 export function buildModel(doc, proposals, lang) {
   const book = proposals && typeof proposals === "object" ? proposals : {};
@@ -107,12 +111,14 @@ export function buildModel(doc, proposals, lang) {
     seen.add(id);
     const own = book[id] && typeof book[id] === "object" ? book[id] : {};
     const said = told.get(id) || {};
-    const words = str(own.words) ? { words: str(own.words), cut: own.cut === true } : excerpt(said.text);
+    const quoted = mayQuote(doc, id);
+    const words = quoted && str(own.words) ? { words: str(own.words), cut: own.cut === true } : { words: "", cut: false };
     const flag = flags.get(id);
     return {
       id,
       short: shortId(id),
       lang: str(own.lang) || str(said.lang) || "und",
+      quoted,
       words: words.words,
       cut: words.cut,
       flags: flag ? list(flag.reasons).filter(str) : [],

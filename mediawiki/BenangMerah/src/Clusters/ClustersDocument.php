@@ -43,10 +43,17 @@ class ClustersDocument {
 	public const WORD_KEYS = [ 'text', 'gloss' ];
 
 	/**
+	 * Fields of a result that hold proposals' words: the dictionary glosses of
+	 * every proposal that may be quoted (since schema 1.1). Each headword
+	 * repeats a proposal's own words, in order, so the wiki keeps none of them.
+	 */
+	public const WORD_FIELDS = [ 'glosses' ];
+
+	/**
 	 * Flag reasons that keep a proposal's words from being quoted before a
 	 * person has read them (since schema 1.1). They do not judge anyone.
 	 */
-	public const SCREENING = [ 'personal_data', 'link', 'needs_care' ];
+	public const SCREENING = [ 'personal_data', 'link', 'needs_care', 'unscreened_script' ];
 
 	private stdClass $data;
 
@@ -404,7 +411,7 @@ class ClustersDocument {
 	/**
 	 * @return string[] JSON Pointers to the excerpts, or the pointers to neighbours,
 	 *  that still carry a proposal's words, such as /groups/0/representatives/1, in
-	 *  document order
+	 *  document order, then to each field that holds words, such as /glosses
 	 */
 	public function getWordPaths(): array {
 		$paths = [];
@@ -416,6 +423,11 @@ class ClustersDocument {
 				}
 			}
 		}
+		foreach ( self::WORD_FIELDS as $field ) {
+			if ( property_exists( $this->data, $field ) ) {
+				$paths[] = "/$field";
+			}
+		}
 		return $paths;
 	}
 
@@ -424,7 +436,8 @@ class ClustersDocument {
 	 * neighbour, points to its proposal and carries none of its words.
 	 *
 	 * @param stdClass $data Decoded clusters.json; not changed
-	 * @return stdClass A copy without the text and gloss of excerpts and neighbours
+	 * @return stdClass A copy without the text and gloss of excerpts and neighbours,
+	 *  and without the dictionary glosses
 	 */
 	public static function withoutWords( stdClass $data ): stdClass {
 		$copy = json_decode( json_encode( $data, JSON_THROW_ON_ERROR ), false, 512, JSON_THROW_ON_ERROR );
@@ -432,6 +445,9 @@ class ClustersDocument {
 			foreach ( self::WORD_KEYS as $key ) {
 				unset( $excerpt->$key );
 			}
+		}
+		foreach ( self::WORD_FIELDS as $field ) {
+			unset( $copy->$field );
 		}
 		return $copy;
 	}
