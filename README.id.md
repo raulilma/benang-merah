@@ -50,7 +50,7 @@ flowchart LR
 3. Hasilnya disimpan di wiki sebagai halaman JSON, sehingga setiap perubahan punya riwayat.
 4. Kurator meninjau kelompok di `Special:BenangMerah`. Kelompok prioritas bisa disematkan di halaman yang memantau isu tersebut.
 
-Perbandingan dengan Pol.is, Talk to the City, sensemaking tools dari Jigsaw, dan Decidim ada di [docs/related-work.md](docs/related-work.md) (bahasa Inggris).
+Perbandingan dengan alat-alat sejenis, dari Pol.is dan Decidim sampai U-Report dan MinT milik Wikimedia, juga dengan metode seperti BERTopic, ada di [docs/related-work.id.md](docs/related-work.id.md).
 
 ## Prinsip
 
@@ -72,7 +72,7 @@ Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md). Hanya bat
 | [`site/`](site/) | Situs demo publik |
 | [`data/synthetic/`](data/synthetic/) | Wikithon sintetis untuk pengujian dan demo |
 | [`schema/`](schema/) | JSON Schema untuk masukan dan hasil |
-| [`docs/`](docs/) | [Format data](docs/data-format.md), [prinsip](docs/principles.id.md), [peta jalan](docs/roadmap.id.md), [catatan keputusan](docs/decisions/README.id.md), [evaluasi](docs/evaluation.md), [karya terkait](docs/related-work.md) |
+| [`docs/`](docs/) | [Format data](docs/data-format.md), [prinsip](docs/principles.id.md), [peta jalan](docs/roadmap.id.md), [catatan keputusan](docs/decisions/README.id.md), [evaluasi](docs/evaluation.md), [karya terkait](docs/related-work.id.md) |
 | [`tools/`](tools/) | Pemeriksaan repositori, [pemeriksaan situs](tools/site-check/), dan skrip yang mengambil gambar demo di atas |
 
 ## Data
