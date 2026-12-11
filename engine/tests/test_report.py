@@ -7,7 +7,7 @@ from conftest import FIXTURES
 
 from benang_merah.embed import load_embedder
 from benang_merah.pipeline import build_document
-from benang_merah.report import TEXT, _code, _link, _md, render
+from benang_merah.report import LANGUAGES, TEXT, _code, _link, _md, render
 from benang_merah.responses import Response
 from benang_merah.textutil import DIRECTION_CONTROLS
 
@@ -173,3 +173,48 @@ def test_screened_and_shortened_quotes_say_so():
     english = render(doc, "en")
     assert "> *Some words are hidden here until a person has read this proposal" in english
     assert "looks like personal data, has a link, has words to read first" in english
+
+
+def excerpts(doc):
+    return [*(rep for g in doc["groups"] for rep in g["representatives"]), *doc["unique"]]
+
+
+def pointer(item, ui):
+    rid = item["response_id"]
+    return f"- {_link(rid, item.get('url')) or _code(rid)} ({LANGUAGES[ui][item['lang']]})"
+
+
+@pytest.mark.parametrize("ui", ["id", "en"])
+def test_a_result_with_pointers_only_lists_each_proposal_by_id_and_language(doc, ui):
+    # A result exported from a wiki keeps pointers to proposals, not their words.
+    wiki = copy.deepcopy(doc)
+    for item in excerpts(wiki):
+        del item["text"]
+        item.pop("gloss", None)
+    wiki.pop("glosses", None)
+    del wiki["unique"][0]["url"]
+    wiki["unique"][1].update(masked=True, truncated=True)
+    text = render(wiki, ui)
+    assert text.count(TEXT[ui]["pointers"]) == 1
+    assert TEXT[ui]["pointers"] not in render(doc, ui)
+    assert not [line for line in text.splitlines() if line.startswith(">")], "no quote at all"
+    assert "**[" not in text, "no language label with nothing next to it"
+    assert TEXT[ui]["masked"] not in text and TEXT[ui]["truncated"] not in text
+    for item in excerpts(wiki):
+        assert f"\n{pointer(item, ui)}\n" in text
+    first = wiki["unique"][0]  # no address, so its id is not a link
+    assert f"\n- {_code(first['response_id'])} ({LANGUAGES[ui][first['lang']]})\n" in text
+
+
+def test_an_excerpt_without_words_is_never_an_empty_quote(doc):
+    edited = copy.deepcopy(doc)
+    blank = edited["groups"][0]["representatives"][1]
+    blank["text"] = "  "
+    gone = edited["unique"][0]
+    del gone["text"]
+    text = render(edited, "en")
+    assert TEXT["en"]["pointers"] not in text, "the other proposals' words are still there"
+    assert not re.search(r"^> \*\*\[[^\]]*\]\*\* *$", text, re.MULTILINE)
+    # Each is a list of its own, with a blank line before the next quote.
+    assert f"\n{pointer(blank, 'en')}\n\n> " in text
+    assert f"\n{pointer(gone, 'en')}\n\n> " in text
