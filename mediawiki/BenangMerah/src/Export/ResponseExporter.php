@@ -174,7 +174,7 @@ class ResponseExporter {
 			sort( $values, SORT_STRING );
 			$wikithonId = $values[0] ?? '';
 			if ( count( $values ) > 1 ) {
-				$warnings[] = "$id belongs to " . count( $values ) . " Wikithons; it is exported once, for $wikithonId.";
+				$warnings[] = "$id names " . count( $values ) . " Wikithons; it is exported once, for $wikithonId.";
 			}
 		}
 		$record->wikithon = $wikithonId;
