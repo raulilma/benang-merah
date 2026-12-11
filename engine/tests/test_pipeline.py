@@ -154,6 +154,19 @@ def test_a_real_answer_under_a_default_title_is_still_grouped(hash_embedder):
     }
 
 
+@pytest.mark.parametrize("copies", [2, 10, 30])
+def test_copies_of_one_proposal_end_in_one_group(hash_embedder, copies):
+    # Before #24 every threshold tried scored 0 here and the tie went to the
+    # strictest, so the copies stayed apart. Now they share the range of the start.
+    # From 20 proposals on, centring leaves every similarity at 0, and the start is 0.
+    wikithon = {"id": "W", "question": {"id": "Apa usulmu?"}}
+    text = "Sekolah perlu ruang BK yang nyaman dan guru yang mau mendengarkan."
+    responses = [Response(f"r{n}", "W", {"id": text}, index=n) for n in range(copies)]
+    out = build_document(responses, wikithon, hash_embedder)
+    assert [g["members"] for g in out["groups"]] == [[r.id for r in responses]]
+    assert out["groups"][0]["borderline"] == {"split": False, "join": False}
+
+
 def test_centring_is_recorded_and_can_be_switched_off(synthetic, hash_embedder, doc):
     assert doc["generator"]["settings"]["centre"] == {
         "by": "language",

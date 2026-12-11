@@ -198,7 +198,7 @@ def test_the_prior_only_picks_which_multiples_of_the_step_are_tried():
     assert list(first.labels) == list(second.labels)
 
 
-def four_answers():
+def four_proposals():
     """a and b always share a group; c and d share one up to a similarity of 0.62."""
     sims = np.full((4, 4), 0.1)
     np.fill_diagonal(sims, 1.0)
@@ -209,7 +209,7 @@ def four_answers():
 
 @pytest.mark.parametrize(("gain", "expected"), [(0.015, 0.59), (0.03, 0.64)])
 def test_another_range_wins_only_by_more_than_the_margin(monkeypatch, gain, expected):
-    sims, tree = four_answers()
+    sims, tree = four_proposals()
 
     def scores(distances, labels):  # c and d apart scores higher by ``gain``
         return 0.3 + (gain if labels[2] != labels[3] else 0.0)
@@ -224,7 +224,7 @@ def test_another_range_wins_only_by_more_than_the_margin(monkeypatch, gain, expe
 
 
 def test_ties_between_ranges_go_to_the_stricter_one(monkeypatch):
-    sims, tree = four_answers()
+    sims, tree = four_proposals()
     monkeypatch.setattr(grouping, "silhouette", lambda distances, labels: 0.3)
     assert choose_threshold(sims, tree, 0.6).value == 0.59  # the home range, untouched
     monkeypatch.setattr(grouping, "SILHOUETTE_MARGIN", -0.01)
@@ -237,7 +237,7 @@ def test_same_grouping_ignores_the_numbers_of_the_labels():
     assert not same_grouping(np.array([1, 2, 3]), np.array([1, 1, 2]))
 
 
-def three_answers(ab, c):
+def three_proposals(ab, c):
     """a and b at similarity ``ab``; c at similarity ``c`` to both."""
     b = [ab, np.sqrt(1 - ab**2), 0.0]
     y = (c - ab * c) / b[1]
@@ -245,13 +245,22 @@ def three_answers(ab, c):
 
 
 def test_borderline_groups_say_whether_they_would_split_or_join():
-    found = group(three_answers(0.805, 0.0), 0.8, None)
+    found = group(three_proposals(0.805, 0.0), 0.8, None)
     assert found.borderline([0, 1]) == {"split": True, "join": False}
-    found = group(three_answers(0.9, 0.795), 0.8, None)
-    assert similarity_matrix(three_answers(0.9, 0.795))[0, 2] == pytest.approx(0.795)
+    found = group(three_proposals(0.9, 0.795), 0.8, None)
+    assert similarity_matrix(three_proposals(0.9, 0.795))[0, 2] == pytest.approx(0.795)
     assert found.borderline([0, 1]) == {"split": False, "join": True}
-    found = group(three_answers(0.9, 0.5), 0.8, None)
+    found = group(three_proposals(0.9, 0.5), 0.8, None)
     assert found.borderline([0, 1]) == {"split": False, "join": False}
+
+
+def test_identical_proposals_share_a_group():
+    for copies in (2, 10):
+        vectors = unit(*[[0.6, 0.8, 0.0]] * copies)
+        found = group(vectors, "auto", None)
+        assert len(set(found.labels)) == 1
+        # Every pair scores 1, so the start is 0.99, the highest threshold tried.
+        assert found.threshold.candidates == (0.94, 0.99)
 
 
 def test_fixed_threshold_and_small_inputs():
