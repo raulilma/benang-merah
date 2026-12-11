@@ -212,7 +212,7 @@ def cmd_group(args: argparse.Namespace) -> int:
         min_words=args.min_words, duplicate_similarity=args.duplicate_similarity
     ).with_placeholders(args.placeholder)
     if args.needs_care:
-        rules = rules.with_needs_care(load_word_list(args.needs_care))
+        rules = rules.with_needs_care(load_word_list(args.needs_care, args.encoding))
     options = Options(
         threshold=args.threshold,
         centre=args.centre,

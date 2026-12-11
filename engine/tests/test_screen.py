@@ -179,10 +179,15 @@ def test_a_community_list_replaces_the_starting_list(tmp_path):
     assert accents.entries == (("kepenak*",),)
     assert [s.end - s.start for s in words.find("Dia BODÓH, ra kepenak")] == [5]
     assert len(accents.find("Ora KEPENAKÉ, ora kepènak")) == 2
+    # Read like the other input files: UTF-16 with a byte order mark, or --encoding.
+    notepad = tmp_path / "notepad.txt"
+    notepad.write_bytes("\ufeffkampung sebelah\r\nbodóh\r\n".encode("utf-16-le"))
+    assert load_word_list([notepad]).entries == (("kampung", "sebelah"), ("bodoh",))
     bad = tmp_path / "latin1.txt"
-    bad.write_bytes("caf\xe9\n".encode("latin-1"))
+    bad.write_bytes("caf\xe9 kotor\n".encode("latin-1"))
     with pytest.raises(InputError, match="UTF-8"):
         load_word_list([bad])
+    assert load_word_list([bad], "cp1252").entries == (("cafe", "kotor"),)
 
 
 def test_masks_replace_what_was_found_and_keep_the_rest():

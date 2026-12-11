@@ -35,7 +35,7 @@ from functools import cache, cached_property
 from importlib import resources
 from pathlib import Path
 
-from .responses import InputError
+from .responses import read_lines
 from .textutil import ALL_STOPWORDS
 
 MASK = "[…]"
@@ -300,15 +300,15 @@ def parse_word_list(text: str, sha256: str) -> WordList:
     return WordList(tuple(entries), sha256)
 
 
-def load_word_list(paths: Sequence[str | Path]) -> WordList:
-    """Read one or more word list files and combine them, in order."""
-    raw = [Path(path).read_bytes() for path in paths]
-    try:
-        text = "\n".join(data.decode("utf-8-sig") for data in raw)
-    except UnicodeDecodeError:
-        names = ", ".join(str(path) for path in paths)
-        raise InputError(f"{names}: save the word list as UTF-8") from None
-    return parse_word_list(text, hashlib.sha256(b"".join(raw)).hexdigest())
+def load_word_list(paths: Sequence[str | Path], encoding: str = "utf-8") -> WordList:
+    """Read one or more word list files and combine them, in order.
+
+    They are read like the other input files: UTF-8, UTF-16 with a byte order
+    mark, or ``encoding`` (``--encoding``). The checksum is over their bytes.
+    """
+    lines = [line for path in paths for _, line in read_lines(path, encoding)]
+    digest = hashlib.sha256(b"".join(Path(path).read_bytes() for path in paths)).hexdigest()
+    return parse_word_list("\n".join(lines), digest)
 
 
 @cache
