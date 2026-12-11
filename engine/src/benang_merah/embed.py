@@ -216,6 +216,11 @@ class OnnxEmbedder(Embedder):
         import onnxruntime as ort
         from tokenizers import Tokenizer
 
+        # Telemetry is already off when the engine was imported first (see
+        # __init__.py); this also stops the events of a runtime that someone
+        # imported before the engine.
+        ort.disable_telemetry_events()
+
         self.spec = spec
         options = ort.SessionOptions()
         if threads:
