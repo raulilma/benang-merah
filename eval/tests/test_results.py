@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import pytest
+from benang_merah import models as registry
 
-from benang_merah_eval import engine, loraxbench, report, summary
+from benang_merah_eval import aksara, engine, loraxbench, report, summary
 from benang_merah_eval.jsonio import read_json, rounded
 from benang_merah_eval.metrics import CONFIDENCE, RESAMPLES
 from benang_merah_eval.paths import EVAL_ROOT, RESULTS_DIR
@@ -25,6 +26,25 @@ def test_the_registry_holds_no_grouping_threshold() -> None:
     # (docs/evaluation.md), so the engine starts its search from the data.
     for name in engine.evaluated_models():
         assert engine.model_card(name)["registry_threshold"] is None
+
+
+def test_each_neighbour_floor_is_the_99th_percentile_that_experiment_b_measured() -> None:
+    found = read_json(RESULTS_DIR / "threshold.json")["models"]
+    for name in engine.evaluated_models():
+        pairs = found[name]["result"]["settings"]["focus"]["centred"]["pairs"]
+        p99 = pairs["other_cross_language"]["p99"]
+        assert registry.get_model(name).neighbour_floor == round(p99, 2), name
+    measured = read_json(RESULTS_DIR / "neighbours.json")["models"]
+    assert engine.default_model() in measured
+    for name, entry in measured.items():
+        assert entry["model"] == engine.model_card(name)
+        assert entry["environment"]["code_changed_since_commit"] is False
+        floor = entry["result"]["floor"]
+        assert floor["value"] == registry.get_model(name).neighbour_floor
+        pairs = found[name]["result"]["settings"]["focus"]["centred"]["pairs"]
+        assert floor["other_cross_language_p99"] == pytest.approx(
+            pairs["other_cross_language"]["p99"], abs=1e-3
+        )
 
 
 def test_summary_and_explorer_name_the_translation_threshold() -> None:
@@ -66,6 +86,21 @@ def test_loraxbench_results_name_the_data_and_code_they_come_from() -> None:
         assert environment["repository_commit"]
         assert environment["code_changed_since_commit"] is False
         assert environment["machine"]["cpu"] and environment["software"]["onnxruntime"]
+
+
+def test_script_results_name_the_data_and_code_they_come_from() -> None:
+    found = read_json(RESULTS_DIR / "aksara.json")
+    split = loraxbench.load()
+    assert {key: found[key] for key in ("seed", "data", "method")} == {
+        key: aksara.header(split, SEED)[key] for key in ("seed", "data", "method")
+    }
+    assert engine.default_model() in found["models"]
+    for name, entry in found["models"].items():
+        assert entry["model"] == engine.model_card(name)
+        assert entry["result"]["sentences"] == len(split)
+        environment = entry["environment"]
+        assert environment["repository_commit"]
+        assert environment["code_changed_since_commit"] is False
 
 
 def test_nusax_retrieval_intervals_are_drawn_as_for_loraxbench() -> None:

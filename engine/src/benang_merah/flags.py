@@ -20,6 +20,10 @@ The rules are deliberately simple, so a curator can predict them:
     Found by the screening rules in ``screen.py``: what looks like personal
     data, a web address, or a word from the community's needs_care list. They
     keep words from being quoted before a person has read the proposal.
+``unreadable_script``
+    The model can read none of the text fields, even after the scripts it can
+    be taught are written in Latin letters (``matching.py``). It depends on
+    the model, so the pipeline adds it, not :func:`flag_responses`.
 """
 
 from __future__ import annotations
@@ -35,7 +39,15 @@ from .textutil import MARKED_LANGUAGES, marker_counts, normalise, words
 
 SCREENING = ("personal_data", "link", "needs_care")
 """Flags that keep words from being quoted before a person has read them."""
-REASONS = ("empty", "too_short", "placeholder", "duplicate", "field_mismatch", *SCREENING)
+REASONS = (
+    "empty",
+    "too_short",
+    "placeholder",
+    "duplicate",
+    "field_mismatch",
+    *SCREENING,
+    "unreadable_script",
+)
 LANGUAGE_NAMES = {"id": "Indonesian", "jv": "Javanese", "en": "English"}
 
 

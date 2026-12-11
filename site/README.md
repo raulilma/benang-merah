@@ -35,6 +35,8 @@ When the engine or the evaluation changes, update these files in the same pull r
 
 Their hero is a loom drawn from the engine's synthetic result: each proposal is a thread, dyed and patterned by its original language; the red thread ties the proposals of each suggested group into a knot, with the group's label on a tag where it fits; unique voices stay single threads, each with a small knot at its end. Pointing at a thread, tapping it or reaching it with the keyboard shows the start of its author's words with the Synthetic tag, and a knot leads to its group in the current demo. Without JavaScript, or until it runs, the page shows the same loom as a static picture, and a text summary of the groups is always there.
 
+Below it, the language lens shows the step that lets proposals gather by idea rather than by language. Every synthetic proposal the engine embeds is a mark, in its thread's dye and with a shape for its language, on a flat picture of the engine's vectors before and after it subtracts each language's mean vector, from `data/layout.json`; the red thread ties the proposals of each suggested group, so a reader can see where its members sat before the step. A switch moves the marks from one state to the other, at once when the reader asks for less motion, and pointing at a mark, tapping it or reaching it with the keyboard shows the start of its proposal with the Synthetic tag and lights up its group. Beside the picture are the shares of nearest neighbours in the same language before and after, and what chance would give; below it, the same two states for NusaX translations, a caution that a flat picture only approximates the engine's distances, and a table of each picture. Without JavaScript, both states are there as two pictures with all their text.
+
 | Path | What |
 |---|---|
 | `next/index.html`, `next/en/index.html` | The two pages. |
@@ -44,8 +46,12 @@ Their hero is a loom drawn from the engine's synthetic result: each proposal is 
 | `next/assets/weave.js` | Lays the loom out from the result, for the page and for the tool below. |
 | `next/assets/loom.js` | Draws the live loom, weaves it once on load and answers pointer, touch and keyboard. |
 | `next/assets/strings.js` | Every text of the loom, in both languages. |
+| `next/assets/result.js` | Reads the engine's result and the proposals' first words once, for the loom and the lens. |
 | `next/assets/woven/` | The loom's end state as static pictures in one, two and three rows. Written by the tool below. |
 | `next/data/synthetic.proposals.json` | The original language and first words of each synthetic proposal, for the cards. Written by the tool below. |
+| `next/assets/lens.css` | Styles of the language lens. |
+| `next/assets/lens.js` | Makes the lens live: the switch, the move between the two states, and the cards. |
+| `next/assets/lens-strings.js` | Every text of the lens, in both languages. |
 
 [`tools/site_loom.mjs`](../tools/site_loom.mjs) writes the generated files, and the question, legend and text summary between the `loom:start` and `loom:end` markers of both pages, from `data/synthetic.clusters.json` and [`data/synthetic/responses.jsonl`](../data/synthetic/responses.jsonl), with the same layout code as the page. After a change to either file, or to `weave.js`, `strings.js`, `tokens.css` or the picture's rules in `site.css`, run it from the repository root and commit what it writes:
 
@@ -54,6 +60,14 @@ node tools/site_loom.mjs
 ```
 
 The site workflow runs it with `--check`, which fails when a file is out of date.
+
+[`tools/site_lens.mjs`](../tools/site_lens.mjs) writes the language lens between the `lens:start` and `lens:end` markers of both pages, from `data/layout.json` and `data/synthetic.clusters.json`: both pictures as inline SVG, the NusaX pictures, the numbers, the legends and the tables. The shares of nearest neighbours by the engine's own distances come from `layout.json`; what chance would give, and the shares on the picture, are computed from the points, and the tool stops if they disagree with what `layout.json` says. After a change to either file, or to `lens-strings.js`, run it the same way and commit what it writes:
+
+```sh
+node tools/site_lens.mjs
+```
+
+The site workflow runs it with `--check` too.
 
 ## Preview it
 
@@ -67,7 +81,7 @@ Then open http://localhost:8000/ for Indonesian or http://localhost:8000/en/ for
 
 ## Check it
 
-[`tools/site-check/`](../tools/site-check/) loads both pages and both /next/ pages in a headless Chromium, in light and dark, at 320 px and 1280 px, first as loaded and then with every disclosure open and a toggle pressed in each interactive part. In the curator that toggle saves a revision, so the history shows its restore button; on a /next/ page the first thread of the loom takes the focus, so its card shows. It fails when:
+[`tools/site-check/`](../tools/site-check/) loads both pages and both /next/ pages in a headless Chromium, in light and dark, at 320 px and 1280 px, first as loaded and then with every disclosure open and a toggle pressed in each interactive part. In the curator that toggle saves a revision, so the history shows its restore button; on a /next/ page the language lens shows its picture after centring with its first proposal lit, and the first thread of the loom takes the focus, so both cards show. It fails when:
 
 - axe-core finds a WCAG 2.0, 2.1 or 2.2 violation at level A or AA;
 - text has less contrast than WCAG AA asks for: 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold);

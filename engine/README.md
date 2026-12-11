@@ -86,9 +86,24 @@ The engine reads `id`, `wikithon`, `text`, `title`, `created` and `url` of each 
 
 Ids are compared the way a wiki compares page titles: in Unicode NFC and without spaces around them, so an accent written in two ways is still one id. An id that is only spaces or holds a control or invisible character stops the run, as does a language key that is not two or three lower case letters. Some input is repaired or left out, and the engine says so: half of a character, as a form leaves when it cuts an emoji in two, becomes the replacement character U+FFFD; a `url` that is not a full `http` or `https` address is left out; and the codes `ind`, `eng`, `jav`, `sun` and `msa`, and the withdrawn `in` and `jw`, are read as `id`, `en`, `jv`, `su` and `ms`. See [Language codes](../docs/data-format.md#language-codes) for the codes the engine knows.
 
+### Traditional scripts
+
+The model never reads a proposal exactly as it was typed: every text first goes through `matching_text` in [`matching.py`](src/benang_merah/matching.py), a short list of steps from text to text. What people see, in excerpts, keywords and the report, is always the author's own text.
+
+Today the one step writes Balinese, Javanese, Buginese (Lontara) and Makasar script in Latin letters, by rule ([`aksara.py`](src/benang_merah/aksara.py)). The default model's tokenizer knows no letter of these scripts, so every word written in them would be a single unknown token, and two different proposals of the same length would look alike. Balinese and Javanese are read after the ALA-LC romanization tables of the Library of Congress: the vowel signs, the virama (pangkon, adeg-adeg), consonant clusters, the final consonant signs (cecak, layar and wignyan; cecek, surang and bisah), the letters with three dots for f, z and kh, digits and punctuation, so ꦱꦼꦏꦺꦴꦭꦃ is read sekolah. Lontara and Makasar write open syllables only, with no sign for a final or doubled consonant, so ᨅᨒᨗ can be bali, balli, balik or baling, and the engine reads bali. Those readings are a guess, kept because they still match far better than the unread script ([evaluation](../docs/evaluation.md#traditional-scripts-read-by-rule)). The reading is used for matching only and is not shown.
+
+Then each text field is checked against the model's tokenizer. When half or more of its letters fall in tokens the model does not know, the field is not used for matching. A proposal with no field left, for example one written only in Sundanese script, gets the `unreadable_script` flag and is listed as a unique voice, so that a person reads it. An Indonesian sentence with a word or two in such a script stays readable, and a proposal in Sundanese script with the author's own Indonesian version is grouped by its Indonesian. The `hash` backend reads every character, so it never raises this flag. `generator.settings.matching` records the steps, the scripts read and the share.
+
+What reading by rule cannot do:
+
+- Where the script writes ha only as a seat for a vowel, at the start of a word and between vowels, the h is lost (ꦲꦏ꧀ is read ak, not hak), and Latin spellings without a glide come back with one (Supian as supiyan). A dictionary of roots could restore some of these; the engine has none.
+- Script written without spaces between words, as it often is by hand, is read as one long word, which matches less well. The engine does not split it into words.
+- Keywords, labels, screening and the language check read the author's text, so a word in script is not found by a Latin entry of the needs_care list.
+- Other scripts are not read by rule. Text in Sundanese script is flagged as above; Pegon, Javanese written in Arabic letters, is not, since the tokenizer knows most of its letters.
+
 ### One vector per response
 
-Each non-empty text field is embedded on its own. A Javanese proposal with the author's own Indonesian version gives two vectors, both the author's words, with equal weight. The vectors are centred (next section), averaged and scaled to length 1. Proposals that are empty, too short or only filler are not embedded (see [Flags](#flags)).
+Each non-empty text field is embedded on its own, as the model reads it (see [Traditional scripts](#traditional-scripts)). A Javanese proposal with the author's own Indonesian version gives two vectors, both the author's words, with equal weight. The vectors are centred (next section), averaged and scaled to length 1. Proposals that are empty, too short, only filler or in a script the model cannot read are not embedded (see [Flags](#flags)).
 
 Each text is also encoded on its own, one per model call, so adding or removing a proposal, for example when someone opts out, never changes another proposal's vector. The 8-bit model files quantise their activations with one scale for everything in a call, so in a batch a text's vector depends slightly on the other texts in it: in batches of 32, as the engine used to run, a sentence's vector had a cosine of 0.997 to 0.998 with the same sentence encoded alone, enough to move proposals that sit near the threshold ([#28](https://github.com/raulilma/benang-merah/issues/28)). A test checks that a vector is byte for byte the same alone or among other texts. `--batch-size` can still run several texts per call, which is faster, at the cost of that independence. Centring and the threshold search do look at all the proposals together, by design, so an opt out can still move a proposal that sits near the threshold; it just no longer changes what the model makes of anyone else's words.
 
@@ -174,10 +189,11 @@ Flags are suggestions for a human look. Nothing is deleted.
 | `personal_data` | A text has what looks like a phone number, an email address, a social media handle, a long ID number or a home address. | Grouped as usual. The words are masked in quotes, the proposal is a representative only when no other member is left, and it gives no words to keywords or labels. |
 | `link` | A text has a web address, a bare domain such as `contoh.id/daftar`, or a short link. | As for `personal_data`. |
 | `needs_care` | A text has a word or phrase from the needs_care list. | As for `personal_data`. |
+| `unreadable_script` | Half or more of the letters of every text fall in tokens the model does not know, after the scripts the engine reads are written in Latin letters (see [Traditional scripts](#traditional-scripts)). Only an ONNX model can raise it. | Listed under `unique`, not grouped: the model has nothing to compare. A person reads it. |
 
 ### Screening
 
-The last three flags do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` names what kind of thing was found ("Has what looks like a phone number, masked in quotes.") and never repeats it. They are found with plain patterns in [`screen.py`](src/benang_merah/screen.py), in the text fields only:
+`personal_data`, `link` and `needs_care` do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` names what kind of thing was found ("Has what looks like a phone number, masked in quotes.") and never repeats it. They are found with plain patterns in [`screen.py`](src/benang_merah/screen.py), in the text fields only:
 
 - phone numbers: a number starting with `08` or `628` with 9 to 14 digits, or `+` and 8 to 15 digits, written with spaces, dots, hyphens or brackets;
 - ID numbers: a run of 15 or more digits, such as a NIK or a family card number;
@@ -321,6 +337,14 @@ ensure_model(get_model("e5-small"))
 remove_model(get_model("e5-small"))  # returns the bytes freed
 ```
 
+### Closest proposals in other languages
+
+For each proposal it compared, the engine records up to three proposals whose original language is another one, closest first, under `neighbours`: the response id, the language and the similarity, never the words. They let a reader who does not know a proposal's language find proposals in a language they do read that come close to it, in a group or not. [`neighbours.py`](src/benang_merah/neighbours.py) picks them from the same centred similarities the grouping uses; on equal similarities the earlier proposal wins.
+
+Below a floor, two proposals are no closer than different sentences often are, so the engine records nothing rather than a neighbour that misleads. Each model has its floor in the registry: the 99th percentile of the similarity of different NusaX sentences in different languages, on the validation split, centred, rounded to 0.01 (0.28 for `e5-small`). The [evaluation](../docs/evaluation.md#closest-proposals-in-other-languages) explains the choice and measures how often the neighbours hold a translation. The output records `most`, `floor` and whether neighbours were `applied` in `generator.settings.neighbours`. The floor holds for centred vectors only, so with `--no-centre`, or below 20 proposals, no neighbours are recorded and the field is left out.
+
+A proposal flagged `duplicate` gets neighbours, but is nobody's neighbour when the proposal it repeats was compared. Empty proposals, and proposals too short, only filler or in a script the model cannot read, have no neighbours and are nobody's.
+
 ## Tests
 
 ```sh
@@ -328,13 +352,13 @@ uv run pytest              # offline, with the hash backend
 uv run ruff check && uv run ruff format --check && uv run mypy
 ```
 
-The tests check the output against the clusters schema and the accounting rule in [`tools/validate_json.py`](../tools/validate_json.py), the flags on the synthetic Wikithon, that `meta` never reaches the output, and that the output does not depend on input order. [`tests/fixtures/synthetic.hash.clusters.json`](tests/fixtures/synthetic.hash.clusters.json) is the `hash` backend's output for the synthetic Wikithon, kept so that any change to it shows up in review. After a deliberate change, write it again and read the diff:
+The tests check the output against the clusters schema and the accounting rule in [`tools/validate_json.py`](../tools/validate_json.py), which also checks that every neighbour is a proposal that was grouped or listed as unique, the flags on the synthetic Wikithon, that `meta` never reaches the output, and that the output does not depend on input order. [`tests/fixtures/synthetic.hash.clusters.json`](tests/fixtures/synthetic.hash.clusters.json) is the `hash` backend's output for the synthetic Wikithon, kept so that any change to it shows up in review. After a deliberate change, write it again and read the diff:
 
 ```sh
 BENANG_MERAH_UPDATE_GOLDEN=1 uv run pytest tests/test_pipeline.py
 ```
 
-The ONNX parity test is opt in. It downloads each model, embeds four test sentences and compares the vectors with reference vectors made by sentence-transformers from the upstream weights. `--remove-models` deletes each model again after its test. With the default model, a second test checks that each of those sentences gets the same vector, byte for byte, alone and among the synthetic proposals.
+The ONNX parity test is opt in. It downloads each model, embeds four test sentences and compares the vectors with reference vectors made by sentence-transformers from the upstream weights. `--remove-models` deletes each model again after its test. With the default model, a second test checks that each of those sentences gets the same vector, byte for byte, alone and among the synthetic proposals, and a third that the model reads Balinese and Javanese script only after the engine has written it in Latin letters.
 
 ```sh
 uv run pytest -m onnx --remove-models

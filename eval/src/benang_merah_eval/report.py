@@ -16,7 +16,9 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from benang_merah_eval import loraxbench
+from benang_merah import models as registry
+
+from benang_merah_eval import aksara, loraxbench
 from benang_merah_eval.engine import default_model, in_registry_order
 from benang_merah_eval.jsonio import read_json
 from benang_merah_eval.nusax import FOCUS, LANGUAGE_NAMES, LANGUAGES, PIVOT
@@ -41,6 +43,9 @@ def load() -> Results:
     lorax = read_json(RESULTS_DIR / "loraxbench.json")
     found["loraxbench"] = lorax["models"]
     found["loraxbench_data"] = lorax["data"]
+    found["aksara"] = read_json(RESULTS_DIR / "aksara.json")["models"]
+    path = RESULTS_DIR / "neighbours.json"
+    found["neighbours"] = read_json(path)["models"] if path.exists() else {}
     return found
 
 
@@ -261,6 +266,117 @@ def synthetic_table(results: Results) -> str:
         "Pair precision",
     ]
     return _table(header, rows, left=2)
+
+
+def _measured_neighbours(results: Results) -> dict[str, Any] | None:
+    """The neighbours step of the engine's default model, the only one it was run for."""
+    entry = results["neighbours"].get(default_model())
+    return entry["result"] if entry else None
+
+
+def neighbour_floor_table(results: Results) -> str:
+    """Each model's floor, from the 99th percentile that experiment b measured."""
+    rows = []
+    for name in models(results):
+        pairs = results["threshold"][name]["result"]["settings"]["focus"]["centred"]["pairs"]
+        floor = registry.get_model(name).neighbour_floor
+        rows.append(
+            [
+                _label(results, name),
+                f"{pairs['other_cross_language']['p99']:.4f}",
+                "none" if floor is None else f"{floor:.2f}",
+            ]
+        )
+    header = ["Model", "99th percentile, different sentences", "Floor"]
+    return _table(header, rows)
+
+
+def neighbours_table(results: Results) -> str:
+    """Each language with Indonesian, both directions together, for the default model."""
+    found = _measured_neighbours(results)
+    rows = []
+    if found is not None:
+        entries = [
+            (LANGUAGE_NAMES[lang]["en"], lang in FOCUS, data["both"])
+            for lang, data in found["with_id"]["languages"].items()
+        ]
+        entries += [
+            ("Focus languages, mean", True, found["with_id"]["macro"]["focus"]),
+            ("All local languages, mean", False, found["with_id"]["macro"]["local"]),
+        ]
+        for label, bold, data in entries:
+            rows.append(
+                [
+                    f"**{label}**" if bold else label,
+                    _share(data["found"]),
+                    _share(data["first"]),
+                    _share(data["none"]),
+                    _share(data["alone"]),
+                ]
+            )
+    header = [
+        "Language",
+        "Translation found",
+        "Translation first",
+        "No neighbour",
+        "No neighbour, translation taken out",
+    ]
+    return _table(header, rows)
+
+
+def neighbours_together_table(results: Results) -> str:
+    found = _measured_neighbours(results)
+    rows = []
+    if found is not None:
+        for name, label in (("focus", "Focus languages and Indonesian"), ("all", "All twelve")):
+            data = found["together"][name]["all"]
+            rows.append(
+                [
+                    label,
+                    str(data["texts"]),
+                    _share(data["found"]),
+                    _share(data["precision"]),
+                    f"{data['mean_neighbours']:.2f}",
+                    _share(data["alone"]),
+                ]
+            )
+    header = [
+        "Languages",
+        "Texts",
+        "A translation found",
+        "Neighbours that are translations",
+        "Neighbours per text",
+        "No neighbour, translations taken out",
+    ]
+    return _table(header, rows)
+
+
+def neighbours_synthetic_table(results: Results) -> str:
+    found = _measured_neighbours(results)
+    rows = []
+    if found is not None:
+        data = found["synthetic"]
+        rows.append(
+            [
+                f"{data['floor']:.2f}",
+                str(data["scored"]),
+                str(data["with_neighbours"]),
+                str(data["neighbours"]),
+                str(data["same_idea"]),
+                f"{data['found']} of {data['idea_in_another_language']}",
+                f"{data['nowhere_else_with_neighbours']} of {data['idea_nowhere_else']}",
+            ]
+        )
+    header = [
+        "Floor",
+        "Proposals",
+        "With a neighbour",
+        "Neighbours",
+        "Same intended idea",
+        "Idea also in another language: one found",
+        "Idea nobody else wrote: given a neighbour",
+    ]
+    return _table(header, rows)
 
 
 def _check(value: bool | None) -> str:
@@ -508,6 +624,47 @@ def loraxbench_checks_table(results: Results) -> str:
     return _table(header, rows)
 
 
+SCRIPT_NAMES = {"bali": "Balinese", "jawa": "Javanese", "lontara": "Lontara", "makasar": "Makasar"}
+
+
+def _script_variety(lang: str, results: Results) -> str:
+    name = loraxbench.LANGUAGE_NAMES[lang]["en"]
+    if results["loraxbench_data"]["checks"]["function_words"][lang]["matches_label"] is False:
+        return f"{name} as labelled, its words Buginese"
+    return name
+
+
+def aksara_table(results: Results) -> str:
+    """Top 1 to Indonesian for each variety in each form, for the default model."""
+    found = results["aksara"][default_model()]["result"]["languages"]
+    rows = []
+    for lang in aksara.IN_SCRIPT:
+        entry = found[lang]
+        name = _script_variety(lang, results)
+        cells = [_interval(entry["to_id"][form]) for form in aksara.FORMS]
+        rows.append([f"{name}, in {SCRIPT_NAMES[entry['script']]} script", *cells])
+    header = [
+        "Sentences",
+        "Latin, as translated",
+        "Script, read back",
+        "Script without spaces, read back",
+        "Script, not read",
+    ]
+    return _table(header, rows)
+
+
+def aksara_words_table(results: Results) -> str:
+    found = results["aksara"][default_model()]["result"]["languages"]
+    rows = [
+        [
+            f"{_script_variety(lang, results)}, in {SCRIPT_NAMES[found[lang]['script']]} script",
+            f"{found[lang]['words_read_back']:.3f}",
+        ]
+        for lang in aksara.IN_SCRIPT
+    ]
+    return _table(["Sentences", "Words that come back as written"], rows)
+
+
 TABLES: dict[str, Callable[[Results], str]] = {
     "models": model_table,
     "retrieval": retrieval_table,
@@ -525,6 +682,12 @@ TABLES: dict[str, Callable[[Results], str]] = {
     "loraxbench": loraxbench_table,
     "loraxbench_nusax": loraxbench_nusax_table,
     "loraxbench_checks": loraxbench_checks_table,
+    "neighbour_floor": neighbour_floor_table,
+    "neighbours": neighbours_table,
+    "neighbours_together": neighbours_together_table,
+    "neighbours_synthetic": neighbours_synthetic_table,
+    "aksara": aksara_table,
+    "aksara_words": aksara_words_table,
 }
 
 

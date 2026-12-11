@@ -1,6 +1,6 @@
 # Evaluation: does the same idea land in the same group?
 
-Benang Merah groups the policy proposals written for a Wikithon by meaning, so that the same idea written in Balinese, Banjar, Buginese, Javanese, Madurese and Indonesian can be read together. This document reports how well the engine does that on a CPU, how its grouping threshold is set, whether a community word list helps, and what it costs, and, on LoraxBench, how it handles Sasak. Every number comes from the code in [`eval/`](../eval/) and the JSON files in [`eval/results/`](../eval/results/), and one command reproduces them (see [Reproduce](#reproduce)).
+Benang Merah groups the policy proposals written for a Wikithon by meaning, so that the same idea written in Balinese, Banjar, Buginese, Javanese, Madurese and Indonesian can be read together. This document reports how well the engine does that on a CPU, how its grouping threshold is set, how often the closest proposals it records in other languages hold the same sentence, whether a community word list helps, and what it costs, and, on LoraxBench, how it handles Sasak and text written in traditional scripts. Every number comes from the code in [`eval/`](../eval/) and the JSON files in [`eval/results/`](../eval/results/), and one command reproduces them (see [Reproduce](#reproduce)).
 
 ## In short
 
@@ -12,6 +12,8 @@ Benang Merah groups the policy proposals written for a Wikithon by meaning, so t
 - **`e5-small` stays the default.** `labse` and `bge-m3` retrieve a little better (0.92) but need 1.5 to 2.6 GB of memory and about eight to ten times as long; `minilm-l12` and `e5-base` fit a small server but retrieve worse. `labse` groups the synthetic Wikithon about as well (ARI 0.29, like `e5-small`), but no model meets all three conditions for replacing `e5-small`.
 - **Encoding each text on its own changed NusaX little and the synthetic Wikithon more.** Since [#28](https://github.com/raulilma/benang-merah/issues/28) the engine encodes one text at a time, so no proposal's vector depends on the others, and every number here was measured again that way ([earlier results](https://github.com/raulilma/benang-merah/tree/c5c0997c8a16852bf979dd5aaaedae3c34bd7dac/eval/results), in batches of 32). On NusaX, focus top 1 moved by less than 0.01 and the grouping as shipped by 0.02 or less for every model; only `e5-base` grouped clearly worse at its translation threshold (0.85 to 0.81), because that threshold moved from 0.32 to 0.27. On the synthetic Wikithon `e5-small`'s threshold moved from 0.16 to 0.21, leaving 20 unique voices instead of 9, and its ARI fell from 0.34 to 0.23; the threshold rule of [#24](https://github.com/raulilma/benang-merah/issues/24) has since brought it to 0.18, 16 unique voices and 0.29. With 2 threads, 1,000 sentences now take 7.3 s instead of 5.8 s, at a lower peak (638 MB instead of 758 MB).
 - **Sasak lands next to its Indonesian translation, but so does spelling.** On 250 translated Wikipedia and news sentences from [LoraxBench](#loraxbench-sasak-and-four-languages-again), `e5-small` puts the right Indonesian sentence first for 0.988 of Sasak sentences (95% interval 0.974 to 0.998), and for 0.980 to 1.000 of Balinese, Buginese, Banjar and Javanese ones, in Krama and in Ngoko. The spelling baseline finds 0.960 to 1.000 in the same languages, so these long sentences full of names are easy to match, and say little about proposals in different words. The sentences LoraxBench labels Makassarese are mostly Buginese, so Makassarese is still not measured.
+- **Balinese and Javanese script, read by rule, match as well as Latin text.** LoraxBench sentences converted into script and read back by the engine's rules find their Indonesian sentence as often as the Latin originals (0.988 to 1.000, top 1), where the unread script found 0.016 to 0.020. Lontara and Makasar do not write final or doubled consonants, so their reading is a guess, but it lifts top 1 from about 0.34 to 0.780. [Converted text is not handwritten text](#traditional-scripts-read-by-rule).
+- **The closest proposals in other languages mostly hold the translation, and can be wrong.** For each proposal the engine records up to three proposals in other languages, from a floor up: 0.28 for `e5-small`, a similarity that only one pair in a hundred of different NusaX sentences reaches. With each local language and Indonesian, a sentence's translation is among them for 0.91 of the focus language sentences (Buginese 0.73, Javanese 1.00), and first for 0.88. With the translation taken out, only 0.31 are left with no neighbour; the others are shown different sentences. On the synthetic Wikithon, 30 of the 36 neighbours share the intended idea, 33 of the 63 proposals get none, and none of the six proposals whose idea nobody else wrote gets one. So a neighbour is something to read next to a proposal, not proof that it says the same ([results](#closest-proposals-in-other-languages-1)).
 - **Read it with its limits.** NusaX holds translated reviews, not civic proposals written in different words; Sasak is measured only on translated sentences that even spelling matches, and Makassarese not at all; the synthetic Wikithon was written for this repository and is only a smoke check; and cost was measured on a shared laptop, not a server.
 
 ## What was measured
@@ -100,6 +102,20 @@ Both samples hold the same number of positive and negative sentences overall. Ra
 NusaX has translations, not proposals that share an idea in different words. The only such proposals in this repository are the synthetic Wikithon in [`data/synthetic/`](../data/synthetic/README.md): 72 proposals on one question, invented for this repository, of which 63 carry one of 14 intended ideas and 9 are deliberate noise (empty, placeholder, duplicate, too short, a field that does not match). The engine's whole pipeline groups them twice, with its default options: as it ships, with the threshold search starting from the data, and as it would if the registry held the model's translation threshold. Each grouping is scored against the intended ideas of the 63 proposals that are not noise, with a proposal left on its own counted as a group of one: ARI, pair recall (of the pairs with one idea, the share put in one group) and pair precision.
 
 The check runs the engine on the model itself, as a wiki would. It was measured on the Mac described under cost; on another CPU a few proposals near the threshold can land differently ([Results on other CPUs](../engine/README.md#results-on-other-cpus)). The set is small and was written for this repository, so this is a smoke check, not a benchmark.
+
+### Closest proposals in other languages
+
+For each proposal it compared, the engine records up to three proposals whose original language is another one, closest first, each at least as similar as the model's floor, on the centred vectors it groups on ([#61](https://github.com/raulilma/benang-merah/issues/61)). A juror who does not read a proposal's language can then read it next to proposals in a language they do read. Two things were checked: where the floor comes from, and how often the neighbours hold the same sentence.
+
+**The floor.** Below it, two texts are no closer than different sentences often are, so the engine records nothing rather than a neighbour that misleads. One rule sets it for every model: the 99th percentile of the similarity of different sentences in different languages, on the validation split, focus languages, centred, as b measures it, rounded to 0.01. Only one pair in a hundred of different sentences reaches it. A lower percentile would leave fewer proposals without a neighbour, at the cost of more neighbours that say something else, which is the worse mistake for a reader who cannot check the original. A test checks each model's floor in the registry against [`threshold.json`](../eval/results/threshold.json). The floor is measured on centred vectors, so a result that is not centred records no neighbours.
+
+**The measurement.** On the test split every text is a proposal of its own, the vectors are centred over the texts of each run, as the engine centres one Wikithon, and the engine's own function picks the neighbours (`closest_in_other_languages` in `benang_merah.neighbours`):
+
+- each language with Indonesian, the 400 sentences in both: how often a sentence's translation is among its neighbours, how often it comes first, and how often no neighbour is recorded at all; then, with the translation taken out of the candidates, as for a proposal whose idea nobody wrote in the other language, how often nothing is recorded. Both directions together;
+- the focus languages with Indonesian, then all twelve, at once: how often a translation is among the neighbours, and what share of the recorded neighbours are translations;
+- the synthetic Wikithon, through the engine's whole pipeline, against the intended ideas of the 63 proposals that are not noise.
+
+Only `e5-small` was measured. Sentence id is a strict truth here too: a neighbour that is another sentence can still say something alike.
 
 ### e. Cost
 
@@ -318,6 +334,62 @@ The confound does cost something. From control to confounded the AUC falls by 0.
 
 Every ARI here is lower than in c. Three quarters of each language's texts have no partner in another language and should stay alone, and a translation threshold found on fully parallel sentences is too loose for that: centred `e5-small` keeps a pair recall of 0.81 or more, but its pair precision falls from 0.87 in c to 0.59 to 0.64 here. As the engine ships, the search starts from the data and settles lower still (centred `e5-small` 0.245 and 0.226): 81 to 83% of the texts end up in groups when only a quarter have a partner, pair precision falls to 0.31 and the ARI to 0.44 to 0.45. Centring still lifts every model in both samples, and the centred scores again stay within 0.03 of the control, except for `e5-base` (0.42 against 0.36; all in [`stress.json`](../eval/results/stress.json)). A start that suits proposals in other words links too much when most texts stand alone, which is one more reason to learn the start from proposals labelled by idea.
 
+### Closest proposals in other languages
+
+Each model's floor, from the 99th percentile in [`threshold.json`](../eval/results/threshold.json):
+
+<!-- table: neighbour_floor -->
+| Model | 99th percentile, different sentences | Floor |
+| --- | ---: | ---: |
+| `e5-small` | 0.2804 | 0.28 |
+| `minilm-l12` | 0.4094 | 0.41 |
+| `labse` | 0.2799 | 0.28 |
+| `e5-base` | 0.2517 | 0.25 |
+| `bge-m3` | 0.2341 | 0.23 |
+| `hash` (baseline) | 0.1274 | 0.13 |
+
+For `e5-small` the floor is 0.28. On the validation split 1.0% of the pairs of different sentences in different languages reach it, and 10.5% of the translations fall below it.
+
+With `e5-small`, each language with Indonesian, both directions together:
+
+<!-- table: neighbours -->
+| Language | Translation found | Translation first | No neighbour | No neighbour, translation taken out |
+| --- | ---: | ---: | ---: | ---: |
+| **Balinese** | 0.96 | 0.94 | 0.01 | 0.27 |
+| **Banjar** | 0.98 | 0.96 | 0.00 | 0.25 |
+| **Buginese** | 0.73 | 0.69 | 0.16 | 0.46 |
+| **Javanese** | 1.00 | 0.99 | 0.00 | 0.20 |
+| **Madurese** | 0.87 | 0.82 | 0.06 | 0.38 |
+| Acehnese | 0.92 | 0.89 | 0.02 | 0.27 |
+| Toba Batak | 0.77 | 0.74 | 0.13 | 0.49 |
+| Minangkabau | 0.99 | 0.98 | 0.00 | 0.23 |
+| Ngaju | 0.91 | 0.88 | 0.03 | 0.28 |
+| Sundanese | 0.98 | 0.97 | 0.01 | 0.23 |
+| English | 0.97 | 0.96 | 0.01 | 0.28 |
+| **Focus languages, mean** | 0.91 | 0.88 | 0.05 | 0.31 |
+| All local languages, mean | 0.91 | 0.89 | 0.04 | 0.31 |
+
+When the translation is there, the engine records it for 0.91 of the sentences in the focus languages, first for 0.88, and for nearly every Javanese sentence. Buginese (0.73) and Madurese (0.87) lag behind, as in retrieval, and so does Toba Batak: their translations fall below the floor more often, and 0.16 of the Buginese sentences get no neighbour at all. With the translation taken out, as for a proposal whose idea nobody wrote in the other language, 0.31 of the sentences are left with no neighbour, and the rest are shown other sentences. NusaX holds many short reviews that say much the same, so some of those say something alike; still, a neighbour is something to read next to a proposal and check, not a sign that it says the same thing.
+
+With several languages at once, every sentence has a translation in each of the other languages:
+
+<!-- table: neighbours_together -->
+| Languages | Texts | A translation found | Neighbours that are translations | Neighbours per text | No neighbour, translations taken out |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Focus languages and Indonesian | 2400 | 0.96 | 0.90 | 2.99 | 0.05 |
+| All twelve | 4800 | 0.97 | 0.93 | 2.99 | 0.02 |
+
+Then 0.90 to 0.93 of the neighbours are translations, and almost every sentence has three.
+
+On the synthetic Wikithon, where proposals that share an idea say it in their own words, the floor keeps fewer:
+
+<!-- table: neighbours_synthetic -->
+| Floor | Proposals | With a neighbour | Neighbours | Same intended idea | Idea also in another language: one found | Idea nobody else wrote: given a neighbour |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.28 | 63 | 30 | 36 | 30 | 26 of 57 | 0 of 6 |
+
+30 of the 63 proposals get a neighbour, and 30 of the 36 neighbours share the intended idea; two of the other six are noise entries. 26 of the 57 proposals whose idea someone wrote in another language get a neighbour with that idea, and none of the six proposals whose idea nobody else wrote gets any. Proposals that share an idea in other words are less alike than translations, so the floor leaves many of them without a neighbour rather than show one that says something else.
+
 ### Cost
 
 <!-- table: cost -->
@@ -434,6 +506,49 @@ One sentence labelled Makassarese and two Banjar sentences are written exactly a
 - They say nothing about Makassarese.
 - They are retrieval scores only. LoraxBench has no sentences that share an idea in different words, so there is no grouping score and no threshold from it.
 
+## Traditional scripts, read by rule
+
+The default model's tokenizer knows no letter of Balinese, Javanese, Buginese (Lontara) or Makasar script: every word written in one of them becomes a single unknown token, so two different proposals of the same length look alike to the model. Since [#82](https://github.com/raulilma/benang-merah/issues/82) the engine writes these scripts in Latin letters by rule before matching ([`aksara.py`](../engine/src/benang_merah/aksara.py), after the ALA-LC romanization tables), and flags a proposal written only in a script the model still cannot read, such as Sundanese script, as `unreadable_script`. People always see the author's own script. This section measures what reading by rule keeps.
+
+### Method
+
+No openly licensed set of sentences written in these scripts by people, with their Indonesian meaning, was at hand. So the sentences come from LoraxBench, converted: every Balinese, Javanese (Krama and Ngoko) and Buginese sentence is written in its script by the engine's own rules (the inverse of its reader), read back the way the engine reads a proposal, and matched to the 250 Indonesian sentences. **Converted text is not handwritten text.** People choose spellings, letters and spaces that these rules do not, and they make typing mistakes, so these scores show what the rules lose, not how well script that people wrote is read. The sentences LoraxBench labels Makassarese go into Makasar script although they are mostly Buginese ([above](#what-the-makassarese-sentences-hold)): the script drops the same consonants whatever the language. Lontara and Makasar have no digits of their own, so numbers stay as written.
+
+Each sentence is compared in four forms: the Latin sentence as its translator wrote it; written in script with a space between words, then read back; written without spaces, as these scripts are often written by hand, then read back; and the script itself, not read, which is what the model saw before #82. Each form is centred as a language of its own, with the Indonesian sentences, and top 1 is the share of sentences whose own Indonesian sentence comes first (one direction, from the local language to Indonesian), with the same 95% bootstrap interval as above. Only `e5-small` ran, once, on the M3 Pro, at the commit recorded in [`eval/results/aksara.json`](../eval/results/aksara.json).
+
+### Results
+
+<!-- table: aksara -->
+| Sentences | Latin, as translated | Script, read back | Script without spaces, read back | Script, not read |
+| --- | ---: | ---: | ---: | ---: |
+| Balinese, in Balinese script | 0.992 (0.980 to 1.000) | 0.988 (0.972 to 1.000) | 0.908 (0.868 to 0.944) | 0.016 (0.004 to 0.032) |
+| Javanese, Krama, in Javanese script | 1.000 (1.000 to 1.000) | 1.000 (1.000 to 1.000) | 0.920 (0.884 to 0.952) | 0.016 (0.004 to 0.032) |
+| Javanese, Ngoko, in Javanese script | 0.996 (0.988 to 1.000) | 1.000 (1.000 to 1.000) | 0.924 (0.892 to 0.956) | 0.020 (0.004 to 0.040) |
+| Buginese, in Lontara script | 0.988 (0.972 to 1.000) | 0.780 (0.728 to 0.832) | 0.588 (0.524 to 0.648) | 0.336 (0.280 to 0.396) |
+| Makassarese as labelled, its words Buginese, in Makasar script | 0.992 (0.980 to 1.000) | 0.780 (0.728 to 0.828) | 0.568 (0.508 to 0.628) | 0.344 (0.284 to 0.404) |
+
+Share of the words of the Latin sentences that come back exactly, ignoring capitals, when read from the spaced script:
+
+<!-- table: aksara_words -->
+| Sentences | Words that come back as written |
+| --- | ---: |
+| Balinese, in Balinese script | 0.873 |
+| Javanese, Krama, in Javanese script | 0.903 |
+| Javanese, Ngoko, in Javanese script | 0.900 |
+| Buginese, in Lontara script | 0.374 |
+| Makassarese as labelled, its words Buginese, in Makasar script | 0.332 |
+
+- **Balinese and Javanese script, read back, are matched as well as the Latin text.** Without reading, the model finds the right Indonesian sentence for 0.016 to 0.020 of the sentences, four or five in 250.
+- **Most words come back as written, and the rest still match.** In Balinese and Javanese script the reading loses an h that the script writes as a plain vowel seat (Hadi comes back as adi) and adds glides that Latin spelling leaves out (Supian comes back as supiyan), as the ALA-LC tables do. A dictionary of roots could restore some of them; the engine has none.
+- **Without spaces the words run together.** Read back from script written without spaces, top 1 falls by 0.07 to 0.08 in Balinese and Javanese, and by about 0.2 in Lontara and Makasar. The engine does not split such text into words yet.
+- **Lontara and Makasar lose final and doubled consonants.** These scripts write open syllables only, so a third of the words come back whole (makkokkoe as makokoe, taung as tau), and top 1 falls from about 0.99 in Latin letters to 0.780. Unread, the model still finds about a third of the sentences, mostly by their numbers, which stay in Latin digits: 77 of the 84 Buginese sentences it finds have one. Reading them by rule more than doubles that, so the engine reads both scripts, while every reading is only a guess at the spelling.
+
+### What these numbers mean, and what they do not
+
+- They show that the engine's reading keeps what matching needs in Balinese and Javanese script, and that reading Lontara and Makasar helps even though it loses consonants.
+- They do not show how well script that people typed or wrote by hand is read: the script here was written by the same rules that read it.
+- They say nothing about other scripts. Sundanese script and Pegon, for example, are not read by rule; a proposal written only in a script the model cannot read is flagged and listed as a unique voice.
+
 ## What this means for Benang Merah
 
 - **Keep centring on.** It lifts retrieval and grouping for every model, with one exception (`bge-m3` as shipped, 0.792 raw against 0.785 centred), and it held up when language and content went together.
@@ -442,6 +557,7 @@ One sentence labelled Makassarese and two Banjar sentences are written exactly a
 - **Look harder at Buginese and Madurese.** Their sentences are matched least often, so more of their proposals may show up as unique voices when they in fact share an idea with others. The community word list already helps Buginese retrieval most (+0.046 for `e5-small`), and a larger one is cheap to try.
 - **Keep encoding one text at a time.** It is the engine's default since [#28](https://github.com/raulilma/benang-merah/issues/28): no proposal's vector depends on the others, so adding or removing a proposal, for example after an opt out, changes no other proposal's vector, and long proposals stay cheap (681 MB for 100 paragraphs with `e5-small`, against 1,613 MB in batches of 32). `--batch-size` can still encode several texts per call, which is faster for many short proposals, at the cost of that independence.
 - **Keep the dictionary signal off by default.** It lifts retrieval a little but barely changes grouping.
+- **Show the closest proposals in other languages as something to read, not as a match.** They hold the translation for most NusaX sentences, but a proposal whose idea nobody else wrote is still often shown other sentences, and on the synthetic Wikithon more than half the proposals get none. A view that shows them should give the similarity and let the reader judge, and the floor should be checked again on proposals labelled by idea.
 - **Ask Sasak and Makassarese speakers for proposals.** LoraxBench shows that Sasak sentences land next to their Indonesian translations, but spelling does as well, so how Sasak proposals group is still unknown; and Makassarese needs a checked set before anything can be measured.
 
 ## Limits
@@ -451,6 +567,7 @@ One sentence labelled Makassarese and two Banjar sentences are written exactly a
 - **Sentence id is a strict ground truth.** Different sentences that share an idea count as errors, so the grouping scores are a lower bound for grouping by idea.
 - **Sasak is measured only on LoraxBench, and Makassarese not at all.** NusaX has neither. The 250 Sasak sentences of LoraxBench are careful translations of long Wikipedia and news sentences, which even the spelling baseline matches, so they show that Sasak lands near Indonesian, not how Sasak proposals group. The sentences LoraxBench labels Makassarese are mostly Buginese.
 - **NusaX flatters centring.** Every language holds the same sentences. The stress test covers one kind of mismatch, sentiment, with 48 texts per language; a stronger one, such as each language writing about a different question, or a language with only a handful of proposals, could behave differently. The engine does not centre at all below 20 proposals.
+- **Script scores come from converted text.** The Balinese, Javanese, Lontara and Makasar sentences were written in script by the same rules that read them back, from LoraxBench translations. Script that people type or write by hand will differ, and no such set was measured.
 - **The validation split is small.** Thresholds come from 100 sentences in six languages; the grouping scores on the test samples show how well they carry over.
 - **Cost was measured on one shared laptop**, not on the small server the engine is meant for. Memory on Linux is measured differently from macOS, and an x86 server runs different ONNX Runtime kernels; the engine README reports the engine's own [runs on x86](../engine/README.md#on-x86).
 - **The synthetic Wikithon is a smoke check.** Its 72 proposals were written for this repository. They show that the translation threshold is too strict a start for proposals in different words, but their scores say nothing about how well the engine groups real Wikithons, and a few of them can land differently on another CPU ([Results on other CPUs](../engine/README.md#results-on-other-cpus)).
@@ -467,7 +584,7 @@ uv run benang-merah-eval all
 uv run benang-merah-eval report --write
 ```
 
-This downloads each registry model in turn, writes every file in `eval/results/`, LoraxBench included, deletes every model except the engine's default after its run, and refreshes the tables in this document. The synthetic check runs the engine on each model itself, so rerunning `synthetic` alone downloads a model that is no longer in the cache. Times and memory will differ on another machine. Everything else is deterministic for a given model file on a given machine; on another machine, results near a threshold can shift ([Results on other CPUs](../engine/README.md#results-on-other-cpus)). `uv run benang-merah-eval loraxbench` measures LoraxBench alone; the LoraxBench results here come from one run of the [eval workflow](../.github/workflows/eval.yml), started by hand, which runs that step for every model on GitHub's Linux runner. [`eval/README.md`](../eval/README.md) describes the steps and the files.
+This downloads each registry model in turn, writes every file in `eval/results/`, LoraxBench included, deletes every model except the engine's default after its run, and refreshes the tables in this document. The synthetic check runs the engine on each model itself, so rerunning `synthetic` alone downloads a model that is no longer in the cache. Times and memory will differ on another machine. Everything else is deterministic for a given model file on a given machine; on another machine, results near a threshold can shift ([Results on other CPUs](../engine/README.md#results-on-other-cpus)). `uv run benang-merah-eval loraxbench` measures LoraxBench alone, and `uv run benang-merah-eval aksara --models e5-small` the scripts read back; the LoraxBench results here come from one run of the [eval workflow](../.github/workflows/eval.yml), started by hand, which runs that step for every model on GitHub's Linux runner. [`eval/README.md`](../eval/README.md) describes the steps and the files.
 
 ## References
 
@@ -478,4 +595,4 @@ This downloads each registry model in turn, writes every file in `eval/results/`
 
 ## Licence
 
-This document is licensed under [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt). It reports results on NusaX, which is shared under CC BY-SA 4.0 by Winata et al. (2023), as is every file in `eval/results/` that quotes or is derived from it. It also reports results on LoraxBench, shared under CC BY 4.0 by Aji and Cohn (2025), whose Indonesian sentences come from IndoNLI (Mahendra et al., 2021), shared under CC BY-SA 4.0; `eval/results/loraxbench.json` and the numbers derived from it are shared under CC BY-SA 4.0 too.
+This document is licensed under [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt). It reports results on NusaX, which is shared under CC BY-SA 4.0 by Winata et al. (2023), as is every file in `eval/results/` that quotes or is derived from it. It also reports results on LoraxBench, shared under CC BY 4.0 by Aji and Cohn (2025), whose Indonesian sentences come from IndoNLI (Mahendra et al., 2021), shared under CC BY-SA 4.0; `eval/results/loraxbench.json`, `eval/results/aksara.json` and the numbers derived from them are shared under CC BY-SA 4.0 too.
