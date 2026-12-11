@@ -83,12 +83,14 @@ So `responses_total` equals `responses_grouped + responses_unique` plus the numb
 
 ### Excerpts and reading aids
 
-An excerpt holds the author's words in their original language (`lang`, `text`). It can carry one `gloss` to help readers who do not know that language:
+An excerpt points to one response (`response_id`) and says the language of its original words (`lang`). In the engine's output it also holds those words (`text`), and it can carry one `gloss` to help readers who do not know that language:
 
 - `"source": "author"`: the author's own text in another language, taken from another field of the same response;
 - `"source": "dictionary"`: word-level glosses from a community dictionary.
 
 A gloss is never presented as the author's words, and machine translation is not used.
+
+`text` and `gloss` are optional in the schema, because a wiki keeps the pointer only. `importClusters.php` leaves them out when it saves a result, and the wiki refuses a result page that carries them. `Special:BenangMerah` reads the words from the response's own page each time it shows them, so a response that opts out, or whose page is deleted, is no longer quoted anywhere. The engine's report and the demo site read the words from the file, as before.
 
 ### Flags
 
