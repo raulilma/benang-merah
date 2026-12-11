@@ -65,7 +65,7 @@ const id = {
     none: "Tidak ada alat bantu baca: penulis tidak menulis versi lain, dan mesin dijalankan tanpa daftar kata.",
   },
   shortened: "Dipendekkan di sini; usulan lengkapnya lebih panjang.",
-  screened: "Tidak dikutip di sini: mesin menemukan kata dalam usulan ini yang perlu dibaca orang lebih dulu, misalnya sesuatu yang tampak seperti data pribadi atau tautan.",
+  screened: "Tidak dikutip di sini: usulan ini perlu dibaca orang lebih dulu, misalnya karena mesin menemukan sesuatu yang tampak seperti data pribadi atau tautan di dalamnya.",
   flagged(reasons) {
     return `Ditandai untuk dicek: ${reasons}.`;
   },
@@ -79,6 +79,7 @@ const id = {
     personal_data: "ada yang tampak seperti data pribadi",
     link: "ada tautan",
     needs_care: "ada kata dari daftar needs_care milik komunitas",
+    unscreened_script: "aksaranya tidak bisa diperiksa kata demi kata",
     unreadable_script: "aksaranya tidak bisa dibaca model",
   },
 
@@ -162,7 +163,7 @@ const en = {
     none: "No reading aid: the author wrote no other version, and the engine ran without a word list.",
   },
   shortened: "Shortened here; the whole proposal is longer.",
-  screened: "Not quoted here: the engine found words in this proposal that a person should read first, such as what looks like personal data or a link.",
+  screened: "Not quoted here: a person should read this proposal first, for example because the engine found what looks like personal data or a link in it.",
   flagged(reasons) {
     return `Flagged for a look: ${reasons}.`;
   },
@@ -176,6 +177,7 @@ const en = {
     personal_data: "something looks like personal data",
     link: "it has a link",
     needs_care: "a word from the community's needs_care list",
+    unscreened_script: "a script screening cannot check word by word",
     unreadable_script: "a script the model cannot read",
   },
 
