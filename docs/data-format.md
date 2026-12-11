@@ -90,7 +90,7 @@ An excerpt points to one response (`response_id`) and says the language of its o
 
 A gloss is never presented as the author's words, and machine translation is not used.
 
-`text` and `gloss` are optional in the schema, because a wiki keeps the pointer only. `importClusters.php` leaves them out when it saves a result, and the wiki refuses a result page that carries them. `Special:BenangMerah` reads the words from the response's own page each time it shows them, so a response that opts out, or whose page is deleted, is no longer quoted anywhere. The engine's report and the demo site read the words from the file, as before.
+`text` and `gloss` are optional in the schema, because a wiki keeps the pointer only. `importClusters.php` leaves them out when it saves a result, and the wiki refuses a result page that carries them. `Special:BenangMerah` reads the words from the response page each time it shows them, so a proposal whose author opts out, or whose page is deleted, is no longer quoted anywhere. The engine's report and the demo site read the words from the file, as before.
 
 ### Flags
 
