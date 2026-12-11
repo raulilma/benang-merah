@@ -25,6 +25,7 @@ The interactive parts take every number they show from these files:
 | `data/synthetic.clusters.json` | The engine on the synthetic Wikithon, with the command under [Group responses](../engine/README.md#group-responses) |
 | `data/evaluation.json` | A copy of [`eval/results/summary.json`](../eval/results/summary.json) |
 | `data/explorer.json` | A copy of [`eval/results/explorer.json`](../eval/results/explorer.json) |
+| `data/layout.json` | [`eval/src/benang_merah_eval/layout.py`](../eval/src/benang_merah_eval/layout.py): positions on a flat picture before and after centring by language, for the language lens ([fields](../eval/README.md#layoutjson)) |
 
 When the engine or the evaluation changes, update these files in the same pull request, so the site never shows a number that the repository cannot reproduce. When the synthetic result changes, also take the [pictures in the READMEs](#pictures-in-the-readmes) again.
 
@@ -84,4 +85,4 @@ uv run --no-project --with playwright==1.64.1 --with pillow==12.3.0 \
 
 ## Licence
 
-The code is under the [Apache License 2.0](../LICENSE) and the text under [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt). The NusaX sentences in `data/explorer.json` and the numbers derived from NusaX keep the CC BY-SA 4.0 licence of NusaX, with the attribution given on the pages. The LoraxBench numbers in `data/evaluation.json` are derived from LoraxBench (CC BY 4.0) and its IndoNLI sentences (CC BY-SA 4.0), and are shared under CC BY-SA 4.0, with the attribution given on the pages.
+The code is under the [Apache License 2.0](../LICENSE) and the text under [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt). The NusaX sentences in `data/explorer.json` and `data/layout.json` and the numbers derived from NusaX keep the CC BY-SA 4.0 licence of NusaX, with the attribution given on the pages. The LoraxBench numbers in `data/evaluation.json` are derived from LoraxBench (CC BY 4.0) and its IndoNLI sentences (CC BY-SA 4.0), and are shared under CC BY-SA 4.0, with the attribution given on the pages.
