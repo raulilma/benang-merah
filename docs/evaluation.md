@@ -1,6 +1,6 @@
 # Evaluation: does the same idea land in the same group?
 
-Benang Merah groups the policy proposals written for a Wikithon by meaning, so that the same idea written in Balinese, Banjar, Buginese, Javanese, Madurese and Indonesian can be read together. This document reports how well the engine does that on a CPU, how its grouping threshold is set, how often the closest proposals it records in other languages hold the same sentence, whether a community word list helps, and what it costs, and, on LoraxBench, how it handles Sasak and text written in traditional scripts. Every number comes from the code in [`eval/`](../eval/) and the JSON files in [`eval/results/`](../eval/results/), and one command reproduces them (see [Reproduce](#reproduce)).
+Benang Merah groups the policy proposals written for a Wikithon by meaning, so that the same idea written in Balinese, Banjar, Buginese, Javanese, Madurese and Indonesian can be read together. This document reports how well the engine does that on a CPU, how its grouping threshold is set, how its way of grouping compares with HDBSCAN and k-means, how often the closest proposals it records in other languages hold the same sentence, whether a community word list helps, and what it costs, and, on LoraxBench, how it handles Sasak and text written in traditional scripts. Every number comes from the code in [`eval/`](../eval/) and the JSON files in [`eval/results/`](../eval/results/), and one command reproduces them (see [Reproduce](#reproduce)).
 
 ## In short
 
@@ -8,6 +8,7 @@ Benang Merah groups the policy proposals written for a Wikithon by meaning, so t
 - **Centring matters more than the choice of model.** Without it, `e5-small` puts the right translation first for only 71% of the focus language sentences, fewer than a baseline that sees nothing but spelling (84%). Centring held up in a stress test where language and content go together.
 - **The NusaX translation threshold is a ceiling, not a start.** For `e5-small` it is 0.32, centred. Proposals that share an idea in different words are less alike than translations: on the synthetic Wikithon, starting the engine's search there lowers the ARI from 0.16 to 0.14 and leaves 44 proposals on their own instead of 34. So the registry holds no threshold, and the engine starts from the data.
 - **No group below the floor.** Since [#109](https://github.com/raulilma/benang-merah/issues/109) the engine never puts two proposals in a group while they are no closer than unrelated sentences: its threshold stays at or above a floor, for centred `e5-small` 0.28, the similarity that only one pair in a hundred of different NusaX sentences in different languages reaches. On NusaX that lifts grouping as shipped (ARI 0.79 to 0.87). On the synthetic Wikithon it makes fewer but safer links (pair precision 0.73 to 0.86, pair recall 0.20 to 0.10), so the ARI falls from 0.29 to 0.16 and 34 proposals stay on their own instead of 16.
+- **HDBSCAN groups NusaX translations better than the engine as it ships, but not proposals in other words.** On the same centred `e5-small` vectors, HDBSCAN with the setting of the highest silhouette, chosen without the answers, reaches an ARI of 0.87 on the focus languages against the engine's 0.79, and moves less when a tenth of the texts is left out. The engine reaches 0.86 to 0.88 too when its threshold is right. On the synthetic Wikithon HDBSCAN scores 0.25 against 0.29, and none of the 112 settings tried reaches 0.29. Whether to switch stays open ([grouping methods](#grouping-methods)).
 - **The community word list helps retrieval a little.** NusaX-Lexicon lifts centred retrieval for every model (`e5-small` 0.89 to 0.92, most in Buginese), but barely changes grouping.
 - **It runs on an ordinary CPU.** `e5-small` encodes 1,000 sentences in 7.3 s with 2 threads and a peak of 638 MB, on an Apple M3 Pro with native arm64 Python; the engine's own runs on x86 server CPUs are in the [engine README](../engine/README.md#on-x86). Encoding one text at a time keeps long proposals cheap: 100 paragraphs peak at 681 MB, against 1,613 MB in batches of 32.
 - **`e5-small` stays the default.** `labse` and `bge-m3` retrieve a little better (0.92) but need 1.5 to 2.6 GB of memory and about eight to ten times as long; `minilm-l12` and `e5-base` fit a small server but retrieve worse. The other four group the synthetic Wikithon with a higher ARI (0.22 to 0.29, against 0.16), but only because they have no floor yet and link more pairs ([#118](https://github.com/raulilma/benang-merah/issues/118)); no model meets all three conditions for replacing `e5-small`.
@@ -25,7 +26,7 @@ The evaluation uses **NusaX** (Winata et al., 2023): 1,000 Indonesian sentences 
 
 | Part | Used for |
 |---|---|
-| Validation split, 100 sentences in 12 languages | Finding each model's translation threshold, and nothing else |
+| Validation split, 100 sentences in 12 languages | Finding each model's translation threshold, and one HDBSCAN setting for the [grouping methods](#grouping-methods); nothing else |
 | Test split, 400 sentences in 12 languages | Every reported score |
 | NusaX-Lexicon, 10 local languages | The dictionary ablation |
 | NusaX-Senti labels of the test sentences | The stress test for centring |
@@ -433,6 +434,82 @@ No model meets all three conditions, so `e5-small` stays the default.
 
 A bigger model would be worth another look on a server with more memory, if proposals labelled by idea showed it grouping better than `e5-small`.
 
+## Grouping methods
+
+The engine groups proposals by average linkage on cosine distance, cut at one similarity threshold that it finds in the data ([c. Grouping](#c-grouping)). A reader who knows the field will ask why it does not use HDBSCAN, the density clustering behind BERTopic, which also leaves what fits no group on its own, much as the engine keeps unique voices ([related work](related-work.md#methods-topic-modelling-and-density-clustering)). This section runs HDBSCAN, and k-means as a simple reference, on exactly the vectors the engine groups on, next to the engine as it ships.
+
+### How they were compared
+
+- **The same vectors.** `e5-small`, centred by language, as the engine ships. On NusaX: the five test samples of [c. Grouping](#c-grouping) in the six focus languages (480 texts each, every text a proposal of its own), scored against the sentence ids. On the synthetic Wikithon: the 67 proposals the engine groups, with their vectors recorded as its pipeline hands them to its grouping step, scored against the intended ideas of the 63 that are not noise. The 3 proposals it lists without grouping them (too short, or only filler) are unique voices for every method.
+- **HDBSCAN** from scikit-learn (1.9.1), on the engine's cosine distance (1 minus the cosine similarity, as a precomputed matrix). A point it labels noise is a unique voice. Its two main settings are swept. `min_cluster_size` is the smallest group it keeps: 2, 3, 4, 5, 6, 8 and 10, where 2 is the engine's smallest group, 5 scikit-learn's default and 10 BERTopic's smallest topic. `min_samples` is how many neighbours, the point itself included, make a point dense: 1, 2, 3, 4, 5, 6, 8 and 10; with 1, HDBSCAN's tree is the single linkage tree of the distances, and higher values leave more points as noise. Each pair runs with both ways of picking groups from the tree: `eom`, the default and BERTopic's choice, which keeps the groups that hold together longest, and `leaf`, which keeps the smallest. A setting is written (`min_cluster_size`, `min_samples`, selection). BERTopic's default UMAP step is out of scope: it changes the vectors, and the question here is how to group the same ones.
+- **k-means** from scikit-learn, on the unit vectors, the best of 10 starts for each k, with k from 2 to one less than the number of proposals.
+- **How the settings are chosen.** *Without the answers*: the engine as it ships; HDBSCAN with scikit-learn's defaults; and HDBSCAN with the setting of the sweep, or k-means with the k, whose grouping has the highest silhouette, chosen again on each set. The silhouette is the engine's own (the mean silhouette on cosine distance, unique voices counting 0), the score it uses to choose between ranges of thresholds. *On the NusaX validation split*: the engine at its translation threshold, and HDBSCAN with the setting that has the best ARI there, (3, 1, eom), chosen as the translation threshold is. *With the answers of the set itself*: the engine's best threshold from 0.00 to 0.99, HDBSCAN's best setting and k-means's best k. These are scored against what they were chosen with, so they show how far each method can go, not a way to run it.
+- **Measures.** The ARI as in [c](#c-grouping) (on NusaX the mean of the five samples, with the lowest and highest), the number of groups, and the unique voices: proposals in no group. **Stability**: a random tenth of the proposals is left out, the method runs again on the rest, choosing its settings again where it chooses them on the set, and its stability is the ARI between that grouping and its grouping of the same proposals with nobody left out (1 means nothing moved). There are 100 seeded runs on each set (20 per NusaX sample), the same for every method. The vectors stay as they are, so only the grouping can move. The same runs give each method's ARI against the answers with a tenth left out, and how often it scores above the engine as shipped on the same proposals.
+
+Only `e5-small` ran, once, on the M3 Pro, at the commit recorded in [`eval/results/methods.json`](../eval/results/methods.json). The run takes about half an hour.
+
+### Results on NusaX
+
+Five test samples of 80 sentences in the six focus languages, 480 texts each. Groups and unique voices are means over the samples. Every text has five versions in other languages in its sample, so none is truly alone. Runs above the engine are out of 100.
+
+<!-- table: methods_nusax -->
+| Method | Settings chosen | Settings | ARI (lowest to highest sample) | Groups | Unique voices | Stability | Runs above the engine |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| **Engine** | as it ships: `auto`, from the data | threshold 0.25 to 0.29 | 0.79 (0.74 to 0.90) | 75.6 | 12.2 | 0.93 | n/a |
+| Engine | translation threshold, NusaX validation | threshold 0.32 | 0.86 (0.83 to 0.90) | 81.2 | 23.4 | 0.97 | 99 |
+| Engine | best on this set, with the answers | threshold 0.35 | 0.88 (0.86 to 0.90) | 85.4 | 30 | 0.99 | 96 |
+| HDBSCAN | scikit-learn's defaults | (5, 5, eom) | 0.60 (0.43 to 0.71) | 49.2 | 147.8 | 0.81 | 0 |
+| HDBSCAN | highest silhouette | (2, 1, eom) in 3 of 5, (3, 1, eom) in 2 of 5 | 0.87 (0.86 to 0.89) | 85.8 | 39.4 | 0.97 | 82 |
+| HDBSCAN | best on NusaX validation | (3, 1, eom) | 0.88 (0.87 to 0.89) | 78.4 | 37.6 | 0.98 | 90 |
+| HDBSCAN | best on this set, with the answers | (3, 1, eom) | 0.88 (0.87 to 0.89) | 78.4 | 37.6 | 0.98 | 90 |
+| k-means | highest silhouette | k = 85 to 97 | 0.86 (0.85 to 0.87) | 85.6 | 3.4 | 0.84 | 81 |
+| k-means | best on this set, with the answers | k = 93 | 0.87 (0.86 to 0.88) | 87.4 | 5.6 | 0.83 | 81 |
+
+**Here HDBSCAN groups better than the engine as it ships.** With the setting of the highest silhouette, chosen without the answers, it reaches an ARI of 0.87 against 0.79, higher in four of the five samples and in 82 of the 100 runs with a tenth left out, and its groups move less when texts are left out (stability 0.97 against 0.93). With the setting from the validation split, (3, 1, eom), which is also its best on these samples, it reaches 0.88. k-means with the k of the highest silhouette does about as well (0.86), but moves more (0.84). The engine does as well when its threshold is right: 0.86 at the translation threshold, and 0.88 at its best threshold, 0.35. As it ships, its search settles lower (0.25 to 0.29) and links different sentences, as [Grouping](#grouping) shows. HDBSCAN pays for its score in unique voices: 39 of 480 texts stay alone on average, against 12 for the engine as it ships. With scikit-learn's defaults, (5, 5, eom), it leaves 148 texts alone and falls to 0.60.
+
+### Results on the synthetic Wikithon
+
+The 67 proposals the engine groups, scored against the intended ideas of the 63 that are not noise. Unique voices include the 3 proposals the engine lists without grouping them. The middle 95% of the ARI comes from the 100 runs with a tenth left out.
+
+<!-- table: methods_synthetic -->
+| Method | Settings chosen | Settings | ARI | ARI with a tenth left out (middle 95%) | Groups | Unique voices | Stability | Runs above the engine |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Engine** | as it ships: `auto`, from the data | threshold 0.18 | 0.29 | 0.19 to 0.34 | 19 | 16 | 0.90 | n/a |
+| Engine | translation threshold, NusaX validation | threshold 0.32 | 0.14 | 0.10 to 0.17 | 11 | 44 | 0.99 | 0 |
+| Engine | best on this set, with the answers | threshold 0.09 | 0.42 | 0.35 to 0.49 | 14 | 4 | 0.88 | 100 |
+| HDBSCAN | scikit-learn's defaults | (5, 5, eom) | 0.15 | 0.00 to 0.25 | 2 | 44 | 0.22 | 4 |
+| HDBSCAN | highest silhouette | (2, 1, eom) | 0.25 | 0.20 to 0.31 | 16 | 22 | 0.92 | 38 |
+| HDBSCAN | best on NusaX validation | (3, 1, eom) | 0.26 | 0.19 to 0.36 | 7 | 26 | 0.83 | 59 |
+| HDBSCAN | best on this set, with the answers | (5, 1, eom) | 0.27 | 0.00 to 0.36 | 4 | 24 | 0.73 | 48 |
+| k-means | highest silhouette | k = 33 | 0.17 | 0.15 to 0.34 | 25 | 11 | 0.63 | 31 |
+| k-means | best on this set, with the answers | k = 17 | 0.34 | 0.22 to 0.38 | 17 | 3 | 0.46 | 72 |
+
+**Here no method clearly beats the engine as it ships.** HDBSCAN with the setting of the highest silhouette, (2, 1, eom), scores 0.25 against 0.29, and above the engine in 38 of the 100 runs. With the setting from the NusaX validation split, (3, 1, eom), it scores 0.26 on the whole set, but above the engine in 59 of the runs, with 7 groups and 26 unique voices. None of the 112 settings in the sweep reaches the engine's 0.29 on the whole set: the best, (5, 1, eom), found with the answers, reaches 0.27 with 4 groups, and moves a lot when proposals are left out (stability 0.73). k-means with the k of the highest silhouette scores 0.17. The engine itself reaches 0.42 at its best threshold, 0.09, above the engine as shipped in all 100 runs, but that threshold was found with the answers.
+
+### HDBSCAN across its settings
+
+ARI with `eom`, by the smallest group size, with `min_samples` 1 and with `min_samples` the same as `min_cluster_size`, which is what scikit-learn and BERTopic use when it is not set. Unique voices in brackets: means of the 480 NusaX texts, and of the 70 synthetic proposals with text.
+
+<!-- table: methods_sweep -->
+| `min_cluster_size` | NusaX, `min_samples` 1 | Synthetic, `min_samples` 1 | NusaX, `min_samples` the same | Synthetic, `min_samples` the same |
+| --- | ---: | ---: | ---: | ---: |
+| 2 | 0.86 (40) | 0.25 (22) | 0.86 (40) | 0.25 (22) |
+| 3 | 0.88 (37.6) | 0.26 (26) | 0.85 (60.4) | 0.19 (38) |
+| 4 | 0.87 (40.6) | 0.26 (26) | 0.77 (100.6) | 0.13 (43) |
+| 5 | 0.81 (51.8) | 0.27 (24) | 0.60 (147.8) | 0.15 (44) |
+| 6 | 0.71 (93.4) | 0.20 (23) | 0.38 (243.8) | 0.00 (70) |
+| 8 | 0.13 (144.2) | 0.20 (23) | 0.05 (324) | 0.00 (70) |
+| 10 | 0.12 (142.6) | 0.20 (23) | 0.05 (345.6) | 0.00 (70) |
+
+HDBSCAN needs small settings here. Every setting chosen by silhouette or on the validation split has `min_samples` 1, where HDBSCAN works on the single linkage tree of the distances; what sets it apart from the engine then is how it picks groups from the tree, each branch where it holds together longest rather than one threshold for every group. Larger values of either setting leave more and more proposals as noise. With a smallest group of 10, BERTopic's smallest topic, and `min_samples` 10, it groups none of the synthetic proposals, and leaves 346 of 480 NusaX texts alone (ARI 0.05). `leaf` selection changes the best score of the sweep by less than 0.01 on either set.
+
+### What the comparison means, and what it does not
+
+- On NusaX translations, HDBSCAN groups better than the engine as it ships, without the answers, and keeps its groups better when proposals are left out. The engine's own average linkage does as well at a better threshold (0.86 to 0.88), so much of the gap lies in where the engine's search settles, not in the way it groups.
+- On proposals that share an idea in other words, neither is clearly better, and both are far from the engine's best threshold for that set (0.42). The best thresholds of the two sets point in opposite directions, 0.35 on NusaX (stricter than the engine's choice) and 0.09 on the synthetic Wikithon (looser), so no single change of start would fix both.
+- HDBSCAN leaves more proposals as unique voices on both sets. On NusaX each of them is a translation it did not place. A unique voice is shown with the same care as a group, but a proposal left alone by mistake loses the company of those who said the same.
+- This is one model on one machine, NusaX translations of reviews, and 63 invented proposals. Whether the engine should switch to HDBSCAN is a question for proposals that speakers have labelled by idea, and [#120](https://github.com/raulilma/benang-merah/issues/120) keeps it open.
+
 ## LoraxBench: Sasak, and four languages again
 
 NusaX has no Sasak and no Makassarese. **LoraxBench** (Aji and Cohn, 2025), a benchmark for 20 languages of Indonesia, has both in its translation task: 251 Indonesian sentences, each translated by native speakers into 19 other languages of Indonesia, three of them (Javanese, Madurese and Sundanese) in two registers. According to the paper, another native speaker checked every translation. The Indonesian sentences are premises of IndoNLI (Mahendra et al., 2021), taken from Indonesian Wikipedia, news and web articles. This section measures Sasak on it, the sentences labelled Makassarese, and Balinese, Buginese, Banjar and Javanese again, to see how much the NusaX numbers depend on the kind of sentence. The other 13 languages, Madurese and Sundanese among them, are not measured here yet.
@@ -558,6 +635,7 @@ Share of the words of the Latin sentences that come back exactly, ignoring capit
 - **Keep centring on.** It lifts retrieval and grouping for every model, with one exception (`bge-m3` as shipped, 0.792 raw against 0.785 centred), and it held up when language and content went together.
 - **Keep `e5-small` as the default.** It fits a small server, retrieves best of the models that do, and keeps up with models that take about eight to ten times as long. That `labse` groups the synthetic Wikithon about as well says little on its own: that check moved more with [#28](https://github.com/raulilma/benang-merah/issues/28) and [#24](https://github.com/raulilma/benang-merah/issues/24) than the gaps between the models.
 - **Keep the registry without a threshold.** The NusaX translation thresholds are a ceiling for grouping by idea, and on the synthetic Wikithon the data-driven start groups proposals in other words better. A better start needs proposals that speakers have labelled by idea, in the focus languages. With consent, that is the most useful data this project can collect next.
+- **Keep average linkage until labelled proposals can decide.** HDBSCAN beat the engine as it ships on NusaX translations, but not on the synthetic proposals. At the best threshold for each set, found with the answers, the engine matched HDBSCAN's best on NusaX (0.88) and beat it on the synthetic set (0.42 against 0.27), so the gap lies more in where the threshold search settles than in the way of grouping. [#120](https://github.com/raulilma/benang-merah/issues/120) weighs switching to HDBSCAN against a better search, on proposals that speakers have labelled by idea.
 - **Look harder at Buginese and Madurese.** Their sentences are matched least often, so more of their proposals may show up as unique voices when they in fact share an idea with others. The community word list already helps Buginese retrieval most (+0.046 for `e5-small`), and a larger one is cheap to try.
 - **Keep encoding one text at a time.** It is the engine's default since [#28](https://github.com/raulilma/benang-merah/issues/28): no proposal's vector depends on the others, so adding or removing a proposal, for example after an opt out, changes no other proposal's vector, and long proposals stay cheap (681 MB for 100 paragraphs with `e5-small`, against 1,613 MB in batches of 32). `--batch-size` can still encode several texts per call, which is faster for many short proposals, at the cost of that independence.
 - **Keep the dictionary signal off by default.** It lifts retrieval a little but barely changes grouping.
@@ -575,6 +653,7 @@ Share of the words of the Latin sentences that come back exactly, ignoring capit
 - **The validation split is small.** Thresholds come from 100 sentences in six languages; the grouping scores on the test samples show how well they carry over.
 - **Cost was measured on one shared laptop**, not on the small server the engine is meant for. Memory on Linux is measured differently from macOS, and an x86 server runs different ONNX Runtime kernels; the engine README reports the engine's own [runs on x86](../engine/README.md#on-x86).
 - **The synthetic Wikithon is a smoke check.** Its 72 proposals were written for this repository. They show that the translation threshold is too strict a start for proposals in different words, but their scores say nothing about how well the engine groups real Wikithons, and a few of them can land differently on another CPU ([Results on other CPUs](../engine/README.md#results-on-other-cpus)).
+- **The grouping methods were compared narrowly.** One model, HDBSCAN from scikit-learn without BERTopic's UMAP step, and two sets: NusaX translations and 63 invented proposals. Settings found with the answers are upper bounds, and stability was measured with the vectors held as they were, so it shows how a grouping moves, not how centring does.
 - **There is no threshold calibrated for ideas.** The translation thresholds are a ceiling; the engine starts from the data until proposals labelled by idea exist.
 
 ## Reproduce
@@ -588,7 +667,7 @@ uv run benang-merah-eval all
 uv run benang-merah-eval report --write
 ```
 
-This downloads each registry model in turn, writes every file in `eval/results/`, LoraxBench included, deletes every model except the engine's default after its run, and refreshes the tables in this document. The synthetic check runs the engine on each model itself, so rerunning `synthetic` alone downloads a model that is no longer in the cache. Times and memory will differ on another machine. Everything else is deterministic for a given model file on a given machine; on another machine, results near a threshold can shift ([Results on other CPUs](../engine/README.md#results-on-other-cpus)). `uv run benang-merah-eval loraxbench` measures LoraxBench alone, and `uv run benang-merah-eval aksara --models e5-small` the scripts read back; the LoraxBench results here come from one run of the [eval workflow](../.github/workflows/eval.yml), started by hand, which runs that step for every model on GitHub's Linux runner. [`eval/README.md`](../eval/README.md) describes the steps and the files.
+This downloads each registry model in turn, writes every file in `eval/results/`, LoraxBench included, deletes every model except the engine's default after its run, and refreshes the tables in this document. The synthetic check runs the engine on each model itself, so rerunning `synthetic` alone downloads a model that is no longer in the cache. Times and memory will differ on another machine. Everything else is deterministic for a given model file on a given machine; on another machine, results near a threshold can shift ([Results on other CPUs](../engine/README.md#results-on-other-cpus)). `uv run benang-merah-eval methods --models e5-small` compares the grouping methods in about half an hour; like the synthetic check, it runs the engine on the model itself. `uv run benang-merah-eval loraxbench` measures LoraxBench alone, and `uv run benang-merah-eval aksara --models e5-small` the scripts read back; the LoraxBench results here come from one run of the [eval workflow](../.github/workflows/eval.yml), started by hand, which runs that step for every model on GitHub's Linux runner. [`eval/README.md`](../eval/README.md) describes the steps and the files.
 
 ## References
 

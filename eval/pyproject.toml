@@ -10,6 +10,7 @@ dependencies = [
   "benang-merah",
   "numpy>=1.26",
   "pyarrow>=17",
+  "scikit-learn>=1.4",
 ]
 
 [project.scripts]
@@ -23,7 +24,6 @@ dev = [
   "mypy>=1.13",
   "pytest>=8",
   "ruff>=0.8",
-  "scikit-learn>=1.4",
 ]
 
 [build-system]

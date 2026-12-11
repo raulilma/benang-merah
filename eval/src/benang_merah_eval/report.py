@@ -12,6 +12,7 @@ describes.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -46,6 +47,8 @@ def load() -> Results:
     found["aksara"] = read_json(RESULTS_DIR / "aksara.json")["models"]
     path = RESULTS_DIR / "neighbours.json"
     found["neighbours"] = read_json(path)["models"] if path.exists() else {}
+    path = RESULTS_DIR / "methods.json"
+    found["methods"] = read_json(path)["models"] if path.exists() else {}
     return found
 
 
@@ -379,6 +382,164 @@ def neighbours_synthetic_table(results: Results) -> str:
     return _table(header, rows)
 
 
+METHOD_ROWS: tuple[tuple[str, str, str], ...] = (
+    ("engine", "Engine", "as it ships: `auto`, from the data"),
+    ("engine_translation_threshold", "Engine", "translation threshold, NusaX validation"),
+    ("engine_best", "Engine", "best on this set, with the answers"),
+    ("hdbscan_defaults", "HDBSCAN", "scikit-learn's defaults"),
+    ("hdbscan_silhouette", "HDBSCAN", "highest silhouette"),
+    ("hdbscan_validation", "HDBSCAN", "best on NusaX validation"),
+    ("hdbscan_best", "HDBSCAN", "best on this set, with the answers"),
+    ("kmeans_silhouette", "k-means", "highest silhouette"),
+    ("kmeans_best", "k-means", "best on this set, with the answers"),
+)
+"""The rows of the method tables: the key in ``methods.json``, the method, how
+its settings were chosen."""
+
+
+def _measured_methods(results: Results) -> dict[str, Any] | None:
+    """The methods step of the engine's default model, the only one it was run for."""
+    entry = results["methods"].get(default_model())
+    return entry["result"] if entry else None
+
+
+def _span(values: Sequence[float], digits: int = 2) -> str:
+    low, high = f"{min(values):.{digits}f}", f"{max(values):.{digits}f}"
+    return low if low == high else f"{low} to {high}"
+
+
+def _count(value: float) -> str:
+    return f"{value:.0f}" if float(value).is_integer() else f"{value:.1f}"
+
+
+def _method_settings(entry: Mapping[str, Any]) -> str:
+    """The settings a method used, on every set it ran on."""
+    runs = entry["runs"]
+    if entry["method"] == "engine":
+        return f"threshold {_span([run['threshold'] for run in runs])}"
+    if entry["method"] == "kmeans":
+        return f"k = {_span([run['k'] for run in runs], 0)}"
+    found = Counter((run["min_cluster_size"], run["min_samples"], run["selection"]) for run in runs)
+    if len(found) == 1:
+        return "({}, {}, {})".format(*next(iter(found)))
+    return ", ".join(
+        "({}, {}, {}) in {} of {}".format(*setting, count, len(runs))
+        for setting, count in found.most_common()
+    )
+
+
+def _method_rows(
+    data: Mapping[str, Any],
+    runs: int,
+    ari: Callable[[Mapping[str, Any]], list[str]],
+    left_out: int = 0,
+) -> list[list[str]]:
+    """One row per method. ``left_out`` proposals were never grouped, by any method:
+    they are unique voices too, as the engine lists them."""
+    rows = []
+    for key, name, chosen in METHOD_ROWS:
+        entry = data["methods"][key]
+        runs_left_out = entry["left_out"]
+        above = "n/a" if key == "engine" else str(round(runs_left_out["above_engine"] * runs))
+        rows.append(
+            [
+                f"**{name}**" if key == "engine" else name,
+                chosen,
+                _method_settings(entry),
+                *ari(entry),
+                _count(entry["groups"]),
+                _count(entry["unique"] + left_out),
+                f"{runs_left_out['stability']:.2f}",
+                above,
+            ]
+        )
+    return rows
+
+
+def methods_nusax_table(results: Results) -> str:
+    """Every method on the five NusaX samples, focus languages, centred."""
+    found = _measured_methods(results)
+    rows = []
+    if found is not None:
+        data = found["nusax"]
+        runs = found["leave_out"]["runs"]["nusax"] * len(data["samples"])
+
+        def ari(entry: Mapping[str, Any]) -> list[str]:
+            low, high = entry["ari_min"], entry["ari_max"]
+            return [f"{entry['ari']:.2f} ({low:.2f} to {high:.2f})"]
+
+        rows = _method_rows(data, runs, ari)
+    header = [
+        "Method",
+        "Settings chosen",
+        "Settings",
+        "ARI (lowest to highest sample)",
+        "Groups",
+        "Unique voices",
+        "Stability",
+        "Runs above the engine",
+    ]
+    return _table(header, rows, left=3)
+
+
+def methods_synthetic_table(results: Results) -> str:
+    """Every method on the synthetic Wikithon."""
+    found = _measured_methods(results)
+    rows = []
+    if found is not None:
+        data = found["synthetic"]
+        runs = found["leave_out"]["runs"]["synthetic"]
+
+        def ari(entry: Mapping[str, Any]) -> list[str]:
+            low, high = entry["left_out"]["ari_middle_95"]
+            return [f"{entry['ari']:.2f}", f"{low:.2f} to {high:.2f}"]
+
+        rows = _method_rows(data, runs, ari, data["left_out"])
+    header = [
+        "Method",
+        "Settings chosen",
+        "Settings",
+        "ARI",
+        "ARI with a tenth left out (middle 95%)",
+        "Groups",
+        "Unique voices",
+        "Stability",
+        "Runs above the engine",
+    ]
+    return _table(header, rows, left=3)
+
+
+def methods_sweep_table(results: Results) -> str:
+    """HDBSCAN's ARI by smallest group size, with ``eom`` as BERTopic and scikit-learn use it."""
+    found = _measured_methods(results)
+    rows = []
+    if found is not None:
+        sweeps = {
+            data: {
+                (row["min_cluster_size"], row["min_samples"], row["selection"]): row
+                for row in found[data]["sweeps"]["hdbscan"]["settings"]
+            }
+            for data in ("nusax", "synthetic")
+        }
+        left_out = found["synthetic"]["left_out"]
+        for size in found["sweep"]["min_cluster_size"]:
+            cells = [str(size)]
+            for samples in (1, size):
+                for data in ("nusax", "synthetic"):
+                    row = sweeps[data][(size, samples, "eom")]
+                    unique = row["unique"] + (left_out if data == "synthetic" else 0)
+                    cells.append(f"{row['ari']:.2f} ({_count(unique)})")
+            rows.append(cells)
+    header = [
+        "`min_cluster_size`",
+        "NusaX, `min_samples` 1",
+        "Synthetic, `min_samples` 1",
+        "NusaX, `min_samples` the same",
+        "Synthetic, `min_samples` the same",
+    ]
+    return _table(header, rows)
+
+
 def _check(value: bool | None) -> str:
     return "not measured" if value is None else ("yes" if value else "no")
 
@@ -686,6 +847,9 @@ TABLES: dict[str, Callable[[Results], str]] = {
     "neighbours": neighbours_table,
     "neighbours_together": neighbours_together_table,
     "neighbours_synthetic": neighbours_synthetic_table,
+    "methods_nusax": methods_nusax_table,
+    "methods_synthetic": methods_synthetic_table,
+    "methods_sweep": methods_sweep_table,
     "aksara": aksara_table,
     "aksara_words": aksara_words_table,
 }
