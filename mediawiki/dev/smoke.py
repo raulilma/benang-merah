@@ -55,9 +55,9 @@ a namespace or category setting that cannot be used keeps every proposal out
 and stops the export. Then reviewed revisions, on a proposal that Approved
 Revs reviews: it is withdrawn until an administrator approves it, withdrawn
 as soon as its author changes it, back when the change is undone, and quoted
-with its new words once the change is approved. Other settings go in a file
-that LocalSettings.dev.php reads, removed again whether the checks pass or
-not.
+with its new words once the change is approved and Semantic MediaWiki has
+rebuilt the page's data. Other settings go in a file that LocalSettings.dev.php
+reads, removed again whether the checks pass or not.
 
 Then it measures the result views at scale: make_scale.py writes 3,000
 synthetic proposal pages and results for 72, 1,000 and 3,000 of them, which
@@ -1856,9 +1856,28 @@ def check_reviewed(
         second = write(SECOND_WORDS, "Smoke test: change the proposal again")
         withdrawn("when its author changes it again")
         approve(second)
-        shown(SECOND_WORDS, "once a reviewer accepts the change")
         if smw:
-            exported(SECOND_WORDS, "once a reviewer accepts the change")
+            # Semantic MediaWiki skips the update that Approved Revs makes when it
+            # approves a revision saved earlier, since it already stored data for
+            # that revision: the words approved before. Those are quoted until its
+            # data for the page is rebuilt; words nobody accepted never are.
+            html = view()
+            check(
+                (FIRST_WORDS in html or SECOND_WORDS in html)
+                and names(html, REVIEWED_PAGE)
+                and WITHDRAWN not in html,
+                "once a reviewer accepts the change, Special:BenangMerah quotes words a reviewer"
+                " accepted",
+            )
+            run_maintenance(mw, "SemanticMediaWiki:rebuildData", f"--page={REVIEWED_PAGE}")
+            run_maintenance(mw, "runJobs")
+        shown(
+            SECOND_WORDS,
+            "once a reviewer accepts the change"
+            + (" and Semantic MediaWiki rebuilds the page's data" if smw else ""),
+        )
+        if smw:
+            exported(SECOND_WORDS, "after the rebuild")
     finally:
         try:
             clean_up()
