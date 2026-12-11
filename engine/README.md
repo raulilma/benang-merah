@@ -319,6 +319,14 @@ ensure_model(get_model("e5-small"))
 remove_model(get_model("e5-small"))  # returns the bytes freed
 ```
 
+### Closest proposals in other languages
+
+For each proposal it compared, the engine records up to three proposals whose original language is another one, closest first, under `neighbours`: the response id, the language and the similarity, never the words. They let a reader who does not know a proposal's language find proposals in a language they do read that come close to it, in a group or not. [`neighbours.py`](src/benang_merah/neighbours.py) picks them from the same centred similarities the grouping uses; on equal similarities the earlier proposal wins.
+
+Below a floor, two proposals are no closer than different sentences often are, so the engine records nothing rather than a neighbour that misleads. Each model has its floor in the registry: the 99th percentile of the similarity of different NusaX sentences in different languages, on the validation split, centred, rounded to 0.01 (0.28 for `e5-small`). The [evaluation](../docs/evaluation.md#closest-proposals-in-other-languages) explains the choice and measures how often the neighbours hold a translation. The output records `most`, `floor` and whether neighbours were `applied` in `generator.settings.neighbours`. The floor holds for centred vectors only, so with `--no-centre`, or below 20 proposals, no neighbours are recorded and the field is left out.
+
+A proposal flagged `duplicate` gets neighbours, but is nobody's neighbour when the proposal it repeats was compared. Empty proposals, and proposals too short or only filler, have no neighbours and are nobody's.
+
 ## Tests
 
 ```sh
@@ -326,7 +334,7 @@ uv run pytest              # offline, with the hash backend
 uv run ruff check && uv run ruff format --check && uv run mypy
 ```
 
-The tests check the output against the clusters schema and the accounting rule in [`tools/validate_json.py`](../tools/validate_json.py), the flags on the synthetic Wikithon, that `meta` never reaches the output, and that the output does not depend on input order. [`tests/fixtures/synthetic.hash.clusters.json`](tests/fixtures/synthetic.hash.clusters.json) is the `hash` backend's output for the synthetic Wikithon, kept so that any change to it shows up in review. After a deliberate change, write it again and read the diff:
+The tests check the output against the clusters schema and the accounting rule in [`tools/validate_json.py`](../tools/validate_json.py), which also checks that every neighbour is a proposal that was grouped or listed as unique, the flags on the synthetic Wikithon, that `meta` never reaches the output, and that the output does not depend on input order. [`tests/fixtures/synthetic.hash.clusters.json`](tests/fixtures/synthetic.hash.clusters.json) is the `hash` backend's output for the synthetic Wikithon, kept so that any change to it shows up in review. After a deliberate change, write it again and read the diff:
 
 ```sh
 BENANG_MERAH_UPDATE_GOLDEN=1 uv run pytest tests/test_pipeline.py
