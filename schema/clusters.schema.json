@@ -9,7 +9,7 @@
   "properties": {
     "schema_version": {
       "enum": ["1.0", "1.1"],
-      "description": "1.1 adds borderline to groups, the flag reasons personal_data, link and needs_care, and masked and truncated to excerpts. A reader of 1.1 also reads 1.0, where none of them appear."
+      "description": "1.1 adds borderline to groups, the flag reasons personal_data, link, needs_care and unreadable_script, and masked and truncated to excerpts. A reader of 1.1 also reads 1.0, where none of them appear."
     },
     "generated_at": {
       "type": "string",
@@ -281,9 +281,9 @@
           "type": "array",
           "minItems": 1,
           "items": {
-            "enum": ["empty", "too_short", "placeholder", "duplicate", "field_mismatch", "personal_data", "link", "needs_care"]
+            "enum": ["empty", "too_short", "placeholder", "duplicate", "field_mismatch", "personal_data", "link", "needs_care", "unreadable_script"]
           },
-          "description": "personal_data, link and needs_care (since schema 1.1) do not judge anyone: they keep words from being quoted before a person has read the proposal."
+          "description": "personal_data, link and needs_care (since schema 1.1) do not judge anyone: they keep words from being quoted before a person has read the proposal. unreadable_script (since 1.1) marks a proposal written in a script the model cannot read; a person reads it instead."
         },
         "duplicate_of": {
           "type": "string"

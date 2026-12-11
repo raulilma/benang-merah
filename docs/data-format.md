@@ -37,7 +37,7 @@ Save the file as UTF-8; a byte order mark at the start is fine, and so is UTF-16
 |---|---|---|
 | `id` | yes | Stable identifier, normally the wiki page title. Read in Unicode NFC without spaces around it, as a wiki reads titles, and unique after that. It must not be only spaces or hold control or invisible characters. |
 | `wikithon` | yes | The Wikithon the proposal was written for. |
-| `text` | yes | The proposal, per language. Empty strings are allowed: they are flagged, never dropped. |
+| `text` | yes | The proposal, per language, in any script. The language key names the language, not the script: Javanese in Javanese script is still `jv`. Empty strings are allowed: they are flagged, never dropped. |
 | `title` | no | The author's title, per language. It may be empty or a form default. |
 | `created` | no | RFC 3339 timestamp. |
 | `url` | no | Link back to the response page on its wiki: a full `http` or `https` address, without spaces, quotes or the brackets `<>[]{}`. Anything else is left out, with a warning. |
@@ -57,7 +57,7 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 
 | Field | Meaning |
 |---|---|
-| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline` to groups, three flag reasons (`personal_data`, `link`, `needs_care`) and the `masked` and `truncated` marks on excerpts. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
+| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline` to groups, four flag reasons (`personal_data`, `link`, `needs_care`, `unreadable_script`) and the `masked` and `truncated` marks on excerpts. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
 | `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. With an ONNX model, `settings.machine` records the CPU, the vector instructions it offers and the ONNX Runtime version: the 8-bit models round a little differently on different CPUs, so two results can only be compared knowing where each was made. |
 | `wikithon` | The question, in the languages it was asked in, and `source`: `synthetic`, `nusax` or `wiki`. |
 | `summary` | Counts: total, grouped, unique, flagged, and proposals per original language. |
@@ -116,8 +116,9 @@ Two marks say when the engine's quote differs from the proposal's page:
 | `personal_data` | Something looks like a phone number, an email address, a social media handle, a long ID number or a home address (since 1.1). |
 | `link` | A web address, a bare domain or a short link (since 1.1). |
 | `needs_care` | A word or phrase from the community's needs_care list (since 1.1). |
+| `unreadable_script` | Every text is in a script the matching model cannot read, even after the engine has written the scripts it knows in Latin letters, so the proposal is listed in `unique` for a person to read (since 1.1). |
 
-Flags are suggestions for a human, not judgements, and nothing is deleted because of them. The last three do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` says what kind of thing was found and never repeats it.
+Flags are suggestions for a human, not judgements, and nothing is deleted because of them. `personal_data`, `link` and `needs_care` do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` says what kind of thing was found and never repeats it. `unreadable_script` says nothing about the writer or the script either, only about the model.
 
 ## Licence
 

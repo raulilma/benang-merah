@@ -96,6 +96,14 @@ def test_features_are_case_and_width_insensitive():
     assert hash_features("ab")["c:<ab"] == 1
 
 
+def test_hash_words_keep_their_vowel_signs():
+    """In Balinese and Javanese script the vowel signs are combining marks."""
+    assert [k for k in hash_features("ꦱꦼꦏꦺꦴꦭꦃ ᬩᬮᬶ") if k.startswith("w:")] == [
+        "w:ꦱꦼꦏꦺꦴꦭꦃ",
+        "w:ᬩᬮᬶ",
+    ]
+
+
 def test_vectors_are_stable_across_processes(embedder):
     """Python's hash() is salted per process; the hash backend must not depend on it."""
     code = (

@@ -1,0 +1,199 @@
+{
+  "experiment": "Script read back on LoraxBench",
+  "description": "LoraxBench sentences in Balinese, Javanese (Krama and Ngoko), Buginese and those labelled Makassarese, written in their scripts by rule, read back as the engine reads proposals, and matched to the 250 Indonesian sentences: the share whose own Indonesian sentence comes first (top1), centred by language, with a percentile bootstrap interval (95%) over the sentences. Converted text is not text written by hand.",
+  "split": "Translation, test",
+  "seed": 20261203,
+  "bootstrap": {
+    "resamples": 10000,
+    "confidence": 0.95
+  },
+  "data": {
+    "dataset": "LoraxBench (translation task)",
+    "source": "https://huggingface.co/datasets/google/LoraxBench",
+    "revision": "1ebe2dac146872e4fbad982f9d0102f140b7e3ff",
+    "upstream_file": "Translation/test-00000-of-00001.parquet",
+    "sha256": {
+      "translation.parquet": "b2fba9a852218101b06506cb264d0a8f0d25f4ebf667db4398ada45dcc65c3a0",
+      "dataset-card.md": "ac4554feb5829b35fb205994c05fdf1c62ca4634a6b0df28b9dd451d04c930ee"
+    },
+    "sentences": 250
+  },
+  "method": {
+    "scripts": {
+      "ban": "bali",
+      "jv-x-krama": "jawa",
+      "jv-x-ngoko": "jawa",
+      "bug": "lontara",
+      "mak": "makasar"
+    },
+    "written_by": "benang_merah.aksara.write",
+    "read_by": "benang_merah.matching.matching_text",
+    "forms": {
+      "latin": "the sentence as its translator wrote it",
+      "read": "written in script with spaces between words, then read back",
+      "read_unspaced": "written in script without spaces, then read back",
+      "unread": "the script itself, which the model reads as unknown tokens"
+    }
+  },
+  "models": {
+    "e5-small": {
+      "model": {
+        "name": "e5-small",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Multilingual E5 small: 12 layers, 384 dimensions, mean pooling.",
+        "licence": "MIT",
+        "upstream": "intfloat/multilingual-e5-small",
+        "upstream_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        "dim": 384,
+        "pooling": "mean",
+        "prefix": "query: ",
+        "max_tokens": 512,
+        "download_bytes": 135390915,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "Xenova/multilingual-e5-small",
+          "revision": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
+          "path": "onnx/model_quantized.onnx",
+          "bytes": 118308185,
+          "sha256": "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-11T16:53:32+00:00",
+        "repository_commit": "f7ece8205b0c2811d5cfe3b13067906c9c3db626",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "Apple M3 Pro",
+          "logical_cpus": 12,
+          "memory_bytes": 19327352832,
+          "system": "Darwin 25.5.0",
+          "python_architecture": "arm64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.13",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "sentences": 250,
+        "languages": {
+          "ban": {
+            "script": "bali",
+            "to_id": {
+              "latin": {
+                "top1": 0.992,
+                "top1_interval": [0.98, 1.0]
+              },
+              "read": {
+                "top1": 0.988,
+                "top1_interval": [0.972, 1.0]
+              },
+              "read_unspaced": {
+                "top1": 0.908,
+                "top1_interval": [0.868, 0.944]
+              },
+              "unread": {
+                "top1": 0.016,
+                "top1_interval": [0.004, 0.032]
+              }
+            },
+            "words_read_back": 0.8727
+          },
+          "jv-x-krama": {
+            "script": "jawa",
+            "to_id": {
+              "latin": {
+                "top1": 1.0,
+                "top1_interval": [1.0, 1.0]
+              },
+              "read": {
+                "top1": 1.0,
+                "top1_interval": [1.0, 1.0]
+              },
+              "read_unspaced": {
+                "top1": 0.92,
+                "top1_interval": [0.884, 0.952]
+              },
+              "unread": {
+                "top1": 0.016,
+                "top1_interval": [0.004, 0.032]
+              }
+            },
+            "words_read_back": 0.9026
+          },
+          "jv-x-ngoko": {
+            "script": "jawa",
+            "to_id": {
+              "latin": {
+                "top1": 0.996,
+                "top1_interval": [0.988, 1.0]
+              },
+              "read": {
+                "top1": 1.0,
+                "top1_interval": [1.0, 1.0]
+              },
+              "read_unspaced": {
+                "top1": 0.924,
+                "top1_interval": [0.892, 0.956]
+              },
+              "unread": {
+                "top1": 0.02,
+                "top1_interval": [0.004, 0.04]
+              }
+            },
+            "words_read_back": 0.8998
+          },
+          "bug": {
+            "script": "lontara",
+            "to_id": {
+              "latin": {
+                "top1": 0.988,
+                "top1_interval": [0.972, 1.0]
+              },
+              "read": {
+                "top1": 0.78,
+                "top1_interval": [0.728, 0.832]
+              },
+              "read_unspaced": {
+                "top1": 0.588,
+                "top1_interval": [0.524, 0.648]
+              },
+              "unread": {
+                "top1": 0.336,
+                "top1_interval": [0.28, 0.396]
+              }
+            },
+            "words_read_back": 0.3739
+          },
+          "mak": {
+            "script": "makasar",
+            "to_id": {
+              "latin": {
+                "top1": 0.992,
+                "top1_interval": [0.98, 1.0]
+              },
+              "read": {
+                "top1": 0.78,
+                "top1_interval": [0.728, 0.828]
+              },
+              "read_unspaced": {
+                "top1": 0.568,
+                "top1_interval": [0.5079, 0.628]
+              },
+              "unread": {
+                "top1": 0.344,
+                "top1_interval": [0.284, 0.404]
+              }
+            },
+            "words_read_back": 0.3322
+          }
+        }
+      }
+    }
+  }
+}

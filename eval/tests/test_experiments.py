@@ -14,6 +14,7 @@ from benang_merah.grouping import centre_by_language
 
 from benang_merah_eval import (
     ablation,
+    aksara,
     cost,
     engine,
     explorer,
@@ -184,6 +185,43 @@ def test_loraxbench_retrieval_has_an_interval_for_every_score(hashing: Embedder)
             assert ways["mean"]["top1"] == pytest.approx(both)
     assert result["raw"] != result["centred"]
     assert loraxbench.run(hashing, split, seed=1) == result
+
+
+def test_sentences_in_script_are_script_and_read_back_close_to_the_latin() -> None:
+    split = loraxbench.load()
+    found = aksara.forms(split)
+    assert list(found) == list(aksara.IN_SCRIPT)
+    for lang, forms in found.items():
+        assert forms["latin"] == split.texts[lang]
+        assert forms["unread"] == forms["script"]
+        for text in forms["script"]:
+            assert not any(c.isascii() and c.isalpha() for c in text), (lang, text)
+        # Without spaces only the punctuation still divides the reading.
+        for spaced, unspaced in zip(forms["read"], forms["read_unspaced"], strict=True):
+            assert len(unspaced.split()) <= spaced.count(".") + spaced.count(",") + 1
+        kept = aksara.words_read_back(forms["latin"], forms["read"])
+        # Balinese and Javanese script hold every sound of the Latin spelling
+        # but h as a seat and some vowel glides; Lontara and Makasar drop
+        # final and doubled consonants, so far fewer words come back whole.
+        assert kept > 0.85 if aksara.IN_SCRIPT[lang] in ("bali", "jawa") else 0.2 < kept < 0.6
+
+
+def test_words_read_back_counts_words_in_order() -> None:
+    assert aksara.words_read_back(("Taun iki, Hasan!",), ("taun iki asan",)) == pytest.approx(2 / 3)
+    assert aksara.words_read_back(("",), ("",)) == 1.0
+
+
+def test_script_retrieval_has_an_interval_for_every_form(hashing: Embedder) -> None:
+    split = loraxbench.load()
+    result = aksara.run(hashing, split, seed=1)
+    assert result["sentences"] == 250
+    assert list(result["languages"]) == list(aksara.IN_SCRIPT)
+    for entry in result["languages"].values():
+        assert tuple(entry["to_id"]) == aksara.FORMS
+        for score in entry["to_id"].values():
+            low, high = score["top1_interval"]
+            assert 0.0 <= low <= score["top1"] <= high <= 1.0
+    assert aksara.run(hashing, split, seed=1) == result
 
 
 def test_scores_of_a_perfect_grouping_and_of_no_grouping() -> None:
