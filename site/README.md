@@ -78,7 +78,7 @@ node tools/site_lens.mjs
 
 The site workflow runs it with `--check` too.
 
-[`tools/site_reader.mjs`](../tools/site_reader.mjs) writes the proposal reader between the `reader:start` and `reader:end` markers of both pages: the words from [`data/synthetic/responses.jsonl`](../data/synthetic/responses.jsonl), and the glosses and the closest proposals from `data/synthetic.clusters.json`. It stops when the two disagree, for example on a proposal's language, on a proposal with text that the result does not place, or on a neighbour in the proposal's own language or below the floor. After a change to either file, or to `reader-strings.js`, run it the same way and commit what it writes:
+[`tools/site_reader.mjs`](../tools/site_reader.mjs) writes the proposal reader between the `reader:start` and `reader:end` markers of both pages: the words from [`data/synthetic/responses.jsonl`](../data/synthetic/responses.jsonl), and the dictionary glosses of every proposal that may be quoted (`glosses`) and the closest proposals (`neighbours`) from `data/synthetic.clusters.json`. It stops when the two disagree, for example on a proposal's language, on a proposal with text that the result does not place, or on a neighbour in the proposal's own language or below the floor. After a change to either file, or to `reader-strings.js`, run it the same way and commit what it writes:
 
 ```sh
 node tools/site_reader.mjs
