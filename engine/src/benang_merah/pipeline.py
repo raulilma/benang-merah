@@ -14,6 +14,12 @@ excerpt, a screened proposal represents its group only when no other member
 can, and it gives no words to keywords or labels. Excerpts are cut to
 ``EXCERPT_CHARS`` characters, well within what the model reads, so text the
 model never read cannot ride into a quote.
+
+For each proposal it compared, the result also points to its closest
+proposals in other languages (``neighbours.py``), by id, language and
+similarity, never with their words. A proposal that was only listed, because
+it is empty, too short or only filler, neither has nor is a neighbour, and a
+duplicate is not one when the proposal it repeats can be.
 """
 
 from __future__ import annotations
@@ -34,6 +40,7 @@ from .flags import SCREENING, Flag, FlagRules, flag_responses, is_filler
 from .grouping import CENTRE_PRIOR, MIN_CENTRE_RESPONSES, group, response_vectors
 from .keywords import class_keywords, name_like
 from .machine import cpu_features, cpu_name
+from .neighbours import MOST, closest_in_other_languages
 from .responses import InputError, Response
 from .screen import MASK, mask, screen
 
@@ -295,6 +302,27 @@ def build_document(
             }
         )
 
+    # The closest proposals in other languages, on the vectors that were grouped.
+    # The floor is measured on centred vectors, so nothing is recorded without
+    # centring. A duplicate is no neighbour when the proposal it repeats can be.
+    floor = embedder.spec.neighbour_floor
+    neighbours: dict[str, list[dict[str, Any]]] | None = None
+    if floor is not None and centred:
+        rows_of = {response.id: row for row, response in enumerate(pool)}
+        repeats = {
+            row
+            for row, response in enumerate(pool)
+            if response.id in flags and flags[response.id].duplicate_of in rows_of
+        }
+        found = closest_in_other_languages(grouping.sims, langs, floor, hidden=repeats)
+        neighbours = {
+            pool[row].id: [
+                {"response_id": pool[other].id, "lang": langs[other], "similarity": round(sim, 3)}
+                for other, sim in picks
+            ]
+            for row, picks in enumerate(found)
+        }
+
     order = {r.id: r.order for r in responses}
     ordered_flags = sorted(flags.values(), key=lambda f: order[f.response_id])
     grouped = sum(len(rows) for rows in groups)
@@ -315,6 +343,7 @@ def build_document(
         "flags": options.rules.settings(),
         "dictionary_signal": options.dictionary_signal,
         "batch_size": options.batch_size,
+        "neighbours": {"most": MOST, "floor": floor, "applied": neighbours is not None},
     }
     if embedder.spec.onnx is not None:
         settings["model"] = {
@@ -330,7 +359,7 @@ def build_document(
         }
     if dictionary is not None:
         settings["dictionary"] = {"entries": len(dictionary.entries), "sha256": dictionary.sha256}
-    return {
+    document: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "generated_at": stamp.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "generator": {
@@ -351,3 +380,6 @@ def build_document(
         "unique": [excerpt(r, dictionary, rules=options.rules) for r in unique],
         "flags": [flag.to_json() for flag in ordered_flags],
     }
+    if neighbours is not None:
+        document["neighbours"] = neighbours
+    return document
