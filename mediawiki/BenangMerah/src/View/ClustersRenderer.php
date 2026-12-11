@@ -260,6 +260,7 @@ class ClustersRenderer {
 		}
 		$body = $this->factList( $facts );
 		$body .= $this->languageChips( $doc->getCombinedLanguages( $group ) );
+		$body .= $this->renderBorderline( $group );
 
 		$keywords = $doc->getCombinedKeywords( $group );
 		if ( $keywords ) {
@@ -287,7 +288,7 @@ class ClustersRenderer {
 						$this->renderLabel( $child, 'span' )
 					)->numParams( $size )->escaped();
 				$items .= Html::rawElement( 'li', [],
-					$text . ( $forms ? ' ' . $forms->forMergedGroup( $child ) : '' )
+					$text . $this->borderlineMark( $child ) . ( $forms ? ' ' . $forms->forMergedGroup( $child ) : '' )
 				);
 			}
 			$body .= Html::element( 'h4', [], $this->msg( 'benangmerah-merged-heading' )->text() ) .
@@ -464,7 +465,9 @@ class ClustersRenderer {
 		$html .= $this->heading( 'h2', 'benangmerah-heading-summary' ) . $this->renderSummary( $doc );
 		$html .= $this->heading( 'h2', 'benangmerah-heading-groups' );
 		$rows = '';
+		$borderline = false;
 		foreach ( $doc->getTopLevelGroups() as $group ) {
+			$borderline = $borderline || ClustersDocument::getBorderline( $group );
 			$rows .= Html::rawElement( 'tr', [],
 				Html::element( 'td', [], (string)$group->id ) .
 				Html::rawElement( 'td', [], $this->renderLabel( $group, 'span' ) ) .
@@ -489,7 +492,10 @@ class ClustersRenderer {
 				Html::rawElement( 'tbody', [], $rows )
 			),
 			[ 'aria-label' => $this->msg( 'benangmerah-heading-groups' )->text() ]
-		);
+		) . ( $borderline ? Html::element( 'p', [ 'class' => 'ext-benangmerah-borderline-legend' ],
+			$this->msg( 'benangmerah-borderline-legend' )
+				->params( $this->msg( 'benangmerah-status-borderline' )->text() )->text()
+		) : '' );
 	}
 
 	/**
@@ -529,6 +535,13 @@ class ClustersRenderer {
 						->rawParams( $this->language->commaList( $languages ) )
 						->escaped()
 				);
+			if ( ClustersDocument::getBorderline( $group ) ) {
+				$item .= Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-borderline' ],
+					Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
+						$this->msg( 'benangmerah-borderline' )->text() ) . ' ' .
+					$this->msg( 'benangmerah-embed-borderline' )->escaped()
+				);
+			}
 			$item .= $this->renderNote( $group );
 			$items .= Html::rawElement( 'li', [], $item );
 		}
@@ -574,7 +587,54 @@ class ClustersRenderer {
 				$this->msg( 'benangmerah-status-priority' )->text(), 'ext-benangmerah-chip--priority'
 			);
 		}
+		if ( ClustersDocument::getBorderline( $group ) ) {
+			$chips .= $this->chip(
+				$this->msg( 'benangmerah-status-borderline' )->text(), 'ext-benangmerah-chip--borderline'
+			);
+		}
 		return $chips;
+	}
+
+	/**
+	 * What the borderline mark means for this group and what to check. The
+	 * mark is a hint for curators: it hides, moves or changes no group, and
+	 * says nothing about the proposals or the people who wrote them.
+	 *
+	 * @param stdClass $group
+	 * @return string HTML, empty when the engine did not mark the group, as in schema 1.0
+	 */
+	public function renderBorderline( stdClass $group ): string {
+		$kinds = ClustersDocument::getBorderline( $group );
+		if ( !$kinds ) {
+			return '';
+		}
+		$kind = count( $kinds ) > 1 ? 'both' : $kinds[0];
+		return Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-borderline' ],
+			Html::rawElement( 'p', [],
+				Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
+					$this->msg( 'benangmerah-borderline' )->text() ) . ' ' .
+				// Messages: benangmerah-borderline-split, benangmerah-borderline-join,
+				// benangmerah-borderline-both
+				$this->msg( "benangmerah-borderline-$kind" )->escaped()
+			) .
+			Html::element( 'p', [ 'class' => 'ext-benangmerah-borderline-hint' ],
+				$this->msg( 'benangmerah-borderline-hint' )->text() )
+		);
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return string HTML: a space and the borderline chip, inside a line of
+	 *  text, or an empty string when the group is not marked
+	 */
+	private function borderlineMark( stdClass $group ): string {
+		if ( !ClustersDocument::getBorderline( $group ) ) {
+			return '';
+		}
+		return ' ' . Html::rawElement( 'span', [
+			'class' => 'cdx-info-chip ext-benangmerah-chip ext-benangmerah-chip--borderline',
+		], Html::element( 'span', [ 'class' => 'cdx-info-chip--text' ],
+			$this->msg( 'benangmerah-status-borderline' )->text() ) );
 	}
 
 	/**

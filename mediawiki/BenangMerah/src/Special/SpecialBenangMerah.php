@@ -483,6 +483,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$out->addHTML( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ],
 			$renderer->renderSourceNotice( $doc ) .
 			Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-merge-group' ], $described ) .
+			$renderer->renderBorderline( $group ) .
 			$forms->mergeForm( $doc, $group )
 		) );
 	}
@@ -512,6 +513,7 @@ class SpecialBenangMerah extends SpecialPage {
 			$renderer->renderSourceNotice( $doc ) .
 			$renderer->renderLabel( $group, 'h2' ) .
 			Html::element( 'p', [], $this->msg( 'benangmerah-members' )->numParams( count( $members ) )->text() ) .
+			$renderer->renderBorderline( $group ) .
 			$pager . $renderer->renderMemberList( $shown, $slice->first() ) . $pager .
 			$this->optOutNote()
 		) );

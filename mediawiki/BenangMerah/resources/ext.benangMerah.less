@@ -26,7 +26,9 @@
 .ext-benangmerah-withdrawn,
 .ext-benangmerah-withdrawn-name,
 .ext-benangmerah-elsewhere,
-.ext-benangmerah-screened {
+.ext-benangmerah-screened,
+.ext-benangmerah-borderline-hint,
+.ext-benangmerah-borderline-legend {
 	color: @color-subtle;
 }
 
@@ -136,6 +138,11 @@
 	font-weight: @font-weight-bold;
 }
 
+// A hint, not a status: a dashed outline, like a line that may be drawn elsewhere.
+.ext-benangmerah-chip--borderline {
+	border-style: dashed;
+}
+
 .ext-benangmerah-languages-chips {
 	margin: @spacing-50 0;
 }
@@ -183,6 +190,21 @@
 
 .ext-benangmerah-note-text {
 	white-space: pre-line;
+}
+
+.ext-benangmerah-borderline {
+	margin: @spacing-50 0;
+	padding: @spacing-50 @spacing-75;
+	border: @border-width-base dashed @border-color-subtle;
+	border-radius: @border-radius-base;
+
+	p {
+		margin: 0;
+	}
+
+	p + p {
+		margin-top: @spacing-25;
+	}
 }
 
 // Excerpts: the contributor's words first, a reading aid after.

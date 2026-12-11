@@ -233,9 +233,12 @@ class CurationForms {
 			$message = $label === null
 				? $this->msg( 'benangmerah-merge-option-unlabelled', (string)$target->id )
 				: $this->msg( 'benangmerah-merge-option', (string)$target->id )->plaintextParams( $label );
-			$options .= Html::element( 'option', [ 'value' => (string)$target->id ],
-				$message->numParams( $doc->getCombinedSize( $target ) )->text()
-			);
+			$text = $message->numParams( $doc->getCombinedSize( $target ) )->text();
+			if ( ClustersDocument::getBorderline( $target ) ) {
+				// A menu option holds text only, so the borderline mark is in words.
+				$text = $this->msg( 'benangmerah-merge-option-borderline' )->plaintextParams( $text )->text();
+			}
+			$options .= Html::element( 'option', [ 'value' => (string)$target->id ], $text );
 		}
 		$inputId = 'bm-into';
 		return $this->form( 'merge', $id,
