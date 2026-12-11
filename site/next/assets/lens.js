@@ -17,13 +17,12 @@
 import { buildModel, excerpt } from "./weave.js";
 import { STRINGS } from "./strings.js";
 import { LENS } from "./lens-strings.js";
+import { result } from "./result.js";
 
 const LANG = document.documentElement.lang === "en" ? "en" : "id";
 const S = STRINGS[LANG];
 const T = LENS[LANG];
 const SVG = "http://www.w3.org/2000/svg";
-const CLUSTERS = new URL("../../data/synthetic.clusters.json", import.meta.url);
-const PROPOSALS = new URL("../data/synthetic.proposals.json", import.meta.url);
 const ICONS = new URL("icons.svg", import.meta.url).href;
 const KNOWN = ["id", "jv", "en"];
 const STATES = ["before", "after"];
@@ -55,12 +54,6 @@ const s = (tag, attrs, ...kids) => build(SVG, tag, attrs, kids);
 const icon = (name) => s("svg", { class: "icon", "aria-hidden": "true", focusable: "false" }, s("use", { href: `${ICONS}#${name}` }));
 const mark = (lang) => s("svg", { class: "lens-mark", "aria-hidden": "true", focusable: "false" },
   s("use", { href: `#lens-m-${known(lang)}`, class: `lens-pt lens-pt--${known(lang)}`, x: "50%", y: "50%" }));
-
-async function load(url) {
-  const response = await fetch(url, { credentials: "same-origin" });
-  if (!response.ok) throw new Error(`${url.pathname}: HTTP ${response.status}`);
-  return response.json();
-}
 
 /* A label in its own language, marked when that is not the page's. */
 function labelText(label) {
@@ -125,10 +118,11 @@ function lens(body) {
       h("span", { class: "lens-switch__end lens-switch__end--before" }, T.before),
       h("span", { class: "lens-switch__track" }, h("span", { class: "lens-switch__thumb" })),
       h("span", { class: "lens-switch__end lens-switch__end--after" }, T.after)));
+  const status = h("p", { class: "lens__status", role: "status" });
   panel.before.prepend(h("div", { class: "lens__controls" }, button));
+  panel.before.append(status);
   panel.after.hidden = true;
   body.classList.add("is-live");
-  says.setAttribute("aria-live", "polite");
   rows.forEach((row) => row.classList.toggle("is-current", row.dataset.lensRow === state));
 
   /* Every mark and thread a share k of the way from before (0) to after (1). */
@@ -153,6 +147,7 @@ function lens(body) {
     button.setAttribute("aria-checked", String(next === "after"));
     name.textContent = text[next].name;
     says.textContent = text[next].says;
+    status.textContent = T.moved(next, text[next].says);
     rows.forEach((row) => row.classList.toggle("is-current", row.dataset.lensRow === next));
     const goal = next === "after" ? 1 : 0;
     if (motion) cancelAnimationFrame(motion.frame);
@@ -439,7 +434,7 @@ async function start() {
   const connect = lens(body);
   if (!connect) return;
   try {
-    const [doc, book] = await Promise.all([load(CLUSTERS), load(PROPOSALS)]);
+    const [doc, book] = await result();
     connect(buildModel(doc, book && book.proposals, LANG));
   } catch (error) {
     console.warn(`The lens moves, but cannot show its proposals: ${error.message}`);

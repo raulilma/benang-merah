@@ -46,7 +46,13 @@ const id = {
     const k = this.count(s.k);
     if (state === "before") return `${this.pct(s.syn.vectors.before)} dari ${k} tetangga terdekat setiap usulan sebahasa dengannya.`;
     const how = { near: "hampir sama dengan peluang acak", above: "masih di atas peluang acak", below: "di bawah peluang acak" }[against(s.syn.vectors.after, s.syn.chance)];
-    return `${this.pct(s.syn.vectors.after)} sebahasa dengannya, ${how} (${this.pct(s.syn.chance)}).`;
+    return `${this.pct(s.syn.vectors.after)} dari ${k} tetangga terdekat setiap usulan sebahasa dengannya, ${how} (${this.pct(s.syn.chance)}).`;
+  },
+  /* What a screen reader hears when the switch moves the marks. */
+  moved(state, says) {
+    return state === "after"
+      ? `Gambar kini menunjukkan usulan sesudah pemusatan, dan tanda-tandanya sudah berpindah. ${says}`
+      : `Gambar kini kembali menunjukkan usulan sebelum pemusatan. ${says}`;
   },
 
   /* The numbers beside the picture */
@@ -173,7 +179,12 @@ const en = {
     const k = this.count(s.k);
     if (state === "before") return `${this.pct(s.syn.vectors.before)} of each proposal's ${k} nearest neighbours share its language.`;
     const how = { near: "about what chance would give", above: "still more than chance would give", below: "less than chance would give" }[against(s.syn.vectors.after, s.syn.chance)];
-    return `${this.pct(s.syn.vectors.after)} share its language, ${how} (${this.pct(s.syn.chance)}).`;
+    return `${this.pct(s.syn.vectors.after)} of each proposal's ${k} nearest neighbours share its language, ${how} (${this.pct(s.syn.chance)}).`;
+  },
+  moved(state, says) {
+    return state === "after"
+      ? `The picture now shows the proposals after centring, and the marks have moved. ${says}`
+      : `The picture shows the proposals before centring again. ${says}`;
   },
 
   meterLead(s) {

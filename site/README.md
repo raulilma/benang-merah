@@ -46,6 +46,7 @@ Below it, the language lens shows the step that lets proposals gather by idea ra
 | `next/assets/weave.js` | Lays the loom out from the result, for the page and for the tool below. |
 | `next/assets/loom.js` | Draws the live loom, weaves it once on load and answers pointer, touch and keyboard. |
 | `next/assets/strings.js` | Every text of the loom, in both languages. |
+| `next/assets/result.js` | Reads the engine's result and the proposals' first words once, for the loom and the lens. |
 | `next/assets/woven/` | The loom's end state as static pictures in one, two and three rows. Written by the tool below. |
 | `next/data/synthetic.proposals.json` | The original language and first words of each synthetic proposal, for the cards. Written by the tool below. |
 | `next/assets/lens.css` | Styles of the language lens. |
