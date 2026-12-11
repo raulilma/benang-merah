@@ -33,8 +33,22 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   revision of either result page ever held them;
 
 and on the command line, that exportResponses.php writes one valid record per
-synthetic response, skips the response in the opt-out category and only counts
-it, and gives back the same text and dates as data/synthetic/responses.jsonl.
+synthetic response, leaves out the response that says no and only counts it,
+and gives back the same text and dates as data/synthetic/responses.jsonl.
+
+Then consent, on a proposal that the Writer account writes and a result that
+quotes it: it is used once its author says yes, and withdrawn at once when the
+author takes the yes back, when the Classmate account says yes on the
+author's page, or when the author says no; in opt-out mode it is used without
+the author's yes; only a curator can record consent given outside the wiki,
+on Special:BenangMerahConsent, in a log that readers cannot see, and a
+recorded withdrawal wins over the author's yes; a moved proposal is followed,
+with or without a redirect; and a consent setting that cannot be used keeps
+every proposal out of the views and stops the export, saying why. With
+Semantic MediaWiki, the export is checked to agree in each mode. Other
+consent settings go in a file that LocalSettings.dev.php reads, removed
+again whether the checks pass or not.
+
 Then it measures the result views at scale: make_scale.py writes 3,000
 synthetic proposal pages and results for 72, 1,000 and 3,000 of them, which
 are imported; the reader and curator views of each, the page that merges a
@@ -105,6 +119,23 @@ ELSEWHERE = "Read the author's own words on the proposal's page."
 # A result brought in by an XML import, and taken out again afterwards.
 IMPORTED_WIKITHON = "Wikithon:Smoke_test_import"
 IMPORTED_PAGE = f"BenangMerah:{IMPORTED_WIKITHON}"
+# A Wikithon that the consent checks make a result for, a proposal that Writer
+# writes for it, and the titles it is moved to. No title is part of another,
+# so names() tells them apart.
+CONSENT_WIKITHON = "Wikithon:Smoke_test_consent"
+CONSENT_RESULT_PAGE = f"BenangMerah:{CONSENT_WIKITHON}"
+WRITER_PAGE = "WikithonResponse:Smoke_test_proposal_by_Writer"
+MOVED_PAGE = "WikithonResponse:Smoke_test_proposal_moved"
+RENAMED_PAGE = "WikithonResponse:Smoke_test_proposal_renamed"
+# Its synthetic words in Javanese, and its author's own Indonesian version.
+WRITER_WORDS = "Iki usulan sintetis kanggo nguji persetujuan"
+WRITER_GLOSS = "Ini usulan sintetis untuk menguji persetujuan"
+# The file in the work folder where LocalSettings.dev.php finds other consent
+# settings, and what the views say about consent.
+CONSENT_SETTINGS = "consent-settings.json"
+CONSENT_NOTE = "only with consent"
+OPT_OUT_NOTE = "are left out of every export"
+CONSENT_ERROR = "ext-benangmerah-consent-error"
 # The tables with too many columns for a narrow screen, which scroll in a box.
 WIDE_TABLES = ("ext-benangmerah-list", "ext-benangmerah-grouptable")
 SCROLL_BOX = re.compile(r"<div\b[^>]*\bclass=[\"']?ext-benangmerah-scroll\b[^>]*>")
@@ -377,7 +408,7 @@ def run_maintenance(mw: Path, *args: str) -> subprocess.CompletedProcess:
 
 def words_in(document: dict) -> list[str]:
     """Where a result carries proposals' words: each excerpt, or pointer to a
-    neighbour, with text or a reading aid."""
+    neighbour, with text or a reading aid, and the dictionary glosses."""
     excerpts = (
         [
             (f"/groups/{g}/representatives/{r}", excerpt)
@@ -391,7 +422,8 @@ def words_in(document: dict) -> list[str]:
             for n, pointer in enumerate(pointers)
         ]
     )
-    return [path for path, excerpt in excerpts if "text" in excerpt or "gloss" in excerpt]
+    found = [path for path, excerpt in excerpts if "text" in excerpt or "gloss" in excerpt]
+    return found + (["/glosses"] if "glosses" in document else [])
 
 
 def quotes(text: str) -> bool:
@@ -710,6 +742,10 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
             for pointer in pointers
         ),
         "the wiki keeps the closest proposals in other languages the engine found, as pointers",
+    )
+    check(
+        bool(engine.get("glosses")) and "glosses" not in data,
+        "the wiki leaves out the engine's dictionary glosses, which repeat proposals' words",
     )
     placed = (
         [member for g in data["groups"] for member in g["members"]]
@@ -1112,8 +1148,8 @@ def check_export(mw: Path, root: Path, work: Path) -> None:
         "Exported responses: 72" in report, "exportResponses.php exports the 72 synthetic responses"
     )
     check(
-        "Skipped, opted out: 1 " in report,
-        "exportResponses.php skips the response in the opt-out category",
+        "Consent mode: opt-in." in report and "Left out: 1 (opted out: 1, " in report,
+        "exportResponses.php leaves out the response that says no, and counts it",
     )
     check(OPTED_OUT_PAGE not in report, "without --verbose, the opted-out title is not printed")
     check(output.stat().st_mode & 0o077 == 0, "the export file is readable by its owner only")
@@ -1121,7 +1157,10 @@ def check_export(mw: Path, root: Path, work: Path) -> None:
     verbose = run_maintenance(
         mw, "BenangMerah:exportResponses", "--wikithon", SYNTHETIC, "--verbose"
     )
-    check(OPTED_OUT_PAGE in verbose.stderr, "with --verbose, the opted-out title is listed")
+    check(
+        f"opted out: {OPTED_OUT_PAGE}" in verbose.stderr,
+        "with --verbose, the opted-out title is listed, with the reason",
+    )
     check(
         verbose.stdout == output.read_text(encoding="utf-8"),
         "standard output carries the same records",
@@ -1170,6 +1209,286 @@ def check_export(mw: Path, root: Path, work: Path) -> None:
         "Exported responses: 75 (every Wikithon)" in everything.stderr,
         "without --wikithon, both Wikithons export",
     )
+
+
+def check_consent(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
+    """Benang Merah uses a proposal only with its author's own yes, or a curator's record."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    classmate = Session(base)
+    classmate.login(credentials["CLASSMATE_USER"], credentials["CLASSMATE_PASS"])
+    anon = Session(base)
+    path = f"Special:BenangMerah/{CONSENT_WIKITHON}"
+    settings = work / CONSENT_SETTINGS
+    titles = (WRITER_PAGE, MOVED_PAGE, RENAMED_PAGE)
+
+    def use_settings(values: dict[str, str] | None) -> None:
+        """Other consent settings, which LocalSettings.dev.php reads; None for the defaults."""
+        if values is None:
+            settings.unlink(missing_ok=True)
+        else:
+            settings.write_text(json.dumps(values), encoding="utf-8")
+
+    def clean_up() -> None:
+        use_settings(None)
+        for title in (*titles, CONSENT_RESULT_PAGE):
+            admin.api(
+                action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
+            )
+
+    def write(session: Session, title: str, consent: str, summary: str) -> int:
+        params = {
+            "wikithon": CONSENT_WIKITHON,
+            "title_jv": "Usulan sintetis",
+            "text_jv": f"{WRITER_WORDS}.",
+            "title_id": "Usulan sintetis",
+            "text_id": f"{WRITER_GLOSS}.",
+            "consent": consent,
+            "synthetic": "yes",
+        }
+        text = "{{WikithonResponse\n" + "".join(f"|{k}={v}\n" for k, v in params.items()) + "}}"
+        answer = session.api(
+            action="edit", title=title, text=text, summary=summary, token=session.token()
+        )
+        if "newrevid" not in answer.get("edit", {}):
+            raise SystemExit(f"FAILED: {summary}: {answer}")
+        return int(answer["edit"]["pageid"])
+
+    def view() -> str:
+        status, _, html = anon.get("index.php", title=path, uselang="en")
+        if status != 200:
+            raise SystemExit(f"FAILED: {path} answered {status}")
+        return html
+
+    def shown(title: str, when: str) -> str:
+        html = view()
+        if smw:
+            ok = WRITER_WORDS in html and WRITER_GLOSS in html
+        else:
+            ok = ELSEWHERE in html and WRITER_WORDS not in html
+        check(
+            ok and names(html, title) and WITHDRAWN not in html,
+            f"{when}, Special:BenangMerah "
+            + ("quotes the proposal" if smw else "links to the proposal"),
+        )
+        return html
+
+    def withdrawn(when: str) -> str:
+        html = view()
+        check(
+            WITHDRAWN in html
+            and WRITER_WORDS not in html
+            and WRITER_GLOSS not in html
+            and not any(names(html, title) for title in titles),
+            f"{when}, Special:BenangMerah says the proposal was withdrawn, "
+            "without its words or its name",
+        )
+        return html
+
+    def export(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["php", "maintenance/run.php", "BenangMerah:exportResponses"]
+            + ["--wikithon", CONSENT_WIKITHON, *args],
+            cwd=mw,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def records(session: Session) -> list[dict]:
+        """The log entries about the proposal that a user may see, newest first, by page id."""
+        answer = session.api(
+            action="query",
+            list="logevents",
+            letype="benangmerah",
+            leprop="ids|title|type|comment",
+            lelimit="50",
+        )
+        return [entry for entry in answer["query"]["logevents"] if entry["logpage"] == page_id]
+
+    def record(title: str, kind: str, reason: str) -> None:
+        """A curator records consent or its withdrawal through Special:BenangMerahConsent."""
+        status, _, html = curator.get("index.php", title=f"Special:BenangMerahConsent/{title}")
+        form = next((f for f in forms_of(html) if "wpReason" in f["fields"]), None)
+        filled = form["fields"].get("wpPage", "") if form else None
+        content = html[max(html.find('id="firstHeading"'), html.find("<body"), 0) :]
+        check(
+            status == 200
+            and filled is not None
+            and filled.replace("_", " ") == title.replace("_", " "),
+            "a curator gets the form on Special:BenangMerahConsent, with the page filled in",
+            f"HTTP {status}, page field {filled!r}: "
+            + " ".join(re.sub(r"<[^>]+>", " ", content).split())[:800],
+        )
+        assert form is not None
+        _, _, html = submit(curator, base, form, wpRecord=kind, wpReason=reason)
+        check("ext-benangmerah-consent-saved" in html, f"the curator records {kind}, with a reason")
+
+    def moved(source: str, target: str, redirect: bool) -> None:
+        params = {"action": "move", "from": source, "to": target, "token": admin.token()}
+        params["reason"] = "Smoke test: move a proposal"
+        if not redirect:
+            params["noredirect"] = "1"
+        answer = admin.api(**params)
+        if "move" not in answer:
+            raise SystemExit(f"FAILED: could not move {source}: {answer}")
+        if smw:
+            run_maintenance(mw, "SemanticMediaWiki:rebuildData", f"--page={target}")
+        run_maintenance(mw, "runJobs")
+
+    page_id = 0
+    clean_up()
+    try:
+        # Writer writes a proposal and says yes; a result quotes it.
+        page_id = write(writer, WRITER_PAGE, "yes", "Smoke test: write a proposal and say yes")
+        run_maintenance(mw, "runJobs")
+        example = (root / "docs/examples/clusters.json").read_text(encoding="utf-8")
+        result = json.loads(example.replace(QUOTED_RESPONSE, WRITER_PAGE))
+        result["wikithon"]["id"] = CONSENT_WIKITHON
+        result_file = work / "consent.clusters.json"
+        result_file.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+        run_maintenance(mw, "BenangMerah:importClusters", str(result_file))
+        result_file.unlink()
+        run_maintenance(mw, "runJobs")
+        html = shown(WRITER_PAGE, "once its author says yes")
+        check(CONSENT_NOTE in html, "the note on the result says that consent is needed")
+
+        # No job runs between an edit and the view that follows it: a change of
+        # mind counts at once.
+        write(writer, WRITER_PAGE, "", "Smoke test: take the yes back")
+        withdrawn("as soon as its author takes the yes back")
+        write(classmate, WRITER_PAGE, "yes", "Smoke test: say yes on someone else's page")
+        withdrawn("when another user says yes on the author's page")
+        if smw:
+            answer = export("--verbose")
+            check(
+                answer.returncode == 0
+                and "Exported responses: 0 (" in answer.stderr
+                and "Consent mode: opt-in." in answer.stderr
+                and "Left out: 1 (" in answer.stderr
+                and f"consent not given by the author: {WRITER_PAGE}" in answer.stderr,
+                "exportResponses.php leaves it out too, as consent not given by the author",
+                answer.stderr.strip()[-300:],
+            )
+
+        # An adult-only Wikithon may run in opt-out mode instead.
+        use_settings({"BenangMerahConsentMode": "opt-out"})
+        html = shown(WRITER_PAGE, "in opt-out mode, without its author's yes")
+        check(OPT_OUT_NOTE in html, "in opt-out mode, the note says which proposals are left out")
+        if smw:
+            answer = export()
+            check(
+                "Exported responses: 1 (" in answer.stderr
+                and "Consent mode: opt-out." in answer.stderr,
+                "in opt-out mode, exportResponses.php exports it",
+                answer.stderr.strip()[-300:],
+            )
+        write(writer, WRITER_PAGE, "no", "Smoke test: say no")
+        withdrawn("in opt-out mode, once its author says no")
+        use_settings(None)
+        write(writer, WRITER_PAGE, "yes", "Smoke test: say yes again")
+        shown(WRITER_PAGE, "back in opt-in mode, once its author says yes again")
+
+        # Only a curator records consent given outside the wiki.
+        write(classmate, WRITER_PAGE, "", "Smoke test: take someone else's yes away")
+        withdrawn("once another user takes the author's yes away")
+        form_page = f"Special:BenangMerahConsent/{WRITER_PAGE}"
+        _, _, html = classmate.get("index.php", title=form_page)
+        offered = any("wpReason" in f["fields"] for f in forms_of(html))
+        classmate.post(
+            "index.php",
+            {
+                "title": "Special:BenangMerahConsent",
+                "wpPage": WRITER_PAGE,
+                "wpRecord": "consent",
+                "wpReason": "Smoke test: not a curator",
+                "wpEditToken": classmate.token(),
+            },
+        )
+        check(
+            not offered and not records(curator),
+            "a user without the curator right gets no consent form, and a post records nothing",
+        )
+        record(WRITER_PAGE, "consent", "Smoke test: a guardian's consent, given on paper")
+        shown(WRITER_PAGE, "once a curator records consent given outside the wiki")
+        entries = records(curator)
+        check(
+            len(entries) == 1
+            and entries[0]["action"] == "consent"
+            and "guardian" in entries[0].get("comment", ""),
+            "the record is in the Benang Merah log, with its reason",
+        )
+        check(not records(anon), "readers without the curator right do not see the log")
+
+        # A moved proposal is followed, with or without a redirect.
+        moved(WRITER_PAGE, MOVED_PAGE, redirect=True)
+        shown(MOVED_PAGE, "once the proposal is moved, leaving a redirect")
+        moved(MOVED_PAGE, RENAMED_PAGE, redirect=False)
+        shown(RENAMED_PAGE, "once it is moved again, without a redirect")
+
+        # The author's no wins over any record; a recorded withdrawal over any yes.
+        write(writer, RENAMED_PAGE, "no", "Smoke test: say no")
+        withdrawn("once its author says no, whatever a curator recorded")
+        write(writer, RENAMED_PAGE, "yes", "Smoke test: say yes again")
+        shown(RENAMED_PAGE, "once its author says yes again")
+
+        # A consent setting that cannot be used stops the export and keeps every
+        # proposal out of the views, saying why; a namespace prefix is fine.
+        for values, problem in (
+            ({"BenangMerahConsentMode": "opt-maybe"}, "which is not a consent mode"),
+            (
+                {"BenangMerahConsentCategory": "Smoke test category without a page"},
+                "which has no page on this wiki",
+            ),
+            (
+                {"BenangMerahOptOutCategory": "Help:Benang Merah opt-out"},
+                "which is not the name of a category",
+            ),
+        ):
+            [(name, value)] = values.items()
+            setting = f"$wg{name}"
+            use_settings(values)
+            html = withdrawn(f"while {setting} is {value}")
+            check(
+                CONSENT_ERROR in html and setting in html and problem in html,
+                f"Special:BenangMerah says that {setting} is not usable",
+            )
+            if smw:
+                output = work / "consent-export.jsonl"
+                answer = export("--output", str(output))
+                check(
+                    answer.returncode != 0
+                    and not answer.stdout.strip()
+                    and not output.exists()
+                    and "The export stopped before reading any proposal" in answer.stderr
+                    and setting in answer.stderr
+                    and problem in answer.stderr,
+                    f"exportResponses.php stops, writes nothing and says {setting} is not usable",
+                    answer.stderr.strip()[-300:],
+                )
+        use_settings({"BenangMerahConsentCategory": "Category:Benang Merah consent"})
+        html = shown(RENAMED_PAGE, "with the consent category named with its namespace")
+        check(CONSENT_ERROR not in html, "a namespace prefix in the setting is not an error")
+        use_settings(None)
+
+        record(RENAMED_PAGE, "withdraw", "Smoke test: the author asked to withdraw it")
+        withdrawn("once a curator records that consent was withdrawn, though the author says yes")
+        entries = records(curator)
+        check(
+            [entry["action"] for entry in entries] == ["withdraw", "consent"],
+            "both records are in the log, under the page however it moved",
+        )
+    finally:
+        try:
+            clean_up()
+        except SystemExit:
+            pass  # A failure above is the one to report.
 
 
 def check_extensions(anon: Session, smw: bool) -> None:
@@ -1720,6 +2039,7 @@ def main() -> None:
         check_export(args.mw, args.root, args.work)
     else:
         check_export_needs_smw(args.mw)
+    check_consent(args.base, args.mw, args.root, args.work, credentials, args.smw)
     bench_scale(args.mw, args.work, credentials, args.smw)
     check_notices(args.mw, args.work)
     print(f"All {checks} checks passed.")

@@ -37,10 +37,12 @@ class ClustersDocumentTest extends TestCase {
 		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_04', 'reasons' => [ 'needs_care' ] ];
 		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_05', 'reasons' => [ 'personal_data' ] ];
 		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_06', 'reasons' => [ 'placeholder' ] ];
+		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_07', 'reasons' => [ 'unscreened_script' ] ];
 		$this->assertSame( [
 			'WikithonResponse:Uji_08' => true,
 			'WikithonResponse:Uji_04' => true,
 			'WikithonResponse:Uji_05' => true,
+			'WikithonResponse:Uji_07' => true,
 		], ( new ClustersDocument( $data ) )->getScreened() );
 	}
 
@@ -205,6 +207,28 @@ class ClustersDocumentTest extends TestCase {
 		}
 		unset( $data->unique[0]->text );
 		$this->assertSame( json_encode( $data ), json_encode( $kept ) );
+	}
+
+	public function testWithoutWordsLeavesOutTheDictionaryGlosses() {
+		$data = self::fixture()->getData();
+		$data->glosses = (object)[
+			'WikithonResponse:Uji_02' => (object)[
+				'lang' => 'id', 'text' => 'pengin: ingin; kepenak: nyaman', 'source' => 'dictionary',
+			],
+		];
+		$this->assertSame( [
+			'/groups/0/representatives/0', '/groups/1/representatives/0', '/groups/2/representatives/0',
+			'/unique/0', '/glosses',
+		], ( new ClustersDocument( $data ) )->getWordPaths(), 'each headword repeats a proposal\'s words' );
+		$kept = ClustersDocument::withoutWords( $data );
+		$this->assertObjectNotHasProperty( 'glosses', $kept );
+		$this->assertSame( [], ( new ClustersDocument( $kept ) )->getWordPaths() );
+		$this->assertObjectHasProperty( 'glosses', $data, 'the data given is not changed' );
+
+		// An XML import is not validated, so the field goes whatever it holds.
+		$odd = json_decode( '{"glosses": "pengin: ingin"}' );
+		$this->assertSame( [ '/glosses' ], ( new ClustersDocument( $odd ) )->getWordPaths() );
+		$this->assertSame( '{}', json_encode( ClustersDocument::withoutWords( $odd ) ) );
 	}
 
 	public function testNeighbours() {

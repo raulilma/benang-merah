@@ -26,8 +26,9 @@ require_once "$IP/maintenance/Maintenance.php";
  * saved, even with --force.
  *
  * The page keeps a pointer to each quoted proposal and none of its words: the
- * excerpts' text and reading aids are left out, and Special:BenangMerah reads
- * the words from the proposal pages when it shows them.
+ * excerpts' text and reading aids are left out, and so are the dictionary
+ * glosses, and Special:BenangMerah reads the words from the proposal pages when
+ * it shows them.
  *
  * Usage: php maintenance/run.php BenangMerah:importClusters path/to/clusters.json
  */
@@ -75,7 +76,10 @@ class ImportClusters extends Maintenance {
 		if ( !$title ) {
 			$this->fatalError( "No valid page title can be made from the Wikithon id \"{$doc->getWikithonId()}\"." );
 		}
-		$quoted = count( $doc->getWordPaths() );
+		$words = $doc->getWordPaths();
+		$fields = array_map( static fn ( string $field ): string => "/$field", ClustersDocument::WORD_FIELDS );
+		$glossed = array_intersect( $words, $fields );
+		$quoted = count( $words ) - count( $glossed );
 		// What the page will hold: the result without the proposals' words.
 		$doc = new ClustersDocument( ClustersDocument::withoutWords( $doc->getData() ) );
 		$curation = $services->get( 'BenangMerah.CurationService' );
@@ -106,6 +110,10 @@ class ImportClusters extends Maintenance {
 			$this->output( 'The page keeps no copy of the words of ' .
 				( $quoted === 1 ? 'the quoted proposal' : "the $quoted quoted proposals" ) .
 				'; Special:BenangMerah reads them from the proposal pages.' . "\n" );
+		}
+		if ( $glossed ) {
+			$this->output( 'The dictionary glosses in the file are left out too: ' .
+				'they repeat the proposals\' words, and the wiki does not show them.' . "\n" );
 		}
 		if ( $this->hasOption( 'dry-run' ) ) {
 			$this->output( 'Dry run: would ' . ( $current ? 'update' : 'create' ) .

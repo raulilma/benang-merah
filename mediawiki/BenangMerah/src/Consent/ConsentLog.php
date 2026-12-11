@@ -1,0 +1,80 @@
+<?php
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+namespace MediaWiki\Extension\BenangMerah\Consent;
+
+use ManualLogEntry;
+use MediaWiki\Title\Title;
+use MediaWiki\User\UserIdentity;
+use Wikimedia\Rdbms\IConnectionProvider;
+
+/**
+ * The curators' records of consent given outside the wiki, such as a parent's
+ * or guardian's, and of consent withdrawn. Each record is an entry in the
+ * Benang Merah log, with the curator's reason. Only curators can read that
+ * log ($wgLogRestrictions), since a guardian's consent says that a writer is
+ * under 18.
+ *
+ * Records are kept by page id, so they stay with a proposal whose page is
+ * moved. The latest record for a page is the one that counts.
+ */
+class ConsentLog {
+
+	public const TYPE = 'benangmerah';
+
+	private IConnectionProvider $dbProvider;
+
+	/**
+	 * @param IConnectionProvider $dbProvider
+	 */
+	public function __construct( IConnectionProvider $dbProvider ) {
+		$this->dbProvider = $dbProvider;
+	}
+
+	/**
+	 * Write a record. It is not sent to recent changes, so only the log,
+	 * which only curators can read, shows it.
+	 *
+	 * @param UserIdentity $curator Who records it
+	 * @param Title $page The proposal's page
+	 * @param string $record ConsentRule::RECORD_CONSENT or ConsentRule::RECORD_WITHDRAW
+	 * @param string $reason The curator's reason
+	 * @return int The id of the log entry
+	 */
+	public function record( UserIdentity $curator, Title $page, string $record, string $reason ): int {
+		$entry = new ManualLogEntry( self::TYPE, $record );
+		$entry->setPerformer( $curator );
+		$entry->setTarget( $page );
+		$entry->setComment( $reason );
+		return $entry->insert();
+	}
+
+	/**
+	 * @param int[] $pageIds
+	 * @return array<int,string> The latest record of each page that has one, by page id:
+	 *  ConsentRule::RECORD_CONSENT or ConsentRule::RECORD_WITHDRAW. Hiding a record in
+	 *  the log does not change what it says; a curator records the opposite instead.
+	 */
+	public function getLatest( array $pageIds ): array {
+		$pageIds = array_values( array_unique( array_filter( $pageIds ) ) );
+		if ( !$pageIds ) {
+			return [];
+		}
+		$rows = $this->dbProvider->getReplicaDatabase()->newSelectQueryBuilder()
+			->select( [ 'log_page', 'log_action' ] )
+			->from( 'logging' )
+			->where( [
+				'log_type' => self::TYPE,
+				'log_action' => [ ConsentRule::RECORD_CONSENT, ConsentRule::RECORD_WITHDRAW ],
+				'log_page' => $pageIds,
+			] )
+			->orderBy( [ 'log_timestamp', 'log_id' ] )
+			->caller( __METHOD__ )
+			->fetchResultSet();
+		$latest = [];
+		foreach ( $rows as $row ) {
+			$latest[(int)$row->log_page] = (string)$row->log_action;
+		}
+		return $latest;
+	}
+}

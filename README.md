@@ -29,10 +29,10 @@ Benang Merah helps the people who read these proposals (fellow contributors, sta
 
 ## What it does
 
-- **Groups proposals by idea, across languages.** A small multilingual model, running on an ordinary CPU server, places proposals that mean the same thing close together even when they are written in different languages. Proposals in Balinese, Javanese, Lontara or Makasar script are read in Latin letters by fixed rules, for matching only.
+- **Groups proposals by idea, across languages.** A small multilingual model, running on an ordinary CPU server, places proposals that mean the same thing close together even when they are written in different languages. Proposals in Balinese, Javanese, Lontara or Makasar script are read in Latin letters by fixed rules, for matching and screening only.
 - **Keeps every voice.** Proposals that join no group are listed as unique voices. Nothing is dropped.
 - **Shows original words first.** Any reading aid, either the author's own text in another language or a word-level gloss from a community dictionary, is labelled as such and never presented as the author's words.
-- **Flags entries for a human look.** Empty proposals, very short ones, placeholder titles, near duplicates and text typed into the wrong language field are flagged, never deleted. So are proposals with what looks like personal data, a link, or a word from the community's needs_care list; those words are hidden in quotes until a person has read the proposal. A proposal in a script the model cannot read is flagged too, and listed as a unique voice.
+- **Flags entries for a human look.** Empty proposals, very short ones, placeholder titles, near duplicates and text typed into the wrong language field are flagged, never deleted. So are proposals with what looks like personal data, a link, or a word from the community's needs_care list; those words are hidden in quotes until a person has read the proposal. A proposal in a script the engine cannot check word by word is flagged too, and grouped but not quoted; one in a script the model cannot read is flagged and listed as a unique voice.
 - **Keeps decisions with people, in the wiki.** Curators rename groups, confirm or merge them, mark priorities and add notes. Each action is an ordinary wiki edit, so it has history and can be reverted.
 
 ## How it works

@@ -22,6 +22,22 @@ The rules are plain patterns, so a curator can predict them. They miss
 personal data written in other ways (a name, a school, a street written out
 in words) and can catch a harmless number or word. What they find is masked
 with ``MASK`` in every quote; the full text stays on the wiki page.
+
+The rules read a text as a person sees it. Format characters, which are
+invisible or only change the direction in which text is shown, are skipped,
+so a direction control or a zero width space inside a word or a number
+hides nothing, and the digits of every script count as 0 to 9.
+
+A text in Balinese, Javanese, Lontara or Makasar script is read twice:
+as written (:func:`screen`), and in the Latin letters that matching reads
+(:func:`screen_reading`, :mod:`benang_merah.aksara`). What the Latin
+reading alone finds cannot be pointed to in the script, so no word of that
+proposal is quoted at all.
+
+Some script cannot be read word by word even so (:func:`unscreened`):
+Lontara and Makasar, whose reading loses final consonants, and Balinese or
+Javanese written without spaces between words, which the reading gives as
+one long word. No word of a proposal with such text is quoted either.
 """
 
 from __future__ import annotations
@@ -35,8 +51,9 @@ from functools import cache, cached_property
 from importlib import resources
 from pathlib import Path
 
+from . import aksara
 from .responses import read_lines
-from .textutil import ALL_STOPWORDS, LETTERS
+from .textutil import ALL_STOPWORDS, FORMAT, LETTERS
 
 MASK = "[…]"
 """Stands in for masked words in quotes. It is not the author's text, so
@@ -60,15 +77,44 @@ class Span:
     kind: str
 
 
+# Reading a text as a person sees it ----------------------------------------
+
+_SKIPPED = re.compile(f"[{FORMAT}]")
+_OTHER_DIGIT = re.compile(r"(?![0-9])\d")
+
+
+def _digits(text: str) -> str:
+    """``text`` with the digits of every script, such as ᭐ or ꧐, as 0 to 9."""
+    return _OTHER_DIGIT.sub(lambda digit: str(unicodedata.decimal(digit.group())), text)
+
+
+def _seen(text: str) -> tuple[str, list[int] | None]:
+    """``text`` without format characters and with every digit as 0 to 9, and
+    where each of its characters is in ``text`` (None: in the same place)."""
+    places = None
+    if _SKIPPED.search(text):
+        places = [index for index, char in enumerate(text) if not _SKIPPED.match(char)]
+        text = _SKIPPED.sub("", text)
+    return _digits(text), places
+
+
 # Personal data -------------------------------------------------------------
 
 _EMAIL = re.compile(r"[\w.+-]+@(?:[^\W_][\w-]*\.)+[^\W\d_]{2,}(?![\w-])")
 _HANDLE = re.compile(r"(?<![\w@./])@[A-Za-z0-9_][A-Za-z0-9_.]{0,28}[A-Za-z0-9_]")
-# Digit groups joined by one space, dot or hyphen, with an optional + and
-# brackets around an area code. Groups after the first have three digits or
-# more, so a list such as "10 11 12", a date or a time is not read as one
+# Javanese writes each number between two pada pangkat (꧇), so a phone
+# number in Javanese digits can be three numbers, each in its own pair.
+_NUMBER_MARKS = "".join(sorted({s.number_mark for s in aksara.SPELLINGS.values()} - {""}))
+_M = f"[{_NUMBER_MARKS}]?"
+# Digit groups joined by one space, dot or hyphen (or, in Javanese, by the
+# pada pangkat that closes one group and opens the next), with an optional +
+# and brackets around an area code. Groups after the first have three digits
+# or more, so a list such as "10 11 12", a date or a time is not read as one
 # long number.
-_NUMBER = re.compile(r"(?<![\w+])\(?\+?\(?\d+\)?(?:[ .\-]\(?\d{3,}\)?)*(?!\w)")
+_NUMBER = re.compile(
+    rf"(?<![\w+])\(?\+?\(?{_M}\d+{_M}\)?"
+    rf"(?:(?:[ .\-]|(?<=[{_NUMBER_MARKS}])(?=[{_NUMBER_MARKS}]))\(?{_M}\d{{3,}}{_M}\)?)*(?!\w)"
+)
 _AMOUNT = re.compile(r"[1-9]\d{0,2}(?:[.,]\d{3})+(?:[.,]\d{1,2})?")
 
 _ADDRESS = re.compile(
@@ -118,6 +164,7 @@ _TRAILING = ".,;:!?)]}\"'\u201d\u2019"
 
 
 def _number_kind(candidate: str) -> str | None:
+    candidate = re.sub(f"[{_NUMBER_MARKS}]", "", candidate)
     digits = re.sub(r"\D", "", candidate)
     international = candidate.lstrip("(").startswith("+")
     if not international and _AMOUNT.fullmatch(candidate.replace(" ", "")):
@@ -292,7 +339,7 @@ def parse_word_list(text: str, sha256: str) -> WordList:
     """One word or phrase per line; blank lines and lines that start with # are skipped."""
     entries: list[tuple[str, ...]] = []
     for line in text.splitlines():
-        line = line.strip()
+        line = _SKIPPED.sub("", line).strip()  # read like the texts they are matched in
         if not line or line.startswith("#"):
             continue
         entry = tuple(_fold(word) for word in _ENTRY_WORD.findall(line))
@@ -321,15 +368,116 @@ def starting_list() -> WordList:
 
 # All together ----------------------------------------------------------------
 
+_SCRIPTS = "".join(f"\\U{s.first:08x}-\\U{s.last:08x}" for s in aksara.SCRIPTS.values())
+_SCRIPT_DIGITS = "".join(digit for s in aksara.SCRIPTS.values() for digit in s.digits)
+# Everything in those scripts but their digits and number marks.
+_SCRIPT_LETTERS = re.compile(f"(?![{_SCRIPT_DIGITS}{_NUMBER_MARKS}])[{_SCRIPTS}]")
 
-def screen(text: str, care: WordList) -> dict[str, list[Span]]:
-    """What each screening flag finds in ``text``, only for flags that find something."""
+
+def _find(text: str, care: WordList) -> dict[str, list[Span]]:
+    """What the rules find in ``text``, only for flags that find something.
+
+    Personal data and links are written in Latin letters and digits, and the
+    scripts above are often written without spaces, so a number or a link
+    can follow a word in script directly. For those patterns every other
+    character of these scripts counts as a space; a link still runs on to
+    the next space, script included."""
+    latin = _SCRIPT_LETTERS.sub(" ", text)
+    links = find_links(text) if latin == text else _merge([*find_links(text), *find_links(latin)])
     found = {
-        "personal_data": find_personal_data(text),
-        "link": find_links(text),
+        "personal_data": find_personal_data(latin),
+        "link": links,
         "needs_care": care.find(text),
     }
     return {reason: spans for reason, spans in found.items() if spans}
+
+
+def screen(text: str, care: WordList) -> dict[str, list[Span]]:
+    """What each screening flag finds in ``text`` as written, only for flags
+    that find something.
+
+    The spans are places in ``text`` itself, so :func:`mask` hides them
+    together with any format characters inside them."""
+    seen, places = _seen(text)
+    found = _find(seen, care)
+    if places is None:
+        return found
+    return {
+        reason: [Span(places[span.start], places[span.end - 1] + 1, span.kind) for span in spans]
+        for reason, spans in found.items()
+    }
+
+
+def screen_reading(text: str, care: WordList) -> dict[str, list[Span]]:
+    """What each screening flag finds only in the Latin reading of ``text``,
+    when it holds Balinese, Javanese, Lontara or Makasar script.
+
+    The reading is the one matching uses (:func:`benang_merah.aksara.read`),
+    of ``text`` with what :func:`screen` found masked, so it holds only what
+    the text as written does not show. Its spans are places in that reading,
+    which cannot be masked in the script: a proposal with any of them is not
+    quoted at all."""
+    if not aksara.scripts_in(text):
+        return {}
+    spans = [span for found in screen(text, care).values() for span in found]
+    rest = mask(text, spans) if spans else text
+    return _find(_digits(aksara.read(_SKIPPED.sub("", rest))), care)
+
+
+# Script that cannot be read word by word -------------------------------------
+
+OPEN_SYLLABLES = ("lontara", "makasar")
+"""Scripts that write open syllables only, so their reading loses final consonants."""
+UNSPACED_AVERAGE = 4
+UNSPACED_LONGEST = 10
+"""Balinese or Javanese script is taken as written without spaces between words
+when the words of its reading average ``UNSPACED_AVERAGE`` syllables or more,
+or one of them has ``UNSPACED_LONGEST`` or more. Written in script with spaces,
+no sentence of NusaX or LoraxBench in Javanese, Balinese or Indonesian meets
+either rule; written without spaces, every one does (scripts/unspaced_check.py)."""
+_RUNS = {key: script.run_pattern() for key, script in aksara.SCRIPTS.items()}
+_VOWEL = re.compile("[aiueoé]")
+
+
+def syllables(word: str) -> int:
+    """Syllables of a word of a reading, counted as its vowels."""
+    return len(_VOWEL.findall(word))
+
+
+def reading_words(text: str, script: str) -> list[str]:
+    """The words of the Latin reading of every run of ``script`` (a key of
+    :data:`benang_merah.aksara.SCRIPTS`) in ``text``, as screening sees them."""
+    return [
+        word
+        for run in _RUNS[script].findall(text)
+        for word in _WORD.findall(aksara.read(run, (script,)))
+    ]
+
+
+def unscreened(text: str) -> list[str]:
+    """Keys of the scripts in ``text`` that screening cannot read word by word,
+    in the order of :data:`benang_merah.aksara.SCRIPTS`.
+
+    Lontara and Makasar always: their reading loses final consonants, so
+    almost no word of a list survives it. Balinese and Javanese when they
+    are written without spaces between words, which their reading gives as
+    one long word (``UNSPACED_AVERAGE``, ``UNSPACED_LONGEST``). Format
+    characters are skipped first, as screening skips them, so words kept
+    apart only by a zero width space count as written together."""
+    seen = _SKIPPED.sub("", text)
+    found: list[str] = []
+    for key in aksara.scripts_in(seen):
+        words = reading_words(seen, key)
+        if not words:
+            continue  # only digits or punctuation: nothing to read
+        counts = [syllables(word) for word in words]
+        if (
+            key in OPEN_SYLLABLES
+            or sum(counts) >= UNSPACED_AVERAGE * len(counts)
+            or max(counts) >= UNSPACED_LONGEST
+        ):
+            found.append(key)
+    return found
 
 
 def mask(text: str, spans: Iterable[Span]) -> str:

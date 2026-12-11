@@ -155,7 +155,7 @@ def pages_xml(count: int) -> str:
         parts.append(
             page_xml(
                 title,
-                response_page(response, opt_out=False),
+                response_page(response, consent="yes"),
                 utc(source.get("created"), GENERATED_AT),
                 f"Synthetic proposal for the scale test, with the words of {source['id']}",
             )

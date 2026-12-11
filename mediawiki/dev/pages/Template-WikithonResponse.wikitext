@@ -1,7 +1,7 @@
 <noinclude>
 Shows one Wikithon response and stores its fields as Semantic MediaWiki properties, when the wiki has Semantic MediaWiki (the check for <code>Special:Ask</code> keeps the page readable without it). The property names are the ones that Benang Merah's <code>exportResponses.php</code> reads by default, plus Javanese, which this wiki adds in <code>$wgBenangMerahFieldMap</code>.
 
-Responses are written with [[Form:WikithonResponse]]. A response whose author ticks the opt out box joins [[:Category:Benang Merah opt-out]]: it is never exported, and [[Special:BenangMerah]] does not show its words.
+Responses are written with [[Form:WikithonResponse]]. Its consent question is a placeholder that the host and the youth panel replace with their own wording. A response whose author answers yes joins [[:Category:Benang Merah consent]], and Benang Merah uses it only when that yes was saved by the page's author, or when a curator recorded consent on [[Special:BenangMerahConsent]]. A response whose author answers no joins [[:Category:Benang Merah opt-out]]: it is never exported, and [[Special:BenangMerah]] does not show its words. Protect this template, so that nobody can change which answers put a page in which category.
 
 {| class="wikitable"
 ! Parameter !! Property
@@ -14,7 +14,7 @@ Responses are written with [[Form:WikithonResponse]]. A response whose author ti
 |-
 | age_band || [[Property:Response age band]] (kept on the wiki, not exported unless a wiki maps it)
 |-
-| opt_out || puts the page in [[:Category:Benang Merah opt-out]] when set to yes
+| consent || yes (or ya) puts the page in [[:Category:Benang Merah consent]]; no (or tidak) puts it in [[:Category:Benang Merah opt-out]]
 |-
 | synthetic || shows that the response was written for testing
 |}
@@ -59,4 +59,4 @@ Responses are written with [[Form:WikithonResponse]]. A response whose author ti
 
 {{{text_en|}}}
 </div>}}
-[[Category:WikithonResponse]]{{#switch:{{lc:{{{opt_out|}}}}}|yes|ya|true|on|1=[[Category:Benang Merah opt-out]]}}</includeonly>
+[[Category:WikithonResponse]]{{#switch:{{lc:{{{consent|}}}}}|yes|ya=[[Category:Benang Merah consent]]|no|tidak=[[Category:Benang Merah opt-out]]}}</includeonly>

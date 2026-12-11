@@ -3,10 +3,14 @@
 
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
 use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
+use MediaWiki\Extension\BenangMerah\Consent\CategorySetting;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentHistory;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentLog;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
 use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\Export\FieldMap;
 use MediaWiki\Extension\BenangMerah\Export\ResponseExporter;
-use MediaWiki\Extension\BenangMerah\OptOut;
+use MediaWiki\Extension\BenangMerah\MovedPages;
 use MediaWiki\Extension\BenangMerah\ProposalLookup;
 use MediaWiki\Extension\BenangMerah\WikithonPages;
 use MediaWiki\Logger\LoggerFactory;
@@ -21,6 +25,39 @@ return [
 		return new ClustersValidator( new SchemaValidator( dirname( __DIR__ ) . '/schema/clusters.schema.json' ) );
 	},
 
+	'BenangMerah.ConsentLog' => static function ( MediaWikiServices $services ): ConsentLog {
+		return new ConsentLog( $services->getConnectionProvider() );
+	},
+
+	'BenangMerah.ConsentPolicy' => static function ( MediaWikiServices $services ): ConsentPolicy {
+		$config = $services->getMainConfig();
+		return new ConsentPolicy(
+			$config->get( 'BenangMerahConsentMode' ),
+			new CategorySetting(
+				'$wgBenangMerahConsentCategory',
+				$config->get( 'BenangMerahConsentCategory' ),
+				$services->getTitleFactory(),
+				$services->getConnectionProvider(),
+				$services->getLinksMigration()
+			),
+			new CategorySetting(
+				'$wgBenangMerahOptOutCategory',
+				$config->get( 'BenangMerahOptOutCategory' ),
+				$services->getTitleFactory(),
+				$services->getConnectionProvider(),
+				$services->getLinksMigration()
+			),
+			$services->get( 'BenangMerah.ConsentLog' ),
+			new ConsentHistory(
+				$services->getConnectionProvider(),
+				$services->getRevisionLookup(),
+				$services->getRevisionRenderer(),
+				$services->getMainWANObjectCache(),
+				LoggerFactory::getInstance( 'BenangMerah' )
+			)
+		);
+	},
+
 	'BenangMerah.CurationService' => static function ( MediaWikiServices $services ): CurationService {
 		return new CurationService(
 			$services->get( 'BenangMerah.WikithonPages' ),
@@ -29,13 +66,6 @@ return [
 				$services->getContentLanguage()->getCode()
 			),
 			(int)$services->getMainConfig()->get( MainConfigNames::MaxArticleSize )
-		);
-	},
-
-	'BenangMerah.OptOut' => static function ( MediaWikiServices $services ): OptOut {
-		return new OptOut(
-			(string)$services->getMainConfig()->get( 'BenangMerahOptOutCategory' ),
-			$services->getTitleFactory()
 		);
 	},
 
@@ -48,7 +78,7 @@ return [
 			try {
 				$source = new ResponseExporter(
 					new FieldMap( (array)$services->getMainConfig()->get( 'BenangMerahFieldMap' ) ),
-					$services->get( 'BenangMerah.OptOut' ),
+					$services->get( 'BenangMerah.ConsentPolicy' ),
 					StoreFactory::getStore(),
 					(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 )
 				);
@@ -57,7 +87,8 @@ return [
 			}
 		}
 		return new ProposalLookup(
-			$services->get( 'BenangMerah.OptOut' ),
+			$services->get( 'BenangMerah.ConsentPolicy' ),
+			new MovedPages( $services->getConnectionProvider(), $services->getTitleFactory() ),
 			$services->getLinkBatchFactory(),
 			$services->getConnectionProvider(),
 			$services->getTitleFactory(),
