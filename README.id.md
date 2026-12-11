@@ -27,7 +27,7 @@ Benang Merah membantu orang yang membaca usulan-usulan ini (sesama kontributor, 
 
 ## Yang dilakukan
 
-- **Mengelompokkan usulan berdasarkan gagasan, lintas bahasa.** Model multibahasa yang kecil, berjalan di server CPU biasa, menempatkan usulan yang bermakna sama secara berdekatan walaupun ditulis dalam bahasa berbeda. Usulan beraksara Bali, Jawa, Lontara, atau Makasar dibaca dalam huruf Latin dengan aturan tetap, hanya untuk pencocokan.
+- **Mengelompokkan usulan berdasarkan gagasan, lintas bahasa.** Model multibahasa yang kecil, berjalan di server CPU biasa, menempatkan usulan yang bermakna sama secara berdekatan walaupun ditulis dalam bahasa berbeda. Usulan beraksara Bali, Jawa, Lontara, atau Makasar dibaca dalam huruf Latin dengan aturan tetap, hanya untuk pencocokan dan pemeriksaan sebelum dikutip.
 - **Menjaga setiap suara.** Usulan yang tidak masuk kelompok mana pun ditampilkan sebagai suara unik. Tidak ada yang dibuang.
 - **Kata-kata asli lebih dulu.** Alat bantu baca, entah teks penulis sendiri dalam bahasa lain atau glosa per kata dari kamus komunitas, selalu diberi label dan tidak pernah disajikan sebagai kata-kata penulis.
 - **Menandai entri yang perlu dicek manusia.** Usulan kosong, terlalu pendek, judul templat, duplikat, dan teks yang masuk ke kolom bahasa yang salah diberi tanda, bukan dihapus. Begitu juga usulan yang memuat sesuatu yang tampak seperti data pribadi, tautan, atau kata dari daftar needs_care milik komunitas; kata-kata itu disembunyikan dalam kutipan sampai ada orang yang membaca usulannya. Usulan dengan aksara yang tidak bisa dibaca model juga ditandai, dan ditampilkan sebagai suara unik.
