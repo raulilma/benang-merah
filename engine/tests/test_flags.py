@@ -1,10 +1,12 @@
+import json
 from datetime import UTC, datetime
 
 import pytest
-from conftest import SYNTHETIC
+from conftest import REPO, SYNTHETIC
 
 from benang_merah.aksara import write
-from benang_merah.flags import FlagRules, flag_responses, is_filler, placeholder_key
+from benang_merah.flags import REASONS, FlagRules, flag_responses, is_filler, placeholder_key
+from benang_merah.report import TEXT
 from benang_merah.responses import Response, load_responses
 from benang_merah.screen import parse_word_list
 
@@ -211,6 +213,44 @@ def test_script_versions_of_the_screening_cases():
     assert found["both"]["detail"] == (
         f"Has 1 link. Has 1 word or phrase from the needs_care list. {unquoted}"
     )
+
+
+def test_script_that_screening_cannot_read_word_by_word_is_flagged():
+    """Lontara and Makasar lose final consonants in their reading, and script
+    written without spaces reads as one long word, so screening cannot read
+    them word by word. What it does find as written is still named."""
+    text = "Guru BK itu goblok. Ruang BK harus nyaman. Siswa perlu tempat cerita. Itu saja."
+    responses = [
+        r("jawa", {"jv": write(text, "jawa", spaces=False)}),
+        r("lontara", {"bug": write(text, "lontara"), "id": text.replace("goblok", "cuek")}),
+        r("phone", {"ban": write(text, "bali", spaces=False) + " WA 0812-0000-1234"}),
+        r("spaced", {"jv": write(text.replace("goblok", "cuek"), "jawa")}),
+    ]
+    flags = flag_responses(responses, FlagRules())
+    found = {rid: flag.to_json() for rid, flag in flags.items()}
+    assert {rid: data["reasons"] for rid, data in found.items()} == {
+        "jawa": ["unscreened_script"],
+        "lontara": ["unscreened_script"],
+        "phone": ["personal_data", "unscreened_script"],
+    }
+    assert found["jawa"]["detail"] == (
+        "Has Javanese script written without spaces between words, which screening "
+        "cannot read word by word, so none of its words are quoted."
+    )
+    assert found["lontara"]["detail"] == (
+        "Has Buginese (Lontara) script, whose Latin reading loses final consonants, so "
+        "screening cannot read it word by word and none of its words are quoted."
+    )
+    assert found["phone"]["detail"].startswith("Has what looks like a phone number. Has Balinese")
+    for secret in ("goblok", "0812"):
+        assert secret not in json.dumps(found)
+
+
+def test_every_reason_is_in_the_schema_and_the_report():
+    schema = json.loads((REPO / "schema" / "clusters.schema.json").read_text(encoding="utf-8"))
+    assert list(REASONS) == schema["$defs"]["flag"]["properties"]["reasons"]["items"]["enum"]
+    for lang, strings in TEXT.items():
+        assert list(strings["reasons"]) == list(REASONS), lang
 
 
 def test_only_text_fields_are_screened():

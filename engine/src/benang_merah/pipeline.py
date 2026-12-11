@@ -17,7 +17,8 @@ Nothing is quoted before it is screened (``screen.py``). What looks like
 personal data, a link or a word from the needs_care list is masked in every
 excerpt, a screened proposal represents its group only when no other member
 can, and it gives no words to keywords or labels. When the screen finds
-something only in the Latin reading of a script, the excerpt quotes no word
+something only in the Latin reading of a script, or a text has script it
+cannot read word by word (``unscreened_script``), the excerpt quotes no word
 of that proposal. Direction controls are left out of every quote, so it
 shows in the order it was screened in. Excerpts are cut to
 ``EXCERPT_CHARS`` characters, well within what the model reads, so text the
@@ -53,7 +54,7 @@ from .matching import readable_fields
 from .matching import settings as matching_settings
 from .neighbours import MOST, closest_in_other_languages
 from .responses import InputError, Response
-from .screen import MASK, mask, screen, screen_reading
+from .screen import MASK, mask, screen, screen_reading, unscreened
 from .textutil import without_direction_controls
 
 SCHEMA_VERSION = "1.1"
@@ -114,15 +115,18 @@ def excerpt(
     translation. What the screening rules find is masked (``"masked": true``)
     and each text is cut to ``EXCERPT_CHARS`` characters (``"truncated": true``);
     the full text stays on the wiki page. What they find only in the Latin
-    reading of a script cannot be masked in the script, so then the excerpt
-    is ``MASK`` alone, without a reading aid. Direction controls are left out.
+    reading of a script cannot be masked in the script, and script they
+    cannot read word by word (:func:`benang_merah.screen.unscreened`) can
+    hide what they look for, so then the excerpt is ``MASK`` alone, without
+    a reading aid. Direction controls are left out.
     """
     rules = rules or FlagRules()
     care = rules.needs_care
     lang = response.original_lang
     if lang is None:
         raise ValueError(f"{response.id} has no text")
-    if any(screen_reading(text, care) for text in response.texts.values()):
+    texts = response.texts.values()
+    if any(unscreened(text) or screen_reading(text, care) for text in texts):
         withheld: dict[str, Any] = {"response_id": response.id, "lang": lang, "text": MASK}
         if response.url:
             withheld["url"] = response.url

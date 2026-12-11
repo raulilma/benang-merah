@@ -37,10 +37,12 @@ class ClustersDocumentTest extends TestCase {
 		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_04', 'reasons' => [ 'needs_care' ] ];
 		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_05', 'reasons' => [ 'personal_data' ] ];
 		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_06', 'reasons' => [ 'placeholder' ] ];
+		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_07', 'reasons' => [ 'unscreened_script' ] ];
 		$this->assertSame( [
 			'WikithonResponse:Uji_08' => true,
 			'WikithonResponse:Uji_04' => true,
 			'WikithonResponse:Uji_05' => true,
+			'WikithonResponse:Uji_07' => true,
 		], ( new ClustersDocument( $data ) )->getScreened() );
 	}
 
