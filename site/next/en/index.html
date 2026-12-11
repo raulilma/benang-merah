@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="../assets/tokens.css">
   <link rel="stylesheet" href="../assets/site.css">
   <link rel="stylesheet" href="../assets/lens.css">
+  <link rel="stylesheet" href="../assets/how.css">
   <script type="module" src="../assets/loom.js"></script>
   <script type="module" src="../assets/lens.js"></script>
 </head>
@@ -1008,6 +1009,229 @@
     </div>
   </section>
   <!-- lens:end -->
+  <!-- how:start -->
+  <!-- Written by tools/site_how.mjs from the engine's synthetic result: change the tool or assets/how-strings.js, then run it again. -->
+  <section class="how" id="how-it-works" aria-labelledby="how-title">
+    <div class="wrap">
+      <h2 class="how__title" id="how-title"><span class="how__kicker">How it works</span> A proposal's path, from the wiki and back</h2>
+      <p class="how__lede">Benang Merah adds no new place to write. A proposal is written on the community's wiki, grouped on the organisation's own server, and comes back to the wiki as a page that points to it. That is where people decide what the groups mean. Each step below names the code that does it.</p>
+      <figure class="how-map how-map--jv how-map--a-id how-map--b-en">
+        <ol class="how-path">
+          <li class="how-step how-step--wiki how-step--path how-step--start">
+            <p class="how-step__zone">On the wiki</p>
+            <div class="how-step__mark"><svg class="how-station" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="hs-disc" cx="32" cy="32" r="30"/><path class="hs-lang" d="M25 37h7v25"/><path class="hs-ink hs-page" d="M20 12h16l7 7v29H20z"/><path class="hs-ink" d="M36 12v7h7"/><path class="hs-soft" d="M25 24h10M25 30h13"/><path class="hs-lang" d="M25 37h7v11"/></svg></div>
+            <div class="how-step__text">
+              <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">1</span> Written on the wiki</h3>
+              <p>A young person writes a proposal in the Wikithon's form, in any language the form offers, and it is saved as a page of its own. The form can also offer a box that keeps the proposal out of grouping, with no reason asked.</p>
+            </div>
+            <div class="how-step__code">
+              <p><b>The code</b> The wiki's own form and template. The extension reads their fields through <code>$wgBenangMerahFieldMap</code>, and an opt-out through the category in <code>$wgBenangMerahOptOutCategory</code>.</p>
+              <p><b>Docs</b> <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#mapping-onto-a-semantic-mediawiki-and-page-forms-wiki">Mapping onto a wiki</a></p>
+            </div>
+          </li>
+          <li class="how-step how-step--wiki how-step--path">
+            <div class="how-step__mark"><svg class="how-station" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="hs-disc" cx="32" cy="32" r="30"/><path class="hs-lang" d="M32 2v60"/><path class="hs-a" d="M17 6c0 4 1 7 1 10"/><circle class="hs-stop" cx="18" cy="17.5" r="2.4"/><path class="hs-ink hs-page" d="M14 23h36l-12 13v9H26v-9z"/><path class="hs-lang" d="M32 23v22"/></svg></div>
+            <div class="how-step__text">
+              <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">2</span> Exported, without the opt-outs</h3>
+              <p>A maintenance script writes the proposals of one Wikithon to a single file. It skips every page in the opt-out category before reading any of its data, so none of them is in the file. Age bands, schools and user names stay on the wiki unless the wiki maps them on purpose, and even then the engine does not read them.</p>
+              <p class="how-step__note">Today a proposal is exported unless its author opts out. Using only proposals whose authors said yes is planned (<a href="https://github.com/raulilma/benang-merah/issues/90">#90</a>).</p>
+            </div>
+            <div class="how-step__code">
+              <p><b>The code</b> <code>exportResponses.php</code> writes <code>responses.jsonl</code>.</p>
+              <p><b>Docs</b> <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#1-export-the-responses">Export the responses</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/docs/data-format.md">the data format</a></p>
+            </div>
+          </li>
+          <li class="how-step how-step--server how-step--path">
+            <p class="how-step__zone">On the organisation's own server</p>
+            <div class="how-step__mark"><svg class="how-station" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect class="hs-disc hs-disc--server" x="3" y="3" width="58" height="58" rx="11"/><path class="hs-a" d="M17 9c0 10 9 12 9 23s-9 13-9 23"/><path class="hs-b" d="M47 9c0 10-9 12-9 23s9 13 9 23"/><path class="hs-lang" d="M32 3v58"/><rect class="hs-knot" x="23" y="27" width="18" height="10" rx="2.5"/></svg></div>
+            <div class="how-step__text">
+              <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">3</span> Grouped on the organisation's own server</h3>
+              <p>The engine reads that file on an ordinary CPU, with no GPU and no outside AI service. A small multilingual model turns each proposal into numbers, each language is centred as the lens above shows, and then proposals are grouped by idea. Those that join no group stay visible as unique voices, and entries a person should look at are flagged.</p>
+              <ul class="how-gate">
+                <li><svg class="how-gate__mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v13M7 11.5l5 5 5-5"/><path class="how-gate__edge" d="M3.5 20.5h17"/></svg><span><b>In, once:</b> the model. It comes from a public source, pinned to one version and checked before use; after that the engine can run with no network at all.</span></li>
+                <li><svg class="how-gate__mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="how-gate__edge" d="M3.5 3.5h17"/><path d="M12 20V8M7 12.5l5-5 5 5"/><path class="how-gate__no" d="M5 21L19 7"/></svg><span><b>Out, to any other service:</b> nothing. No proposal is sent to an outside service, and ONNX Runtime's telemetry is switched off before the runtime starts.</span></li>
+              </ul>
+            </div>
+            <div class="how-step__code">
+              <p><b>The code</b> <code>benang-merah group</code> (Python, ONNX Runtime on the CPU) writes <code>clusters.json</code>.</p>
+              <p><b>Docs</b> <a href="https://github.com/raulilma/benang-merah/blob/main/engine/README.md#how-grouping-works">How grouping works</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/engine/README.md#model-files">model files</a></p>
+            </div>
+          </li>
+          <li class="how-step how-step--back how-step--path">
+            <p class="how-step__zone">Back on the wiki</p>
+            <div class="how-step__mark"><svg class="how-station" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="hs-disc" cx="32" cy="32" r="30"/><path class="hs-lang" d="M32 2v60"/><path class="hs-ink hs-page" d="M8 17h12l5 5v25H8z"/><path class="hs-ink" d="M20 17v5h5"/><path class="hs-soft" d="M12 28h8M12 34h6"/><path class="hs-red" d="M12 41h5l12-8"/><path class="hs-red" d="M24.5 32.5L29 33l-1.3 4.3"/></svg></div>
+            <div class="how-step__text">
+              <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">4</span> Back on the wiki, as pointers</h3>
+              <p>A second script saves the result as a wiki page. The page names the proposals in each group but keeps none of their words: Special:BenangMerah reads them from each proposal's own page every time it shows them. So when an author opts out, or a page is deleted or hidden, the next view shows neither its words nor its name, and no revision of the result ever held its words.</p>
+            </div>
+            <div class="how-step__code">
+              <p><b>The code</b> <code>importClusters.php</code> saves the page <code>BenangMerah:&lt;Wikithon&gt;</code>, and <code>Special:BenangMerah</code> shows it.</p>
+              <p><b>Docs</b> <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#3-import-the-result">Import the result</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#privacy">privacy</a></p>
+            </div>
+          </li>
+          <li class="how-step how-step--back how-step--path how-step--end">
+            <div class="how-step__mark"><svg class="how-station" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="hs-disc" cx="32" cy="32" r="30"/><path class="hs-lang" d="M32 2v24"/><path class="hs-red" d="M47 16c-2 5-6 8-10 10"/><rect class="hs-knot" x="43" y="10" width="9" height="6" rx="1.5"/><rect class="hs-knot" x="24" y="24" width="16" height="9" rx="2.5"/><path class="hs-ink" d="M32 33v5"/><path class="hs-ink hs-page" d="M22 38h20v12H22z"/><path class="hs-soft" d="M26 44h12"/><path class="hs-ink" d="M40 55l9.5-9.5 3 3L43 58h-3z"/></svg></div>
+            <div class="how-step__text">
+              <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">5</span> Curators review, rename and merge</h3>
+              <p>Curators are the staff and jurors the host wiki trusts with the right to curate. They confirm or reject each group, rename it, merge it into another, mark priorities and add notes. Each of these is an ordinary wiki edit, with their name, a summary and a time in the page history, and any of them can be undone. The priority groups can be shown on any page of the wiki.</p>
+            </div>
+            <div class="how-step__code">
+              <p><b>The code</b> The curator actions of <code>Special:BenangMerah</code>, for users with <code>benangmerah-curate</code>; <code>{{#benangmerah:}}</code> shows the priorities.</p>
+              <p><b>Docs</b> <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#4-review-the-groups">Review the groups</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#curation-history">curation history</a></p>
+            </div>
+          </li>
+          <li class="how-step how-step--rules">
+            <p class="how-step__zone">Before a change goes in</p>
+            <div class="how-step__mark"><svg class="how-station" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="hs-disc hs-disc--open" cx="32" cy="32" r="30"/><circle class="hs-ink hs-dash" cx="20" cy="22" r="4.2"/><circle class="hs-ink hs-dash" cx="32" cy="18" r="4.2"/><circle class="hs-ink hs-dash" cx="44" cy="22" r="4.2"/><path class="hs-ink hs-dash" d="M12.5 36c0-4.5 3.4-7.5 7.5-7.5s7.5 3 7.5 7.5M24.5 32c0-4.5 3.4-7.5 7.5-7.5s7.5 3 7.5 7.5M36.5 36c0-4.5 3.4-7.5 7.5-7.5s7.5 3 7.5 7.5"/><path class="hs-bar" d="M13 45h38"/><path class="hs-ink" d="M18 41v12M46 41v12"/></svg></div>
+            <div class="how-step__text">
+              <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">6</span> The youth panel can block changes</h3>
+              <p>A panel of eight to twelve young people who write in Wikithons is meant to form between June and August 2027, once its members can be paid. It does not exist yet. When it does, changes to the principles or to what contributors see wait for it, and if the panel says no, the change is not merged. Until then, each such decision is recorded as open for its review.</p>
+            </div>
+            <div class="how-step__code">
+              <p><b>The code</b> Not code: the governance page and the decision records in <code>docs/decisions/</code>.</p>
+              <p><b>Docs</b> <a href="https://github.com/raulilma/benang-merah/blob/main/GOVERNANCE.md#how-it-can-block-a-change">How the panel can block a change</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/docs/decisions/README.md">decision records</a></p>
+            </div>
+          </li>
+        </ol>
+        <figcaption class="how-map__legend"><span class="how-map__key" aria-hidden="true"><svg class="icon icon--jv" focusable="false"><use href="../assets/icons.svg#swatch-jv"/></svg><svg class="icon" aria-hidden="true" focusable="false"><use href="../assets/icons.svg#knot"/></svg></span><span>The dashed thread along this path is one synthetic proposal, written in Javanese: the same one as in the sketch for contributors below. The red knot marks where the engine ties it to proposals in other languages that carry the same idea. Each step has a drawing on that thread: the wiki page the proposal starts from, the export that lets it through while a thread that opted out stops at the rim, the engine's knot, the result page that points to it with a red link, the curators' merged knot and renamed tag, and the youth panel, drawn dashed because it has not formed yet.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="probes" id="design-questions" aria-labelledby="probes-title">
+    <div class="wrap">
+      <svg class="how-defs" aria-hidden="true" focusable="false"><filter id="how-rough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="5" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+      <h2 class="how__title" id="probes-title"><span class="how__kicker">Design questions</span> For contributors and juries, questions come before features</h2>
+      <div class="how__lede">
+        <p>Proposals on a wiki have three groups of readers: fellow contributors, staff and juries. Today the tool's views are built for curators, the staff and jurors who review groups. Anyone can read a result, but fellow contributors and juries have no view of their own, and in the tool a contributor can only opt out. What contributors and juries should see is for young people to work out, not for the maintainer to ship first (<a href="https://github.com/raulilma/benang-merah/blob/main/docs/principles.md#questions-to-work-out-with-young-people">principles</a>).</p>
+        <p>So the two views below are sketches, drawn on the synthetic Wikithon. Neither is built, and either may change completely or be dropped. They were drawn before any conversation with young contributors, to start one.</p>
+      </div>
+      <div class="probe" id="contributor-sketch">
+        <div class="probe__head">
+          <h3 class="probe__title" id="contributor-sketch-title">For fellow contributors</h3>
+          <p class="probe__sub">“Is my proposal in the right group?” and “This is my priority too.”</p>
+        </div>
+        <div class="probe__body">
+          <figure class="sketch">
+              <div class="sketch__sheet">
+                <p class="sketch__stamp"><svg class="sk-pencil" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 19.5l1-4.25L15.75 5a2 2 0 0 1 2.83 0l.42.42a2 2 0 0 1 0 2.83L8.75 18.5z"/><path d="M14 6.75l3.25 3.25"/></svg>Sketch, not built</p>
+                <div class="sk-page">
+                  <p class="sk-head">Your proposal</p>
+                  <p class="sk-meta"><span class="tag">Synthetic</span><span>Sintetis_007</span></p>
+                  <p class="sk-lang"><svg class="icon icon--jv" aria-hidden="true" focusable="false"><use href="../assets/icons.svg#swatch-jv"/></svg><span>Your words, in Javanese</span></p>
+                  <blockquote class="sk-words" lang="jv"><p>“Arek-arek iku mlebu BK mek pas dipanggil gara-gara salah. Lha yok opo kate wani curhat? Guru BK kudune kerep mlaku-mlaku nang kelas, takon kabar, ben awakdewe kenal.”</p></blockquote>
+                  <div class="sk-box">
+                    <p class="sk-small">The engine put it in the group</p>
+                    <p class="sk-label"><span lang="id">BK, ruang, dipanggil</span> <span class="tag">label suggested by the engine</span> <span class="sk-q" aria-hidden="true">3</span></p>
+                    <p class="sk-count"><svg class="sk-knot" width="30" height="24" viewBox="0 0 30 24" aria-hidden="true" focusable="false"><path class="sk-t sk-t--id" d="M3 2v20"/><path class="sk-t sk-t--id" d="M9 2v20"/><path class="sk-t sk-t--jv" d="M15 2v20"/><path class="sk-t sk-t--jv" d="M21 2v20"/><path class="sk-t sk-t--en" d="M27 2v20"/><rect class="sk-knot__tie" x="0.5" y="9" width="29" height="6" rx="1.5"/></svg><span>5 proposals: 2 Indonesian, 2 Javanese, 1 English</span></p>
+                    <p class="sk-ask">Is your proposal in the right group? <span class="sk-q" aria-hidden="true">1</span></p>
+                    <p class="sk-btns"><span class="sk-btn"><span class="how-vh">Sketched button: </span>Yes</span> <span class="sk-btn"><span class="how-vh">Sketched button: </span>No, it belongs in another group</span></p>
+                  </div>
+                  <p class="sk-head sk-head--minor">Other ideas in this Wikithon <span class="sk-q" aria-hidden="true">4</span></p>
+                  <ul class="sk-others">
+                    <li>
+                      <p class="sk-label"><span lang="id">kotak, nama, dibaca guru</span></p>
+                      <p class="sk-count"><svg class="sk-knot" width="30" height="24" viewBox="0 0 30 24" aria-hidden="true" focusable="false"><path class="sk-t sk-t--id" d="M3 2v20"/><path class="sk-t sk-t--id" d="M9 2v20"/><path class="sk-t sk-t--id" d="M15 2v20"/><path class="sk-t sk-t--jv" d="M21 2v20"/><path class="sk-t sk-t--jv" d="M27 2v20"/><rect class="sk-knot__tie" x="0.5" y="9" width="29" height="6" rx="1.5"/></svg><span>5 proposals: 3 Indonesian, 2 Javanese</span></p>
+                      <p class="sk-snippet"><span class="tag">Synthetic</span> <span lang="id">“Sediakan kotak curhat anonim di beberapa tempat, bukan cuma di depan ruang BK. Banyak yang…”</span></p>
+                      <p class="sk-btns"><span class="sk-btn"><span class="how-vh">Sketched button: </span>This is my priority too</span> <span class="sk-q" aria-hidden="true">2</span></p>
+                    </li>
+                    <li>
+                      <p class="sk-label"><span lang="id">melapor, pelapor, antiperundungan</span></p>
+                      <p class="sk-count"><svg class="sk-knot" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="sk-t sk-t--id" d="M3 2v20"/><path class="sk-t sk-t--id" d="M9 2v20"/><path class="sk-t sk-t--id" d="M15 2v20"/><path class="sk-t sk-t--jv" d="M21 2v20"/><rect class="sk-knot__tie" x="0.5" y="9" width="23" height="6" rx="1.5"/></svg><span>4 proposals: 3 Indonesian, 1 Javanese</span></p>
+                      <p class="sk-snippet"><span class="tag">Synthetic</span> <span lang="id">“Banyak siswa tidak berani cerita karena pernah melapor perundungan tapi tidak ada…”</span></p>
+                      <p class="sk-btns"><span class="sk-btn"><span class="how-vh">Sketched button: </span>This is my priority too</span></p>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+              <figcaption class="sketch__caption" id="contributor-sketch-cap">Sketch, not built. A page where a contributor finds their own proposal (here a synthetic one), the group the engine put it in, a question asking whether that group is right, and other ideas from the same Wikithon, each with a way to say “this is my priority too”.</figcaption>
+            </figure>
+            <div class="probe__ask">
+              <h4 class="probe__h" id="contributor-sketch-ask">Questions for young people, before anything is built</h4>
+              <ol class="probe__qs" aria-labelledby="contributor-sketch-ask">
+                <li>Do you want to see which group your proposal joined? If you think it belongs elsewhere, who should answer you, and where can everyone see the answer?</li>
+                <li>Should there be a way to say “this is my priority too”? Should it be public, private or only counted, and how would it keep a Wikithon from turning into a popularity contest?</li>
+                <li>How should this page say that a machine suggested the group and that a person can change it, in words a sixteen-year-old would trust?</li>
+                <li>Is it all right to see other people's proposals next to yours, including ones written in languages you do not read?</li>
+              </ol>
+              <h4 class="probe__h" id="contributor-sketch-unknown">What we do not know yet</h4>
+              <ul class="probe__unknowns" aria-labelledby="contributor-sketch-unknown">
+                <li>Whether contributors want to see the engine's groups at all, or would rather not.</li>
+                <li>Whether seeing the groups changes what people write in the next Wikithon, for better or worse.</li>
+                <li>How many contributors would disagree with their group, and whether curators could answer every one.</li>
+                <li>How a count of “my priority too” could avoid favouring the languages most people write in, or making the members of a small group easy to identify.</li>
+              </ul>
+            </div>
+        </div>
+      </div>
+      <div class="probe" id="jury-sketch">
+        <div class="probe__head">
+          <h3 class="probe__title" id="jury-sketch-title">For juries</h3>
+          <p class="probe__sub">Shared priorities, with the languages they came from, and the authors' own words first.</p>
+        </div>
+        <div class="probe__body">
+          <figure class="sketch">
+              <div class="sketch__sheet">
+                <p class="sketch__stamp"><svg class="sk-pencil" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 19.5l1-4.25L15.75 5a2 2 0 0 1 2.83 0l.42.42a2 2 0 0 1 0 2.83L8.75 18.5z"/><path d="M14 6.75l3.25 3.25"/></svg>Sketch, not built</p>
+                <div class="sk-page">
+                  <p class="sk-head">Shared priorities <span class="sk-q" aria-hidden="true">1</span></p>
+                  <p class="sk-small">Synthetic Wikithon: <q>What can schools do so that students feel able to speak up when they are not okay?</q></p>
+                  <p class="sk-note">In this sketch: the three largest groups the engine suggests. Nobody has marked them as priorities.</p>
+                  <ul class="sk-prios">
+                    <li>
+                      <p class="sk-label"><span lang="id">BK, ruang, dipanggil</span> <span class="tag">label suggested by the engine</span></p>
+                      <p class="sk-count"><svg class="sk-knot" width="30" height="24" viewBox="0 0 30 24" aria-hidden="true" focusable="false"><path class="sk-t sk-t--id" d="M3 2v20"/><path class="sk-t sk-t--id" d="M9 2v20"/><path class="sk-t sk-t--jv" d="M15 2v20"/><path class="sk-t sk-t--jv" d="M21 2v20"/><path class="sk-t sk-t--en" d="M27 2v20"/><rect class="sk-knot__tie" x="0.5" y="9" width="29" height="6" rx="1.5"/></svg><span>5 proposals: 2 Indonesian, 2 Javanese, 1 English <span class="sk-q" aria-hidden="true">3</span></span></p>
+                      <p class="sk-lang"><svg class="icon icon--jv" aria-hidden="true" focusable="false"><use href="../assets/icons.svg#swatch-jv"/></svg><span>The author's words, in Javanese</span><span class="tag">Synthetic</span></p>
+                      <blockquote class="sk-words" lang="jv"><p>“Arek-arek iku mlebu BK mek pas dipanggil gara-gara salah. Lha yok opo kate wani curhat? Guru BK kudune kerep mlaku-mlaku nang kelas, takon kabar, ben awakdewe kenal.”</p></blockquote>
+                      <p class="sk-lang sk-lang--aid"><svg class="icon" aria-hidden="true" focusable="false"><use href="../assets/icons.svg#lens"/></svg><span>The author's own Indonesian version</span> <span class="sk-q" aria-hidden="true">2</span></p>
+                      <blockquote class="sk-aid" lang="id"><p>“Anak-anak masuk BK cuma waktu dipanggil karena salah. Lha bagaimana mau berani curhat? Guru BK harusnya sering keliling ke kelas, tanya kabar, supaya kita kenal.”</p></blockquote>
+                      <p><span class="sk-link"><span class="how-vh">Sketched link: </span>Read all 5 proposals</span></p>
+                    </li>
+                    <li>
+                      <p class="sk-label"><span lang="id">kotak, nama, dibaca guru</span> <span class="tag">label suggested by the engine</span></p>
+                      <p class="sk-count"><svg class="sk-knot" width="30" height="24" viewBox="0 0 30 24" aria-hidden="true" focusable="false"><path class="sk-t sk-t--id" d="M3 2v20"/><path class="sk-t sk-t--id" d="M9 2v20"/><path class="sk-t sk-t--id" d="M15 2v20"/><path class="sk-t sk-t--jv" d="M21 2v20"/><path class="sk-t sk-t--jv" d="M27 2v20"/><rect class="sk-knot__tie" x="0.5" y="9" width="29" height="6" rx="1.5"/></svg><span>5 proposals: 3 Indonesian, 2 Javanese</span></p>
+                      <p class="sk-lang"><svg class="icon icon--jv" aria-hidden="true" focusable="false"><use href="../assets/icons.svg#swatch-jv"/></svg><span>The author's words, in Javanese</span><span class="tag">Synthetic</span></p>
+                      <blockquote class="sk-words" lang="jv"><p>“Akeh bocah sing pengin crita nanging wedi konangan kanca-kancane. Sekolah isa nggawe formulir online tanpa…”</p></blockquote>
+                      <p class="sk-lang sk-lang--aid"><svg class="icon" aria-hidden="true" focusable="false"><use href="../assets/icons.svg#lens"/></svg><span>The author's own Indonesian version</span></p>
+                      <blockquote class="sk-aid" lang="id"><p>“Banyak anak yang ingin cerita tapi takut ketahuan teman-temannya. Sekolah bisa membuat formulir online tanpa…”</p></blockquote>
+                      <p><span class="sk-link"><span class="how-vh">Sketched link: </span>Read all 5 proposals</span></p>
+                    </li>
+                    <li>
+                      <p class="sk-label"><span lang="id">melapor, pelapor, antiperundungan</span> <span class="tag">label suggested by the engine</span></p>
+                      <p class="sk-count"><svg class="sk-knot" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="sk-t sk-t--id" d="M3 2v20"/><path class="sk-t sk-t--id" d="M9 2v20"/><path class="sk-t sk-t--id" d="M15 2v20"/><path class="sk-t sk-t--jv" d="M21 2v20"/><rect class="sk-knot__tie" x="0.5" y="9" width="23" height="6" rx="1.5"/></svg><span>4 proposals: 3 Indonesian, 1 Javanese</span></p>
+                      <p class="sk-lang"><svg class="icon icon--jv" aria-hidden="true" focusable="false"><use href="../assets/icons.svg#swatch-jv"/></svg><span>The author's words, in Javanese</span><span class="tag">Synthetic</span></p>
+                      <blockquote class="sk-words" lang="jv"><p>“Kancaku tau dibully nganti ora gelem mlebu sekolah. Wis lapor nanging ora ana sing nanggapi. Sekolah kudu…”</p></blockquote>
+                      <p class="sk-lang sk-lang--aid"><svg class="icon" aria-hidden="true" focusable="false"><use href="../assets/icons.svg#lens"/></svg><span>The author's own Indonesian version</span></p>
+                      <blockquote class="sk-aid" lang="id"><p>“Temanku pernah dibully sampai tidak mau masuk sekolah. Sudah lapor tapi tidak ada yang menanggapi. Sekolah…”</p></blockquote>
+                      <p><span class="sk-link"><span class="how-vh">Sketched link: </span>Read all 4 proposals</span></p>
+                    </li>
+                  </ul>
+                  <p class="sk-unique"><svg class="icon" aria-hidden="true" focusable="false"><use href="../assets/icons.svg#single"/></svg><span>Also 16 unique voices: ideas only one person raised. <span class="sk-link"><span class="how-vh">Sketched link: </span>Read them all</span> <span class="sk-q" aria-hidden="true">4</span></span></p>
+                </div>
+              </div>
+              <figcaption class="sketch__caption" id="jury-sketch-cap">Sketch, not built. A page for a jury that lists the ideas shared by the most proposals, each with the languages its proposals were written in and one proposal in its original words, followed by its author's own Indonesian version. Here the three largest groups of the synthetic Wikithon stand in for priorities.</figcaption>
+            </figure>
+            <div class="probe__ask">
+              <h4 class="probe__h" id="jury-sketch-ask">Questions for young people, before anything is built</h4>
+              <ol class="probe__qs" aria-labelledby="jury-sketch-ask">
+                <li>Who decides what counts as a priority: how many people raised an idea, the curators, or contributors who say “this is my priority too”?</li>
+                <li>How should a proposal written only in a local language be shown to jurors who read only Indonesian, without flattening it?</li>
+                <li>Should juries see which languages an idea came from? Would it help them notice a local language voice, or set languages against each other?</li>
+                <li>Where should unique voices go, so that an idea one person raised is not outweighed by numbers?</li>
+              </ol>
+              <h4 class="probe__h" id="jury-sketch-unknown">What we do not know yet</h4>
+              <ul class="probe__unknowns" aria-labelledby="jury-sketch-unknown">
+                <li>Whether jurors can tell what a proposal asks for from its author's own version and word by word glosses, in a language they do not read. The roadmap plans to check this in a pilot.</li>
+                <li>How juries read proposals today. The usual path from a Wikithon to a policy brief is still an assumption, to be mapped with staff, facilitators and juries.</li>
+                <li>Whether showing the size of a group leads juries to treat a large group as a better idea. Size only says how many people raised it.</li>
+                <li>How often real authors write their own Indonesian version. On the wiki it is the only reading aid today; word by word glosses are only in the engine's report and on the demo site.</li>
+              </ul>
+            </div>
+        </div>
+      </div>
+      <p class="probes__closing">The principles leave questions like these to the youth panel, which decides them after working them through with contributors, staff and juries. The panel does not exist yet, so nothing in these sketches is decided, and the <a href="https://github.com/raulilma/benang-merah/blob/main/docs/roadmap.md#quarter-3-december-2027-to-february-2028-contributors-and-juries">roadmap</a> names views like these only as likely candidates for later.</p>
+    </div>
+  </section>
+  <!-- how:end -->
 </main>
 
 <footer class="foot">
