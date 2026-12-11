@@ -4,9 +4,10 @@
 namespace MediaWiki\Extension\BenangMerah\Special;
 
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
 use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\LoadedResult;
-use MediaWiki\Extension\BenangMerah\OptOut;
 use MediaWiki\Extension\BenangMerah\ProposalLookup;
 use MediaWiki\Extension\BenangMerah\ProposalSet;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
@@ -40,7 +41,7 @@ class SpecialBenangMerah extends SpecialPage {
 
 	private CurationService $curation;
 
-	private OptOut $optOut;
+	private ConsentPolicy $consent;
 
 	private ProposalLookup $proposalLookup;
 
@@ -51,7 +52,7 @@ class SpecialBenangMerah extends SpecialPage {
 	/**
 	 * @param WikithonPages $pages
 	 * @param CurationService $curation
-	 * @param OptOut $optOut
+	 * @param ConsentPolicy $consent
 	 * @param ProposalLookup $proposalLookup
 	 * @param LanguageNameUtils $languageNameUtils
 	 * @param RevisionLookup $revisionLookup
@@ -59,7 +60,7 @@ class SpecialBenangMerah extends SpecialPage {
 	public function __construct(
 		WikithonPages $pages,
 		CurationService $curation,
-		OptOut $optOut,
+		ConsentPolicy $consent,
 		ProposalLookup $proposalLookup,
 		LanguageNameUtils $languageNameUtils,
 		RevisionLookup $revisionLookup
@@ -67,7 +68,7 @@ class SpecialBenangMerah extends SpecialPage {
 		parent::__construct( 'BenangMerah' );
 		$this->pages = $pages;
 		$this->curation = $curation;
-		$this->optOut = $optOut;
+		$this->consent = $consent;
 		$this->proposalLookup = $proposalLookup;
 		$this->languageNameUtils = $languageNameUtils;
 		$this->revisionLookup = $revisionLookup;
@@ -91,6 +92,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$this->outputHeader();
 		$this->addHelpLink( self::HELP_URL, true );
 		$this->getOutput()->addModuleStyles( [ 'ext.benangMerah.styles' ] );
+		$this->getOutput()->addHTML( $this->consentProblems() );
 
 		$subPage = trim( (string)$subPage );
 		if ( $subPage === '' ) {
@@ -382,17 +384,45 @@ class SpecialBenangMerah extends SpecialPage {
 	}
 
 	/**
-	 * @return string HTML that tells readers how contributors opt out
+	 * @return string HTML that tells readers which proposals are shown: in opt-in
+	 *  mode, those whose authors said yes; in opt-out mode, all but those that opted out
 	 */
 	private function optOutNote(): string {
-		$category = $this->optOut->getCategory();
-		if ( !$category ) {
+		$consent = $this->consent->getConsentCategory();
+		$optOut = $this->consent->getOptOutCategory();
+		if ( $this->consent->getProblems() || !$consent || !$optOut ) {
+			// consentProblems() says what is wrong, at the top of the page.
 			return '';
 		}
-		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-optout-note' ],
-			$this->msg( 'benangmerah-optout-note' )->rawParams(
-				$this->getLinkRenderer()->makeLink( $category, $category->getText() )
-			)->escaped()
+		$linkRenderer = $this->getLinkRenderer();
+		$message = $this->consent->getMode() === ConsentRule::OPT_OUT
+			? $this->msg( 'benangmerah-optout-note' )->rawParams(
+				$linkRenderer->makeLink( $optOut, $optOut->getText() ) )
+			: $this->msg( 'benangmerah-consent-note' )->rawParams(
+				$linkRenderer->makeLink( $consent, $consent->getText() ),
+				$linkRenderer->makeLink( $optOut, $optOut->getText() ) );
+		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-optout-note' ], $message->escaped() );
+	}
+
+	/**
+	 * While a consent setting is not usable, no proposal is named or quoted, and
+	 * this says why, so that an administrator can fix it.
+	 *
+	 * @return string HTML error box, or an empty string when the settings are fine
+	 */
+	private function consentProblems(): string {
+		$problems = $this->consent->getProblems();
+		if ( !$problems ) {
+			return '';
+		}
+		$items = '';
+		foreach ( $problems as $problem ) {
+			$items .= Html::element( 'li', [], $this->msg( $problem )->text() );
+		}
+		return Html::errorBox(
+			$this->msg( 'benangmerah-consent-error-views' )->escaped() . Html::rawElement( 'ul', [], $items ),
+			'',
+			'ext-benangmerah-consent-error'
 		);
 	}
 

@@ -4,7 +4,8 @@
 namespace MediaWiki\Extension\BenangMerah\Export;
 
 use Exception;
-use MediaWiki\Extension\BenangMerah\OptOut;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
 use MediaWiki\Json\FormatJson;
 use MediaWiki\Title\Title;
 use SMW\DataValueFactory;
@@ -29,8 +30,9 @@ use stdClass;
  * record of the responses format (schema/responses.schema.json).
  *
  * The pages are found with the query [[<wikithon property>::<Wikithon id>]],
- * or [[<wikithon property>::+]] for every Wikithon. A page in the opt-out
- * category is skipped before any of its data is read.
+ * or [[<wikithon property>::+]] for every Wikithon. A page that ConsentPolicy
+ * does not let the export use is skipped before any of its data is read, and
+ * only counted, by the reason it was left out.
  *
  * Only class names that Semantic MediaWiki 5, 6 and 7 all provide are used.
  */
@@ -38,7 +40,7 @@ class ResponseExporter {
 
 	private FieldMap $fieldMap;
 
-	private OptOut $optOut;
+	private ConsentPolicy $consent;
 
 	private Store $store;
 
@@ -49,13 +51,13 @@ class ResponseExporter {
 
 	/**
 	 * @param FieldMap $fieldMap
-	 * @param OptOut $optOut
+	 * @param ConsentPolicy $consent
 	 * @param Store $store
 	 * @param int $maxResults The most pages one query may return ($smwgQMaxLimit)
 	 */
-	public function __construct( FieldMap $fieldMap, OptOut $optOut, Store $store, int $maxResults ) {
+	public function __construct( FieldMap $fieldMap, ConsentPolicy $consent, Store $store, int $maxResults ) {
 		$this->fieldMap = $fieldMap;
-		$this->optOut = $optOut;
+		$this->consent = $consent;
 		$this->store = $store;
 		$this->maxResults = $maxResults;
 	}
@@ -66,6 +68,10 @@ class ResponseExporter {
 	 * @throws ExportException
 	 */
 	public function export( ?string $wikithon ): ExportResult {
+		if ( $this->consent->getProblems() ) {
+			// exportResponses.php says what is wrong before it gets here.
+			throw new ExportException( 'The consent settings are not usable, so no response is exported.' );
+		}
 		$wikithonProperty = $this->property( $this->fieldMap->getWikithonProperty() );
 		$wikithonId = null;
 		if ( $wikithon === null ) {
@@ -95,18 +101,24 @@ class ResponseExporter {
 				'with --wikithon.' );
 		}
 
-		$records = [];
-		$optedOut = [];
-		$warnings = [];
-		$counts = array_fill_keys( $this->getFieldNames(), 0 );
+		$pages = [];
 		foreach ( $result->getResults() as $page ) {
 			$title = $page instanceof DIWikiPage ? $page->getTitle() : null;
-			if ( !$title ) {
-				continue;
+			if ( $title ) {
+				$pages[] = [ $page, $title ];
 			}
+		}
+		$decisions = $this->consent->decide( array_column( $pages, 1 ) );
+
+		$records = [];
+		$leftOut = [];
+		$warnings = [];
+		$counts = array_fill_keys( $this->getFieldNames(), 0 );
+		foreach ( $pages as [ $page, $title ] ) {
 			$pageId = $title->getPrefixedDBkey();
-			if ( $this->optOut->isOptedOut( $pageId ) ) {
-				$optedOut[$pageId] = true;
+			$decision = $decisions[$title->getArticleID()] ?? null;
+			if ( !$decision || !$decision->used ) {
+				$leftOut[$decision ? $decision->reason : ConsentRule::LEFT_MISSING][$pageId] = true;
 				continue;
 			}
 			$id = $page->getSubobjectName() === '' ? $pageId : $pageId . '#' . $page->getSubobjectName();
@@ -122,16 +134,19 @@ class ResponseExporter {
 			}
 		}
 		uksort( $records, 'strcmp' );
-		$optedOut = array_keys( $optedOut );
-		sort( $optedOut, SORT_STRING );
-		return new ExportResult( array_values( $records ), $optedOut, $counts, $warnings );
+		foreach ( $leftOut as $reason => $titles ) {
+			$titles = array_map( 'strval', array_keys( $titles ) );
+			sort( $titles, SORT_STRING );
+			$leftOut[$reason] = $titles;
+		}
+		return new ExportResult( array_values( $records ), $leftOut, $counts, $warnings );
 	}
 
 	/**
 	 * The words of one response page, read as an export reads them. This is
 	 * where Special:BenangMerah takes the words it quotes, each time it shows
-	 * them, so a result never needs a copy. It does not look at the opt-out
-	 * category or at who may read the page; the caller does.
+	 * them, so a result never needs a copy. It does not look at consent or at
+	 * who may read the page; the caller does.
 	 *
 	 * @param Title $page A response page, or a subobject of one as "Page#name"
 	 * @return array<string,string> Language code => text, in the order of the
