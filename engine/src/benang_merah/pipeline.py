@@ -16,7 +16,10 @@ it can read; excerpts always quote what the author wrote.
 Nothing is quoted before it is screened (``screen.py``). What looks like
 personal data, a link or a word from the needs_care list is masked in every
 excerpt, a screened proposal represents its group only when no other member
-can, and it gives no words to keywords or labels. Excerpts are cut to
+can, and it gives no words to keywords or labels. When the screen finds
+something only in the Latin reading of a script, the excerpt quotes no word
+of that proposal. Direction controls are left out of every quote, so it
+shows in the order it was screened in. Excerpts are cut to
 ``EXCERPT_CHARS`` characters, well within what the model reads, so text the
 model never read cannot ride into a quote.
 """
@@ -42,7 +45,8 @@ from .machine import cpu_features, cpu_name
 from .matching import readable_fields
 from .matching import settings as matching_settings
 from .responses import InputError, Response
-from .screen import MASK, mask, screen
+from .screen import MASK, mask, screen, screen_reading
+from .textutil import without_direction_controls
 
 SCHEMA_VERSION = "1.1"
 REPRESENTATIVES = 3
@@ -101,19 +105,28 @@ def excerpt(
     word glosses from the dictionary, otherwise nothing. Never a machine
     translation. What the screening rules find is masked (``"masked": true``)
     and each text is cut to ``EXCERPT_CHARS`` characters (``"truncated": true``);
-    the full text stays on the wiki page.
+    the full text stays on the wiki page. What they find only in the Latin
+    reading of a script cannot be masked in the script, so then the excerpt
+    is ``MASK`` alone, without a reading aid. Direction controls are left out.
     """
     rules = rules or FlagRules()
+    care = rules.needs_care
     lang = response.original_lang
     if lang is None:
         raise ValueError(f"{response.id} has no text")
+    if any(screen_reading(text, care) for text in response.texts.values()):
+        withheld: dict[str, Any] = {"response_id": response.id, "lang": lang, "text": MASK}
+        if response.url:
+            withheld["url"] = response.url
+        withheld["masked"] = True
+        return withheld
     hidden = shortened = False
 
     def screened(text: str) -> str:
         nonlocal hidden
-        spans = [span for found in screen(text, rules.needs_care).values() for span in found]
+        spans = [span for found in screen(text, care).values() for span in found]
         hidden = hidden or bool(spans)
-        return mask(text, spans) if spans else text
+        return without_direction_controls(mask(text, spans) if spans else text)
 
     def capped(text: str) -> str:
         nonlocal shortened
