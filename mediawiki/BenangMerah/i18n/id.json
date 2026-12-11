@@ -194,7 +194,7 @@
 	"benangmerah-validation-neighbours-unknown": "Daftar usulan terdekat untuk $1 menyebut $2, yang tidak ada di kelompok mana pun atau di antara suara unik.",
 	"benangmerah-validation-neighbours-self": "Usulan $1 tercantum sebagai salah satu usulan terdekatnya sendiri.",
 	"benangmerah-validation-neighbours-repeated": "Daftar usulan terdekat untuk $1 menyebut $2 lebih dari sekali.",
-	"benangmerah-validation-words": "Hasil di wiki hanya menunjuk ke usulan dan tidak menyimpan kata-katanya, tetapi ada $1 kutipan yang memuat \"text\" atau \"gloss\", mulai dari $2. Hapus keduanya, atau simpan hasil dengan importClusters.php, yang membuangnya untuk Anda.",
+	"benangmerah-validation-words": "Hasil di wiki hanya menunjuk ke usulan dan tidak menyimpan kata-katanya, tetapi kata-kata itu masih ada di $1 tempat, mulai dari $2: \"text\" atau \"gloss\" sebuah kutipan, atau glosa kamus di \"glosses\". Hapus semuanya, atau simpan hasil dengan importClusters.php, yang membuangnya untuk Anda.",
 	"benangmerah-embed-intro": "Gagasan prioritas untuk $1",
 	"benangmerah-embed-facts": "$1 usulan: $2",
 	"benangmerah-embed-none": "Belum ada kelompok yang ditandai sebagai prioritas.",
