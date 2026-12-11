@@ -18,7 +18,8 @@
   both stay in step with the result: "your proposal" is a proposal of the
   largest group written in a local language, with its author's own
   Indonesian version where one exists; the jury sketch shows the three
-  largest groups, each with one proposal in its original words first.
+  largest groups, each with one proposal in its original words first. Only
+  proposals that may be quoted (site/next/assets/quoting.js) are shown.
 
   Usage, from the repository root: node tools/site_how.mjs
   With --check it writes nothing and exits with status 1 when a page is out
@@ -29,6 +30,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LANGS, excerpt, labelOf, shortId } from "../site/next/assets/weave.js";
+import { mayQuote } from "../site/next/assets/quoting.js";
 import { STRINGS } from "../site/next/assets/strings.js";
 import { HOW } from "../site/next/assets/how-strings.js";
 
@@ -75,16 +77,17 @@ function mixOf(group) {
 
 /* What the sketches and the diagram show, read from the engine's result. */
 function select(doc) {
-  const groups = (doc.groups || []).filter((g) => (g.representatives || []).length && (g.curation || {}).status !== "merged");
+  const shown = (g) => (g.representatives || []).filter((r) => mayQuote(doc, r.response_id));
+  const groups = (doc.groups || []).filter((g) => shown(g).length && (g.curation || {}).status !== "merged");
   if (groups.length < JURY_GROUPS) throw new Error(`the synthetic result has ${groups.length} groups with proposals to show; the sketches need ${JURY_GROUPS}`);
   const prefer = (reps) => reps.find((r) => isLocal(r) && hasAuthorVersion(r)) || reps.find(isLocal) || reps[0];
   const home = groups[0];
-  const yours = prefer(home.representatives);
+  const yours = prefer(shown(home));
   const others = groups.slice(1, 1 + OTHER_IDEAS).map((group) => ({
     group,
-    rep: group.representatives.find((r) => r.lang !== yours.lang) || group.representatives[0],
+    rep: shown(group).find((r) => r.lang !== yours.lang) || shown(group)[0],
   }));
-  const jury = groups.slice(0, JURY_GROUPS).map((group) => ({ group, rep: prefer(group.representatives) }));
+  const jury = groups.slice(0, JURY_GROUPS).map((group) => ({ group, rep: prefer(shown(group)) }));
   const unique = (doc.summary || {}).responses_unique ?? (doc.unique || []).length;
   return { yours, home, others, jury, unique, question: (doc.wikithon || {}).question || {} };
 }

@@ -7,7 +7,8 @@
   other (at once, when the reader asks for less motion), so a reader can
   follow one proposal across the step. Pointing at a mark, tapping it or
   reaching it with the keyboard shows the start of its proposal with the
-  Synthetic tag, and lights up the other members of its group, read from the
+  Synthetic tag, or a note in its place when it may not be quoted
+  (quoting.js), and lights up the other members of its group, read from the
   engine's result by proposal id. Without this script, or if a file cannot be
   read, the page keeps both pictures and all their text.
 
@@ -308,10 +309,11 @@ function lens(body) {
   function fill(item) {
     const t = item.thread;
     const lang = item.point.lang;
-    const cut = t.words ? excerpt(t.words, WORDS) : null;
+    /* A proposal that may not be quoted shows a note in place of its words, under its id. */
+    const cut = t.quoted && t.words ? excerpt(t.words, WORDS) : null;
     const words = cut
       ? h("blockquote", { class: "lens-card__words", lang: lang === "und" ? null : lang }, h("p", null, `“${cut.words}${cut.cut || t.cut ? "…" : ""}”`))
-      : h("p", { class: "lens-card__note" }, S.noWords);
+      : h("p", { class: "lens-card__note" }, t.quoted ? S.noWords : S.notQuoted);
     const foot = t.group
       ? h("p", { class: "lens-card__foot" }, icon("knot"), h("span", null, `${S.groupOf(t.group, total)}: `, labelText(t.group.label), `. ${T.kin(item.kin.length)}`))
       : h("p", { class: "lens-card__foot" }, icon("single"), h("span", null, S.single));

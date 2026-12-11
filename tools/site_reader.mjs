@@ -16,10 +16,10 @@
 
   The words come from data/synthetic/responses.jsonl and the glosses and
   neighbours from site/data/synthetic.clusters.json; the texts around them are
-  in site/next/assets/reader-strings.js. A proposal the engine flagged for
-  words a person should read first (personal data, a link, the needs_care
-  list), or whose quote it masked, is not quoted anywhere, as on the wiki: a
-  note and its id stand in. assets/reader.js then shows one proposal at a
+  in site/next/assets/reader-strings.js. A proposal that may not be quoted,
+  by the rule in site/next/assets/quoting.js that the loom and the lens follow
+  too (flagged for a person to read first, or quoted masked), is not quoted
+  anywhere, as on the wiki: a note and its id stand in. assets/reader.js then shows one proposal at a
   time and moves between them; it reads nothing but what this tool wrote.
 
   Usage, from the repository root: node tools/site_reader.mjs
@@ -31,6 +31,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LANGS, excerpt, originalLanguage, shortId } from "../site/next/assets/weave.js";
+import { mayQuote } from "../site/next/assets/quoting.js";
 import { STRINGS } from "../site/next/assets/strings.js";
 import { READER } from "../site/next/assets/reader-strings.js";
 
@@ -43,8 +44,6 @@ const PAGES = [
 ];
 const START = "<!-- reader:start -->";
 const END = "<!-- reader:end -->";
-/* Flags that keep a proposal's words from being quoted until a person has read it (docs/data-format.md#flags). */
-const SCREENING = ["personal_data", "link", "needs_care"];
 /* Flags that explain why the engine compared a proposal with no other one. */
 const UNCOMPARED = ["empty", "too_short", "placeholder", "unreadable_script"];
 /* The languages a reader of either page reads; a proposal in any other gets a word about its reading aids. */
@@ -127,7 +126,7 @@ function buildModel(doc, jsonl) {
       quoted: Boolean(quote),
       reasons,
       duplicateOf: flag && typeof flag.duplicate_of === "string" ? flag.duplicate_of : "",
-      screened: reasons.some((r) => SCREENING.includes(r)) || Boolean(quote && quote.masked),
+      screened: !mayQuote(doc, record.id),
       near: null,
     });
   }
