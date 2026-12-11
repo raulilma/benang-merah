@@ -4,6 +4,7 @@
 namespace MediaWiki\Extension\BenangMerah\Special;
 
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
+use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
 use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\LoadedResult;
@@ -242,10 +243,10 @@ class SpecialBenangMerah extends SpecialPage {
 		$doc = $result->document;
 		$linkRenderer = $this->getLinkRenderer();
 		$wikithonId = $this->pages->getWikithonId( $result->title );
-		$question = ClustersDocument::pick( $doc->getQuestion(), [ $this->getLanguage()->getCode(), 'id', 'en' ] );
+		$question = $renderer->pickText( $doc->getQuestion() );
 		$name = Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-list-name' ],
 			$linkRenderer->makeKnownLink(
-				$this->getPageTitle( $wikithonId ), str_replace( '_', ' ', $wikithonId )
+				$this->getPageTitle( $wikithonId ), self::wikithonName( $wikithonId ), [ 'dir' => 'auto' ]
 			) .
 			( in_array( $doc->getSource(), [ 'synthetic', 'nusax' ], true )
 				? ' ' . Html::rawElement( 'span', [ 'class' => 'cdx-info-chip ext-benangmerah-chip' ],
@@ -255,8 +256,11 @@ class SpecialBenangMerah extends SpecialPage {
 				: '' )
 		);
 		if ( $question ) {
-			$name .= Html::element( 'div', [ 'class' => 'ext-benangmerah-list-question', 'lang' => $question[0] ],
-				$question[1] );
+			$name .= Html::element( 'div', [
+				'class' => 'ext-benangmerah-list-question',
+				'lang' => $question[0],
+				'dir' => 'auto',
+			], $question[1] );
 		}
 		$groups = array_filter(
 			$doc->getTopLevelGroups(),
@@ -307,7 +311,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$request = $this->getRequest();
 		$wikithonId = $this->pages->getWikithonId( $title );
 		$out->setPageTitleMsg(
-			$this->msg( 'benangmerah-result-title' )->plaintextParams( str_replace( '_', ' ', $wikithonId ) )
+			$this->msg( 'benangmerah-result-title' )->plaintextParams( self::wikithonName( $wikithonId ) )
 		);
 
 		$result = $this->pages->loadLatest( $title );
@@ -315,7 +319,8 @@ class SpecialBenangMerah extends SpecialPage {
 			$out->addBacklinkSubtitle( $this->getPageTitle() );
 			$out->setStatusCode( 404 );
 			$out->addHTML( Html::errorBox(
-				$this->msg( 'benangmerah-error-noresult' )->plaintextParams( $title->getPrefixedText() )->parse()
+				$this->msg( 'benangmerah-error-noresult' )
+					->plaintextParams( DirectionControls::strip( $title->getPrefixedText() ) )->parse()
 			) );
 			return;
 		}
@@ -460,7 +465,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$id = (string)$group->id;
 		$wikithonId = $this->pages->getWikithonId( $result->title );
 		$out->setPageTitleMsg(
-			$this->msg( 'benangmerah-merge-title' )->plaintextParams( $id, str_replace( '_', ' ', $wikithonId ) )
+			$this->msg( 'benangmerah-merge-title' )->plaintextParams( $id, self::wikithonName( $wikithonId ) )
 		);
 		$this->addResultBacklink( $wikithonId, $id );
 		if ( $error ) {
@@ -494,7 +499,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$id = (string)$group->id;
 		$wikithonId = $this->pages->getWikithonId( $result->title );
 		$out->setPageTitleMsg(
-			$this->msg( 'benangmerah-members-title' )->plaintextParams( $id, str_replace( '_', ' ', $wikithonId ) )
+			$this->msg( 'benangmerah-members-title' )->plaintextParams( $id, self::wikithonName( $wikithonId ) )
 		);
 		$this->addResultBacklink( $wikithonId, $id );
 		$members = $doc->getCombinedMembers( $group );
@@ -572,7 +577,8 @@ class SpecialBenangMerah extends SpecialPage {
 			);
 		}
 		return Html::successBox(
-			$this->msg( 'benangmerah-saved' )->plaintextParams( $comment ? $comment->text : '' )->escaped() . ' ' .
+			$this->msg( 'benangmerah-saved' )
+				->plaintextParams( $comment ? DirectionControls::strip( $comment->text ) : '' )->escaped() . ' ' .
 				$this->getLanguage()->pipeList( $links ),
 			'ext-benangmerah-saved'
 		);
@@ -621,6 +627,14 @@ class SpecialBenangMerah extends SpecialPage {
 			'',
 			'ext-benangmerah-settings-error'
 		);
+	}
+
+	/**
+	 * @param string $wikithonId
+	 * @return string The Wikithon's name as text, with spaces and without direction controls
+	 */
+	private static function wikithonName( string $wikithonId ): string {
+		return DirectionControls::strip( str_replace( '_', ' ', $wikithonId ) );
 	}
 
 	/**

@@ -3,6 +3,7 @@
 
 namespace MediaWiki\Extension\BenangMerah\Tests\Unit\Clusters;
 
+use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
 use MediaWiki\Extension\BenangMerah\Clusters\LiveExcerpt;
 use PHPUnit\Framework\TestCase;
 
@@ -89,6 +90,45 @@ class LiveExcerptTest extends TestCase {
 	 */
 	public function testCap( string $text, array $expected ) {
 		$this->assertSame( $expected, LiveExcerpt::cap( $text ) );
+	}
+
+	public static function provideControls(): array {
+		$cases = [];
+		foreach ( DirectionControls::CHARACTERS as $control ) {
+			$cases[sprintf( 'U+%04X', mb_ord( $control ) )] = [ $control ];
+		}
+		return $cases;
+	}
+
+	/**
+	 * A right to left override could show a word or a number backwards. The
+	 * quote and its reading aid leave the controls out, as the engine's quotes do.
+	 *
+	 * @dataProvider provideControls
+	 */
+	public function testDirectionControlsAreLeftOut( string $control ) {
+		$excerpt = LiveExcerpt::fromTexts( 'jv', [
+			'id' => "Saya ingin ru{$control}ang BK, kelas 1{$control}2.",
+			'jv' => "{$control}Aku pengin ru{$control}ang BK, kelas 1{$control}2.{$control}",
+		] );
+		$this->assertNotNull( $excerpt );
+		$this->assertSame(
+			[ 'jv', 'Aku pengin ruang BK, kelas 12.', 'Saya ingin ruang BK, kelas 12.', false ],
+			[ $excerpt->lang, $excerpt->text, $excerpt->gloss, $excerpt->truncated ]
+		);
+	}
+
+	public function testControlsAreLeftOutBeforeTheTextIsCut() {
+		$text = str_repeat( 'a', LiveExcerpt::MAX_CHARS );
+		$excerpt = LiveExcerpt::fromTexts( 'id', [ 'id' => implode( '', DirectionControls::CHARACTERS ) . $text ] );
+		$this->assertNotNull( $excerpt );
+		$this->assertSame( [ $text, false ], [ $excerpt->text, $excerpt->truncated ],
+			'the controls count for nothing, so all of the text is shown' );
+
+		$this->assertSame( 'id', LiveExcerpt::fromTexts( 'jv', [
+			'jv' => " \u{202E}\u{2069} ",
+			'id' => 'Kata.',
+		] )->lang, 'a text of nothing but controls is no text' );
 	}
 
 	public function testNoWordsLeft() {

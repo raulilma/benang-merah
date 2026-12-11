@@ -7,6 +7,7 @@ use MediaWiki\CommentStore\CommentStoreComment;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\Curation;
 use MediaWiki\Extension\BenangMerah\Clusters\CurationException;
+use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
 use MediaWiki\Extension\BenangMerah\Content\ClustersContent;
 use MediaWiki\Json\FormatJson;
 use MediaWiki\Message\Message;
@@ -199,11 +200,18 @@ class CurationService {
 	}
 
 	/**
+	 * An edit summary, whose parameters, such as a label or the engine's
+	 * version from a result, are given without direction controls, so that
+	 * the page history shows them in the order they are stored.
+	 *
 	 * @param string $key
 	 * @param array $params
 	 * @return string Message text in the wiki's language
 	 */
 	public function format( string $key, array $params ): string {
+		$params = array_map(
+			static fn ( $param ) => is_string( $param ) ? DirectionControls::strip( $param ) : $param, $params
+		);
 		return $this->contentLanguageFormatter->format( MessageValue::new( $key, $params ) );
 	}
 }
