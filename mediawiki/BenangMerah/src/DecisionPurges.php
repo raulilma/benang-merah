@@ -132,7 +132,11 @@ class DecisionPurges implements
 	}
 
 	/**
-	 * A page was restored, with the revisions an administrator chose.
+	 * A page was restored, with the revisions an administrator chose. $page is the
+	 * page as it was before, without an id when it did not exist, so the page is
+	 * the one the restored revision is on now. MediaWiki 1.43 and 1.47 give the
+	 * restored pages as [ page id => true ], with the ids the revisions had when
+	 * they were deleted (see DecisionCache::pageIds()).
 	 *
 	 * @param ProperPageIdentity $page
 	 * @param Authority $restorer
@@ -153,7 +157,7 @@ class DecisionPurges implements
 		bool $created,
 		array $restoredPageIds
 	): void {
-		$this->decisions->purgePages( [ $page->getId(), ...$restoredPageIds ] );
+		$this->decisions->purgePages( [ $restoredRev->getPageId(), ...DecisionCache::pageIds( $restoredPageIds ) ] );
 	}
 
 	/**
