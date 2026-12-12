@@ -18,6 +18,11 @@ sentence, see ``tests/test_onnx_parity.py``). That is the default 8-bit file
 MiniLM, whose default 8-bit file falls short, and the 16-bit file for LaBSE,
 whose 8-bit files all fall far short.
 
+``e5-small-fp32`` and ``e5-small-fp16`` are the same model as ``e5-small`` in
+its full precision (32-bit) and 16-bit exports, for issue #69: the 8-bit
+file rounds a little differently on different CPUs, so the same proposals
+can form slightly different groups on another machine.
+
 The ``hash`` entry is not a language model. It is a deterministic character
 n-gram embedding that needs no download, used by the tests and by CI.
 """
@@ -125,6 +130,10 @@ def _tokenizer(repo: str, revision: str, size: int, sha256: str) -> RemoteFile:
 
 
 _E5_SMALL = ("Xenova/multilingual-e5-small", "761b726dd34fb83930e26aab4e9ac3899aa1fa78")
+_E5_SMALL_UPSTREAM = ("intfloat/multilingual-e5-small", "614241f622f53c4eeff9890bdc4f31cfecc418b3")
+_E5_SMALL_TOKENIZER = _tokenizer(
+    *_E5_SMALL, 17082730, "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"
+)
 _E5_BASE = ("Xenova/multilingual-e5-base", "1ec9243030a27d1a115d5c340572074c125b58b2")
 _MINILM = (
     "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
@@ -143,21 +152,70 @@ MODELS: dict[str, ModelSpec] = {
             dim=384,
             description="Multilingual E5 small: 12 layers, 384 dimensions, mean pooling.",
             licence="MIT",
-            upstream="intfloat/multilingual-e5-small",
-            upstream_revision="614241f622f53c4eeff9890bdc4f31cfecc418b3",
+            upstream=_E5_SMALL_UPSTREAM[0],
+            upstream_revision=_E5_SMALL_UPSTREAM[1],
             onnx=_onnx(
                 *_E5_SMALL,
                 118308185,
                 "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193",
             ),
-            tokenizer=_tokenizer(
-                *_E5_SMALL,
-                17082730,
-                "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
-            ),
+            tokenizer=_E5_SMALL_TOKENIZER,
             pooling="mean",
             prefix="query: ",
             max_tokens=512,
+            group_floor=0.28,
+            raw_group_floor=0.90,
+            neighbour_floor=0.28,
+        ),
+        ModelSpec(
+            name="e5-small-fp32",
+            backend="onnx",
+            dim=384,
+            description=(
+                "Multilingual E5 small in full precision: the same model as e5-small, "
+                "without its 8-bit rounding."
+            ),
+            licence="MIT",
+            upstream=_E5_SMALL_UPSTREAM[0],
+            upstream_revision=_E5_SMALL_UPSTREAM[1],
+            onnx=_onnx(
+                *_E5_SMALL,
+                470268533,
+                "4aa845c27760e06e9a686b9d8b5d440eae4b6612cd09e5b522b716d3941f77ff",
+                path="onnx/model.onnx",
+            ),
+            tokenizer=_E5_SMALL_TOKENIZER,
+            pooling="mean",
+            prefix="query: ",
+            max_tokens=512,
+            # The floors of e5-small until this export's own are measured (#69).
+            group_floor=0.28,
+            raw_group_floor=0.90,
+            neighbour_floor=0.28,
+        ),
+        ModelSpec(
+            name="e5-small-fp16",
+            backend="onnx",
+            dim=384,
+            description=(
+                "Multilingual E5 small with 16-bit weights: the same model as e5-small, "
+                "rounded to 16 bits instead of 8."
+            ),
+            licence="MIT",
+            upstream=_E5_SMALL_UPSTREAM[0],
+            upstream_revision=_E5_SMALL_UPSTREAM[1],
+            onnx=_onnx(
+                *_E5_SMALL,
+                235336732,
+                "0e0fe349c99ea21c6f3aa273af21f7fb753c1e1174ef1647032029c2be3251c3",
+                path="onnx/model_fp16.onnx",
+            ),
+            tokenizer=_E5_SMALL_TOKENIZER,
+            pooling="mean",
+            prefix="query: ",
+            max_tokens=512,
+            graph_optimization="basic",
+            # The floors of e5-small until this export's own are measured (#69).
             group_floor=0.28,
             raw_group_floor=0.90,
             neighbour_floor=0.28,

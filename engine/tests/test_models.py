@@ -29,7 +29,7 @@ def test_onnx_entries_are_pinned(spec):
     assert HEX40.match(spec.upstream_revision)
     assert spec.upstream and spec.licence in {"MIT", "Apache-2.0"}
     assert spec.onnx is not None and spec.tokenizer is not None
-    assert re.fullmatch(r"onnx/model_(quantized|uint8|int8|fp16)\.onnx", spec.onnx.path)
+    assert re.fullmatch(r"onnx/model(_quantized|_uint8|_int8|_fp16)?\.onnx", spec.onnx.path)
     assert spec.download_size < 1_000_000_000
     assert spec.tokenizer.path == "tokenizer.json"
     for file in spec.files:
