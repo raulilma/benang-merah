@@ -6,7 +6,7 @@
 	},
 	"benangmerah": "{{doc-special|BenangMerah}}\nBenang Merah is the name of the tool (Indonesian for \"common thread\"); keep it as is.",
 	"benangmerah-desc": "{{desc|name=BenangMerah|url=https://github.com/raulilma/benang-merah/tree/main/mediawiki}}",
-	"benangmerah-summary": "Introduction at the top of [[Special:BenangMerah]], on the list and on each result.",
+	"benangmerah-summary": "Introduction at the top of [[Special:BenangMerah]], on the list and on each result. It says how well the engine groups, as measured on synthetic test data: few groups, mostly right ones, with most of the grouping left to curators. Keep that meaning, and do not make the claim stronger.",
 	"right-benangmerah-curate": "{{doc-right|benangmerah-curate}}",
 	"action-benangmerah-curate": "{{doc-action|benangmerah-curate}}",
 	"group-benangmerah-curator": "{{doc-group|benangmerah-curator}}",
