@@ -8,7 +8,7 @@ A grouping round has three steps:
 
 1. **Export.** The proposals of one Wikithon are taken from the wiki, only those that may be used (see [Privacy](../mediawiki/README.md#privacy)), together with the Wikithon's question.
 2. **Grouping.** The Benang Merah engine groups the proposals by idea, on this server, with no outside service.
-3. **Saving.** The result is saved on the wiki as the page `BenangMerah:<Wikithon name>`. Curators then review it on `Special:BenangMerah`.
+3. **Saving.** The result is saved on the wiki as the page `BenangMerah:<Wikithon name>`. Curators then review it on `Special:BenangMerah`, where they confirm, name and merge groups, and move proposals into a group, out of one, or into a new one.
 
 One command, `round.sh`, runs all three. It stops at the first step that fails and says why, never saves half a result, refuses to run twice at once, and keeps a short log of what it did. A round's files hold the words of the proposals' writers, so only the user who runs it can read them, and they are deleted as soon as the round ends, whether it succeeded or not.
 
@@ -234,7 +234,7 @@ A round can run at any time with the same command as the first one. When another
 
 ### When curators start their review
 
-A new round replaces the whole result with new groups from the engine. So once curators start working (confirming, renaming or merging groups, or writing notes), a round refuses to save over their work and stops at step 3. That is on purpose. At that point, stop the schedule:
+A new round replaces the whole result with new groups from the engine. So once curators start working (confirming, renaming or merging groups, moving proposals, or writing notes), a round refuses to save over their work and stops at step 3. That is on purpose. At that point, stop the schedule:
 
 ```sh
 sudo systemctl disable --now benang-merah-round.timer
@@ -307,7 +307,7 @@ The messages of `round.sh` itself are in English. The messages of its steps are 
 | `Created …` or `Updated …, revision …` | The result is saved on the wiki, with its revision number. |
 | `… already holds this result; nothing to do.` | The wiki already holds exactly this result. |
 | `The page keeps no copy of the words of the … quoted proposals …` | As expected: the result page points to the proposals and keeps none of their words. |
-| `… has curator decisions (labels, statuses, priorities, notes or merges).` | Curators have started working, so the new result was not saved. See [When curators start their review](#when-curators-start-their-review). |
+| `… has curator decisions (labels, statuses, priorities, notes, merges or moves).` | Curators have started working, so the new result was not saved. See [When curators start their review](#when-curators-start-their-review). |
 | `This result would take up …, more than the … that a page on this wiki may hold, so it was not saved.` | The result is too large for one wiki page. A wiki administrator can raise `$wgMaxArticleSize` ([how many proposals](compatibility.md#10-how-many-proposals)). |
 | `There is no user called "…".` | The name in `SAVE_AS` is not a wiki user. Fix it, or remove the setting. |
 

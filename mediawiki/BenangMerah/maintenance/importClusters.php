@@ -123,7 +123,8 @@ class ImportClusters extends Maintenance {
 		}
 		if ( $current && self::hasCuration( $current->document ) && !$force ) {
 			$this->fatalError(
-				"{$title->getPrefixedText()} has curator decisions (labels, statuses, priorities, notes or merges). " .
+				"{$title->getPrefixedText()} has curator decisions " .
+				"(labels, statuses, priorities, notes, merges or moves). " .
 				"Importing would replace them. Run again with --force to do that; " .
 				"the decisions stay in the page history."
 			);
@@ -214,6 +215,9 @@ class ImportClusters extends Maintenance {
 	 * @return bool Whether any curator decision is recorded in the result
 	 */
 	private static function hasCuration( ClustersDocument $doc ): bool {
+		if ( $doc->getMoved() ) {
+			return true;
+		}
 		foreach ( $doc->getGroups() as $group ) {
 			if ( ClustersDocument::isCuratorLabel( $group )
 				|| ClustersDocument::getStatus( $group ) !== 'auto'
