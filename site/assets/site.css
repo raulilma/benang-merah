@@ -713,6 +713,8 @@ a:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* Why the loom shows no proposal in some of the languages the evaluation measures, and the live loom's hint. */
+.legend__note,
 .loom__hint {
   max-width: 46rem;
   margin-top: var(--space-xs);

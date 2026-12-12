@@ -17,7 +17,11 @@
     site/index.html and site/en/index.html. The summary says how the groups compare with the idea each synthetic proposal
     was written to carry, with the pair precision and recall of the
     evaluation's synthetic check in site/data/evaluation.json, and the tool
-    stops when that check counts other groups than the result.
+    stops when that check counts other groups than the result. The note
+    says in one more sentence, with the same precision and recall, how the
+    groups can be mostly right and still weak hints. Under the legend, a
+    note names the evaluation's focus languages that no synthetic proposal
+    is written in, and says why.
 
   Colours come from site/assets/tokens.css and the picture's rules from
   site/assets/site.css, so the static picture matches the live one.
@@ -44,8 +48,8 @@ const WIDTHS = { 1: 1096, 2: 600, 3: 355 };
 /* When each picture applies, as media queries on the window, which is a little wider than the stage. */
 const MEDIA = { 1: "(min-width: 51em)", 2: "(min-width: 27.5em)" };
 const PAGES = [
-  { lang: "id", file: "site/index.html", base: "", titleId: "tenun-judul" },
-  { lang: "en", file: "site/en/index.html", base: "../", titleId: "weave-title" },
+  { lang: "id", file: "site/index.html", base: "", titleId: "tenun-judul", evaluationId: "evaluasi" },
+  { lang: "en", file: "site/en/index.html", base: "../", titleId: "weave-title", evaluationId: "evaluation" },
 ];
 
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
@@ -136,6 +140,18 @@ function qualityOf(evaluation, counts) {
 }
 
 /*
+  The evaluation's focus languages (site/data/evaluation.json) that no
+  synthetic proposal on the loom is written in, in the evaluation's order.
+  The legend says why the loom has none of them and leads to the evaluation,
+  which measures them.
+*/
+function notWovenOf(evaluation, counts) {
+  const woven = new Set(counts.byLang.map(([lang]) => lang));
+  const langs = Array.isArray(evaluation && evaluation.languages) ? evaluation.languages : [];
+  return langs.filter((l) => l && l.focus === true && typeof l.code === "string" && !woven.has(l.code)).map((l) => l.code);
+}
+
+/*
   Each proposal of a group, as a link to it in the proposal reader, which
   tools/site_reader.mjs writes with the same addresses. A knot of the loom
   leads to its group's line in the summary, and the line to its proposals.
@@ -166,7 +182,7 @@ function chanceOf(doc) {
   return { close: found.at_or_above_floor, pairs: found.pairs, floor, about, p: found.p, alpha: found.alpha };
 }
 
-function block(page, model, doc, pictures, quality) {
+function block(page, model, doc, pictures, quality, notWoven) {
   const S = STRINGS[page.lang];
   const c = model.counts;
   const asked = (doc.wikithon && doc.wikithon.question) || {};
@@ -185,7 +201,7 @@ function block(page, model, doc, pictures, quality) {
   if (chance) {
     lines.push(
       '<div class="loom__chance" id="loom-chance">',
-      `  <p>${esc(S.chance)}</p>`,
+      `  <p>${esc(S.chance)} ${esc(S.chanceAndQuality(chance, quality))}</p>`,
       "  <details>",
       `    <summary>${esc(S.chanceMore)}</summary>`,
       `    <p>${esc(S.chanceNumbers(chance))} <a href="#ev-synthetic">${esc(S.chanceLink)}</a></p>`,
@@ -210,6 +226,7 @@ function block(page, model, doc, pictures, quality) {
     ...(borderline ? [`      <li>${icon("borderline")}${esc(S.legendBorderline)} <b>${esc(S.num(borderline))}</b></li>`] : []),
     ...(c.unique ? [`      <li>${icon("single")}${esc(S.legendSingle)} <b>${esc(S.num(c.unique))}</b></li>`] : []),
     "    </ul>",
+    ...(notWoven.length ? [`    <p class="legend__note">${notWovenNote(S, page, notWoven)}</p>`] : []),
     "  </figcaption>",
     "</figure>",
     "<div class=\"summary\" id=\"loom-summary\">",
@@ -226,6 +243,12 @@ function block(page, model, doc, pictures, quality) {
     "</div>",
     "<!-- loom:end -->");
   return lines.map((line) => `      ${line}`).join("\n");
+}
+
+/* Why the loom has no proposal in these languages, with a link to the roadmap, and a link to the evaluation, which measures them. */
+function notWovenNote(S, page, codes) {
+  const [before, roadmap, after] = S.notWoven(codes);
+  return `${esc(before)}<a href="${esc(S.roadmap)}">${esc(roadmap)}</a>${esc(after)} <a href="#${esc(page.evaluationId)}">${esc(S.notWovenMore(codes))}</a>`;
 }
 
 /* What to check in a group that the engine marked as borderline, in the extension's words. */
@@ -257,7 +280,8 @@ function main() {
     const end = html.indexOf(endMark, start);
     if (start < 0 || end < 0) throw new Error(`${page.file} has no loom markers`);
     const quality = qualityOf(evaluation, model.counts);
-    outputs.set(page.file, html.slice(0, start) + block(page, model, doc, pictures, quality) + html.slice(end + endMark.length));
+    const notWoven = notWovenOf(evaluation, model.counts);
+    outputs.set(page.file, html.slice(0, start) + block(page, model, doc, pictures, quality, notWoven) + html.slice(end + endMark.length));
   }
 
   const stale = [];
