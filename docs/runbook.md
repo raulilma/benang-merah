@@ -117,7 +117,7 @@ One setting per line, written `NAME=value`. Lines that start with `#` are notes.
 | `ENGINE` | The engine program, `/opt/benang-merah/engine/.venv/bin/benang-merah`. |
 | `OFFLINE` | `yes`: a round never uses the network, so the model must be downloaded already (step 6). `no`: when the model is missing, the first round downloads it. |
 | `QUESTION` | Optional. A question file written by hand, used instead of the one the export writes (see [The Wikithon's question](#the-wikithons-question)). |
-| `DICTIONARY`, `NEEDS_CARE` | Optional. The community's word list for reading aids and keywords, and its list of words that need care ([the engine's README](../engine/README.md#group-responses)). |
+| `DICTIONARY`, `NEEDS_CARE` | Optional. The community's word list for reading aids and keywords, and its list of words that need care ([the engine's README](../engine/README.md#group-proposals)). |
 | `SAVE_AS` | Optional. The wiki user that saves the result. Default: `Maintenance script`. |
 | `TIME_LIMIT` | Optional. How long each step of a round may run before it is stopped, and the round with it: seconds, or minutes or hours with `m` or `h`, such as `45m`. Default: `1h`. The first download of the model counts towards the grouping step. |
 | `PHP`, `MODEL`, `MODELS` | Optional. The PHP program (default `php`), the engine's model (default `e5-small`; `e5-small-fp32` gives the same groups on any machine, for a larger download and more memory, see [where the engine runs](compatibility.md#6-where-the-engine-runs)) and the folder of its files (default `models` in `WORK`). |
