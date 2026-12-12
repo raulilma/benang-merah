@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1",
-  "generated_at": "2026-12-12T00:44:22Z",
+  "generated_at": "2026-12-12T01:05:37Z",
   "generator": {
     "name": "benang-merah",
     "version": "0.1.0",
@@ -117,6 +117,13 @@
         "papan pengumuman",
         "takut ketahuan"
       ],
+      "keyword_langs": [
+        "id",
+        "id",
+        "id",
+        "id",
+        "id"
+      ],
       "size": 4,
       "languages": {
         "id": 2,
@@ -200,6 +207,13 @@
         "nyaman",
         "langsung"
       ],
+      "keyword_langs": [
+        "id",
+        "id",
+        "id",
+        "id",
+        "id"
+      ],
       "size": 3,
       "languages": {
         "jv": 2,
@@ -275,6 +289,10 @@
         "sekolah",
         "siswa"
       ],
+      "keyword_langs": [
+        "id",
+        "id"
+      ],
       "size": 3,
       "languages": {
         "id": 2,
@@ -329,6 +347,7 @@
         "source": "auto"
       },
       "keywords": [],
+      "keyword_langs": [],
       "size": 3,
       "languages": {
         "en": 2,
@@ -390,6 +409,13 @@
         "melindungi",
         "sekolah",
         "siswa"
+      ],
+      "keyword_langs": [
+        "id",
+        "id",
+        "id",
+        "id",
+        "id"
       ],
       "size": 3,
       "languages": {
@@ -458,6 +484,9 @@
       "keywords": [
         "BK"
       ],
+      "keyword_langs": [
+        "id"
+      ],
       "size": 2,
       "languages": {
         "en": 1,
@@ -510,6 +539,11 @@
         "mendengarkan",
         "cerita",
         "guru"
+      ],
+      "keyword_langs": [
+        "id",
+        "id",
+        "id"
       ],
       "size": 2,
       "languages": {
@@ -571,6 +605,13 @@
         "teman",
         "guru"
       ],
+      "keyword_langs": [
+        "id",
+        "id",
+        "id",
+        "id",
+        "id"
+      ],
       "size": 2,
       "languages": {
         "id": 1,
@@ -627,6 +668,9 @@
       "keywords": [
         "mental"
       ],
+      "keyword_langs": [
+        "id"
+      ],
       "size": 2,
       "languages": {
         "en": 1,
@@ -676,6 +720,7 @@
         "source": "auto"
       },
       "keywords": [],
+      "keyword_langs": [],
       "size": 2,
       "languages": {
         "en": 1,
@@ -727,6 +772,9 @@
       "keywords": [
         "wali kelas"
       ],
+      "keyword_langs": [
+        "id"
+      ],
       "size": 2,
       "languages": {
         "id": 2
@@ -776,6 +824,9 @@
       },
       "keywords": [
         "tugas"
+      ],
+      "keyword_langs": [
+        "id"
       ],
       "size": 2,
       "languages": {
@@ -833,6 +884,9 @@
       "keywords": [
         "tidur"
       ],
+      "keyword_langs": [
+        "id"
+      ],
       "size": 2,
       "languages": {
         "id": 1,
@@ -887,6 +941,7 @@
         "source": "auto"
       },
       "keywords": [],
+      "keyword_langs": [],
       "size": 2,
       "languages": {
         "en": 1,
@@ -939,6 +994,11 @@
         "kesehatan mental",
         "hati",
         "sekolah"
+      ],
+      "keyword_langs": [
+        "id",
+        "id",
+        "id"
       ],
       "size": 2,
       "languages": {
