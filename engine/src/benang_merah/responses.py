@@ -37,7 +37,13 @@ NATIONAL = ("id", "en")
 SOURCES = ("synthetic", "nusax", "wiki")
 FIELDS = ("id", "wikithon", "title", "text", "created", "url", "page_id", "revision_id", "meta")
 # Field names as someone might type them in Indonesian, for a hint.
-_INDONESIAN_FIELDS = {"teks": "text", "jawaban": "text", "isi": "text", "judul": "title"}
+_INDONESIAN_FIELDS = {
+    "teks": "text",
+    "usulan": "text",
+    "jawaban": "text",
+    "isi": "text",
+    "judul": "title",
+}
 
 ALIASES: dict[str, str] = {
     # ISO 639-2 and 639-3 codes of languages that have a two-letter code. NusaX
@@ -88,12 +94,12 @@ class InputError(ValueError):
 
 @dataclass(frozen=True)
 class Response:
-    """One answer, as written by its author."""
+    """One proposal, as written by its author."""
 
     id: str
     wikithon: str
     text: dict[str, str]
-    """Answer per language, in the order the fields appear in the input."""
+    """The proposal per language, in the order the fields appear in the input."""
     title: dict[str, str] = field(default_factory=dict)
     created: datetime | None = None
     url: str | None = None
@@ -109,7 +115,7 @@ class Response:
 
     @property
     def texts(self) -> dict[str, str]:
-        """Non-empty answer fields, stripped, in input order."""
+        """Non-empty text fields, stripped, in input order."""
         return {lang: value.strip() for lang, value in self.text.items() if value.strip()}
 
     @property

@@ -59,7 +59,7 @@ def test_earliest_uses_time_then_file_order(tmp_path):
     path = tmp_path / "responses.jsonl"
     path.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
     responses = load_responses(path)
-    # 10:00 at +07:00 is 03:00 UTC, so b came first; undated answers follow in file order.
+    # 10:00 at +07:00 is 03:00 UTC, so b came first; undated proposals follow in file order.
     assert [r.id for r in sorted(responses, key=lambda r: r.order)] == ["b", "a", "c", "d"]
 
 
@@ -227,6 +227,14 @@ def test_unknown_language_codes_and_fields_are_warned_about(tmp_path, caplog):
         InputError, match=r"text is required \(the line has 'teks'; did you mean text"
     ):
         load_responses(path)
+
+
+@pytest.mark.parametrize("name", ["usulan", "jawaban"])
+def test_a_field_named_for_the_proposal_hints_at_text(tmp_path, caplog, name):
+    record = {"id": "a", "wikithon": "w", "text": {"id": "Saya setuju"}, name: {"id": "Saya"}}
+    with caplog.at_level(logging.WARNING):
+        load_responses(write(tmp_path, json.dumps(record) + "\n"))
+    assert f"unknown field '{name}' was left out (did you mean text?)" in caplog.text
 
 
 def test_ids_are_normalised_and_must_be_plain_text(tmp_path):

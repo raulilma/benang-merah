@@ -1,6 +1,6 @@
 {
   "script": "engine/scripts/centring_check.py",
-  "data": "data/synthetic/responses.jsonl (invented answers, sanity check only)",
+  "data": "data/synthetic/responses.jsonl (invented proposals, sanity check only)",
   "centre_prior": 5.0,
   "results": {
     "e5-small": {

@@ -7,8 +7,8 @@ The rules are deliberately simple, so a curator can predict them:
 ``too_short``
     The longest text field has fewer than ``min_words`` words.
 ``placeholder``
-    A title or text is a known form default or filler ("Judul Jawaban",
-    "Write your answer here", "tes"), has no letters at all, or is one
+    A title or text is a known form default or filler ("Judul Usulan",
+    "Write your proposal here", "tes"), has no letters at all, or is one
     character repeated.
 ``duplicate``
     The original text is nearly identical, word for word, to an earlier
@@ -85,7 +85,8 @@ def placeholder_key(text: str) -> str:
 DEFAULT_PLACEHOLDERS: frozenset[str] = frozenset(
     placeholder_key(text)
     for text in (
-        # Form defaults for titles and answer fields, Indonesian and English.
+        # Form defaults for titles and texts on a form that asks for an
+        # answer, Indonesian and English, which wikis may still use.
         "Judul",
         "Judul Jawaban",
         "Judul Tanggapan",
@@ -105,20 +106,29 @@ DEFAULT_PLACEHOLDERS: frozenset[str] = frozenset(
         "Write your answer here",
         "Your answer",
         "Your answer here",
-        # The same defaults on a form that asks for a policy proposal.
+        # The same defaults on a form that asks for a proposal, or names it a
+        # policy proposal.
         "Judul Usulan",
+        "Judul Usulan Kebijakan",
         "Usulan",
+        "Usulan Kebijakan",
         "Usulan Wikithon",
         "Usulan Saya",
         "Tulis usulan di sini",
         "Tulis usulanmu di sini",
+        "Tulis usulan kebijakan di sini",
+        "Tulis usulan kebijakanmu di sini",
         "Tuliskan usulan di sini",
         "Tuliskan usulanmu di sini",
         "Isi usulan di sini",
         "Proposal title",
+        "Policy proposal",
+        "Policy proposal title",
         "Write your proposal here",
+        "Write your policy proposal here",
         "Your proposal",
         "Your proposal here",
+        "Your policy proposal",
         # Filler typed to try the form.
         "tes",
         "test",

@@ -33,7 +33,7 @@ def test_a_vector_does_not_depend_on_the_other_texts(name: str) -> None:
 
     The 8-bit models quantise activations with one scale per model call, so in
     a batch a vector would depend on its batch mates; the engine encodes each
-    text on its own instead (#28). The batch mates are the synthetic answers,
+    text on its own instead (#28). The batch mates are the synthetic proposals,
     long and short, in three languages.
     """
     lines = (SYNTHETIC / "responses.jsonl").read_text(encoding="utf-8").splitlines()

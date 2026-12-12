@@ -1,7 +1,7 @@
 """Group responses by meaning: one vector per response, then agglomerative clustering.
 
 Vectors. Every non-empty text an author wrote is embedded on its own (for
-example a Javanese answer and the author's own Indonesian version; all of
+example a Javanese proposal and the author's own Indonesian version; all of
 them are the author's words, so none is preferred), as the model reads it
 (:func:`benang_merah.matching.matching_text`). Each vector is centred on the
 mean vector of its language (see :func:`centre_by_language`), and the
@@ -66,12 +66,12 @@ CENTRE_PRIOR = 5.0
 """Pseudo count that pulls each language's mean towards the mean of all texts."""
 MIN_CENTRE_RESPONSES = 20
 """Fewer responses than this are not centred. The means of a handful of texts
-are mostly the content of those texts: centring two answers makes them exact
-opposites, and with n answers it lowers their average similarity by about
-1 / (n - 1), which passes the 0.05 search window below 21 answers."""
+are mostly the content of those texts: centring two proposals makes them exact
+opposites, and with n proposals it lowers their average similarity by about
+1 / (n - 1), which passes the 0.05 search window below 21 proposals."""
 RENDERING = "id-x-dict"
 """Internal language key for dictionary renderings while centring. Nobody
-wrote them, and one is made for every local language answer without an
+wrote them, and one is made for every local language proposal without an
 Indonesian version, so counted as Indonesian they would outnumber the real
 Indonesian texts and drag that language's mean. The key never reaches the
 output."""
@@ -133,14 +133,14 @@ def response_vectors(
 
     Every non-empty text field is embedded on its own, as the model reads it
     (:func:`~benang_merah.matching.matching_text`), by default one text per
-    model call, so a text's embedding does not depend on the other answers.
+    model call, so a text's embedding does not depend on the other proposals.
     ``fields`` can name, per response id, the only language keys to embed
     (the fields the model can read). With ``centre`` (the default) the
     vectors are centred per language of the field, see
     :func:`centre_by_language`. The vectors of one response are then
     averaged and normalised.
 
-    With ``dictionary_signal``, a local language answer that has no
+    With ``dictionary_signal``, a local language proposal that has no
     Indonesian version from its author also contributes its word by word
     dictionary rendering, as one more text, centred as a language of its
     own (:data:`RENDERING`).

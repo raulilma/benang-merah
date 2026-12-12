@@ -109,7 +109,7 @@ class ModelSpec:
     vectors centred by language. None, as for every model today, means a
     data-driven start (see ``grouping``). A threshold calibrated on NusaX
     translations is a ceiling for grouping by idea, not a start (see
-    docs/evaluation.md); a prior will come from answers that speakers have
+    docs/evaluation.md); a prior will come from proposals that speakers have
     labelled by idea, which is on the roadmap."""
     group_floor: float | None = None
     """Least cosine similarity, on vectors centred by language, at which two
@@ -334,7 +334,7 @@ MODELS: dict[str, ModelSpec] = {
             ),
             pooling="cls",
             # The model accepts 8192 tokens. Capping inputs at 512 keeps memory
-            # bounded on a small server; Wikithon answers are far shorter.
+            # bounded on a small server; Wikithon proposals are far shorter.
             max_tokens=512,
             group_floor=0.23,
             raw_group_floor=0.64,
