@@ -1,7 +1,7 @@
 /*
-  The evidence sections of the /next/ pages: Seberapa baik hasilnya (How well
-  it works), the results charts and their tables, and Lintas bahasa (Across
-  languages), the NusaX explorer. tools/site_evidence.mjs writes their static
+  The evidence sections of the /next/ pages: Evaluasi (The evaluation), the
+  results charts and their tables, and Lintas bahasa (Across languages), the
+  NusaX explorer. tools/site_evidence.mjs writes their static
   parts; assets/across.js draws the live explorer.
 
   The marks stay in the page's inks, never a language's dye: the model is a
@@ -327,6 +327,39 @@
   white-space: nowrap;
 }
 
+/* The synthetic Wikithon: precision and recall side by side, as two plain numbers of the same weight. */
+
+.ev-synthetic {
+  max-width: 46rem;
+  margin-top: var(--space-xl);
+}
+
+.ev-synthetic > p {
+  margin-top: var(--space-xs);
+}
+
+.ev-pairs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-s);
+  margin-top: var(--space-s);
+  padding: 0;
+  list-style: none;
+}
+
+.ev-pairs li {
+  padding-top: var(--space-xs);
+  border-top: 2px solid var(--rule-strong);
+  font: var(--step--1)/1.5 var(--font-sans);
+}
+
+.ev-pairs__n {
+  display: block;
+  margin-bottom: 0.2rem;
+  font: 400 var(--step-3)/1.1 var(--font-serif);
+  font-variant-numeric: tabular-nums;
+}
+
 .ev-sources {
   max-width: 46rem;
   margin-top: var(--space-xl);
@@ -428,6 +461,41 @@
   color: var(--ink);
 }
 
+/*
+  While the live explorer loads, assets/evidence.js keeps its room: the row of
+  buttons, and the picture (a square up to 30rem), the card, the key and the
+  hint below or beside it, as tall as they are for the first sentence.
+*/
+.across__room--controls {
+  height: 2.5rem;
+}
+
+.across__room--body {
+  height: calc(min(100cqi, 30rem) + 34rem);
+}
+
+@container across (max-width: 20rem) {
+  .across__room--controls {
+    height: 4.1rem;
+  }
+
+  .across__room--body {
+    height: calc(min(100cqi, 30rem) + 41rem);
+  }
+}
+
+@container across (min-width: 30rem) {
+  .across__room--body {
+    height: calc(min(100cqi, 30rem) + 23rem);
+  }
+}
+
+@container across (min-width: 46rem) {
+  .across__room--body {
+    height: 33.5rem;
+  }
+}
+
 /* The live explorer, once assets/across.js has drawn it */
 
 .across__controls {
@@ -499,10 +567,15 @@
   stroke-width: 1;
 }
 
+/* The scale's values sit on their rings in a slot of their own, masked from the ring line by the paper. */
 .across-ring__label {
   fill: var(--ink-soft);
   font: var(--step--2)/1 var(--font-sans);
   font-variant-numeric: tabular-nums;
+  stroke: var(--paper);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
 .across-thread {

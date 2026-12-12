@@ -32,6 +32,8 @@ const id = {
     return listOf(this.locale, items);
   },
 
+  /* The section's id, which the navigation under the title links to. */
+  anchor: "pembaca",
   kicker: "Pembaca usulan",
   title: "Membaca usulan dalam bahasa yang tidak Anda kuasai",
   lede: "Usulan tampil satu per satu, dengan kata-kata penulisnya lebih dulu, dalam bahasa aslinya. " +
@@ -131,6 +133,7 @@ const en = {
     return listOf(this.locale, items);
   },
 
+  anchor: "reader",
   kicker: "The proposal reader",
   title: "Reading a proposal in a language you do not read",
   lede: "Proposals come one at a time, with their author's words first, in the language they were written in. " +

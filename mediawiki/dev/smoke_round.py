@@ -21,8 +21,8 @@ With Semantic MediaWiki (the MediaWiki 1.43 wiki):
 - a round does not start while another one holds the lock, and takes over a
   lock left behind by a round that is gone;
 - a result that a curator has worked on is not replaced, until --force;
-- a round for a Wikithon without proposals stops after the export and saves
-  nothing;
+- a round for a Wikithon that no page names, as when its id is misspelt,
+  stops at the export, says why and saves nothing;
 - after every round, the work folder holds the log and nothing else: no lock
   and no file with proposals' words, and the log holds none of their words;
 - none of these rounds made the extension raise a PHP warning or a
@@ -305,10 +305,10 @@ def check_with_smw(rounds: Rounds, credentials: dict[str, str]) -> None:
     answer = rounds.run(rounds.from_wiki, "--wikithon", EMPTY)
     check(
         answer.returncode == 1
-        and f"Stopped after step 1 of 3 (export): there is no proposal of {EMPTY} to group."
-        in answer.stderr
-        and f"There is no page {EMPTY.replace('_', ' ')}" in answer.stdout,
-        "a round for a Wikithon without proposals stops after the export, and says why",
+        and "Stopped at step 1 of 3 (export), which ended with exit code 1." in answer.stderr
+        and "No page has" in answer.stderr
+        and "Check the spelling of --wikithon" in answer.stderr,
+        "a round for a Wikithon that no page names stops at the export, and says why",
         output(answer),
     )
     check(rounds.page(f"BenangMerah:{EMPTY}") is None, "and saves nothing")

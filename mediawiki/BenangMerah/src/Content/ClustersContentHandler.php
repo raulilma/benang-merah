@@ -9,8 +9,10 @@ use MediaWiki\Content\Renderer\ContentParseParams;
 use MediaWiki\Content\ValidationParams;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
+use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Extension\BenangMerah\View\LanguageLocalizer;
+use MediaWiki\Extension\BenangMerah\View\UnreadableNotice;
 use MediaWiki\Extension\BenangMerah\WikithonPages;
 use MediaWiki\Html\Html;
 use MediaWiki\Json\FormatJson;
@@ -30,22 +32,20 @@ use stdClass;
  * save whose excerpts carry text or a gloss is refused with a message that
  * says where, and an XML import (Special:Import, importDump.php), which skips
  * the save checks, has them taken out before the revision is stored. Any
- * other way in is refused by ClustersContent::isValid().
+ * other way in is refused by ClustersContent::isValid(). An import checks
+ * nothing else, so the page view reads a result with the checks of a save, and
+ * shows a page that fails them as JSON, under a message that says what is wrong.
  */
 class ClustersContentHandler extends JsonContentHandler {
-
-	private ClustersValidator $validator;
 
 	private WikithonPages $pages;
 
 	/**
 	 * @param string $modelId
-	 * @param ClustersValidator $validator
 	 * @param WikithonPages $pages
 	 */
-	public function __construct( string $modelId, ClustersValidator $validator, WikithonPages $pages ) {
+	public function __construct( string $modelId, WikithonPages $pages ) {
 		parent::__construct( $modelId );
-		$this->validator = $validator;
 		$this->pages = $pages;
 	}
 
@@ -70,7 +70,7 @@ class ClustersContentHandler extends JsonContentHandler {
 			if ( $words ) {
 				$status = StatusValue::newGood();
 				foreach ( $words as [ $key, $params ] ) {
-					$status->fatal( $key, ...$params );
+					$status->fatal( $key, ...CurationService::messageParams( $params ) );
 				}
 				return $status;
 			}
@@ -80,15 +80,17 @@ class ClustersContentHandler extends JsonContentHandler {
 			return $status;
 		}
 		$data = $parsed->getValue();
-		foreach ( $this->validator->validate( $data ) as [ $key, $params ] ) {
-			$status->fatal( $key, ...$params );
+		// Through WikithonPages, which keeps the answer for the first view after the save.
+		foreach ( $this->pages->problems( $content->getText(), $data ) as [ $key, $params ] ) {
+			// The parameters come from the page: show them as text, never as wikitext.
+			$status->fatal( $key, ...CurationService::messageParams( $params ) );
 		}
 		if ( $status->isOK() ) {
 			$document = new ClustersDocument( $data );
 			$page = $validationParams->getPageIdentity();
 			if ( !$this->pages->belongsOn( $page, $document ) ) {
-				$status->fatal( 'benangmerah-validation-title',
-					$this->pages->getWikithonId( $page ), $document->getWikithonId() );
+				$status->fatal( 'benangmerah-validation-title', ...CurationService::messageParams(
+					[ $this->pages->getWikithonId( $page ), $document->getWikithonId() ] ) );
 			}
 		}
 		return $status;
@@ -116,13 +118,27 @@ class ClustersContentHandler extends JsonContentHandler {
 		ParserOutput &$parserOutput
 	) {
 		'@phan-var ClustersContent $content';
-		$data = $content->getData();
-		if ( !$cpoParams->getGenerateHtml() || !$data->isGood() || !$data->getValue() instanceof stdClass ) {
+		if ( !$cpoParams->getGenerateHtml() ) {
 			parent::fillParserOutput( $content, $cpoParams, $parserOutput );
 			return;
 		}
-		$services = MediaWikiServices::getInstance();
 		$language = $cpoParams->getParserOptions()->getUserLangObj();
+		$read = $this->pages->readContent( $content, $cpoParams->getPage() );
+		if ( !$read->isOK() ) {
+			// Not a result this wiki can show: the JSON as it is, and what is wrong with it.
+			parent::fillParserOutput( $content, $cpoParams, $parserOutput );
+			$localizer = new LanguageLocalizer( $language );
+			$history = MediaWikiServices::getInstance()->getLinkRenderer()->makeKnownLink(
+				$cpoParams->getPage(), $localizer->msg( 'benangmerah-history' )->text(), [], [ 'action' => 'history' ]
+			);
+			$notice = UnreadableNotice::html(
+				$localizer, $read, $localizer->msg( 'benangmerah-page-unreadable' ), $history
+			);
+			$parserOutput->setContentHolderText( $notice . $parserOutput->getContentHolderText() );
+			$parserOutput->addModuleStyles( [ 'ext.benangMerah.styles' ] );
+			return;
+		}
+		$services = MediaWikiServices::getInstance();
 		$renderer = new ClustersRenderer(
 			new LanguageLocalizer( $language ),
 			$language,
@@ -130,14 +146,12 @@ class ClustersContentHandler extends JsonContentHandler {
 			$services->getLanguageNameUtils()
 		);
 		$parserOutput->setContentHolderText( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ],
-			$renderer->renderPageView(
-				new ClustersDocument( $data->getValue() ),
-				Title::newFromPageReference( $cpoParams->getPage() )
-			)
+			$renderer->renderPageView( $read->getValue(), Title::newFromPageReference( $cpoParams->getPage() ) )
 		) );
 		foreach ( $renderer->getLinkedTitles() as $linked ) {
 			$parserOutput->addLink( $linked );
 		}
 		$parserOutput->addModuleStyles( [ 'ext.benangMerah.styles' ] );
 	}
+
 }

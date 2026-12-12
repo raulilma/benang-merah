@@ -5,7 +5,6 @@ namespace MediaWiki\Extension\BenangMerah\Api;
 
 use MediaWiki\Api\ApiBase;
 use MediaWiki\Api\ApiMain;
-use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\Curation;
 use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\WikithonPages;
@@ -47,14 +46,16 @@ class ApiBenangMerah extends ApiBase {
 			if ( $params['lang'] === null ) {
 				$this->dieWithError( [ 'apierror-missingparam', 'lang' ] );
 			}
-			// Change one language and keep the others.
-			$current = $this->pages->loadLatest( $title );
-			$group = $current ? $current->document->getGroup( $params['group'] ) : null;
-			$labels = $group ? ClustersDocument::getLabels( $group ) : [];
-			$labels[$params['lang']] = $params['label'];
-			$args['labels'] = $labels;
+			// One language changes. The others are kept as the revision that is
+			// changed has them, so a label another curator just saved stays.
+			$args['lang'] = $params['lang'];
+			$args['label'] = $params['label'];
 		} elseif ( $op === 'note' ) {
-			$args['note'] = $params['note'] ?? '';
+			// A missing note is a slip; only an explicit empty one removes the note.
+			if ( $params['note'] === null ) {
+				$this->dieWithError( [ 'apierror-missingparam', 'note' ] );
+			}
+			$args['note'] = $params['note'];
 		} elseif ( $op === 'merge' ) {
 			$this->requireAtLeastOneParameter( $params, 'into' );
 			$args['into'] = $params['into'];

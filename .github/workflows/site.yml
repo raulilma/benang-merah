@@ -13,10 +13,11 @@ name: site
 # --check that the proposal reader matches the synthetic proposals and result,
 # tools/site_how.mjs --check that how it works and the design sketches match
 # the synthetic result, tools/site_evidence.mjs --check that the results
-# charts, their tables and the explorer's first sentence match the
-# evaluation's data, and tools/site_share.mjs --check that the link preview
-# cards and their tags match the pages and the synthetic result, point to
-# files that exist, and keep their addresses when /next/ moves to /. Last,
+# charts, their tables, the synthetic Wikithon's pair scores and the
+# explorer's first sentence match the evaluation's data (eval/results/rules.json
+# among it), and tools/site_share.mjs --check that the link preview cards and
+# their tags match the pages and the synthetic result, point to files that
+# exist, and keep their addresses when /next/ moves to /. Last,
 # tools/site-check/quoting.mjs makes a changed copy of the synthetic data with
 # one proposal of each kind that may not be quoted, and fails if the loom, the
 # lens, the reader, the sketches or the loom's data quote any of them.
@@ -27,6 +28,7 @@ on:
     paths:
       - "site/**"
       - "data/synthetic/**"
+      - "eval/results/rules.json"
       - "tools/site_loom.mjs"
       - "tools/site_lens.mjs"
       - "tools/site_reader.mjs"
@@ -39,6 +41,7 @@ on:
     paths:
       - "site/**"
       - "data/synthetic/**"
+      - "eval/results/rules.json"
       - "tools/site_loom.mjs"
       - "tools/site_lens.mjs"
       - "tools/site_reader.mjs"
