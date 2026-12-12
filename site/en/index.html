@@ -3406,6 +3406,10 @@
           <p>A proposal joins at most one group, and a curator cannot add it to a second. One that asks for several things counts toward only one of them, so a group's count can miss proposals that raise its idea among other asks.</p>
         </li>
         <li>
+          <h3>Proposals, not people</h3>
+          <p>The engine is never told who wrote a proposal, so it counts proposals. Someone who writes several proposals with one idea counts once for each, and a group's count can be higher than the number of people behind it.</p>
+        </li>
+        <li>
           <h3>Almost the same on every processor</h3>
           <p>The 8-bit model rounds a little differently on different processors, so a few proposals near the threshold can pair up differently from one machine to another. That is why every result records the processor it was made on. A wiki that needs the very same result on any machine can use the full precision file of the same model, <code>e5-small-fp32</code>: it gave the same groups on all four kinds of processor measured, for a 487 MB download instead of 135 MB, a memory peak near 1 GB, and 1.5 to 2.4 times the time.</p>
         </li>
