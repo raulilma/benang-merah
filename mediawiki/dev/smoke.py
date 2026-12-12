@@ -16,8 +16,8 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   form on Special:BenangMerah: each makes a new revision with the right edit
   summary, user and tag, a stale base revision is refused as a conflict, an
   undo works, and readers without the right are refused;
-- that an issue page with {{#benangmerah:}} follows a curator decision once
-  the job queue has run;
+- that an issue page with {{#benangmerah:}} follows a curator decision at
+  once, before any job runs, since it is made again at each view;
 - on the engine's result for the synthetic Wikithon: that it accounts for
   every response, that the wiki keeps the closest proposals in other
   languages that the engine found, as pointers, that a merge through the
@@ -50,11 +50,15 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   a kept group, marks a new proposal, lists a note it cannot place and lets go
   of a withdrawn proposal, says so in its edit summary, changes nothing when
   run again, and starts again from the engine with --force; that curators then
-  turn the suggestion down through the form, which the next import keeps, and
-  undo that, move it in through the API, give the note on the list to a group
-  through the form and take it off the list through the API, each an edit with
-  its own summary that undo takes back, refused as a conflict only when what it
-  acts on changed, and never for a withdrawn proposal; that while
+  turn the suggestion down through the form, which the next import keeps, see
+  it on the list of what they turned down, which readers do not see, take the
+  decline back through the form, after which an import would suggest it again,
+  and undo that, and undo the decline, move it in through the API, give the
+  note on the list to a group through the form and take it off the list
+  through the API, each an edit with its own summary that undo takes back,
+  refused as a conflict only when what it acts on changed, and never for a
+  withdrawn proposal, which no count or list of suggestions or of what was
+  turned down takes in; that while
   the wiki is read-only, the form, the API, importClusters.php and the
   consent page say so, with the reason, and save nothing; that with Semantic MediaWiki, an
   export for a misspelt Wikithon id stops and writes nothing; and that a
@@ -62,9 +66,10 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   its views say that it holds none;
 - that once a quoted proposal is opted out, and once its page is deleted,
   Special:BenangMerah shows that it was withdrawn, without its words or its
-  name, and that no new revision, raw view, diff or API answer carries the
-  words; then that the words come back when it is restored, and that no
-  revision of either result page ever held them;
+  name, and counts it nowhere: neither its summary, its group, the result page
+  nor the embed, at once; that no new revision, raw view, diff or API answer
+  carries the words; then that the words and the counts come back when it is
+  restored, and that no revision of either result page ever held them;
 
 and on the command line, that exportResponses.php writes one valid record per
 synthetic response, leaves out the response that says no and only counts it,
@@ -238,10 +243,10 @@ QUOTED_RESPONSE = "WikithonResponse:Contoh_ruang_curhat"
 QUOTED_WORDS = "Aku pengin ruang BK sing kepenak"
 QUOTED_GLOSS = "Saya ingin ruang BK yang nyaman"
 GROUP_LABEL = "ruang BK yang nyaman"
-# What readers see instead of a withdrawn proposal's words, and instead of its
-# name; and, without Semantic MediaWiki, instead of the words of one that is not.
+# What readers see instead of a withdrawn proposal's words; and, without
+# Semantic MediaWiki, instead of the words of one that is not. Lists and
+# counts leave a withdrawn proposal out.
 WITHDRAWN = "This proposal was withdrawn, so its words are not shown."
-WITHDRAWN_SHORT = "a withdrawn proposal"
 # What readers see instead of the words of a proposal whose page changed since
 # the result was made, which the engine has not screened.
 CHANGED = "Not quoted here: this proposal changed since the last round"
@@ -676,6 +681,20 @@ def section(html: str, group_id: str) -> str:
     return "" if start < 0 else html[start : html.find("</section>", start)]
 
 
+def stats(html: str) -> dict[str, str]:
+    """The counts of a result's summary, by label, as a view shows them."""
+    return dict(
+        re.findall(
+            r'<div class="ext-benangmerah-stat"><dt>([^<]*)</dt><dd>([^<]*)</dd></div>', html
+        )
+    )
+
+
+def embed_facts(html: str) -> list[str]:
+    """What the embed on a page says of each priority group: its size and languages."""
+    return re.findall(r'<span class="ext-benangmerah-embed-facts">([^<]*)</span>', html)
+
+
 def result_dump(pages: list[tuple[str, dict]], comment: str) -> str:
     """An XML dump of result pages, each a title and its result, as importDump.php reads it."""
     timestamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -827,7 +846,7 @@ def check_reader_views(anon: Session, curator: Session, smw: bool) -> None:
     status, _, _ = anon.get("index.php", title="Special:BenangMerah/Wikithon:Tidak_Ada")
     check(status == 404, "a Wikithon without a result answers 404")
 
-    # The result page itself is cached like any page, so it shows the groups
+    # The result page shows the groups, and counts what its reader may see,
     # but never quotes anyone.
     status, _, html = anon.get("index.php", title=RESULT_PAGE, uselang="en")
     check(
@@ -914,10 +933,6 @@ def check_curation(base: str, mw: Path, credentials: dict[str, str]) -> None:
     anon = Session(base)
     _, _, html = anon.get("index.php", title=ISSUE_PAGE)
     check("No group is marked as a priority yet." in html, "the issue page shows no priority group")
-    # MediaWiki compares page and parser cache times in whole seconds, as it
-    # does for any template, so a decision in the same second as the render
-    # above could leave that render cached. Start the decision a second later.
-    time.sleep(1.1)
 
     # The label form has a field in the wiki's language (English here),
     # Indonesian, English, and the curator's language when MediaWiki knows it.
@@ -981,11 +996,11 @@ def check_curation(base: str, mw: Path, credentials: dict[str, str]) -> None:
         " opens",
     )
 
-    # The embed follows once the job queue has run.
-    run_maintenance(mw, "runJobs")
+    # The page that embeds the result is made again at each view, so the embed
+    # follows at once, before any job runs.
     _, _, html = anon.get("index.php", title=ISSUE_PAGE)
     embed = html[html.find("ext-benangmerah-embed-list") :]
-    check(GROUP_LABEL in embed, "the issue page shows g1 after the curator's decision")
+    check(GROUP_LABEL in embed, "the issue page shows g1 at once after the curator's decision")
 
     # A decision through the API, then undone like any edit.
     note = f"Smoke test note {int(time.time())}"
@@ -1359,13 +1374,25 @@ def check_pointers_only(
 
 
 def check_withdrawal(base: str, mw: Path, credentials: dict[str, str], smw: bool) -> None:
-    """A quoted proposal that is opted out, or whose page is deleted, is withdrawn at once."""
+    """A quoted proposal that is opted out, or whose page is deleted, is withdrawn at
+    once: no view quotes, names or counts it."""
     admin = Session(base)
     admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
     curator = Session(base)
     curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
     anon = Session(base)
     path = f"Special:BenangMerah/{EXAMPLE}"
+    # The embed lists g1 while it is a priority, as check_curation leaves it.
+    if not group(latest_revision(curator, RESULT_PAGE), "g1")["curation"].get("priority"):
+        answer = curator.api(
+            action="benangmerah",
+            wikithon=EXAMPLE,
+            op="setpriority",
+            group="g1",
+            token=curator.token(),
+        )
+        if answer.get("benangmerah", {}).get("result") != "Success":
+            raise SystemExit(f"FAILED: could not mark g1 as a priority: {answer}")
 
     def view(lang: str = "en") -> str:
         status, _, html = anon.get("index.php", title=path, uselang=lang)
@@ -1373,8 +1400,27 @@ def check_withdrawal(base: str, mw: Path, credentials: dict[str, str], smw: bool
             raise SystemExit(f"FAILED: {path} answered {status}")
         return html
 
+    def counted(when: str, html: str, total: int, size: int) -> None:
+        """The result view, the result page and the embed count the proposals
+        that may be shown: the example's three, or two without the quoted one."""
+        _, _, page = anon.get("index.php", title=RESULT_PAGE, uselang="en")
+        _, _, issue = anon.get("index.php", title=ISSUE_PAGE, uselang="en")
+        proposals = f"{size} proposal{'' if size == 1 else 's'}"
+        check(
+            stats(html).get("Proposals") == str(total)
+            and stats(html).get("In a group") == str(size)
+            and f"<li>{proposals}</li>" in section(html, "g1")
+            and f"All {proposals} in this group" in section(html, "g1")
+            and stats(page).get("Proposals") == str(total)
+            and [facts.split(":")[0] for facts in embed_facts(issue)] == [proposals],
+            f"{when}, the result view, the result page and the embed count {total} proposals,"
+            f" {size} of them in g1",
+            json.dumps([stats(html), stats(page), embed_facts(issue)]),
+        )
+
     def shown(when: str) -> None:
         html = view()
+        counted(when, html, 3, 2)
         if smw:
             check(
                 QUOTED_WORDS in html and QUOTED_GLOSS in html and names(html, QUOTED_RESPONSE),
@@ -1389,13 +1435,11 @@ def check_withdrawal(base: str, mw: Path, credentials: dict[str, str], smw: bool
     def withdrawn(when: str) -> None:
         html = view()
         check(
-            WITHDRAWN in html
-            and WITHDRAWN_SHORT in html
-            and not quotes(html)
-            and not names(html, QUOTED_RESPONSE),
+            WITHDRAWN in html and not quotes(html) and not names(html, QUOTED_RESPONSE),
             f"{when}, Special:BenangMerah says the proposal was withdrawn, "
             "without its words or its name",
         )
+        counted(when, html, 2, 1)
         # A curator decision now makes a new revision; neither it, its diff, the
         # raw page nor any API answer carries the words.
         before = latest_revision(curator, RESULT_PAGE)
@@ -1458,8 +1502,8 @@ def check_withdrawal(base: str, mw: Path, credentials: dict[str, str], smw: bool
     withdrawn("once its author opts out")
     html = view("id")
     check(
-        "Usulan ini sudah ditarik" in html and "usulan yang sudah ditarik" in html,
-        "the withdrawn notes speak Indonesian with uselang=id",
+        "Usulan ini sudah ditarik" in html and "Semua 1 usulan dalam kelompok ini" in html,
+        "the withdrawn note and the count speak Indonesian with uselang=id",
     )
     admin.api(
         action="edit",
@@ -4070,11 +4114,12 @@ def check_carried_actions(
 ) -> None:
     """What curators do with what the second import left them, by the rules of
     the README: a suggestion turned down through the form stays turned down at
-    the next import, until an undo; one moved in through the API stays moved;
-    the decisions on the list go to a group through the form, or off the list
-    through the API. Each is an edit with its own summary, refused as a
-    conflict only when what it acts on changed, and never for a withdrawn
-    proposal."""
+    the next import, and is on the list of what curators turned down, until the
+    decline is taken back, through the form, or undone; one moved in through the
+    API stays moved; the decisions on the list go to a group through the form,
+    or off the list through the API. Each is an edit with its own summary,
+    refused as a conflict only when what it acts on changed, and never for a
+    withdrawn proposal, which no count takes in."""
     kept, named, noted = ids
     special = f"Special:BenangMerah/{CARRY_WIKITHON}"
     start = latest_revision(curator, CARRY_RESULT_PAGE)
@@ -4148,6 +4193,7 @@ def check_carried_actions(
         "the next import does not suggest the proposal turned down again",
         (repeat.stderr + repeat.stdout)[-300:],
     )
+    check_declined_list(base, curator, reader, act, mw, work, second, kept, wanderer, post)
     answer = undo(declined["revid"])
     undone = latest()
     check(
@@ -4158,35 +4204,57 @@ def check_carried_actions(
         json.dumps(answer)[:300],
     )
 
-    # A suggested proposal without a page is withdrawn: no view lists it, and no
-    # action moves it in or turns it down.
+    # A suggested proposal without a page is withdrawn, and so is one turned down:
+    # no view lists or counts them, and no action moves the first in, turns it
+    # down, or takes back turning the second down.
+    _, _, before = curator.get("index.php", title=special, uselang="en")
     missing = "WikithonResponse:Smoke_test_carry_withdrawn"
+    gone_too = "WikithonResponse:Smoke_test_carry_withdrawn_declined"
     data = json.loads(json.dumps(undone["data"]))
-    data["unique"].append({"response_id": missing, "lang": "id"})
-    data["summary"]["responses_total"] += 1
-    data["summary"]["responses_unique"] += 1
-    data["summary"]["languages"]["id"] = data["summary"]["languages"].get("id", 0) + 1
+    for response_id in (missing, gone_too):
+        data["unique"].append({"response_id": response_id, "lang": "id"})
+        data["summary"]["responses_total"] += 1
+        data["summary"]["responses_unique"] += 1
+        data["summary"]["languages"]["id"] = data["summary"]["languages"].get("id", 0) + 1
     group({"data": data}, kept)["curation"]["suggested"].append(missing)
+    group({"data": data}, kept)["curation"]["declined"] = [gone_too]
     edit = curator.api(
         action="edit",
         title=CARRY_RESULT_PAGE,
         text=json.dumps(data, ensure_ascii=False),
-        summary="Smoke test: suggest a proposal without a page",
+        summary="Smoke test: suggest a proposal without a page, and turn down another",
         token=curator.token(),
     )
     edited = edit.get("edit", {}).get("newrevid")
-    answers = [act("take", kept, proposals=missing), act("decline", kept, proposals=missing)]
+    answers = [
+        act("take", kept, proposals=missing),
+        act("decline", kept, proposals=missing),
+        act("undecline", kept, proposals=gone_too),
+    ]
     _, _, members = curator.get("index.php", title=special, uselang="en", **{"bm-members": kept})
+    _, _, view = curator.get("index.php", title=special, uselang="en")
     check(
         edit.get("edit", {}).get("result") == "Success"
         and "benangmerah-error-move-withdrawn" in error_codes(answers[0])
         and "benangmerah-error-decline-withdrawn" in error_codes(answers[1])
+        and "benangmerah-error-undecline-withdrawn" in error_codes(answers[2])
         and missing not in json.dumps(answers)
+        and gone_too not in json.dumps(answers)
         and missing not in members
+        and gone_too not in members
+        and 'id="ext-benangmerah-declined"' not in members
         and latest()["revid"] == edited,
-        "a withdrawn proposal is neither listed as suggested, moved in nor turned down, and "
-        "the errors do not name it",
+        "a withdrawn proposal is neither listed as suggested or turned down, moved in, turned "
+        "down nor taken back, and the errors do not name it",
         json.dumps([edit, *answers])[:300],
+    )
+    check(
+        f"1 proposal is suggested for group {kept} since the last import" in view
+        and f"turned down for group {kept}" not in view
+        and stats(view) == stats(before),
+        "the link to the suggestions counts only the one that may be shown, there is no link"
+        " to what was turned down, and the summary counts neither withdrawn proposal",
+        json.dumps([stats(before), stats(view)]),
     )
     undo(int(edited or 0))
 
@@ -4274,6 +4342,110 @@ def check_carried_actions(
         and off["data"]["groups"] == back["data"]["groups"],
         "through the API, a curator takes the decisions off the list, and no group changes",
         json.dumps(dismissed)[:300],
+    )
+
+
+def check_declined_list(
+    base: str,
+    curator: Session,
+    reader: Session,
+    act: Callable[..., dict],
+    mw: Path,
+    work: Path,
+    second: dict,
+    kept: str,
+    wanderer: str,
+    post: Callable[[dict, list[tuple[str, str]]], tuple[int, str, str]],
+) -> None:
+    """The list of what curators turned down, by the rules of the README: on the
+    page of the group's proposals, for curators only, with a link from the result
+    view; taking a decline back through the form is an edit with its own summary
+    that leaves the proposal where it is, after which an import would suggest it
+    again; the same form again is refused as a conflict, and the API refuses a
+    decline that is no longer there; undo turns the suggestion down again."""
+    special = f"Special:BenangMerah/{CARRY_WIKITHON}"
+
+    def latest() -> dict:
+        return latest_revision(curator, CARRY_RESULT_PAGE)
+
+    start = latest()
+    _, _, members = curator.get("index.php", title=special, uselang="en", **{"bm-members": kept})
+    _, _, view = curator.get("index.php", title=special, uselang="en")
+    _, _, public = reader.get("index.php", title=special, uselang="en", **{"bm-members": kept})
+    _, _, public_view = reader.get("index.php", title=special, uselang="en")
+    form = form_for(members, "declined", kept)
+    to_list = link(view, f"1 suggestion turned down for group {kept}")
+    check(
+        form is not None
+        and form["fields"].get("bm-proposals[]") == wanderer
+        and 'id="ext-benangmerah-declined"' in members
+        and 'id="bm-declined-1"' in members
+        and ("bm-op", "undecline") in form["buttons"]
+        and to_list is not None
+        and to_list.endswith("#ext-benangmerah-declined")
+        and f"bm-members={kept}" in to_list
+        and "ext-benangmerah-declined" not in public
+        and f"turned down for group {kept}" not in public_view,
+        f"the proposal turned down for {kept} is listed with a box and a button that takes the "
+        "decline back, and the result view links to the list, for curators only",
+    )
+    if form is None:
+        return
+    status, url, html = post(form, [("bm-op", "undecline")])
+    check(
+        status == 200
+        and "bm-saved=" not in url
+        and "Choose the proposals turned down." in html
+        and latest()["revid"] == start["revid"],
+        "taking a decline back without choosing one saves nothing, and says why",
+        content_of(html)[:300],
+    )
+    status, url, html = post(form, [("bm-proposals[]", wanderer), ("bm-op", "undecline")])
+    back = latest()
+    summary = f"Benang Merah: took back turning down 1 suggested proposal for group {kept}"
+    check(
+        status == 200
+        and "bm-saved=" in url
+        and f"bm-members={kept}" in url
+        and summary in html
+        and back["comment"] == summary
+        and "benangmerah-curation" in back["tags"]
+        and "declined" not in group(back, kept)["curation"]
+        and "suggested" not in group(back, kept)["curation"]
+        and places(back).get(wanderer) == "unique"
+        and 'id="ext-benangmerah-declined"' not in html,
+        "a curator takes the decline back through the form, as an edit with its summary, and "
+        "the proposal stays where it is, not suggested until an import suggests it",
+        back["comment"],
+    )
+    dry = import_data(mw, work, second, "--dry-run")
+    check(
+        dry.returncode == 0
+        and "1 suggestion for kept groups" in dry.stdout
+        and latest()["revid"] == back["revid"],
+        "the next import would suggest the proposal again",
+        (dry.stderr + dry.stdout)[-300:],
+    )
+    status, url, html = post(form, [("bm-proposals[]", wanderer), ("bm-op", "undecline")])
+    again = act("undecline", kept, proposals=wanderer)
+    check(
+        status == 200
+        and "bm-saved=" not in url
+        and "Someone else changed" in html
+        and "benangmerah-error-notdeclined" in error_codes(again)
+        and latest()["revid"] == back["revid"],
+        "taking the decline back again from the revision seen before is refused as a "
+        "conflict, and through the API because it is no longer turned down",
+        content_of(html)[:300],
+    )
+    answer = curator.api(
+        action="edit", title=CARRY_RESULT_PAGE, undo=str(back["revid"]), token=curator.token()
+    )
+    check(
+        answer.get("edit", {}).get("result") == "Success"
+        and group(latest(), kept)["curation"].get("declined") == [wanderer],
+        "undo turns the suggestion down again",
+        json.dumps(answer)[:300],
     )
 
 
