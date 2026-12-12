@@ -67,7 +67,7 @@ The fellowship year would run from June 2027 to May 2028. Each quarter has deliv
 - Curators work with `Special:BenangMerah` alongside their usual process.
 - Present the pilot at MozFest in October 2027, ideally with members of the youth panel.
 
-**Deliverables:** pilot report covering reading time, shared priorities that the usual process missed, how far curators trusted the groups, how many people opted out and why; speaker-made test set, first version, for at least two languages. **Signal:** curators choose to keep using it for the next Wikithon.
+**Deliverables:** pilot report covering reading time, shared priorities that the usual process missed, how far curators trusted the groups, how many people said yes, how many said no or withdrew, and why; speaker-made test set, first version, for at least two languages. **Signal:** curators choose to keep using it for the next Wikithon.
 
 ### Quarter 3 (December 2027 to February 2028): contributors and juries
 
@@ -103,7 +103,7 @@ What never makes room: the safety floor, paying the youth panel, the consent and
 | Models are weak in some languages | Dictionary glosses, speaker-made test sets, and people deciding in the end. Weak results are published, not hidden. |
 | Proposals reveal distress or personal details | The principles: no profiling, consent by default, local processing, and a safeguarding procedure agreed before sensitive topics. |
 | Running costs | CPU only, small models, [measured costs](../engine/README.md#speed-and-memory). |
-| The host wiki runs an older MediaWiki | The extension needs MediaWiki 1.43 LTS or newer, and CI tests it on both long-term support releases, 1.43 and 1.47 (released in November 2026). Everything runs on both, except exporting the proposals on 1.47: the export reads them through Semantic MediaWiki, which does not support 1.47 yet. A Wikithon wiki that uses Semantic MediaWiki can stay on 1.43, which has security support until December 2027, and move to 1.47 once Semantic MediaWiki supports it. If an upgrade is needed, it is planned with the wiki's team before the pilot and tried on a staging copy first; it also brings the wiki back under security support. |
+| The host wiki runs an older MediaWiki | The extension needs MediaWiki 1.43 LTS or newer, and CI tests it on both long-term support releases, 1.43 and 1.47 (released in November 2026). Everything runs on both, except two things on 1.47 that wait for Semantic MediaWiki to support it: exporting the proposals, and quoting them on `Special:BenangMerah`, which links to them instead. A Wikithon wiki that uses Semantic MediaWiki can stay on 1.43, which has security support until December 2027, and move to 1.47 once Semantic MediaWiki supports it. If an upgrade is needed, it is planned with the wiki's team before the pilot and tried on a staging copy first; it also brings the wiki back under security support. |
 | Everything depends on one person | The last quarter is a handover, with maintainers from the community and written guides. |
 
 ## Licence
