@@ -10,7 +10,7 @@ Benang Merah tidak menulis satu pun dari ini; halaman ini hanya menyebutkannya.
 
 - [ ] **Teks persetujuan:** pertanyaan di formulir, cara menarik kembali "ya", dan keterangan di halaman Wikithon, dalam bahasa Indonesia dan bahasa daerah ([prinsip 7](principles.id.md#7-persetujuan-dan-hak-untuk-tidak-diikutkan)). Kalimat di wiki pengembangan hanya pengganti sementara.
 - [ ] **Persetujuan wali:** apa yang ditanyakan kepada orang tua atau wali, bagaimana caranya, dan di mana formulir yang ditandatangani disimpan, di luar wiki ([catatan wali](runbook.id.md#catatan-wali)).
-- [ ] **Rentang usia:** apakah formulir menanyakannya, dan pilihannya apa saja.
+- [ ] **Rentang usia:** rentang usia di sebuah halaman bersifat publik, di teks, riwayat, kueri Semantic MediaWiki, dan API. Untuk Wikithon apa pun yang terbuka bagi pelajar sekolah, jangan taruh di halaman, dan ambil usia setiap penulis dari pendaftaran tuan rumah sendiri. Bila rentang usia tetap ada, formulir hanya menanyakan "di bawah 18" atau "18 ke atas" ([jauhkan usia dari wiki](runbook.id.md#catatan-wali)).
 - [ ] **Akun:** penulis perlu akun sendiri, karena "ya" yang disimpan tanpa masuk log, dengan akun sementara, atau di halaman yang dibuat orang lain tidak dihitung; kurator yang harus mencatatnya.
 - [ ] **Kurator:** beberapa orang saja, disebut namanya, karena mereka melihat alasan sebuah usulan tidak dikutip dan membaca log persetujuan. Pengurus juga punya hak itu, kecuali `$wgGroupPermissions['sysop']['benangmerah-curate'] = false;` ([hak](../mediawiki/README.md#rights)).
 - [ ] **Kepedulian:** kepada siapa kurator melapor bila sebuah usulan mengkhawatirkan, dan siapa yang mengelola daftar needs_care komunitas ([prinsip 8](principles.id.md#8-peduli-saat-seseorang-sedang-tidak-baik-baik-saja)).
@@ -20,7 +20,8 @@ Benang Merah tidak menulis satu pun dari ini; halaman ini hanya menyebutkannya.
 Di `LocalSettings.php` ([konfigurasi](../mediawiki/README.md#configuration)):
 
 - [ ] **`$wgBenangMerahConsentMode = 'opt-in';`** (bawaan), karena usulan hanya dipakai dengan "ya" dari penulisnya, yang diberikan di wiki atau dicatat kurator. `'opt-out'` untuk orang dewasa yang sudah tahu sebelum menulis.
-- [ ] **`$wgBenangMerahGuardianRecord = 'under18';`** (bawaan), atau `'all'` bila formulir tidak menanyakan usia, karena penulis di bawah 18 tahun juga memerlukan persetujuan orang tua atau wali menurut UU Pelindungan Data Pribadi. `'none'` hanya untuk orang dewasa, atau bila tuan rumah sudah memegang persetujuan setiap wali sejak awal ([cara memilih](runbook.id.md#catatan-wali)).
+- [ ] **`$wgBenangMerahGuardianRecord = 'under18';`** (bawaan), atau `'all'`, karena penulis di bawah 18 tahun juga memerlukan persetujuan orang tua atau wali menurut UU Pelindungan Data Pribadi. `'none'` hanya untuk orang dewasa, atau bila tuan rumah sudah memegang persetujuan setiap wali sejak awal ([cara memilih](runbook.id.md#catatan-wali)).
+- [ ] **`$wgBenangMerahAgeBandProperty`** tetap tidak diisi (bawaan), supaya rentang usia tidak perlu ada di wiki: setiap usulan lalu menunggu catatan kurator bahwa wali setuju, atau bahwa penulisnya sudah berusia 18 tahun ke atas, dari pendaftaran tuan rumah. Sebutkan properti hanya bila rentang usia tetap ada di halaman.
 - [ ] **`$wgBenangMerahReadingBox = false;`** (bawaan) sampai panel anak muda memutuskan apakah penulis mau melihat usulan orang lain di halamannya ([kotak bacaan](../mediawiki/README.md#wgbenangmerahreadingbox)).
 - [ ] **`$wgBenangMerahSubobjects = false;`** (bawaan), karena persetujuan dan penulis diputuskan per halaman, jadi setiap usulan perlu halamannya sendiri.
 - [ ] **`$wgBenangMerahProposalNamespaces`** hanya menyebut ruang nama usulan, supaya halaman pengguna tetap di luar, dan **`meta`** di `$wgBenangMerahFieldMap` tetap kosong (bawaan), supaya rentang usia atau sekolah tidak diekspor.
@@ -42,7 +43,7 @@ Di `LocalSettings.php` ([konfigurasi](../mediawiki/README.md#configuration)):
 
 ## Yang tidak bisa dilakukan alat ini
 
-- **Memeriksa rentang usia.** Penulis di bawah 18 tahun yang mengisi rentang usia dewasa dipakai tanpa catatan wali; pilih `'all'` bila itu penting.
+- **Memeriksa rentang usia.** Bila wiki membaca rentang usia dari halamannya, penulis di bawah 18 tahun yang mengisi rentang usia dewasa di setiap revisi dipakai tanpa catatan wali; biarkan `$wgBenangMerahAgeBandProperty` tidak diisi bila itu penting. Orang lain tidak bisa mengangkat kewajiban catatan itu dengan menyunting halaman atau templat: hanya rentang usia dari penulisnya yang dihitung, dan rentang usia di bawah 18, atau kosong, di revisi mana pun membuat usulan tetap menunggu.
 - **Memastikan wali setuju, atau siapa di balik sebuah akun.** Alat ini percaya pada catatan kurator dan pada akun yang membuat halaman.
 - **Menemukan semua data pribadi.** Alat ini menemukan beberapa pola, misalnya nomor telepon, alamat dengan `Jl.` atau `RT`, dan tautan, ditambah kata-kata di daftar needs_care; nama atau cerita yang menunjuk seseorang tetap dikutip ([pemeriksaan](../engine/README.md#screening)). Alat ini tidak mendeteksi krisis: setiap usulan tetap perlu dibaca manusia.
 - **Menyembunyikan atau menghapus halaman usulan**, atau isi cadangan lama.

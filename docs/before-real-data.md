@@ -10,7 +10,7 @@ Benang Merah writes none of these; this page only names them.
 
 - [ ] **Consent texts:** the question in the form, how to take a yes back, and the note on the Wikithon page, in Indonesian and the local language ([principle 7](principles.md#7-consent-and-the-right-to-be-left-out)). The development wiki's wording is a placeholder.
 - [ ] **Guardian consent:** what a parent or guardian is asked, how, and where the signed forms are kept, outside the wiki ([the guardian's record](runbook.md#the-guardians-record)).
-- [ ] **Age bands:** whether the form asks for one, and which.
+- [ ] **Age bands:** an age band on a page is public, in its text, history, Semantic MediaWiki's queries and the API. For any Wikithon open to school pupils, keep it off the page and take each writer's age from the host's own registration. Where a band stays, the form asks only "under 18" or "18 or over" ([keep the age off the wiki](runbook.md#the-guardians-record)).
 - [ ] **Accounts:** writers need their own, since a yes saved logged out, with a temporary account, or on a page someone else made does not count; a curator has to record it instead.
 - [ ] **Curators:** a few named people, since they see why a proposal is not quoted and read the consent log. Administrators have the right too, unless `$wgGroupPermissions['sysop']['benangmerah-curate'] = false;` ([rights](../mediawiki/README.md#rights)).
 - [ ] **Care:** who curators tell when a proposal worries them, and who keeps the community's needs_care list ([principle 8](principles.md#8-care-when-someone-is-not-okay)).
@@ -20,7 +20,8 @@ Benang Merah writes none of these; this page only names them.
 In `LocalSettings.php` ([configuration](../mediawiki/README.md#configuration)):
 
 - [ ] **`$wgBenangMerahConsentMode = 'opt-in';`** (the default), since a proposal is used only with its writer's yes, given on the wiki or recorded by a curator. `'opt-out'` is for adults who knew before they wrote.
-- [ ] **`$wgBenangMerahGuardianRecord = 'under18';`** (the default), or `'all'` when the form asks no age, since under 18 a writer also needs a parent's or guardian's consent under Indonesia's Personal Data Protection Law. `'none'` only for adults, or when the host has every guardian's agreement first ([how to choose](runbook.md#the-guardians-record)).
+- [ ] **`$wgBenangMerahGuardianRecord = 'under18';`** (the default), or `'all'`, since under 18 a writer also needs a parent's or guardian's consent under Indonesia's Personal Data Protection Law. `'none'` only for adults, or when the host has every guardian's agreement first ([how to choose](runbook.md#the-guardians-record)).
+- [ ] **`$wgBenangMerahAgeBandProperty`** stays unset (the default), so that no age band needs to be on the wiki: every proposal then waits for a curator's record that a guardian agreed, or that the writer is 18 or over, from the host's registration. Name a property only where the band stays on the page.
 - [ ] **`$wgBenangMerahReadingBox = false;`** (the default) until the youth panel decides whether writers want other people's proposals on their page ([reading box](../mediawiki/README.md#wgbenangmerahreadingbox)).
 - [ ] **`$wgBenangMerahSubobjects = false;`** (the default), since consent and authorship are decided per page, so each proposal needs a page of its own.
 - [ ] **`$wgBenangMerahProposalNamespaces`** names only the proposals' namespace, so user pages stay out, and **`meta`** in `$wgBenangMerahFieldMap` stays empty (the default), so no age band or school is exported.
@@ -42,7 +43,7 @@ In `LocalSettings.php` ([configuration](../mediawiki/README.md#configuration)):
 
 ## What the tool cannot do
 
-- **Check a writer's age band.** A writer under 18 who gives an adult's band is used without a guardian's record; choose `'all'` where that matters.
+- **Check a writer's age band.** Where the wiki reads bands from its pages, a writer under 18 who gives an adult's band in every revision is used without a guardian's record; leave `$wgBenangMerahAgeBandProperty` unset where that matters. Nobody else can lift the record by editing the page or a template: only the author's band counts, and a band under 18, or none, in any revision keeps the proposal waiting.
 - **Check that a guardian agreed, or who is behind an account.** It trusts a curator's record and the account that made the page.
 - **Find all personal data.** It finds a few patterns, such as phone numbers, addresses with `Jl.` or `RT` and links, plus the words on the needs_care list; a name or a story that points to someone is quoted ([screening](../engine/README.md#screening)). It detects no crisis: a person still reads every proposal.
 - **Hide or delete a proposal page**, or what old backups hold.
