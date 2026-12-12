@@ -38,7 +38,7 @@ class ClustersValidator {
 	 * Raise this with any change to the rules in this class, so that the answers
 	 * kept in an object cache (see getFingerprint()) are made again.
 	 */
-	private const RULES_VERSION = 4;
+	private const RULES_VERSION = 5;
 
 	private SchemaValidator $schema;
 
@@ -175,18 +175,30 @@ class ClustersValidator {
 			}
 		}
 		foreach ( $doc->getGroups() as $group ) {
-			foreach ( ClustersDocument::getSuggested( $group ) as $responseId ) {
+			$suggested = ClustersDocument::getSuggested( $group );
+			foreach ( $suggested as $responseId ) {
 				$place = $doc->getPlace( $responseId );
 				if ( $place === null || $place === (string)$group->id ) {
 					$errors[] = [ 'benangmerah-validation-suggested', [ (string)$group->id, $responseId ] ];
 				}
 			}
+			foreach ( ClustersDocument::getDeclined( $group ) as $responseId ) {
+				$place = $doc->getPlace( $responseId );
+				if ( $place === null || $place === (string)$group->id || in_array( $responseId, $suggested, true ) ) {
+					$errors[] = [ 'benangmerah-validation-declined', [ (string)$group->id, $responseId ] ];
+				}
+			}
 		}
+		$listed = [];
 		foreach ( $doc->getUncarried() as $entry ) {
 			$id = (string)$entry->group;
 			if ( $doc->getGroup( $id ) ) {
 				$errors[] = [ 'benangmerah-validation-uncarried-group', [ $id ] ];
 			}
+			if ( isset( $listed[$id] ) ) {
+				$errors[] = [ 'benangmerah-validation-uncarried-repeated', [ $id ] ];
+			}
+			$listed[$id] = true;
 			foreach ( is_array( $entry->proposals ?? null ) ? $entry->proposals : [] as $responseId ) {
 				if ( is_string( $responseId ) && $doc->getPlace( $responseId ) === null ) {
 					$errors[] = [ 'benangmerah-validation-uncarried-proposal', [ $id, $responseId ] ];

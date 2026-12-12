@@ -358,16 +358,19 @@ class ClustersRenderer {
 	 * @param array<string,true>|null $chosen The proposals whose box is checked, or
 	 *  null for a list without boxes
 	 * @param array<string,true> $new The proposals to mark as new since the last import
+	 * @param string $boxPrefix The start of each box's id, which a second list of
+	 *  boxes on the same page needs to be another
 	 * @return string HTML
 	 */
 	public function renderMemberList(
-		array $responseIds, int $start = 1, array $notes = [], ?array $chosen = null, array $new = []
+		array $responseIds, int $start = 1, array $notes = [], ?array $chosen = null, array $new = [],
+		string $boxPrefix = 'bm-proposal-'
 	): string {
 		$items = '';
 		$position = $start;
 		foreach ( $responseIds as $responseId ) {
 			$item = $this->responseLink( $responseId );
-			$boxId = 'bm-proposal-' . $position++;
+			$boxId = $boxPrefix . $position++;
 			if ( $chosen !== null && $this->proposals && $this->proposals->getPage( $responseId ) ) {
 				$item = Html::element( 'input', [
 					'type' => 'checkbox',

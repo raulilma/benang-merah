@@ -250,6 +250,35 @@ class CarryTest extends TestCase {
 		self::assertValid( $carried );
 	}
 
+	public function testTurnedDownProposalsAreNotSuggestedAgain() {
+		$worked = self::result( [
+			'g1' => [ 'ABC', [ 'status' => 'confirmed', 'declined' => self::ids( 'DX' ) ] ],
+			'g2' => [ 'FG', [ 'status' => 'merged', 'merged_into' => 'g1', 'declined' => self::ids( 'E' ) ] ],
+		], 'DEHX' );
+		// The engine now puts D, E and H with the proposals of g1; X is withdrawn.
+		$next = self::result( [ 'g1' => [ 'ABCDEH' ], 'g2' => [ 'FG' ] ], '' );
+		$carried = Carry::carry( $worked, $next );
+		$this->assertSame( [ 'g1' => 'ABC', 'g2' => 'FG', 'g3' => 'DEH' ], self::groups( $carried ) );
+		$this->assertSame( self::ids( 'H' ), ClustersDocument::getSuggested( self::group( $carried, 'g1' ) ),
+			'neither what curators turned down for g1, nor for the group merged into it, is suggested' );
+		$this->assertSame( 1, $carried->suggestions );
+		$this->assertSame( self::ids( 'D' ), ClustersDocument::getDeclined( self::group( $carried, 'g1' ) ),
+			'the record keeps what the result still places' );
+		$this->assertSame( self::ids( 'E' ), ClustersDocument::getDeclined( self::group( $carried, 'g2' ) ) );
+		self::assertValid( $carried );
+		self::assertSameAgain( $carried, $next );
+
+		// A turned down proposal that the import puts in the kept group leaves the record:
+		// E is withdrawn, so D, left alone in g2, joins g1 as g2 is removed.
+		$back = Carry::carry( self::result( [
+			'g1' => [ 'ABC', [ 'status' => 'confirmed', 'declined' => self::ids( 'D' ) ] ],
+			'g2' => [ 'DE', [ 'status' => 'merged', 'merged_into' => 'g1' ] ],
+		], 'H' ), self::result( [ 'g1' => [ 'ABCH' ] ], 'D' ) );
+		$this->assertSame( 'ABCD', self::groups( $back )['g1'] );
+		$this->assertSame( [], ClustersDocument::getDeclined( self::group( $back, 'g1' ) ) );
+		self::assertValid( $back );
+	}
+
 	public function testRejectedGroupsStayRejected() {
 		$worked = self::result( [ 'g1' => [ 'ABC', [ 'status' => 'rejected' ] ] ], 'D' );
 		$carried = Carry::carry( $worked, self::result( [ 'g1' => [ 'ABCD' ] ], '' ) );

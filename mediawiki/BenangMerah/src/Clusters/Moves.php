@@ -8,8 +8,10 @@ use stdClass;
 /**
  * Curators moving proposals: from a group, or from the unique voices, into
  * another group or out of every group, and a new group made from some of the
- * proposals of a group or of the unique voices (a split). Curation::apply()
- * hands over a copy of the result, which this class changes.
+ * proposals of a group or of the unique voices (a split). A curator also takes
+ * proposals an import suggested for a group into it, from wherever each one
+ * is. Curation::apply() hands over a copy of the result, which this class
+ * changes.
  *
  * A move keeps the result whole. Every proposal stays listed exactly once, the
  * counts of each group and of the summary follow, and no group is left with
@@ -98,6 +100,52 @@ final class Moves {
 			[ $key, $params ] = [ 'benangmerah-editsummary-move', [ $count, $from, $into ] ];
 		}
 		return new CurationChange( $moves->data, true, $key, $params, $moves->more );
+	}
+
+	/**
+	 * Move proposals suggested for a group into it, each from where it is now,
+	 * as a curator moving them would.
+	 *
+	 * @param stdClass $data A copy of the result, which is changed
+	 * @param string $into The group they are suggested for
+	 * @param mixed $proposals Response ids, each suggested for the group
+	 * @return CurationChange
+	 * @throws CurationException
+	 */
+	public static function take( stdClass $data, string $into, $proposals ): CurationChange {
+		$moves = new self( $data );
+		$group = $moves->group( $into );
+		if ( !$group ) {
+			throw new CurationException( 'benangmerah-error-nogroup', [ $into ] );
+		}
+		$ids = Curation::chosenIds( $proposals );
+		if ( !$ids ) {
+			throw new CurationException( 'benangmerah-error-suggested-choose' );
+		}
+		if ( count( $ids ) > Curation::MAX_PROPOSALS ) {
+			throw new CurationException( 'benangmerah-error-move-many', [ Curation::MAX_PROPOSALS ] );
+		}
+		$moves->assertTarget( $into );
+		$open = array_flip( $moves->doc->getOpenSuggestions( $group ) );
+		$chosen = [];
+		foreach ( $ids as $responseId ) {
+			if ( !isset( $open[$responseId] ) ) {
+				throw new CurationException( 'benangmerah-error-notsuggested', [ $responseId, $into ] );
+			}
+			$lang = $moves->langs[$responseId] ?? null;
+			if ( $lang === null ) {
+				throw new CurationException( 'benangmerah-error-move-nolang', [ $responseId ] );
+			}
+			$chosen[$responseId] = [ (string)$moves->doc->getPlace( $responseId ), $lang ];
+		}
+		foreach ( $chosen as $responseId => [ $place, $lang ] ) {
+			$moves->takeOut( (string)$responseId, $place, $lang );
+			$moves->putIn( (string)$responseId, $lang, $into );
+			$moves->recordMove( (string)$responseId, $into );
+		}
+		$moves->tidy();
+		return new CurationChange( $moves->data, true, 'benangmerah-editsummary-take',
+			[ count( $chosen ), $into ], $moves->more );
 	}
 
 	/**
@@ -287,14 +335,17 @@ final class Moves {
 		$group = $this->group( $into );
 		$group->members[] = $responseId;
 		$group->size = count( $group->members );
-		// A proposal suggested for the group is suggested no longer, once it is in.
-		$suggested = ClustersDocument::getSuggested( $group );
-		if ( in_array( $responseId, $suggested, true ) ) {
-			$suggested = array_values( array_diff( $suggested, [ $responseId ] ) );
-			if ( $suggested ) {
-				$group->curation->suggested = $suggested;
-			} else {
-				unset( $group->curation->suggested );
+		// A proposal suggested for the group, or turned down for it, is neither
+		// once it is in.
+		foreach ( [ 'suggested', 'declined' ] as $field ) {
+			$listed = self::stringList( $group->curation->$field ?? [] );
+			if ( in_array( $responseId, $listed, true ) ) {
+				$listed = array_values( array_diff( $listed, [ $responseId ] ) );
+				if ( $listed ) {
+					$group->curation->$field = $listed;
+				} else {
+					unset( $group->curation->$field );
+				}
 			}
 		}
 		// A result that gives no details for the group's members gets none for this one either.
@@ -457,6 +508,14 @@ final class Moves {
 			return $this->added;
 		}
 		return $this->doc->getGroup( $id );
+	}
+
+	/**
+	 * @param mixed $value
+	 * @return string[]
+	 */
+	private static function stringList( $value ): array {
+		return is_array( $value ) ? array_values( array_filter( $value, 'is_string' ) ) : [];
 	}
 
 	/**
