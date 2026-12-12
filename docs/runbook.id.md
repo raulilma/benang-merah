@@ -68,7 +68,7 @@ wfLoadExtension( 'BenangMerah' );
 
 Sebelum ekspor pertama, atur di `LocalSettings.php` juga di ruang nama mana usulan berada, properti mana yang memuat setiap kolom usulan, mode persetujuannya, dan siapa yang memerlukan [catatan wali](#catatan-wali). Semua itu dijelaskan di [README ekstensi](../mediawiki/README.md#configuration), termasuk bagian [Privasi](../mediawiki/README.md#privacy), yang wajib dibaca dulu.
 
-Lalu jalankan `update.php`, yang membuat tabel tempat Benang Merah mencatat jawaban setiap revisi baru sebuah usulan saat revisi itu disimpan, dan catat jawaban revisi yang disimpan sebelumnya, sekali saja, sebelum ada yang mengubah templat tanggapan:
+Lalu jalankan `update.php`, yang membuat tiga tabel ekstensi: satu tempat Benang Merah mencatat jawaban setiap revisi baru sebuah usulan saat revisi itu disimpan, satu untuk temuan pemeriksaan mesin, yang hanya dilihat kurator, dan satu yang memberi tahu kotak bacaan hasil mana saja yang menyebut sebuah usulan. Setelah itu, catat jawaban revisi yang disimpan sebelumnya, sekali saja, sebelum ada yang mengubah templat tanggapan:
 
 ```sh
 cd /var/www/mediawiki
@@ -374,6 +374,8 @@ sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
 
 ## Menghapus semuanya
 
+Benang Merah menyimpan lebih dari sekadar halamannya di wiki: tiga tabel, log yang hanya bisa dibaca kurator, tag perubahan, entri daftar pantauan, dan satu kelompok pengguna. Langkah-langkah ini menghapus semuanya, dengan urutan ini: `removeData.php` membutuhkan ekstensi yang masih terpasang, dan tabelnya baru boleh dihapus setelah ekstensi keluar dari `LocalSettings.php`. [README ekstensi](../mediawiki/README.md#removing-it) (berbahasa Inggris) mendaftar semua yang disimpannya dan di mana.
+
 1. **Hentikan jadwalnya.**
 
    ```sh
@@ -384,25 +386,51 @@ sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
 
    Dengan cron: `sudo rm /etc/cron.d/benang-merah`.
 
-2. **Putuskan nasib halaman hasil.** Halaman `BenangMerah:<nama Wikithon>` tidak menyimpan kata-kata usulan, hanya penunjuk ke usulan dan keputusan kurator. Putuskan bersama kurator apakah halaman itu dipertahankan. Kalau akan dihapus, hapus sebelum ekstensinya dilepas, karena tanpa ekstensi wiki tidak bisa menampilkannya lagi.
+2. **Putuskan dua hal bersama tuan rumah dan kurator.** Keduanya tidak bisa dibatalkan.
 
-3. **Lepas ekstensinya.** Hapus `wfLoadExtension( 'BenangMerah' );` dan pengaturan `$wgBenangMerah...` dari `LocalSettings.php`, lalu tautannya:
+   - **Halaman hasil.** Langkah 4 menghapus setiap halaman `BenangMerah:<nama Wikithon>` beserta halaman pembicaraannya, dan membuang setiap revisinya untuk selamanya, termasuk yang sudah dihapus sebelumnya: dari basis data, bukan hanya dari tampilan. Revisi terbaru sebuah hasil menyimpan penunjuk ke usulan serta keputusan, label, dan catatan kurator; revisi yang disimpan versi-versi sebelumnya juga memuat kata-kata usulan yang dikutipnya dan alasan tanda ([hasil yang disimpan versi sebelumnya](../mediawiki/README.md#results-saved-by-earlier-versions)). Untuk menyimpan keputusan kurator, simpan dulu revisi terbaru setiap halaman hasil, dari folder wiki: `sudo -u www-data php maintenance/run.php dumpBackup --current --filter=namespace:2440 > results.xml`, dengan nomor ruang nama milik wiki itu kalau memilih nomor lain, lalu jaga berkas itu sehati-hati cadangan. Wiki tidak bisa menampilkan hasil tanpa ekstensinya, jadi tuan rumah yang ingin hasilnya tetap ada di wiki sebaiknya mempertahankan ekstensinya dan cukup menyembunyikan revisi-revisi lamanya.
+   - **Log persetujuan.** Catatan kurator tentang persetujuan, penarikan, dan persetujuan wali, masing-masing dengan alasan dari kuratornya. Ekstensi ini hanya membolehkan kurator membacanya. Begitu ekstensinya dilepas, MediaWiki menampilkan log itu kepada siapa pun yang bisa membaca wiki, padahal catatan wali menunjukkan bahwa penulisnya berusia di bawah 18 tahun. Hapus log itu di langkah 4 dengan `--consent-log`, atau simpan dengan `--keep-consent-log` dan tambahkan baris ini ke `LocalSettings.php` sebelum langkah 5, supaya hanya pengurus yang bisa membacanya:
+
+     ```php
+     $wgLogRestrictions['benangmerah'] = 'deletelogentry';
+     ```
+
+3. **Lihat apa saja yang ada, dan lepaskan hasil dari halaman lain.**
 
    ```sh
+   cd /var/www/mediawiki
+   sudo -u www-data php maintenance/run.php BenangMerah:removeData
+   ```
+
+   Perintah ini tidak mengubah apa pun. Ia menghitung halaman hasil dan halaman pembicaraannya beserta revisinya, revisi yang sudah dihapus, entri daftar pantauan, entri log persetujuan, tag perubahan, dan tabelnya, lalu mendaftar halaman yang menampilkan hasil dengan `{{#benangmerah:}}`, misalnya halaman isu sebuah Wikithon. Tanpa ekstensinya, halaman-halaman itu menampilkan kode tersebut sebagai teks biasa, jadi suntinglah sesuai keinginan komunitas.
+
+4. **Hapus yang disimpan ekstensinya**, selagi ekstensinya masih terpasang:
+
+   ```sh
+   sudo -u www-data php maintenance/run.php BenangMerah:removeData --remove --consent-log
+   ```
+
+   Atau `--keep-consent-log`, sesuai keputusan di langkah 2. Tanpa salah satunya, perintah ini menolak berjalan selama log itu masih berisi. Ia menghapus setiap halaman hasil dan halaman pembicaraannya seperti MediaWiki menghapus halaman, sehingga tautan, entri pencarian, dan baris yang disimpan ekstensi untuk halaman itu ikut hilang, dan log penghapusan mendapat satu entri untuk setiap halaman, dengan alasan "Benang Merah sedang dilepas dari wiki ini", dalam bahasa wiki itu (`--reason` memberi alasan lain). Lalu ia membuang setiap revisinya untuk selamanya, beserta teksnya dan ringkasan suntingan yang tidak dipakai di tempat lain, mencabutnya dari setiap daftar pantauan, menghapus tag perubahan `benangmerah-import` dan `benangmerah-curation`, dan, dengan `--consent-log`, log persetujuan beserta alasan para kurator. Halaman usulan tidak pernah diubahnya. Terakhir, ia menampilkan apa yang tersisa, yang semestinya tinggal tabel-tabelnya saja. Bila ada halaman yang gagal dihapus, ia menyebut halaman mana dan sebabnya; jalankan lagi setelah masalahnya beres. Bila wiki menyimpan teks revisinya di penyimpanan eksternal, ia menyebut berapa teks yang ada di sana, untuk dihapus oleh administrator basis data. `deleteArchivedRevisions.php` bawaan MediaWiki tidak cukup: skrip itu mengosongkan arsip seluruh wiki dan membiarkan teksnya tetap di basis data.
+
+5. **Lepas ekstensinya.** Hapus `wfLoadExtension( 'BenangMerah' );`, pengaturan `$wgBenangMerah...`, dan baris apa pun yang memberi hak `benangmerah-curate` dari `LocalSettings.php`. Lalu:
+
+   ```sh
+   sudo -u www-data php maintenance/run.php sql /opt/benang-merah/mediawiki/BenangMerah/sql/drop-tables.sql
+   sudo -u www-data php maintenance/run.php emptyUserGroup benangmerah-curator
    sudo rm /var/www/mediawiki/extensions/BenangMerah
    ```
 
-   Lalu hapus tabelnya, yang hanya memuat, untuk setiap revisi halaman usulan, apakah revisi itu berkata ya atau tidak saat disimpan: `DROP TABLE benangmerah_answer;` di basis data wiki, dengan awalan tabel wiki di depan namanya kalau ada (`sudo -u www-data php maintenance/run.php sql` membuka prompt untuk itu).
+   Perintah pertama menghapus ketiga tabelnya, dengan awalan tabel wiki kalau ada, di MySQL, MariaDB, SQLite, atau PostgreSQL: `benangmerah_answer`, jawaban setiap revisi halaman usulan saat disimpan, misalnya apakah revisi itu berkata ya atau tidak; `benangmerah_screening`, alasan tanda dari mesin beserta catatannya, untuk kurator; dan `benangmerah_reading`, hasil mana yang menyebut usulan mana. Setiap tabel dihapus utuh, apa pun isinya yang masih tersisa. Perintah itu juga menghapus catatan yang disimpan `update.php` tentang kapan ekstensi mulai mencatat jawaban, supaya pemasangan berikutnya mulai dari awal. Perintah kedua mengeluarkan semua orang dari kelompok kurator.
 
-4. **Hapus pengaturan, folder kerja, dan kodenya.** Folder kerja memuat log dan model.
+6. **Hapus pengaturan, folder kerja, dan kodenya.** Folder kerja memuat log dan model.
 
    ```sh
    sudo rm -r /etc/benang-merah /var/lib/benang-merah /opt/benang-merah
    ```
 
-5. **Hapus cache uv**, dengan akun yang memasangnya: `uv cache clean`. Untuk menghapus uv sendiri, ikuti [panduannya](https://docs.astral.sh/uv/getting-started/installation/#uninstallation).
+7. **Hapus cache uv**, dengan akun yang memasangnya: `uv cache clean`. Untuk menghapus uv sendiri, ikuti [panduannya](https://docs.astral.sh/uv/getting-started/installation/#uninstallation).
 
-Yang tetap ada di wiki: halaman-halaman usulan, persis seperti ditulis penulisnya, kategori persetujuan, dan log persetujuan.
+Yang tetap ada di wiki: halaman-halaman usulan, persis seperti ditulis penulisnya, beserta kategori persetujuan dan pilihan keluar; log MediaWiki sendiri tentang halaman hasil, yang menyebut nama Wikithon dan siapa yang membuat, mengimpor, memindahkan, melindungi, atau menghapus setiap halaman, seperti untuk halaman apa pun; log persetujuan, kalau tuan rumah menyimpannya; ringkasan suntingan dan alasan yang juga dipakai di tempat lain di wiki, karena MediaWiki menyimpan setiap teks sekali saja untuk semua yang memakainya; dan catatan MediaWiki tentang siapa yang pernah menjadi kurator. Cache MediaWiki melepas isinya tentang hasil begitu kedaluwarsa, dan entri milik ekstensi di sana kedaluwarsa dalam seminggu. Cadangan yang dibuat sebelumnya masih memuat semuanya: hapuslah sesuai aturan tuan rumah tentang cadangan.
 
 ## Lisensi
 

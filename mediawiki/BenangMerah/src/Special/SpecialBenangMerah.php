@@ -5,6 +5,7 @@ namespace MediaWiki\Extension\BenangMerah\Special;
 
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
+use MediaWiki\Extension\BenangMerah\Clusters\ShownCounts;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
 use MediaWiki\Extension\BenangMerah\Consent\GuardianRecord;
 use MediaWiki\Extension\BenangMerah\CurationService;
@@ -39,12 +40,13 @@ use stdClass;
  * proposal pages on every view (see ProposalLookup), never from the result,
  * and the page is not cached, so a withdrawn proposal leaves it at once.
  *
- * Long lists are shown a page at a time, and only the proposals a page names
- * or quotes are looked up, so a view of a large Wikithon costs about what a
- * view of a small one does: the list of results (bm-offset), the groups
- * (bm-groups), the unique voices (bm-unique) and the flagged proposals
- * (bm-flags) of a result, and the proposals of one group, on a page of their
- * own (bm-members, bm-offset).
+ * Every count, and every list a count goes with, leaves out the proposals
+ * the reader may not see, so each view decides, for every proposal it counts,
+ * whether the reader may see it (see ShownCounts); only the proposals a page
+ * quotes are read. Long lists are shown a page at a time: the list of results
+ * (bm-offset), the groups (bm-groups), the unique voices (bm-unique) and the
+ * flagged proposals (bm-flags) of a result, and the proposals of one group,
+ * on a page of their own (bm-members, bm-offset).
  *
  * Only curators see the flagged proposals, with the reasons the engine gave
  * and its notes: a flag asks for a person to read the proposal first, and for
@@ -54,8 +56,9 @@ use stdClass;
  * proposals on the page that lists a group's proposals, or the unique voices
  * (bm-members=unique), where each has a box to choose it. The proposals an
  * import suggested for a group are on the page of its proposals too, to move
- * in or turn down, and the decisions it could not carry over are at the top
- * of the result, each to give to a group or take off the list.
+ * in or turn down, and so are those curators turned down, to take the decline
+ * back; the decisions an import could not carry over are at the top of the
+ * result, each to give to a group or take off the list.
  *
  * A curator action that is refused, for example because another curator
  * changed the same group in the meantime, shows the result as it is now with
@@ -66,7 +69,7 @@ class SpecialBenangMerah extends SpecialPage {
 	private const HELP_URL = 'https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md';
 
 	/** Curator actions that act on proposals chosen with their boxes. */
-	private const CHOOSING_OPS = [ 'move', 'split', 'take', 'decline' ];
+	private const CHOOSING_OPS = [ 'move', 'split', 'take', 'decline', 'undecline' ];
 
 	/** Unique voices on one page of a result. */
 	private const UNIQUE_PER_PAGE = 50;
@@ -226,8 +229,8 @@ class SpecialBenangMerah extends SpecialPage {
 			}
 			$groupId = $args['into'];
 		}
-		if ( ( $op === 'take' || $op === 'decline' ) && $revision ) {
-			// Back to the group's proposals, where the suggestions are.
+		if ( in_array( $op, [ 'take', 'decline', 'undecline' ], true ) && $revision ) {
+			// Back to the group's proposals, where the suggestions and the declines are.
 			$this->getOutput()->redirect( $this->getPageTitle( $wikithonId )->getFullURL( [
 				'bm-members' => $groupId,
 				'bm-saved' => $revision->getId(),
@@ -341,13 +344,14 @@ class SpecialBenangMerah extends SpecialPage {
 			$doc->getTopLevelGroups(),
 			static fn ( stdClass $group ) => ClustersDocument::getStatus( $group ) !== 'rejected'
 		);
+		$shown = $this->countAll( $doc )->summary();
 		$lang = $this->getLanguage();
 		$cells = Html::rawElement( 'td', [], $name );
 		foreach ( [
-			$doc->getCount( 'responses_total' ),
+			$shown['total'],
 			count( $groups ),
-			$doc->getCount( 'responses_unique' ),
-			$doc->getCount( 'responses_flagged' ),
+			$shown['unique'],
+			$shown['flagged'],
 			count( $doc->getPriorityGroups() ),
 		] as $count ) {
 			$cells .= Html::element( 'td', [ 'class' => 'ext-benangmerah-num' ], $lang->formatNum( $count ) );
@@ -535,11 +539,12 @@ class SpecialBenangMerah extends SpecialPage {
 		$groupSlice = $index !== false
 			? Slice::containing( count( $groups ), $index, ClustersRenderer::GROUPS_PER_PAGE )
 			: new Slice( count( $groups ), $request->getInt( 'bm-groups' ), ClustersRenderer::GROUPS_PER_PAGE );
-		$unique = $doc->getUnique();
+		$counts = $this->countAll( $doc );
+		$unique = $counts->unique();
 		$uniqueSlice = new Slice( count( $unique ), $request->getInt( 'bm-unique' ), self::UNIQUE_PER_PAGE );
-		// The flagged proposals are for curators only: no other reader gets them, or looks them up.
+		// The flagged proposals are for curators only: no other reader gets them.
 		$isCurator = $this->getAuthority()->isAllowed( CurationService::RIGHT );
-		$flags = $isCurator ? $doc->getFlags() : [];
+		$flags = $isCurator ? $counts->flags() : [];
 		$flagSlice = new Slice( count( $flags ), $request->getInt( 'bm-flags' ), self::FLAGS_PER_PAGE );
 		$pageGroups = $groupSlice->items( $groups );
 		if ( $notice !== '' && !in_array( $shown, $pageGroups, true ) ) {
@@ -547,12 +552,12 @@ class SpecialBenangMerah extends SpecialPage {
 			$notice = '';
 		}
 
-		// Only the proposals this page names or quotes are looked up.
+		// The pages of the proposals this page names, and the words of those it quotes.
 		$named = $doc->getFlaggedIds( $flagSlice->items( $flags ) );
 		$quoted = [];
 		foreach ( $pageGroups as $group ) {
 			array_push( $named,
-				...array_slice( $doc->getCombinedMembers( $group ), 0, ClustersRenderer::GROUP_MEMBERS ) );
+				...array_slice( $counts->members( $group ), 0, ClustersRenderer::GROUP_MEMBERS ) );
 			foreach ( $doc->getCombinedRepresentatives( $group ) as $excerpt ) {
 				$quoted[] = (string)( $excerpt->response_id ?? '' );
 			}
@@ -560,7 +565,9 @@ class SpecialBenangMerah extends SpecialPage {
 		foreach ( $uniqueSlice->items( $unique ) as $excerpt ) {
 			$quoted[] = (string)( $excerpt->response_id ?? '' );
 		}
-		$renderer = $this->newRenderer( $this->proposalLookup->load( $this->getAuthority(), $doc, $named, $quoted ) );
+		$renderer = $this->newRenderer(
+			$this->proposalLookup->load( $this->getAuthority(), $doc, $named, $quoted ), $counts
+		);
 		$forms = $canCurate ? $this->newForms( $result, $renderer ) : null;
 		if ( $forms && $error && $request->wasPosted() ) {
 			// The action was refused: what the curator typed stays in its form.
@@ -648,9 +655,10 @@ class SpecialBenangMerah extends SpecialPage {
 		if ( $error ) {
 			$out->addHTML( Html::errorBox( $this->statusHtml( $error ) ) );
 		}
-		$renderer = $this->newRenderer( null );
+		$counts = $this->countAll( $doc );
+		$renderer = $this->newRenderer( null, $counts );
 		$forms = $this->newForms( $result, $renderer );
-		$size = $doc->getCombinedSize( $group );
+		$size = $counts->size( $group );
 		$label = $renderer->labelOrNull( $group );
 		$described = $label === null
 			? $this->msg( 'benangmerah-merged-item-unlabelled' )->plaintextParams( $id )->numParams( $size )->escaped()
@@ -667,8 +675,10 @@ class SpecialBenangMerah extends SpecialPage {
 
 	/**
 	 * Every proposal of one group, and of the groups merged into it, or every
-	 * unique voice, a page at a time. A curator can choose some of them, to move
-	 * them or make a new group of them, and sees how close each one is.
+	 * unique voice, that the reader may see, a page at a time. A curator can
+	 * choose some of them, to move them or make a new group of them, and sees
+	 * how close each one is, and under them the proposals suggested for the
+	 * group and those turned down for it.
 	 *
 	 * @param LoadedResult $result
 	 * @param stdClass|null $group The group, or null for the unique voices
@@ -701,10 +711,21 @@ class SpecialBenangMerah extends SpecialPage {
 		if ( $error ) {
 			$out->addHTML( Html::errorBox( $this->statusHtml( $error ) ) );
 		}
+		// What a curator acts on under the list: the suggestions for the group and,
+		// unless it is merged into another, which shows them, what was turned down.
+		$suggested = $canCurate && $group ? $doc->getOpenSuggestions( $group ) : [];
+		$declined = $canCurate && $group && ClustersDocument::getStatus( $group ) !== 'merged'
+			? $doc->getOpenDeclined( $group ) : [];
+		// Every proposal of the result, as the menu of where to move them gives the
+		// size of each group.
+		$proposals = $this->proposalLookup->load(
+			$this->getAuthority(), $doc, array_merge( $doc->getResponseIds(), $suggested, $declined ), []
+		);
+		$counts = new ShownCounts( $doc, $proposals->getShownIds() );
+		$members = $counts->filter( $members );
 		$slice = new Slice( count( $members ), $request->getInt( 'bm-offset' ), self::MEMBERS_PER_PAGE );
 		$shown = $slice->items( $members );
-		$proposals = $this->proposalLookup->load( $this->getAuthority(), $doc, $shown, [] );
-		$renderer = $this->newRenderer( $proposals );
+		$renderer = $this->newRenderer( $proposals, $counts );
 		$pager = $renderer->pager( $slice, 'members', $this->getPageTitle( $wikithonId ),
 			[ 'bm-members' => $id ], 'bm-offset' );
 		$chosen = null;
@@ -712,9 +733,11 @@ class SpecialBenangMerah extends SpecialPage {
 		// After a refused action, the proposals chosen stay chosen, in the list they were chosen in.
 		$sent = $error ? ( $request->getArray( 'bm-proposals' ) ?? [] ) : [];
 		$sent = array_fill_keys( array_filter( $sent, 'is_string' ), true );
-		$suggestionAction = in_array( $request->getRawVal( 'bm-op' ), [ 'take', 'decline' ], true );
+		$op = $request->getRawVal( 'bm-op' );
+		$suggestionAction = in_array( $op, [ 'take', 'decline' ], true );
+		$declineAction = $op === 'undecline';
 		if ( $canCurate ) {
-			$chosen = $suggestionAction ? [] : $sent;
+			$chosen = $suggestionAction || $declineAction ? [] : $sent;
 			$notes = $this->closeness( $doc, $proposals, $shown, $wikithonId );
 		}
 		$new = $canCurate ? array_fill_keys( $doc->getNew(), true ) : [];
@@ -734,7 +757,12 @@ class SpecialBenangMerah extends SpecialPage {
 			( $group ? $renderer->renderBorderline( $group ) : '' ) .
 			$list .
 			( $canCurate && $group
-				? $this->suggestions( $result, $group, $wikithonId, $new, $suggestionAction ? $sent : [] )
+				? $this->suggestions( $result, $group, $renderer, $counts->filter( $suggested ), $wikithonId, $new,
+					$suggestionAction ? $sent : [] )
+				: '' ) .
+			( $group && $declined
+				? $this->declined( $result, $group, $renderer, $counts->filter( $declined ), $wikithonId,
+					$declineAction ? $sent : [] )
 				: '' ) .
 			$this->optOutNote()
 		) );
@@ -747,29 +775,66 @@ class SpecialBenangMerah extends SpecialPage {
 	 *
 	 * @param LoadedResult $result
 	 * @param stdClass $group
+	 * @param ClustersRenderer $renderer
+	 * @param string[] $shown The suggestions the curator may see
 	 * @param string $wikithonId
 	 * @param array<string,true> $new The proposals new since the last import
 	 * @param array<string,true> $chosen The proposals whose box is checked
 	 * @return string HTML, empty when there are none to show
 	 */
 	private function suggestions(
-		LoadedResult $result, stdClass $group, string $wikithonId, array $new, array $chosen
+		LoadedResult $result, stdClass $group, ClustersRenderer $renderer, array $shown, string $wikithonId,
+		array $new, array $chosen
 	): string {
-		$doc = $result->document;
-		$suggested = $doc->getOpenSuggestions( $group );
-		if ( !$suggested ) {
-			return '';
-		}
-		$proposals = $this->proposalLookup->load( $this->getAuthority(), $doc, $suggested, [] );
-		$shown = array_values( array_filter(
-			$suggested, static fn ( string $responseId ) => (bool)$proposals->getPage( $responseId )
-		) );
 		if ( !$shown ) {
 			return '';
 		}
-		$renderer = $this->newRenderer( $proposals );
+		$notes = $this->placeNotes( $result->document, $shown, $wikithonId );
+		return $renderer->heading( 'h2', 'benangmerah-suggested-heading', [ 'id' => 'ext-benangmerah-suggested' ] ) .
+			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
+				$this->msg( 'benangmerah-suggested-intro' )->text() ) .
+			$this->newForms( $result, $renderer )->suggestionsForm( $group,
+				$renderer->renderMemberList( $shown, 1, $notes, $chosen, $new, 'bm-suggested-' ) );
+	}
+
+	/**
+	 * For a curator, the proposals curators turned down as suggestions for a
+	 * group, or for a group merged into it, each with a link to the list it is
+	 * in now and a box to choose it, to take the decline back.
+	 *
+	 * @param LoadedResult $result
+	 * @param stdClass $group A group that is not merged into another
+	 * @param ClustersRenderer $renderer
+	 * @param string[] $shown The proposals turned down that the curator may see
+	 * @param string $wikithonId
+	 * @param array<string,true> $chosen The proposals whose box is checked
+	 * @return string HTML, empty when there are none to show
+	 */
+	private function declined(
+		LoadedResult $result, stdClass $group, ClustersRenderer $renderer, array $shown, string $wikithonId,
+		array $chosen
+	): string {
+		if ( !$shown ) {
+			return '';
+		}
+		$notes = $this->placeNotes( $result->document, $shown, $wikithonId );
+		return $renderer->heading( 'h2', 'benangmerah-declined-heading', [ 'id' => 'ext-benangmerah-declined' ] ) .
+			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
+				$this->msg( 'benangmerah-declined-intro' )->text() ) .
+			$this->newForms( $result, $renderer )->declinedForm( $group,
+				$renderer->renderMemberList( $shown, 1, $notes, $chosen, [], 'bm-declined-' ) );
+	}
+
+	/**
+	 * @param ClustersDocument $doc
+	 * @param string[] $responseIds
+	 * @param string $wikithonId
+	 * @return array<string,string> For each proposal, by response id, a line of
+	 *  HTML that says where it is now, with a link to that list
+	 */
+	private function placeNotes( ClustersDocument $doc, array $responseIds, string $wikithonId ): array {
 		$notes = [];
-		foreach ( $shown as $responseId ) {
+		foreach ( $responseIds as $responseId ) {
 			$place = (string)$doc->getPlace( $responseId );
 			$unique = $place === ClustersDocument::UNIQUE;
 			$key = $unique ? 'benangmerah-suggested-unique' : 'benangmerah-suggested-in-group';
@@ -780,11 +845,7 @@ class SpecialBenangMerah extends SpecialPage {
 					[], [ 'bm-members' => $place ]
 				) )->escaped();
 		}
-		return $renderer->heading( 'h2', 'benangmerah-suggested-heading', [ 'id' => 'ext-benangmerah-suggested' ] ) .
-			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
-				$this->msg( 'benangmerah-suggested-intro' )->text() ) .
-			$this->newForms( $result, $renderer )->suggestionsForm( $group,
-				$renderer->renderMemberList( $shown, 1, $notes, $chosen, $new, 'bm-suggested-' ) );
+		return $notes;
 	}
 
 	/**
@@ -808,6 +869,7 @@ class SpecialBenangMerah extends SpecialPage {
 			return '';
 		}
 		$language = $this->getLanguage();
+		$shown = $renderer->shownCounts( $doc );
 		$items = '';
 		foreach ( $entries as $entry ) {
 			$parts = [];
@@ -835,7 +897,8 @@ class SpecialBenangMerah extends SpecialPage {
 			}
 			$counts = [];
 			foreach ( is_array( $entry->proposals ?? null ) ? $entry->proposals : [] as $responseId ) {
-				$place = is_string( $responseId ) ? $doc->getPlace( $responseId ) : null;
+				$place = is_string( $responseId ) && $shown->isShown( $responseId )
+					? $doc->getPlace( $responseId ) : null;
 				if ( $place !== null ) {
 					$counts[$place] = ( $counts[$place] ?? 0 ) + 1;
 				}
@@ -1074,16 +1137,30 @@ class SpecialBenangMerah extends SpecialPage {
 	/**
 	 * @param ProposalSet|null $proposals What the reader may see of the proposals, for
 	 *  a view that names or quotes them
+	 * @param ShownCounts|null $counts Which proposals of the result the reader may see,
+	 *  for a view that counts them
 	 * @return ClustersRenderer
 	 */
-	private function newRenderer( ?ProposalSet $proposals ): ClustersRenderer {
+	private function newRenderer( ?ProposalSet $proposals, ?ShownCounts $counts = null ): ClustersRenderer {
 		return new ClustersRenderer(
 			$this->getContext(),
 			$this->getLanguage(),
 			$this->getLinkRenderer(),
 			$this->languageNameUtils,
-			$proposals
+			$proposals,
+			$counts
 		);
+	}
+
+	/**
+	 * What the reader may see of every proposal a result names: one look at
+	 * each of their pages, without reading any words.
+	 *
+	 * @param ClustersDocument $doc
+	 * @return ShownCounts
+	 */
+	private function countAll( ClustersDocument $doc ): ShownCounts {
+		return $this->proposalLookup->count( $this->getAuthority(), $doc, $doc->getResponseIds() );
 	}
 
 	/**

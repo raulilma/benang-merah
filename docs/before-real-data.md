@@ -40,6 +40,7 @@ In `LocalSettings.php` ([configuration](../mediawiki/README.md#configuration)):
 - [ ] **Logs and backups for administrators only**, since `round.log` can name pages and database backups hold every proposal, the consent log and the screening reasons. Back up the extension's three tables too: `benangmerah_answer` cannot be made again once a template has changed.
 - [ ] **Know what a result records**, for anyone who may read it: the engine's version, model and settings, and, by design, the server's processor name and features ([principle 6](principles.md#6-open-to-inspection)); each proposal's page, revision, language and flags, with `read_first` for the screening reasons. Never words, ages or schools.
 - [ ] **Forget a writer who asks:** record the withdrawal on `Special:BenangMerahConsent`, so the proposal leaves the next view and export; after the next round, hide the text of the result page's older revisions ([how](../mediawiki/README.md#results-saved-by-earlier-versions)). The curators' consent log keeps its entry.
+- [ ] **When the pilot ends, remove everything in the runbook's order** ([removing everything](runbook.md#removing-everything)). Taking the extension out of `LocalSettings.php` alone leaves its three tables, the result pages with every revision, and the consent log, which MediaWiki then shows to everyone. `removeData.php` removes the results for good and, as the host decides, the consent log; the tables go after it.
 
 ## What the tool cannot do
 
