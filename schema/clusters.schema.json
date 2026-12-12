@@ -10,7 +10,7 @@
   "properties": {
     "schema_version": {
       "enum": ["1.0", "1.1"],
-      "description": "1.1 adds borderline, keyword_langs and member_details to groups, the flag reasons personal_data, link, needs_care, unscreened_script and unreadable_script, masked, truncated and closest_group to excerpts, neighbours, glosses, and the curation of single proposals. A reader of 1.1 also reads 1.0, where none of them appear."
+      "description": "1.1 adds borderline, keyword_langs and member_details to groups, the flag reasons personal_data, link, needs_care, unscreened_script and unreadable_script, masked, truncated and closest_group to excerpts, chance, neighbours, glosses, revisions, and the curation of single proposals. A reader of 1.1 also reads 1.0, where none of them appear."
     },
     "generated_at": {
       "type": "string",
@@ -84,6 +84,60 @@
         "languages": {
           "$ref": "#/$defs/langcounts"
         }
+      }
+    },
+    "chance": {
+      "type": "object",
+      "description": "Whether the proposals the engine compared look no more alike than chance. It counts their pairs, leaving out pairs of copies of one proposal, that are at least as similar as the floor in generator.settings.threshold, and compares the count with what pairs of different NusaX sentences would give: each pair counts with the share of such pairs in one language, or in two, that reach the floor, which generator.settings.chance records. When a Poisson count with that mean reaches as many pairs with a probability of alpha or more, the proposals look no more alike than chance (unrelated). A note on how far to trust the groups: it changes none of them. When the check cannot run, available is false and reason says why, and none of the counts appear. Since schema 1.1.",
+      "required": ["available"],
+      "additionalProperties": false,
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "enum": ["no_shares", "no_pairs"],
+          "description": "Why the check did not run: no_shares when the model has no measured shares for its floor, no_pairs when no two proposals that are not copies of each other were compared."
+        },
+        "pairs": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Pairs of proposals the engine compared, leaving out pairs of copies of one proposal."
+        },
+        "at_or_above_floor": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Of those pairs, the ones at least as similar as the floor."
+        },
+        "by_chance": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How many pairs at the floor or above different NusaX sentences would give, as many pairs in one language and in two."
+        },
+        "p": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "The probability that a Poisson count with mean by_chance is at least at_or_above_floor, rounded to 0.0001."
+        },
+        "alpha": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Below this p, the proposals look more alike than chance: 0.05."
+        },
+        "unrelated": {
+          "type": "boolean",
+          "description": "true when p is at least alpha: the proposals look no more alike than unrelated texts would by chance, so the groups are weak hints."
+        }
+      },
+      "dependentRequired": {
+        "pairs": ["at_or_above_floor", "by_chance", "p", "alpha", "unrelated"],
+        "at_or_above_floor": ["pairs"],
+        "by_chance": ["pairs"],
+        "p": ["pairs"],
+        "alpha": ["pairs"],
+        "unrelated": ["pairs"]
       }
     },
     "groups": {
