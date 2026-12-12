@@ -68,7 +68,7 @@ wfLoadExtension( 'BenangMerah' );
 
 Before the first export, also set in `LocalSettings.php` which namespaces hold proposals, which properties hold each field of a proposal, the consent mode, and who needs a [guardian's record](#the-guardians-record). The [extension's README](../mediawiki/README.md#configuration) explains all of it, with the [Privacy](../mediawiki/README.md#privacy) section, which comes first.
 
-Then run `update.php`, which makes the table where Benang Merah records what each new revision of a proposal answers as it is saved, and record the answers of the revisions saved before, once, before anyone changes the response template:
+Then run `update.php`, which makes the extension's three tables: one where Benang Merah records what each new revision of a proposal answers as it is saved, one for what the engine's screening found, which only curators see, and one that tells the reading box which results name a proposal. Then record the answers of the revisions saved before, once, before anyone changes the response template:
 
 ```sh
 cd /var/www/mediawiki
@@ -372,6 +372,8 @@ sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
 
 ## Removing everything
 
+Benang Merah keeps more on a wiki than its pages: three tables, a log that only curators can read, change tags, watchlist entries and a group of users. These steps remove all of it, in this order: `removeData.php` needs the extension installed, and its tables can go only once it is out of `LocalSettings.php`. The [extension's README](../mediawiki/README.md#removing-it) lists everything it keeps and where.
+
 1. **Stop the schedule.**
 
    ```sh
@@ -382,25 +384,51 @@ sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
 
    With cron: `sudo rm /etc/cron.d/benang-merah`.
 
-2. **Decide about the result pages.** The pages `BenangMerah:<Wikithon name>` keep no proposal's words, only pointers to the proposals and the curators' decisions. Decide with the curators whether they stay. If they go, delete them before removing the extension, because without it the wiki can no longer show them.
+2. **Decide two things with the host and the curators.** Neither can be undone.
 
-3. **Remove the extension.** Take `wfLoadExtension( 'BenangMerah' );` and the `$wgBenangMerah...` settings out of `LocalSettings.php`, then the link:
+   - **The result pages.** Step 4 deletes every page `BenangMerah:<Wikithon name>` and its talk page, and removes every revision of them for good, also those deleted before: from the database, not only from view. A result's latest revision keeps pointers to proposals and the curators' decisions, labels and notes; revisions saved by earlier versions also hold the words of the proposals they quoted and the screening reasons ([results saved by earlier versions](../mediawiki/README.md#results-saved-by-earlier-versions)). To keep what the curators decided, save the latest revision of each result page first, in the wiki's folder: `sudo -u www-data php maintenance/run.php dumpBackup --current --filter=namespace:2440 > results.xml`, with the wiki's own number if it picked another, and keep that file as carefully as a backup. A wiki cannot show a result without the extension, so a host who wants the results on the wiki keeps the extension and hides the older revisions instead.
+   - **The consent log.** The curators' records of consent, of withdrawals and of guardians' agreements, each with the curator's reason. The extension lets only curators read it. Once it is gone, MediaWiki shows that log to everyone who can read the wiki, and a guardian's record says that a writer is under 18. Delete it in step 4 with `--consent-log`, or keep it with `--keep-consent-log` and add this line to `LocalSettings.php` before step 5, so that only administrators can read it:
+
+     ```php
+     $wgLogRestrictions['benangmerah'] = 'deletelogentry';
+     ```
+
+3. **See what there is, and take the results off other pages.**
 
    ```sh
+   cd /var/www/mediawiki
+   sudo -u www-data php maintenance/run.php BenangMerah:removeData
+   ```
+
+   This changes nothing. It counts the result and talk pages and their revisions, the deleted ones, the watchlist entries, the consent log entries, the change tags and the tables, and lists the pages that show a result with `{{#benangmerah:}}`, such as a Wikithon's issue page. Without the extension those pages show that code as plain text, so edit them as the community wishes.
+
+4. **Remove what the extension keeps**, while it is still installed:
+
+   ```sh
+   sudo -u www-data php maintenance/run.php BenangMerah:removeData --remove --consent-log
+   ```
+
+   Or `--keep-consent-log`, as decided in step 2. With neither, it refuses to start while the log has entries. It deletes every result page and talk page as MediaWiki deletes a page, so their links, search entries and the rows the extension keeps for them go too, and the deletion log gets an entry for each, with the reason "Benang Merah is being removed from this wiki", in the wiki's language (`--reason` gives another). Then it removes every revision of them for good, with their text and the edit summaries that nothing else uses, takes them off every watchlist, deletes the change tags `benangmerah-import` and `benangmerah-curation`, and, with `--consent-log`, the consent log with the curators' reasons. It never changes a proposal page. Last, it shows what is left, which should be the tables alone. When a page could not be deleted, it says which and why; run it again once that is fixed. Where the wiki keeps the text of its revisions in external storage, it says how many texts are there, for the database's administrator to remove. MediaWiki's own `deleteArchivedRevisions.php` would not do: it empties the archive of the whole wiki and leaves the text in the database.
+
+5. **Take the extension out.** Take `wfLoadExtension( 'BenangMerah' );`, the `$wgBenangMerah...` settings and any line that gives the right `benangmerah-curate` out of `LocalSettings.php`. Then:
+
+   ```sh
+   sudo -u www-data php maintenance/run.php sql /opt/benang-merah/mediawiki/BenangMerah/sql/drop-tables.sql
+   sudo -u www-data php maintenance/run.php emptyUserGroup benangmerah-curator
    sudo rm /var/www/mediawiki/extensions/BenangMerah
    ```
 
-   Then drop its table, which holds, for each revision of a proposal page, whether it said yes or no when it was saved, and nothing else: `DROP TABLE benangmerah_answer;` with the wiki's table prefix in front of the name, if it has one, in the wiki's database (`sudo -u www-data php maintenance/run.php sql` opens a prompt for it).
+   The first command drops the three tables, with the wiki's table prefix if it has one, on MySQL, MariaDB, SQLite or PostgreSQL: `benangmerah_answer`, what each revision of a proposal page answered when it was saved, such as whether it said yes or no; `benangmerah_screening`, the reasons of the engine's flags and its notes, for curators; and `benangmerah_reading`, which results name which proposal. It drops each whole, whatever rows it still holds. It also deletes the note `update.php` keeps of when the extension began to record answers, so that installing it again starts afresh. The second takes everyone out of the curators' group.
 
-4. **Delete the settings, the work folder and the code.** The work folder holds the log and the model.
+6. **Delete the settings, the work folder and the code.** The work folder holds the log and the model.
 
    ```sh
    sudo rm -r /etc/benang-merah /var/lib/benang-merah /opt/benang-merah
    ```
 
-5. **Clear uv's cache**, as the account that installed it: `uv cache clean`. To remove uv itself, follow [its guide](https://docs.astral.sh/uv/getting-started/installation/#uninstallation).
+7. **Clear uv's cache**, as the account that installed it: `uv cache clean`. To remove uv itself, follow [its guide](https://docs.astral.sh/uv/getting-started/installation/#uninstallation).
 
-What stays on the wiki: the proposal pages, exactly as their writers wrote them, the consent categories and the consent log.
+What stays on the wiki: the proposal pages, exactly as their writers wrote them, and the consent and opt-out categories; MediaWiki's own logs of the result pages, which name the Wikithon and say who created, imported, moved, protected or deleted each, as for any page; the consent log, if the host kept it; edit summaries and reasons that something else on the wiki also uses, since MediaWiki keeps each text once for everything that says it; and MediaWiki's note of who was once a curator. MediaWiki's caches drop what they hold of the results as it expires, and the extension's own entries there expire within a week. Backups made before still hold all of it: delete them as the host's rules for backups say.
 
 ## Licence
 
