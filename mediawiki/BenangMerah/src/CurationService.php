@@ -21,6 +21,7 @@ use MediaWiki\User\UserIdentity;
 use StatusValue;
 use stdClass;
 use Wikimedia\Message\ITextFormatter;
+use Wikimedia\Message\MessageParam;
 use Wikimedia\Message\MessageValue;
 use Wikimedia\Rdbms\ReadOnlyMode;
 
@@ -117,7 +118,9 @@ class CurationService {
 		}
 		$read = $this->pages->readLatest( $title );
 		if ( !$read ) {
-			return StatusValue::newFatal( 'benangmerah-error-noresult', $title->getPrefixedText() );
+			return StatusValue::newFatal(
+				'benangmerah-error-noresult', Message::plaintextParam( $title->getPrefixedText() )
+			);
 		}
 		if ( !$read->isOK() ) {
 			// The page holds no result this wiki can read; say why.
@@ -131,15 +134,17 @@ class CurationService {
 				? Curation::changedGroups( $seen->document, $current->document, $op, $groupId, $args )
 				: [ $groupId ];
 			if ( $changed ) {
+				// When the revision seen cannot be read, the group is named as the curator sent it.
 				return StatusValue::newFatal(
-					'benangmerah-error-conflict', implode( ', ', $changed ), count( $changed )
+					'benangmerah-error-conflict', Message::plaintextParam( implode( ', ', $changed ) ),
+					count( $changed )
 				);
 			}
 		}
 		try {
 			$change = Curation::apply( $current->document->getData(), $op, $groupId, $args );
 		} catch ( CurationException $e ) {
-			return StatusValue::newFatal( $e->getMessageKey(), ...$e->getParams() );
+			return StatusValue::newFatal( $e->getMessageKey(), ...self::messageParams( $e->getParams() ) );
 		}
 		if ( !$change->changed ) {
 			return StatusValue::newGood( [
@@ -259,5 +264,21 @@ class CurationService {
 			static fn ( $param ) => is_string( $param ) ? DirectionControls::strip( $param ) : $param, $params
 		);
 		return $this->contentLanguageFormatter->format( MessageValue::new( $key, $params ) );
+	}
+
+	/**
+	 * Parameters of an error from a class without MediaWiki dependencies, such
+	 * as Curation or ClustersValidator, made ready for a message that may be
+	 * parsed as wikitext. A string, such as a group id as the curator sent it or
+	 * a proposal id from a page, is a plain text parameter, so it shows as the
+	 * text it is and never as a link or a template.
+	 *
+	 * @param array<int,string|int> $params
+	 * @return array<int,int|MessageParam>
+	 */
+	public static function messageParams( array $params ): array {
+		return array_map(
+			static fn ( $param ) => is_string( $param ) ? Message::plaintextParam( $param ) : $param, $params
+		);
 	}
 }
