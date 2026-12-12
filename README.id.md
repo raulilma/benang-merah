@@ -8,13 +8,28 @@
 
 > **Status: prototipe awal, dimulai Desember 2026.** Ini proyek open source independen, tidak berafiliasi dengan dan tidak didukung oleh wiki, organisasi, atau penyandang dana mana pun yang disebut di sini. Repositori ini tidak memuat usulan kebijakan asli dari anak muda: pengujian dan demo memakai dataset sintetis yang ditulis khusus untuk proyek ini, dan evaluasinya memakai korpus riset berlisensi terbuka.
 
-**Untuk siapa.** Staf, juri, dan sesama kontributor yang membaca usulan kebijakan sebuah Wikithon, di wiki komunitas yang memakai MediaWiki.
+**Untuk siapa.** Pertama, anak muda yang menulis usulan kebijakan untuk sebuah *Wikithon*: gagasan mereka patut diperhitungkan, apa pun bahasa yang mereka pakai. Dalam sebuah Wikithon, wiki komunitas mengajukan satu pertanyaan atau topik tentang isu publik, lalu anak muda menanggapinya secara tertulis. Berikutnya, staf, juri, dan sesama kontributor yang membaca usulan-usulan itu, di wiki komunitas yang memakai MediaWiki. Di antara mereka ada kurator, yaitu staf dan juri yang dipercaya wiki itu untuk meninjau kelompok.
 
-**Yang sudah jalan.** Di CPU biasa, mesin menyarankan sedikit kelompok dan menyimpan setiap usulan lain sebagai suara unik. Pada Wikithon sintetis, 86% pasangan yang disatukannya memang berbagi gagasan, tetapi mesin hanya menemukan 10% dari pasangan seperti itu, jadi sebagian besar pengelompokan dikerjakan kurator ([evaluasi, dalam bahasa Inggris](docs/evaluation.md#choosing-the-grouping-rule)). Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, juga dalam bahasa Sasak, dan berapa biayanya, ada di [ringkasan evaluasi](docs/evaluation.id.md), dengan rinciannya di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris). [Ekstensi MediaWiki](mediawiki/), yang diuji di rilis dukungan jangka panjang 1.43 dan 1.47, menyimpan hasilnya di wiki; di sana kurator mengonfirmasi, menolak, mengganti nama, menggabungkan, dan memecah kelompok serta memindahkan usulan, masing-masing sebagai suntingan biasa.
+**Persetujuan dan perlindungan anak.**
+
+- Secara bawaan, usulan hanya dipakai dengan "ya" dari penulisnya (*opt-in*), yang diberikan di wiki atau dicatat kurator. Penulis bisa menarik kembali "ya" itu kapan saja, dan "tidak" selalu menang.
+- Secara bawaan, usulan juga menunggu catatan kurator: bahwa orang tua atau wali setuju, untuk penulis di bawah 18 tahun, atau bahwa penulisnya sudah berusia 18 tahun ke atas.
+- Alat ini tidak pernah menebak suasana hati siapa pun dan tidak mendeteksi krisis: setiap usulan tetap perlu dibaca manusia.
+- Apa yang diputuskan dan diatur tuan rumah serta tim wiki sebelum ada usulan asli tercantum di [docs/before-real-data.id.md](docs/before-real-data.id.md).
+
+**Yang sudah jalan.**
+
+- Di CPU biasa, mesin menyarankan sedikit kelompok dan menyimpan setiap usulan lain sebagai suara unik.
+- Pada Wikithon sintetis, 86% pasangan yang disatukan mesin memang berbagi gagasan, tetapi mesin hanya menemukan 10% dari pasangan seperti itu, jadi sebagian besar pengelompokan dikerjakan kurator ([evaluasi, dalam bahasa Inggris](docs/evaluation.md#choosing-the-grouping-rule)).
+- Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, juga dalam bahasa Sasak, dan berapa biayanya, ada di [ringkasan evaluasi](docs/evaluation.id.md), dengan rinciannya di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris).
+- [Ekstensi MediaWiki](mediawiki/) menyimpan hasilnya di wiki; di sana kurator mengonfirmasi, menolak, mengganti nama, menggabungkan, dan memecah kelompok serta memindahkan usulan, masing-masing sebagai suntingan biasa.
+- Ekstensi ini diuji di rilis dukungan jangka panjang 1.43 dan 1.47. Di 1.43 dengan Semantic MediaWiki, ekstensi ini berjalan sepenuhnya; di 1.47, yang belum didukung Semantic MediaWiki, semuanya berjalan kecuali mengekspor usulan, mengutipnya (`Special:BenangMerah` menautkan ke setiap usulan sebagai gantinya), dan membaca rentang usia dari halaman ([versi yang diuji, dalam bahasa Inggris](mediawiki/README.md#tested-versions)).
 
 **Yang belum.** Alat ini belum pernah dipakai di Wikithon sungguhan, dan belum ada ambang yang ditala pada usulan asli. Penandanya hanya dugaan yang harus dicek orang. Satu usulan paling banyak masuk satu kelompok, jadi usulan yang meminta beberapa hal hanya terhitung untuk salah satunya. Yang dihitung usulan, bukan orang: orang yang menulis beberapa usulan dengan satu gagasan terhitung sekali untuk setiap usulannya. Alat ini tidak pernah menerjemahkan.
 
-**Coba dalam lima menit.** [Situs demo](https://raulilma.github.io/benang-merah/) menenun Wikithon sintetis, 72 usulan rekaan dalam bahasa Indonesia, Jawa, dan Inggris, menjadi tenunan: setiap usulan satu benang, benang merah mengikat kelompok yang disarankan mesin, dan setiap usulan lain tetap tampil sebagai suara unik. Situs itu juga menunjukkan seberapa sering kelompok itu tepat dan berapa banyak gagasan bersama yang terlewat, dan memungkinkan Anda membaca sebuah usulan di samping usulan terdekat dalam bahasa lain. Atau jalankan mesinnya pada Wikithon sintetis dengan [uv](https://docs.astral.sh/uv/); saat pertama dijalankan, mesin mengunduh model 135 MB:
+**Coba dalam lima menit.** [Situs demo](https://raulilma.github.io/benang-merah/) menenun Wikithon sintetis, 72 usulan rekaan dalam bahasa Indonesia, Jawa, dan Inggris, menjadi tenunan: setiap usulan satu benang, benang merah mengikat kelompok yang disarankan mesin, dan setiap usulan lain tetap tampil sebagai suara unik. Situs itu juga menunjukkan seberapa sering kelompok itu tepat dan berapa banyak gagasan bersama yang terlewat, dan memungkinkan Anda membaca sebuah usulan di samping usulan terdekat dalam bahasa lain.
+
+Atau jalankan mesinnya pada Wikithon sintetis dengan [uv](https://docs.astral.sh/uv/); saat pertama dijalankan, mesin mengunduh model 135 MB:
 
 ```sh
 git clone https://github.com/raulilma/benang-merah
@@ -76,7 +91,7 @@ Perbandingan dengan alat-alat sejenis, dari Pol.is dan Decidim sampai U-Report d
 - **Kata-kata asli lebih dulu.** Terjemahan dan glosa adalah alat bantu baca, selalu diberi label.
 - **Manusia yang memutuskan.** Alat ini menyarankan, kurator yang memutuskan. Setiap tindakan bisa dibatalkan.
 - **Gagasan, bukan orang.** Alat ini mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, atau memprofilkan siapa pun. Rentang usia dan sekolah tidak pernah masuk ke hasil. Kata kunci dan label hanya memakai kata yang muncul di sedikitnya dua usulan dalam satu kelompok, dan tidak memakai kata yang ditulis seperti nama orang.
-- **Kecil dan murah.** Tanpa GPU. Mengelompokkan 1.000 usulan pendek butuh 4,0 sampai 12,5 detik di runner cloud x86 dengan dua thread, tergantung CPU yang didapat, dengan memori puncak sekitar 600 MB ([pengukuran, dalam bahasa Inggris](engine/README.md#on-x86)).
+- **Kecil dan murah.** Tanpa GPU. Mengelompokkan 1.000 usulan pendek butuh 4,0 sampai 12,5 detik, dengan memori puncak sekitar 600 MB ([pengukuran, dalam bahasa Inggris](engine/README.md#on-x86)). Pengukuran itu dilakukan di komputer awan bersama milik GitHub dengan prosesor x86, jenis yang umum di server, dan lamanya tergantung CPU yang didapat. Mesin memakai dua *thread*, artinya mengerjakan dua hal sekaligus.
 
 Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md). Hanya batas aman singkat di bagian atasnya yang tetap; selebihnya masih rancangan sampai wiki tuan rumah dan panel anak muda mengesahkannya.
 
