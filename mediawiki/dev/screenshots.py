@@ -29,6 +29,8 @@ from playwright.sync_api import Locator, Page, sync_playwright
 EXAMPLE = "Wikithon:Contoh_Kesehatan_Mental_di_Sekolah"
 RESULT = "Wikithon:Sintetis_Berani_Bercerita_di_Sekolah"
 GROUP = "section.ext-benangmerah-group"
+# The menus Vector 2022 can pin beside the content.
+MENUS = ("vector-page-tools", "vector-appearance")
 # How many groups the picture of a result shows.
 GROUPS_SHOWN = 3
 # Space kept below the last group a picture shows.
@@ -46,24 +48,30 @@ def save(png: bytes, path: Path) -> int:
     return size
 
 
-def unpin_appearance(page: Page) -> None:
-    """Move Vector 2022's Appearance menu from beside the content into the header.
+def unpin_menus(page: Page) -> None:
+    """Move the menus that Vector 2022 pins beside the content into the header.
 
-    A reader can do the same, and the pictures then show the page itself at
-    full width. The skin remembers the choice, so later pages open without it.
+    Tools is pinned there for logged-in users, Appearance for everyone. A
+    reader can move them, and the pictures then show the page itself at full
+    width. The skin remembers the choice, though not always before the next
+    page opens, so this runs on every page.
     """
-    unpin = page.locator("#vector-appearance-pinned-container .vector-pinnable-header-unpin-button")
-    if not (unpin.count() and unpin.first.is_visible()):
-        return
-    unpin.first.click()
-    # Vector then points at the menu's new place with a popup, once it has
-    # loaded OOUI, and hides it after four seconds. The popup's edge reaches
-    # the top of #content, so wait for it and close it with Escape, as a
-    # reader can, before taking the picture.
-    popup = page.locator(".vector-popup-notification")
-    popup.wait_for(state="visible")
-    page.keyboard.press("Escape")
-    popup.wait_for(state="hidden")
+    for menu in MENUS:
+        unpin = page.locator(f"#{menu}-pinned-container .vector-pinnable-header-unpin-button")
+        if not (unpin.count() and unpin.first.is_visible()):
+            continue
+        unpin.first.click()
+        # Vector then points at the menu's new place with a popup, once it
+        # has loaded OOUI, and hides it after four seconds. The popup's edge
+        # can reach the top of #content, so wait for it and close it with
+        # Escape, as a reader can, before taking the picture.
+        popup = page.locator(".vector-popup-notification:visible").first
+        popup.wait_for(state="visible")
+        page.keyboard.press("Escape")
+        popup.wait_for(state="hidden")
+    # Vector gives the focus to the menu's button in the header; take it
+    # away again, so that no focus ring shows.
+    page.evaluate("document.activeElement && document.activeElement.blur()")
 
 
 def picture(page: Page, top: Locator, bottom: Locator, side: Locator, margin: int = 0) -> bytes:
@@ -133,11 +141,11 @@ def main() -> None:
             borderline = None
             for lang in ("en", "id"):
                 view(reader, "Special:BenangMerah", lang)
-                unpin_appearance(reader)
+                unpin_menus(reader)
                 shots.append((f"mediawiki-list-{lang}", picture(reader, content, content, content)))
 
                 view(reader, f"Special:BenangMerah/{RESULT}", lang)
-                unpin_appearance(reader)
+                unpin_menus(reader)
                 groups = reader.locator(GROUP)
                 if groups.count() < GROUPS_SHOWN:
                     raise SystemExit(f"The result has fewer than {GROUPS_SHOWN} groups")
@@ -158,7 +166,7 @@ def main() -> None:
             content = curator.locator("#content")
             for lang in ("en", "id"):
                 view(curator, f"Special:BenangMerah/{RESULT}", lang, **{"bm-group": "g1"})
-                unpin_appearance(curator)
+                unpin_menus(curator)
                 # The numbers behind the note on chance, in their fold, opened
                 # without a click, which would scroll the page.
                 numbers = curator.locator("details.ext-benangmerah-chance-numbers")
@@ -174,6 +182,7 @@ def main() -> None:
                 )
 
                 view(curator, f"Special:BenangMerah/{RESULT}", lang, **{"bm-merge": borderline})
+                unpin_menus(curator)
                 shots.append(
                     (f"mediawiki-merge-{lang}", picture(curator, content, content, content))
                 )

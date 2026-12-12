@@ -4,9 +4,9 @@
 # Take the screenshots in docs/img from the development wiki, with a headless
 # Chromium in a throwaway profile. screenshots.py says what each one shows.
 #
-# Run setup.sh first. To take the pictures, a curator marks the example's group
-# as a priority and Vector's Appearance menu is moved into the header, which
-# the wiki remembers; at the end the wiki gets back the database it had
+# Run setup.sh first. For the pictures, a curator marks the example's group as
+# a priority and moves Vector's Tools and Appearance menus into the header,
+# which the wiki remembers; at the end the wiki gets back the database it had
 # before, so a11y.sh and smoke.sh can run on it next. CI takes the pictures in
 # the accessibility job on MediaWiki 1.43 and keeps them as an artifact.
 #
