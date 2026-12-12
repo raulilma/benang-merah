@@ -52,7 +52,7 @@ In `LocalSettings.php` ([configuration](../mediawiki/README.md#configuration)):
 
 ## What was checked
 
-A security and privacy review in December 2026 found these sound: the views show proposals and results as plain text, never as HTML; every change needs the curator right and an edit token; result pages hold no proposal's words; quotes are read at each view, only while consent counts and the reader may read the page; hidden revisions are never read; the consent log is for curators, and a no always wins; a round's files are private and deleted when it ends; models are pinned by checksum, with no telemetry. Most changes it asked for are in the code now, such as quotes pinned to the screened revision, screening in linear time with a 20,000 character cap, time limits, answers recorded per revision, the guardian's record and screening reasons for curators only. The rest is on this page.
+A security and privacy review that the maintainer ran in December 2026, not an external audit, found these sound: the views show proposals and results as plain text, never as HTML; every change needs the curator right and an edit token; result pages hold no proposal's words; quotes are read at each view, only while consent counts and the reader may read the page; hidden revisions are never read; the consent log is for curators, and a no always wins; a round's files are private and deleted when it ends; models are pinned by checksum, with no telemetry. Most changes it asked for are in the code now, such as quotes pinned to the screened revision, screening in linear time with a 20,000 character cap, time limits, answers recorded per revision, the guardian's record and screening reasons for curators only. The rest is on this page.
 
 ## Licence
 
