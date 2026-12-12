@@ -1,10 +1,10 @@
 name: a11y repeats
 
-# Temporary, for #162, and removed before the merge: the accessibility job of
-# mediawiki.yml, repeated, to find what makes PHP's web server crash on
-# MediaWiki 1.43 with PHP 8.1. Each job runs the check five times on its
-# wiki, with opcache's JIT as setup-php sets it (on) or turned off, on PHP
-# with its debug symbols, so that gdb can name where a crash happened.
+# Temporary, for #162, and removed before the merge. "repeat" runs the
+# accessibility job of mediawiki.yml ten times on each MediaWiki release, as
+# it now is, to show that it holds. "jit" runs the check four times on
+# MediaWiki 1.43 with opcache's JIT on again, as setup-php sets it, on PHP
+# with its debug symbols, to name the PHP code that the server crashes in.
 
 on:
   push:
@@ -15,19 +15,20 @@ permissions:
   contents: read
 
 jobs:
-  a11y:
-    name: a11y (MediaWiki ${{ matrix.mediawiki }}, JIT ${{ matrix.jit }}, ${{ matrix.repeat }})
+  repeat:
+    name: a11y (MediaWiki ${{ matrix.mediawiki }}, PHP ${{ matrix.php }}, ${{ matrix.repeat }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        mediawiki: ["1.43"]
-        jit: ["on", "off"]
-        repeat: [1, 2, 3, 4, 5, 6, 7, 8]
+        mediawiki: ["1.43", "1.47"]
+        repeat: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
         include:
           - mediawiki: "1.43"
             php: "8.1"
+          - mediawiki: "1.47"
+            php: "8.3"
     env:
       BENANG_MERAH_MEDIAWIKI: ${{ matrix.mediawiki }}
     steps:
@@ -35,6 +36,59 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
+          extensions: intl, mbstring, pdo_sqlite, sqlite3
+          tools: composer:v2
+          coverage: none
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: engine/uv.lock
+      - name: Cache the engine's model files
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/benang-merah/models
+          key: benang-merah-models-${{ hashFiles('engine/src/benang_merah/models.py') }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: tools/site-check/package-lock.json
+      - name: Install axe-core and Playwright from the lock file, and the Chromium headless shell
+        working-directory: tools/site-check
+        run: |
+          npm ci
+          npx playwright-core install --with-deps --only-shell chromium
+      - name: Build the dev wiki
+        run: bash mediawiki/dev/setup.sh
+      - name: axe-core, contrast and width at 320 and 1280 px
+        run: |
+          set -o pipefail
+          bash mediawiki/dev/a11y.sh 2>&1 | tee /tmp/a11y-out.txt
+      - name: Server stops and retries
+        if: always()
+        run: |
+          echo "Server stops: $(cat mediawiki/dev/.work*/logs/a11y-server.log | grep -c "^\[a11y\] PHP's web server stopped:" || true)"
+          echo "Retries: $(grep -c "^wait  " /tmp/a11y-out.txt || true)"
+          sudo dmesg | grep -E "segfault|general protection" || echo "No crash in the kernel log."
+      - name: Logs
+        if: failure()
+        run: tail -n 40 mediawiki/dev/.work*/logs/*.log
+
+  jit:
+    name: a11y with the JIT on (MediaWiki 1.43, PHP 8.1, ${{ matrix.repeat }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        repeat: [1, 2, 3, 4]
+    env:
+      BENANG_MERAH_MEDIAWIKI: "1.43"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.1"
           extensions: intl, mbstring, pdo_sqlite, sqlite3
           tools: composer:v2
           coverage: none
@@ -59,35 +113,6 @@ jobs:
         run: |
           npm ci
           npx playwright-core install --with-deps --only-shell chromium
-      - name: What PHP's web server runs with
-        run: |
-          mkdir -p /tmp/probe
-          cat >/tmp/probe/index.php <<'EOF'
-          <?php
-          header('Content-Type: text/plain');
-          echo PHP_SAPI, ' ', PHP_VERSION, "\n";
-          foreach (['opcache.enable', 'opcache.enable_cli', 'opcache.jit', 'opcache.jit_buffer_size'] as $name) {
-              echo $name, ' = ', var_export(ini_get($name), true), "\n";
-          }
-          $status = function_exists('opcache_get_status') ? opcache_get_status(false) : false;
-          echo 'opcache running: ', var_export($status['opcache_enabled'] ?? false, true), "\n";
-          echo 'JIT: ', json_encode($status['jit'] ?? null), "\n";
-          EOF
-          for flags in "" "-d opcache.jit=disable"; do
-            # shellcheck disable=SC2086
-            php $flags -S 127.0.0.1:8099 -t /tmp/probe >/dev/null 2>&1 &
-            sleep 1
-            echo "== php $flags -S"
-            curl -s http://127.0.0.1:8099/ || true
-            kill $! || true
-            wait $! 2>/dev/null || true
-          done
-          echo "== php -r (the command line)"
-          php -r 'echo "opcache.jit = ", ini_get("opcache.jit"), ", running: ", var_export(function_exists("opcache_get_status") && (opcache_get_status(false)["opcache_enabled"] ?? false), true), "\n";'
-          php --ini | head -4
-          php -m | tr '\n' ' '; echo
-          readelf -n "$(readlink -f "$(command -v php)")" | grep "Build ID"
-          ls /usr/lib/debug/.build-id | head -3
       - name: Build the dev wiki
         run: bash mediawiki/dev/setup.sh
       - name: Keep core dumps
@@ -95,93 +120,58 @@ jobs:
           sudo mkdir -p /tmp/cores
           sudo chmod 1777 /tmp/cores
           sudo sysctl -w kernel.core_pattern=/tmp/cores/core.%e.%p
-      - name: The check five times, JIT ${{ matrix.jit }}
+      - name: The check four times, with setup-php's JIT
         run: |
-          if [ "${{ matrix.jit }}" = on ]; then
-            # setup-php's JIT, plus a perf map of what it compiled
-            sed -i 's/php -S /php -d opcache.jit_debug=16 -S /' mediawiki/dev/a11y.sh
-          else
-            sed -i 's/php -S /php -d opcache.jit=disable -S /' mediawiki/dev/a11y.sh
-          fi
-          grep -n -- "php -d" mediawiki/dev/a11y.sh
+          sed -i 's/php -d opcache.jit=disable -S /php -S /' mediawiki/dev/a11y.sh
+          grep -n -- " -S " mediawiki/dev/a11y.sh
           ulimit -c unlimited || echo "Could not lift the limit on core dumps."
-          failed=0
-          for pass in 1 2 3 4 5; do
+          for pass in 1 2 3 4; do
             echo "::group::Pass $pass"
             set +e
             bash mediawiki/dev/a11y.sh 2>&1 | tee "/tmp/a11y-out-$pass.txt"
             status=${PIPESTATUS[0]}
             set -e
             echo "::endgroup::"
-            [ "$status" = 0 ] || failed=$((failed + 1))
-            cp mediawiki/dev/.work/logs/a11y-server.log "/tmp/a11y-server-$pass.log"
-            stops=$(grep -c "^\[a11y\] PHP's web server stopped:" "/tmp/a11y-server-$pass.log" || true)
+            stops=$(grep -c "^\[a11y\] PHP's web server stopped:" mediawiki/dev/.work/logs/a11y-server.log || true)
             waits=$(grep -c "^wait  " "/tmp/a11y-out-$pass.txt" || true)
             echo "Pass $pass: exit status $status, server stops $stops, retries $waits"
-            pgrep -af -- "-S 127.0.0.1" || echo "No PHP web server left running."
           done
-          echo "Passes that failed: $failed"
-          exit "$failed"
-      - name: Crashes
+      - name: Where the server crashed
         if: always()
         run: |
-          echo "== Kernel log"
-          sudo dmesg | grep -E "segfault|general protection|traps:" || echo "Nothing."
-          echo "== Each stop of the server, after the last requests it logged"
-          for f in /tmp/a11y-server-*.log; do grep -h -B6 "^\[a11y\] PHP's web server stopped:" "$f" || true; done
-          echo "== Crash addresses in the code the JIT compiled"
-          python3 - <<'EOF'
-          import os, re, subprocess
-          log = subprocess.run(["sudo", "dmesg"], capture_output=True, text=True).stdout
-          for line in log.splitlines():
-              m = re.search(r"\[(\d+)\]: segfault at \S+ ip ([0-9a-f]+)", line)
-              if not m:
-                  continue
-              pid, ip = m.group(1), int(m.group(2), 16)
-              where = "no perf map"
-              path = f"/tmp/perf-{pid}.map"
-              if os.path.exists(path):
-                  where = "not in code the JIT compiled"
-                  with open(path, errors="replace") as perf:
-                      for entry in perf:
-                          start, size, name = entry.rstrip("\n").split(" ", 2)
-                          if int(start, 16) <= ip < int(start, 16) + int(size, 16):
-                              where = f"in {name}, {ip - int(start, 16):#x} into it"
-                              break
-              print(f"process {pid}: ip {ip:#x}: {where}")
-          EOF
-          echo "== Cores"
-          ls -la /tmp/cores
+          sudo dmesg | grep -E "segfault|general protection" || echo "No crash in the kernel log."
           if ls /tmp/cores/core.* >/dev/null 2>&1; then
             sudo apt-get install -y -qq gdb >/dev/null 2>&1 || true
             cat >/tmp/php-stack.gdb <<'EOF'
-          set $ex = executor_globals.current_execute_data
+          set $op = (zend_op *) $r15
+          set $ex = (zend_execute_data *) $r14
+          printf "opline: opcode %d, op1_type %d, op2_type %d, op2.num %d, line %d\n", $op->opcode, $op->op1_type, $op->op2_type, $op->op2.num, $op->lineno
+          printf "run_time_cache of the frame: %p\n", $ex->run_time_cache
+          set $f = $ex
           set $i = 0
-          while $ex != 0 && $i < 15
-            if $ex->func != 0
+          while $f != 0 && $i < 20
+            if $f->func != 0
               printf "php frame %d: ", $i
-              if $ex->func->common.scope != 0
-                printf "%s::", $ex->func->common.scope->name->val
+              if $f->func->common.scope != 0
+                printf "%s::", (char *) $f->func->common.scope->name->val
               end
-              if $ex->func->common.function_name != 0
-                printf "%s", $ex->func->common.function_name->val
+              if $f->func->common.function_name != 0
+                printf "%s", (char *) $f->func->common.function_name->val
               else
                 printf "(main)"
               end
-              if $ex->func->type == 2
-                printf " in %s", $ex->func->op_array.filename->val
+              if $f->func->type == 2
+                printf " in %s", (char *) $f->func->op_array.filename->val
               end
               printf "\n"
             end
-            set $ex = $ex->prev_execute_data
+            set $f = $f->prev_execute_data
             set $i = $i + 1
           end
+          printf "static property: %s\n", (char *) ((zval *) ((char *) $op + (int) $op->op1.constant))->value.str->val
           EOF
             for core in /tmp/cores/core.*; do
               echo "== $core"
-              gdb -q -batch -ex "bt 12" -ex "info symbol \$pc" -ex "x/4i \$pc" -ex "info registers rip rax rbx rcx rdx rsi rdi r14 r15" -x /tmp/php-stack.gdb "$(readlink -f "$(command -v php)")" "$core" 2>&1 | grep -v -E "^\[New LWP|^warning:|^Download" | tail -60
+              gdb -q -batch -ex "bt 4" -x /tmp/php-stack.gdb "$(readlink -f "$(command -v php)")" "$core" 2>&1 | grep -v -E "^\[New LWP|^warning:|^Download|Thread debugging|libthread_db" | tail -40
             done
           fi
-      - name: Logs
-        if: failure()
-        run: tail -n 40 mediawiki/dev/.work*/logs/*.log
