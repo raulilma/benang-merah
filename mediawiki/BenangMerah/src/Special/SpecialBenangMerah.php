@@ -264,24 +264,29 @@ class SpecialBenangMerah extends SpecialPage {
 	/**
 	 * The list of results, a page at a time: as many as fit in
 	 * WikithonPages::LIST_LIMIT results and WikithonPages::LIST_BYTES, since
-	 * each row counts the proposals of its result.
+	 * each row counts the proposals of its result. Only the results the reader
+	 * may read are listed, counted and measured, so a result kept from a reader
+	 * plays no part in the pages of their list.
 	 */
 	private function showList(): void {
 		$out = $this->getOutput();
 		$authority = $this->getAuthority();
+		$readable = array_values( array_filter(
+			$this->pages->listAll(),
+			// The full check, as the view of each result makes it, not the quick one.
+			static fn ( array $page ): bool => $authority->definitelyCan( 'read', $page[0] )
+		) );
 		$slice = Slice::bySize(
-			$this->pages->listSizes(),
+			array_column( $readable, 1 ),
 			$this->getRequest()->getInt( 'bm-offset' ),
 			WikithonPages::LIST_LIMIT,
 			WikithonPages::LIST_BYTES
 		);
 		$renderer = $this->newRenderer( null );
 		$rows = '';
-		foreach ( $this->pages->listPages( $slice->offset, $slice->limit ) as [ $title, $revision, $read ] ) {
-			// The full check, as the view of each result makes it, not the quick one.
-			if ( !$authority->definitelyCan( 'read', $title ) ) {
-				continue;
-			}
+		foreach ( $this->pages->readPages( array_column( $slice->items( $readable ), 0 ) )
+			as [ $title, $revision, $read ]
+		) {
 			$rows .= $read->isOK()
 				? $this->listRow( $read->getValue(), $renderer )
 				: $this->unreadableRow( $title, $revision );
