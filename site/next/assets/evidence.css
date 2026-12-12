@@ -327,6 +327,39 @@
   white-space: nowrap;
 }
 
+/* The synthetic Wikithon: precision and recall side by side, as two plain numbers of the same weight. */
+
+.ev-synthetic {
+  max-width: 46rem;
+  margin-top: var(--space-xl);
+}
+
+.ev-synthetic > p {
+  margin-top: var(--space-xs);
+}
+
+.ev-pairs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-s);
+  margin-top: var(--space-s);
+  padding: 0;
+  list-style: none;
+}
+
+.ev-pairs li {
+  padding-top: var(--space-xs);
+  border-top: 2px solid var(--rule-strong);
+  font: var(--step--1)/1.5 var(--font-sans);
+}
+
+.ev-pairs__n {
+  display: block;
+  margin-bottom: 0.2rem;
+  font: 400 var(--step-3)/1.1 var(--font-serif);
+  font-variant-numeric: tabular-nums;
+}
+
 .ev-sources {
   max-width: 46rem;
   margin-top: var(--space-xl);
