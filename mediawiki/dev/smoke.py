@@ -39,9 +39,13 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   and an empty one removes it; that a group id, an operation or a language
   code with wikitext in it, sent to the API or the form, and a proposal id
   with wikitext in it, in a result page a curator saves, show in the error as
-  the text they are, never as a link or a template; that while the wiki is
-  read-only, the form, the API, importClusters.php and the consent page say
-  so, with the reason, and save nothing; that with Semantic MediaWiki, an
+  the text they are, never as a link or a template; that curators move
+  proposals between groups, into them from the unique voices and out of them,
+  one or several at once, and make a new group of some, each move an edit with
+  its own summary that undo takes back, refused as a conflict only when a
+  group it acts on changed, and never for a withdrawn proposal; that while
+  the wiki is read-only, the form, the API, importClusters.php and the
+  consent page say so, with the reason, and save nothing; that with Semantic MediaWiki, an
   export for a misspelt Wikithon id stops and writes nothing; and that a
   result without proposals replaces one with proposals only with --force, and
   its views say that it holds none;
@@ -275,6 +279,10 @@ MISPLACED_RESULT_PAGE = f"BenangMerah:{MISPLACED_WIKITHON}_elsewhere"
 # Two curators at work on one result, from the same revision.
 CURATORS_WIKITHON = "Wikithon:Smoke_test_two_curators"
 CURATORS_RESULT_PAGE = f"BenangMerah:{CURATORS_WIKITHON}"
+# A copy of the engine's result that curators regroup.
+REGROUP_WIKITHON = "Wikithon:Smoke_test_regroup"
+REGROUP_RESULT_PAGE = f"BenangMerah:{REGROUP_WIKITHON}"
+REGROUP_MISSING = "WikithonResponse:Smoke_test_regroup_withdrawn"
 # A reason in the file that LocalSettings.dev.php names as $wgReadOnlyFile
 # puts the wiki in read-only mode.
 READ_ONLY_FILE = "read-only.txt"
@@ -2827,6 +2835,278 @@ def check_two_curators(base: str, mw: Path, work: Path, credentials: dict[str, s
         delete_pages(admin, CURATORS_RESULT_PAGE)
 
 
+def check_regrouping(base: str, mw: Path, work: Path, credentials: dict[str, str]) -> None:
+    """Curators move proposals between groups, out of them and into them, and
+    make a new group of some, through the API: each move is an edit with its
+    own summary, a move only conflicts with a change to a group it acts on, a
+    withdrawn proposal is not moved, and undo takes a move back."""
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    engine = json.loads((work / "synthetic.clusters.json").read_text(encoding="utf-8"))
+    data = json.loads(json.dumps(engine))
+    data["wikithon"]["id"] = REGROUP_WIKITHON
+    # A unique voice whose page does not exist, so it counts as withdrawn.
+    data["unique"].append({"response_id": REGROUP_MISSING, "lang": "id"})
+    data["summary"]["responses_unique"] += 1
+    data["summary"]["responses_total"] += 1
+    data["summary"]["languages"]["id"] = data["summary"]["languages"].get("id", 0) + 1
+    done = import_data(mw, work, data)
+    if done.returncode != 0:
+        raise SystemExit(f"FAILED: could not import {REGROUP_RESULT_PAGE}: {done.stderr}")
+
+    def move(
+        group_id: str, proposals: list[str], into: str | None = None, base_revision: int = 0
+    ) -> dict:
+        extra = {"into": into} if into is not None else {}
+        return curator.api(
+            action="benangmerah",
+            wikithon=REGROUP_WIKITHON,
+            op="move" if into is not None else "split",
+            group=group_id,
+            proposals="|".join(proposals),
+            baserevid=str(base_revision),
+            token=curator.token(),
+            **extra,
+        )
+
+    def ids(revision: dict) -> list[str]:
+        return [entry["id"] for entry in revision["data"]["groups"]]
+
+    try:
+        start = latest_revision(curator, REGROUP_RESULT_PAGE)
+        groups = start["data"]["groups"]
+        check(
+            all(set(entry.get("member_details", {})) == set(entry["members"]) for entry in groups)
+            and any("closest_group" in voice for voice in start["data"]["unique"]),
+            "the engine's result on the wiki gives each member's language and similarity, "
+            "and the closest group of unique voices",
+        )
+        pairs = [entry["id"] for entry in groups if entry["size"] == 2]
+        larger = [entry["id"] for entry in groups if entry["size"] >= 3]
+        one, other, third, fourth = larger[0], pairs[0], pairs[1], pairs[2]
+        moved = group(start, one)["members"][-1]
+
+        answer = move(one, [moved], other, start["revid"])
+        after = latest_revision(curator, REGROUP_RESULT_PAGE)
+        check(
+            answer.get("benangmerah", {}).get("result") == "Success"
+            and after["comment"]
+            == f"Benang Merah: moved 1 proposal from group {one} to group {other}"
+            and "benangmerah-curation" in after["tags"]
+            and moved in group(after, other)["members"]
+            and moved not in group(after, one)["members"]
+            and "similarity" not in group(after, other)["member_details"][moved],
+            f"a proposal moves from {one} to {other} as one tagged edit, without a similarity "
+            "the engine never measured",
+            json.dumps(answer)[:300],
+        )
+
+        answer = move(one, [group(start, one)["members"][0]], third, start["revid"])
+        check(
+            "benangmerah-error-conflict" in error_codes(answer)
+            and latest_revision(curator, REGROUP_RESULT_PAGE)["revid"] == after["revid"],
+            f"a move from {one}, which changed since the revision seen, is refused as a conflict",
+            json.dumps(answer)[:300],
+        )
+        answer = move(third, [group(start, third)["members"][0]], fourth, start["revid"])
+        kept = latest_revision(curator, REGROUP_RESULT_PAGE)
+        check(
+            answer.get("benangmerah", {}).get("result") == "Success"
+            and third not in ids(kept)
+            and moved in group(kept, other)["members"]
+            and kept["comment"].startswith(
+                f"Benang Merah: moved 1 proposal from group {third} to group {fourth}; "
+                f"group {third} had one proposal left"
+            ),
+            f"a move between {third} and {fourth}, from the same revision, is saved and keeps the "
+            f"first; {third}, left with one proposal, is removed and says so",
+            kept["comment"],
+        )
+
+        voices = [
+            voice["response_id"]
+            for voice in kept["data"]["unique"]
+            if voice["response_id"] != REGROUP_MISSING
+        ][:3]
+        answer = move("unique", voices, one)
+        joined = latest_revision(curator, REGROUP_RESULT_PAGE)
+        check(
+            answer.get("benangmerah", {}).get("result") == "Success"
+            and joined["comment"]
+            == f"Benang Merah: moved 3 proposals from the unique voices to group {one}"
+            and set(voices) <= set(group(joined, one)["members"])
+            and joined["data"]["summary"]["responses_unique"]
+            == kept["data"]["summary"]["responses_unique"] - 3,
+            f"three unique voices move into {one} at once",
+            json.dumps(answer)[:300],
+        )
+
+        answer = move("unique", [REGROUP_MISSING], one)
+        check(
+            "benangmerah-error-move-withdrawn" in error_codes(answer)
+            and REGROUP_MISSING not in json.dumps(answer)
+            and latest_revision(curator, REGROUP_RESULT_PAGE)["revid"] == joined["revid"],
+            "a withdrawn proposal is not moved, and the error does not name it",
+            json.dumps(answer)[:300],
+        )
+        answer = move(one, [voices[0]], "unique")
+        out = latest_revision(curator, REGROUP_RESULT_PAGE)
+        check(
+            answer.get("benangmerah", {}).get("result") == "Success"
+            and out["comment"]
+            == f"Benang Merah: moved 1 proposal from group {one} to the unique voices"
+            and voices[0] in [voice["response_id"] for voice in out["data"]["unique"]],
+            "a proposal moves out of every group, back to the unique voices",
+            json.dumps(answer)[:300],
+        )
+
+        chosen = group(out, one)["members"][:2]
+        answer = move(one, chosen)
+        split = latest_revision(curator, REGROUP_RESULT_PAGE)
+        new_id = ids(split)[ids(split).index(one) + 1]
+        check(
+            answer.get("benangmerah", {}).get("result") == "Success"
+            and split["comment"]
+            == f"Benang Merah: made a new group, {new_id}, of 2 proposals from group {one}"
+            and new_id not in ids(out)
+            and group(split, new_id)["members"] == chosen
+            and not set(chosen) & set(group(split, one)["members"]),
+            f"two proposals of {one} make a new group, {new_id}, right after it",
+            json.dumps(answer)[:300],
+        )
+        status, _, html = curator.get(
+            "index.php", title=f"Special:BenangMerah/{REGROUP_WIKITHON}", uselang="en"
+        )
+        check(
+            status == 200 and f'id="ext-benangmerah-{new_id}"' in html,
+            f"the view shows the new group {new_id}",
+        )
+
+        answer = curator.api(
+            action="edit",
+            title=REGROUP_RESULT_PAGE,
+            undo=str(split["revid"]),
+            token=curator.token(),
+        )
+        undone = latest_revision(curator, REGROUP_RESULT_PAGE)
+        check(
+            answer.get("edit", {}).get("result") == "Success"
+            and ids(undone) == ids(out)
+            and group(undone, one)["members"] == group(out, one)["members"],
+            "undo takes the split back, like any edit",
+            json.dumps(answer)[:300],
+        )
+        check_regrouping_forms(base, curator, one, other, undone)
+        again = import_data(mw, work, data)
+        check(
+            again.returncode != 0 and "merges or moves" in again.stderr + again.stdout,
+            "importClusters.php replaces a result whose proposals curators moved only with --force",
+            (again.stderr + again.stdout)[-300:],
+        )
+    finally:
+        delete_pages(admin, REGROUP_RESULT_PAGE)
+
+
+def check_regrouping_forms(base: str, curator: Session, one: str, other: str, seen: dict) -> None:
+    """The same through the forms: the page that lists a group's proposals, or
+    the unique voices, gives a curator a box for each, a line on how close each
+    is, and one menu of where to move the chosen ones; readers see the list only."""
+    special = f"Special:BenangMerah/{REGROUP_WIKITHON}"
+
+    def post(form: dict, pairs: list[tuple[str, str]]) -> tuple[int, str, str]:
+        """Post a form with the chosen boxes, which share one name."""
+        fields = [
+            (name, value) for name, value in form["fields"].items() if name != "bm-proposals[]"
+        ]
+        action = urllib.parse.urljoin(base + "/", form["attrs"]["action"])
+        body = urllib.parse.urlencode(fields + pairs).encode("utf-8")
+        return curator._open(urllib.request.Request(action, data=body))
+
+    status, _, html = curator.get("index.php", title=special, uselang="en", **{"bm-members": one})
+    form = form_for(html, "move", one)
+    menu = form["menus"].get("bm-into", []) if form else []
+    check(
+        status == 200
+        and form is not None
+        and "bm-proposals[]" in form["fields"]
+        and {("bm-op", "move"), ("bm-op", "split")} <= set(form["buttons"])
+        and menu[:2] == ["", "unique"]
+        and other in menu
+        and one not in menu
+        and "similarity to the rest of the group the engine drew" in html
+        and "moved here by a curator, so the engine did not measure it" in html,
+        f"the list of {one}'s proposals gives a curator a box for each, how close each is, "
+        "and a menu that starts empty",
+    )
+    if form is None:
+        return
+    first, second, third = group(seen, one)["members"][:3]
+    status, url, html = post(form, [("bm-proposals[]", first), ("bm-into", ""), ("bm-op", "move")])
+    check(
+        status == 200
+        and "bm-saved=" not in url
+        and "Choose where to move the proposals" in html
+        and re.search(rf'value="{re.escape(first)}"[^>]*\bchecked', html) is not None
+        and latest_revision(curator, REGROUP_RESULT_PAGE)["revid"] == seen["revid"],
+        "a move without a place is refused on the list it came from, with the box still checked",
+        content_of(html)[:300],
+    )
+    status, url, html = post(
+        form, [("bm-proposals[]", first), ("bm-into", other), ("bm-op", "move")]
+    )
+    moved = latest_revision(curator, REGROUP_RESULT_PAGE)
+    check(
+        status == 200
+        and "bm-saved=" in url
+        and f"bm-members={one}" in url
+        and f"Benang Merah: moved 1 proposal from group {one} to group {other}" in html
+        and first in group(moved, other)["members"],
+        f"a move through the form saves, and the list of {one}'s proposals shows again",
+        content_of(html)[:300],
+    )
+    form = form_for(html, "move", one)
+    status, url, html = post(
+        form or {"fields": {}, "attrs": {"action": ""}},
+        [("bm-proposals[]", second), ("bm-proposals[]", third), ("bm-op", "split")],
+    )
+    split = latest_revision(curator, REGROUP_RESULT_PAGE)
+    check(
+        status == 200
+        and "bm-saved=" in url
+        and any(entry["members"] == [second, third] for entry in split["data"]["groups"])
+        and "made a new group" in split["comment"],
+        "the button for a new group makes one of the chosen proposals, with no place chosen",
+        split["comment"],
+    )
+
+    status, _, html = curator.get(
+        "index.php", title=special, uselang="en", **{"bm-members": "unique"}
+    )
+    voices = form_for(html, "move", "unique")
+    check(
+        status == 200
+        and voices is not None
+        and "unique" not in voices["menus"].get("bm-into", [])
+        and "closest group: " in html
+        and "below the grouping threshold of " in html,
+        "the list of unique voices gives a curator a box for each, and each one's closest group, "
+        "below the grouping threshold",
+        content_of(html)[:300],
+    )
+    status, _, html = Session(base).get(
+        "index.php", title=special, uselang="en", **{"bm-members": one}
+    )
+    check(
+        status == 200
+        and form_for(html, "move", one) is None
+        and 'name="bm-proposals[]"' not in html
+        and "similarity to the rest" not in html,
+        "a reader sees the list of proposals without boxes or similarities",
+    )
+
+
 def check_wikitext_in_ids(base: str, credentials: dict[str, str]) -> None:
     """What a curator sends, and a proposal id in a page a curator saves, shows
     in an error as the text it is: never as a link, a template or bold type."""
@@ -3888,6 +4168,7 @@ def main() -> None:
     check_moves(args.base, args.mw, args.root, args.work, credentials)
     check_two_curators(args.base, args.mw, args.work, credentials)
     check_wikitext_in_ids(args.base, credentials)
+    check_regrouping(args.base, args.mw, args.work, credentials)
     check_read_only(args.base, args.mw, args.root, args.work, credentials)
     check_empty_results(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_withdrawal(args.base, args.mw, credentials, args.smw)

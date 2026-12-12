@@ -59,6 +59,13 @@ class ApiBenangMerah extends ApiBase {
 		} elseif ( $op === 'merge' ) {
 			$this->requireAtLeastOneParameter( $params, 'into' );
 			$args['into'] = $params['into'];
+		} elseif ( $op === 'move' || $op === 'split' ) {
+			$this->requireAtLeastOneParameter( $params, 'proposals' );
+			$args['proposals'] = $params['proposals'];
+			if ( $op === 'move' ) {
+				$this->requireAtLeastOneParameter( $params, 'into' );
+				$args['into'] = $params['into'];
+			}
 		}
 
 		$status = $this->curation->apply(
@@ -128,6 +135,14 @@ class ApiBenangMerah extends ApiBase {
 			'into' => [
 				ParamValidator::PARAM_TYPE => 'string',
 			],
+			'proposals' => [
+				ParamValidator::PARAM_TYPE => 'string',
+				ParamValidator::PARAM_ISMULTI => true,
+				// As many as one move takes, for every curator: the list of a group's
+				// proposals offers that many at once.
+				ParamValidator::PARAM_ISMULTI_LIMIT1 => Curation::MAX_PROPOSALS,
+				ParamValidator::PARAM_ISMULTI_LIMIT2 => Curation::MAX_PROPOSALS,
+			],
 			'baserevid' => [
 				ParamValidator::PARAM_TYPE => 'integer',
 				ParamValidator::PARAM_DEFAULT => 0,
@@ -145,6 +160,14 @@ class ApiBenangMerah extends ApiBase {
 				=> 'apihelp-benangmerah-example-rename',
 			"action=benangmerah&$wikithon&op=merge&group=g3&into=g1&token=123ABC"
 				=> 'apihelp-benangmerah-example-merge',
+			"action=benangmerah&$wikithon&op=move&group=unique"
+				. '&proposals=WikithonResponse:Contoh_ruang_curhat|WikithonResponse:Contoh_konselor_teman'
+				. '&into=g1&token=123ABC'
+				=> 'apihelp-benangmerah-example-move',
+			"action=benangmerah&$wikithon&op=split&group=g1"
+				. '&proposals=WikithonResponse:Contoh_ruang_curhat|WikithonResponse:Contoh_konselor_teman'
+				. '&token=123ABC'
+				=> 'apihelp-benangmerah-example-split',
 		];
 	}
 

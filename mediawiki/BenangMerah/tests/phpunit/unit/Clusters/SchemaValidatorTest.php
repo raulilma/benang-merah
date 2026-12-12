@@ -19,6 +19,7 @@ class SchemaValidatorTest extends TestCase {
 	private const ACCEPT = [
 		'^[a-z]{2,3}$(?![\s\S])' => [ 'id', 'jv', 'ace' ],
 		'^g[0-9]+$(?![\s\S])' => [ 'g1', 'g12' ],
+		'^(g[0-9]+|unique)$(?![\s\S])' => [ 'g3', 'unique' ],
 	];
 
 	/** Characters that some regex engine takes for the end of a line. */
