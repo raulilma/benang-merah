@@ -58,7 +58,7 @@ Perbandingan dengan alat-alat sejenis, dari Pol.is dan Decidim sampai U-Report d
 - **Kata-kata asli lebih dulu.** Terjemahan dan glosa adalah alat bantu baca, selalu diberi label.
 - **Manusia yang memutuskan.** Alat ini menyarankan, kurator yang memutuskan. Setiap tindakan bisa dibatalkan.
 - **Gagasan, bukan orang.** Alat ini mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, atau memprofilkan siapa pun. Rentang usia dan sekolah tidak pernah masuk ke hasil. Kata kunci dan label hanya memakai kata yang ditulis sedikitnya dua orang dalam satu kelompok, dan tidak memakai kata yang ditulis seperti nama orang.
-- **Kecil dan murah.** Tanpa GPU. Mengelompokkan 1.000 usulan pendek butuh 4,3 sampai 12,1 detik di runner cloud x86 dengan dua thread, tergantung CPU yang didapat, dengan memori puncak sekitar 600 MB ([pengukuran, dalam bahasa Inggris](engine/README.md#on-x86)).
+- **Kecil dan murah.** Tanpa GPU. Mengelompokkan 1.000 usulan pendek butuh 4,0 sampai 12,5 detik di runner cloud x86 dengan dua thread, tergantung CPU yang didapat, dengan memori puncak sekitar 600 MB ([pengukuran, dalam bahasa Inggris](engine/README.md#on-x86)).
 
 Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md). Hanya batas aman singkat di bagian atasnya yang tetap; selebihnya masih rancangan sampai wiki tuan rumah dan panel anak muda mengesahkannya.
 
