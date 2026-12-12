@@ -49,6 +49,8 @@ def load() -> Results:
     found["neighbours"] = read_json(path)["models"] if path.exists() else {}
     path = RESULTS_DIR / "methods.json"
     found["methods"] = read_json(path)["models"] if path.exists() else {}
+    path = RESULTS_DIR / "rules.json"
+    found["rules"] = read_json(path)["models"] if path.exists() else {}
     return found
 
 
@@ -540,6 +542,208 @@ def methods_sweep_table(results: Results) -> str:
     return _table(header, rows)
 
 
+RULE_LABELS: dict[str, str] = {
+    "floor": "**Floor as shipped** (99th percentile)",
+    "floor_p95": "Floor at the 95th percentile",
+    "floor_p97_5": "Floor at the 97.5th percentile",
+    "floor_p99_5": "Floor at the 99.5th percentile",
+    "floor_p99_9": "Floor at the 99.9th percentile",
+    "floor_check": "Floor as shipped, and the chance check",
+    "no_floor_check": "No floor, and the chance check",
+    "null": "Floor from each set's shuffled words",
+    "hdbscan": "HDBSCAN (3, 1, eom)",
+    "no_floor": "No floor, as before #109 (reference)",
+}
+"""How each rule of ``rules.json`` is named in the tables, in the order of the step."""
+
+
+def _measured_rules(results: Results) -> dict[str, Any] | None:
+    """The rules step of the engine's default model, the only one it was run for."""
+    entry = results["rules"].get(default_model())
+    return entry["result"] if entry else None
+
+
+def _rule_names(found: Mapping[str, Any]) -> list[str]:
+    return [*found["candidates"], found["reference"]]
+
+
+def _rule_floor(found: Mapping[str, Any], name: str) -> str:
+    """The floor a rule keeps to on centred vectors."""
+    floors = found["calibration"]["centred"]["floors"]
+    if name in ("floor", "floor_check"):
+        return f"{floors['floor']:.2f}"
+    if name in floors:
+        return f"{floors[name]:.2f}"
+    if name == "null":
+        return "each set's own"
+    return "none"
+
+
+def _pairs(run: Mapping[str, Any], proposals: int) -> str:
+    """The groups a rule draws on a set of proposals that share nothing."""
+    if run["groups"] == 0:
+        return "none"
+    pairs = run["in_pairs"] // 2
+    larger = run["groups"] - pairs
+    parts = []
+    if pairs:
+        plural = "s" if pairs != 1 else ""
+        parts.append(f"{pairs} pair{plural} ({run['in_pairs']} of {proposals})")
+    if larger == 1:
+        parts.append(f"a group of {run['largest']}")
+    elif larger:
+        parts.append(f"{larger} larger groups, the largest of {run['largest']}")
+    return ", ".join(parts)
+
+
+def _worst(found: Mapping[str, Any], name: str, kind: str) -> str:
+    """The shuffled version of a kind on which a rule draws the most."""
+    runs = [
+        (entry["rules"][name], entry["proposals"])
+        for entry in found["no_structure"].values()
+        if entry["kind"] == kind
+    ]
+    run, proposals = max(runs, key=lambda item: (item[0]["largest"], item[0]["in_pairs"]))
+    passing = sum(
+        1
+        for found_run, _ in runs
+        if found_run["largest"] <= found["criteria"]["max_group"]
+        and found_run["share_in_pairs"] <= found["criteria"]["max_paired_share"] + 1e-12
+    )
+    return f"{passing} of {len(runs)}; worst: {_pairs(run, proposals)}"
+
+
+def rules_criteria_table(results: Results) -> str:
+    """Criteria 1 to 3 for every rule."""
+    found = _measured_rules(results)
+    rows = []
+    if found is not None:
+        verdict = found["verdict"]["rules"]
+        unrelated = found["no_structure"]["unrelated"]
+        for name in _rule_names(found):
+            rows.append(
+                [
+                    RULE_LABELS[name],
+                    _rule_floor(found, name),
+                    _pairs(unrelated["rules"][name], unrelated["proposals"]),
+                    _worst(found, name, "words"),
+                    _worst(found, name, "order"),
+                    _check(verdict[name]["copies"]),
+                    f"{found['nusax']['rules'][name]['ari']:.3f}",
+                    "reference"
+                    if name == found["reference"]
+                    else _check(verdict[name]["meets_1_to_3"]),
+                ]
+            )
+    header = [
+        "Rule",
+        "Floor, centred",
+        "40 unrelated proposals",
+        "Words shuffled: versions that pass",
+        "Order shuffled: versions that pass",
+        "Copies together",
+        "NusaX ARI",
+        "Meets 1 to 3",
+    ]
+    return _table(header, rows, left=len(header))
+
+
+def _with_interval(entry: Mapping[str, Any], key: str) -> str:
+    """A score with its interval; n/a where it is not defined (no pair put together)."""
+    if entry[key] is None:
+        return "n/a"
+    low, high = entry[f"{key}_interval"]
+    return f"{entry[key]:.2f} ({low:.2f} to {high:.2f})"
+
+
+def rules_synthetic_table(results: Results) -> str:
+    """Every rule on the synthetic Wikithon, with bootstrap intervals."""
+    found = _measured_rules(results)
+    rows = []
+    if found is not None:
+        data = found["synthetic"]
+        for name in _rule_names(found):
+            entry = data["rules"][name]
+            low, high = entry["f1_minus_shipped_interval"]
+            threshold = entry.get("threshold")
+            rows.append(
+                [
+                    RULE_LABELS[name],
+                    "n/a" if threshold is None else f"{threshold:.2f}",
+                    str(entry["groups"]),
+                    str(entry["unique"] + data["left_out"]),
+                    _with_interval(entry, "precision"),
+                    _with_interval(entry, "recall"),
+                    _with_interval(entry, "f1"),
+                    "n/a"
+                    if name == "floor"
+                    else f"{entry['f1_minus_shipped']:+.3f} ({low:+.3f} to {high:+.3f})",
+                    _with_interval(entry, "ari"),
+                ]
+            )
+    header = [
+        "Rule",
+        "Threshold",
+        "Groups",
+        "Unique voices",
+        "Pair precision",
+        "Pair recall",
+        "Pair F1",
+        "F1 minus the shipped rule",
+        "ARI",
+    ]
+    return _table(header, rows)
+
+
+RULE_SWEEP = (0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40)
+"""Thresholds shown in the sweep table, with those where a rule lands and the best ARI."""
+
+
+def rules_threshold_table(results: Results) -> str:
+    """ARI, pair precision and recall of the engine's groups at fixed thresholds on the
+    synthetic Wikithon, and where each rule with a threshold lands."""
+    found = _measured_rules(results)
+    rows = []
+    if found is not None:
+        data = found["synthetic"]
+        sweep = {round(row["threshold"], 2): row for row in data["sweep"]}
+        landing: dict[float, list[str]] = {}
+        for name in _rule_names(found):
+            threshold = data["rules"][name].get("threshold")
+            if threshold is not None:
+                landing.setdefault(round(threshold, 2), []).append(RULE_LABELS[name])
+        best = max(sweep.values(), key=lambda row: (row["ari"], row["threshold"]))
+        shown = sorted({*RULE_SWEEP, *landing, round(best["threshold"], 2)})
+        for threshold in shown:
+            row = sweep[threshold]
+            notes = list(landing.get(threshold, []))
+            if threshold == round(best["threshold"], 2):
+                notes.append("best ARI, found with the answers")
+            rows.append(
+                [
+                    f"{threshold:.2f}",
+                    "; ".join(notes),
+                    str(row["groups"]),
+                    str(row["unique"] + data["left_out"]),
+                    _share(row["ari"]),
+                    _share(row["precision"]),
+                    _share(row["recall"]),
+                    _share(row["f1"]),
+                ]
+            )
+    header = [
+        "Threshold",
+        "Rules that land here",
+        "Groups",
+        "Unique voices",
+        "ARI",
+        "Pair precision",
+        "Pair recall",
+        "Pair F1",
+    ]
+    return _table(header, rows, left=2)
+
+
 def _check(value: bool | None) -> str:
     return "not measured" if value is None else ("yes" if value else "no")
 
@@ -850,6 +1054,9 @@ TABLES: dict[str, Callable[[Results], str]] = {
     "methods_nusax": methods_nusax_table,
     "methods_synthetic": methods_synthetic_table,
     "methods_sweep": methods_sweep_table,
+    "rules_criteria": rules_criteria_table,
+    "rules_synthetic": rules_synthetic_table,
+    "rules_thresholds": rules_threshold_table,
     "aksara": aksara_table,
     "aksara_words": aksara_words_table,
 }

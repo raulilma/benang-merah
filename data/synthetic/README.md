@@ -21,6 +21,7 @@ Mental health at school was chosen because it comes up in youth consultations ev
 | `wikithon.json` | The question, as the `wikithon` object of the clusters schema, with `"source": "synthetic"`. |
 | `responses.jsonl` | 72 proposals in the [input format](../../docs/data-format.md), one response per line. |
 | `dictionary.tsv` | 165 Javanese words with Indonesian glosses, used to demonstrate dictionary reading aids. Lines starting with `#` are comments. |
+| `responses.unrelated.jsonl` | 40 invented Indonesian sentences, each on a topic of its own (a rendang recipe, the national football team, chilli prices, Mount Bromo at sunrise), none of them an answer to the question. The evaluation uses them to check that the engine does not invent groups where proposals share nothing ([#136](https://github.com/raulilma/benang-merah/issues/136)). |
 
 ## What the proposals look like
 
