@@ -506,6 +506,9 @@ MODELS: dict[str, ModelSpec] = {
             # The model accepts 32768 tokens; 512 keeps memory bounded.
             max_tokens=512,
             graph_optimization="basic",
+            group_floor=0.27,
+            raw_group_floor=0.59,
+            neighbour_floor=0.27,
         ),
         ModelSpec(
             name="hash",
