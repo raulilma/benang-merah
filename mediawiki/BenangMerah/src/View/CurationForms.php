@@ -108,7 +108,7 @@ class CurationForms {
 			$attribs['open'] = '';
 		}
 		return $this->suggestionsLink( $doc, $group ) . Html::rawElement( 'details', $attribs,
-			Html::element( 'summary', [], $this->msg( 'benangmerah-curate-summary', $id )->text() ) .
+			Html::element( 'summary', [], $this->msg( 'benangmerah-curate-summary' )->plaintextParams( $id )->text() ) .
 			Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-curate-body' ], $body )
 		);
 	}
@@ -144,7 +144,7 @@ class CurationForms {
 			$this->button( $this->msg( 'benangmerah-unmerge-button' )->text(), [
 				'name' => 'bm-op',
 				'value' => 'unmerge',
-				'aria-label' => $this->msg( 'benangmerah-unmerge-label', $id )->text(),
+				'aria-label' => $this->msg( 'benangmerah-unmerge-label' )->plaintextParams( $id )->text(),
 			], 'cdx-button--weight-quiet' ),
 			'ext-benangmerah-form--inline'
 		);
@@ -179,7 +179,8 @@ class CurationForms {
 		}
 		return $this->form( 'review', $id,
 			Html::rawElement( 'fieldset', [],
-				Html::element( 'legend', [], $this->msg( 'benangmerah-review-legend', $id )->text() ) .
+				Html::element( 'legend', [],
+					$this->msg( 'benangmerah-review-legend' )->plaintextParams( $id )->text() ) .
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ],
 					$this->msg( 'benangmerah-review-help' )->text() ) .
 				Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-buttons' ], $buttons )
@@ -206,7 +207,8 @@ class CurationForms {
 			$inputId = "bm-$id-label-$lang";
 			$fields .= $this->field(
 				$inputId,
-				$this->msg( 'benangmerah-label-field', $this->renderer->languageName( $lang ) )->text(),
+				$this->msg( 'benangmerah-label-field' )
+					->plaintextParams( $this->renderer->languageName( $lang ) )->text(),
 				Html::rawElement( 'div', [ 'class' => 'cdx-text-input' ],
 					Html::input( "bm-label[$lang]", $labels[$lang] ?? '', 'text', [
 						'id' => $inputId,
@@ -220,7 +222,8 @@ class CurationForms {
 		}
 		return $this->form( 'rename', $id,
 			Html::rawElement( 'fieldset', [],
-				Html::element( 'legend', [], $this->msg( 'benangmerah-label-legend', $id )->text() ) .
+				Html::element( 'legend', [],
+					$this->msg( 'benangmerah-label-legend' )->plaintextParams( $id )->text() ) .
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ],
 					$this->msg( 'benangmerah-label-help' )->text() ) .
 				Html::hidden( 'bm-op', 'rename' ) .
@@ -241,7 +244,7 @@ class CurationForms {
 			Html::hidden( 'bm-op', 'note' ) .
 			$this->field(
 				$inputId,
-				$this->msg( 'benangmerah-note-field', $id )->text(),
+				$this->msg( 'benangmerah-note-field' )->plaintextParams( $id )->text(),
 				Html::rawElement( 'div', [ 'class' => 'cdx-text-area' ],
 					Html::textarea( 'bm-note', $this->typed[$id]['note']
 						?? DirectionControls::strip( ClustersDocument::getNote( $group ) ), [
@@ -274,7 +277,7 @@ class CurationForms {
 		$id = (string)$group->id;
 		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-merge-link' ],
 			Html::element( 'a', [ 'href' => $this->action->getLocalURL( [ 'bm-merge' => $id ] ) ],
-				$this->msg( 'benangmerah-merge-link', $id )->text() )
+				$this->msg( 'benangmerah-merge-link' )->plaintextParams( $id )->text() )
 		);
 	}
 
@@ -286,7 +289,7 @@ class CurationForms {
 		$id = (string)$group->id;
 		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-merge-link' ],
 			Html::element( 'a', [ 'href' => $this->action->getLocalURL( [ 'bm-members' => $id ] ) ],
-				$this->msg( 'benangmerah-moves-link', $id )->text() )
+				$this->msg( 'benangmerah-moves-link' )->plaintextParams( $id )->text() )
 		);
 	}
 
@@ -370,9 +373,9 @@ class CurationForms {
 		// around it with the plain text form of dir="auto": U+2068 first strong
 		// isolate before it and U+2069 pop directional isolate after it.
 		$message = $label === null
-			? $this->msg( 'benangmerah-merge-option-unlabelled', (string)$target->id )
-			: $this->msg( 'benangmerah-merge-option', (string)$target->id )
-				->plaintextParams( self::FSI . $label . self::PDI );
+			? $this->msg( 'benangmerah-merge-option-unlabelled' )->plaintextParams( (string)$target->id )
+			: $this->msg( 'benangmerah-merge-option' )
+				->plaintextParams( (string)$target->id, self::FSI . $label . self::PDI );
 		$text = $message->numParams( $doc->getCombinedSize( $target ) )->text();
 		if ( ClustersDocument::getBorderline( $target ) ) {
 			// A menu option holds text only, so the borderline mark is in words.
@@ -394,7 +397,9 @@ class CurationForms {
 		$id = (string)$group->id;
 		$targets = $doc->getMergeTargets( $group );
 		if ( !$targets ) {
-			return Html::noticeBox( $this->msg( 'benangmerah-merge-none', $id )->escaped(), 'ext-benangmerah-none' );
+			return Html::noticeBox(
+				$this->msg( 'benangmerah-merge-none' )->plaintextParams( $id )->escaped(), 'ext-benangmerah-none'
+			);
 		}
 		$options = Html::element( 'option', [ 'value' => '' ], $this->msg( 'benangmerah-merge-choose' )->text() );
 		foreach ( $targets as $target ) {
@@ -406,7 +411,7 @@ class CurationForms {
 			Html::hidden( 'bm-op', 'merge' ) .
 			$this->field(
 				$inputId,
-				$this->msg( 'benangmerah-merge-field', $id )->text(),
+				$this->msg( 'benangmerah-merge-field' )->plaintextParams( $id )->text(),
 				Html::rawElement( 'select', [
 					'id' => $inputId,
 					'name' => 'bm-into',

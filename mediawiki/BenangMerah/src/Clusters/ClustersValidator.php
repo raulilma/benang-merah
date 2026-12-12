@@ -16,8 +16,11 @@ use stdClass;
  * never to the proposal itself, and to each one once. A group that gives the
  * languages of its keywords gives one per keyword. On top of that, merges
  * must point at a group that can take members, so curator edits can never leave
- * a result that readers cannot show. wordErrors() adds the rule for results kept
- * on the wiki: excerpts point to proposals without their words.
+ * a result that readers cannot show. A flag that says read_first, which a
+ * wiki keeps in place of the screening reasons, gives neither those reasons
+ * nor the engine's note. wordErrors() and reasonErrors() add the rules for
+ * results kept on the wiki: excerpts point to proposals without their words,
+ * and the result says nothing of what the engine's screening found.
  *
  * The format version comes before everything else: a result in a version that
  * the schema does not list is refused with a message that says which versions
@@ -35,7 +38,7 @@ class ClustersValidator {
 	 * Raise this with any change to the rules in this class, so that the answers
 	 * kept in an object cache (see getFingerprint()) are made again.
 	 */
-	private const RULES_VERSION = 3;
+	private const RULES_VERSION = 4;
 
 	private SchemaValidator $schema;
 
@@ -100,6 +103,21 @@ class ClustersValidator {
 	public static function wordErrors( ClustersDocument $doc ): array {
 		$paths = $doc->getWordPaths();
 		return $paths ? [ [ 'benangmerah-validation-words', [ count( $paths ), $paths[0] ] ] ] : [];
+	}
+
+	/**
+	 * A result saved on the wiki says why the engine held a proposal back from
+	 * quotes in no more words than read_first, since anyone who may read the
+	 * wiki may read the page, its history and the API; the reasons are kept for
+	 * curators apart from it. importClusters.php puts read_first in their place
+	 * before it saves (see ClustersDocument::withoutReasons()).
+	 *
+	 * @param ClustersDocument $doc
+	 * @return array<int,array{0:string,1:array<int,string|int>}> One problem, or none
+	 */
+	public static function reasonErrors( ClustersDocument $doc ): array {
+		$paths = $doc->getReasonPaths();
+		return $paths ? [ [ 'benangmerah-validation-reasons', [ count( $paths ), $paths[0] ] ] ] : [];
 	}
 
 	/**
@@ -198,6 +216,11 @@ class ClustersValidator {
 			$flagged[$flag->response_id] = true;
 			if ( in_array( 'empty', $flag->reasons, true ) ) {
 				$empty[$flag->response_id] = true;
+			}
+			if ( in_array( ClustersDocument::READ_FIRST, $flag->reasons, true )
+				&& ( array_intersect( ClustersDocument::SCREENING, $flag->reasons ) || isset( $flag->detail ) )
+			) {
+				$errors[] = [ 'benangmerah-validation-read-first', [ (string)$flag->response_id ] ];
 			}
 		}
 		foreach ( array_keys( $empty ) as $responseId ) {

@@ -8,3 +8,18 @@ CREATE TABLE /*_*/benangmerah_answer (
   bma_member TINYINT UNSIGNED DEFAULT 0 NOT NULL,
   PRIMARY KEY(bma_rev, bma_category)
 ) /*$wgDBTableOptions*/;
+
+
+CREATE TABLE /*_*/benangmerah_reading (
+  bmrd_key VARBINARY(41) NOT NULL,
+  bmrd_result INT UNSIGNED NOT NULL,
+  INDEX bmrd_result (bmrd_result),
+  PRIMARY KEY(bmrd_key, bmrd_result)
+) /*$wgDBTableOptions*/;
+
+
+CREATE TABLE /*_*/benangmerah_screening (
+  bms_page INT UNSIGNED NOT NULL,
+  bms_flags MEDIUMBLOB NOT NULL,
+  PRIMARY KEY(bms_page)
+) /*$wgDBTableOptions*/;

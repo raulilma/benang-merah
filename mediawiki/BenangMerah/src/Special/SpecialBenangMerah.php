@@ -11,6 +11,7 @@ use MediaWiki\Extension\BenangMerah\LoadedResult;
 use MediaWiki\Extension\BenangMerah\ProposalLookup;
 use MediaWiki\Extension\BenangMerah\ProposalPolicy;
 use MediaWiki\Extension\BenangMerah\ProposalSet;
+use MediaWiki\Extension\BenangMerah\ScreeningReasons;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Extension\BenangMerah\View\CurationForms;
 use MediaWiki\Extension\BenangMerah\View\Slice;
@@ -43,6 +44,11 @@ use stdClass;
  * (bm-groups), the unique voices (bm-unique) and the flagged proposals
  * (bm-flags) of a result, and the proposals of one group, on a page of their
  * own (bm-members, bm-offset).
+ *
+ * Only curators see the flagged proposals, with the reasons the engine gave
+ * and its notes: a flag asks for a person to read the proposal first, and for
+ * anyone else a list of them would be a list of where to look. Other readers
+ * see one line that says some proposals are not quoted.
  * Merging a group (bm-merge) has a page of its own too. A curator moves
  * proposals on the page that lists a group's proposals, or the unique voices
  * (bm-members=unique), where each has a box to choose it.
@@ -72,6 +78,8 @@ class SpecialBenangMerah extends SpecialPage {
 
 	private ProposalLookup $proposalLookup;
 
+	private ScreeningReasons $screening;
+
 	private LanguageNameUtils $languageNameUtils;
 
 	private RevisionLookup $revisionLookup;
@@ -81,6 +89,7 @@ class SpecialBenangMerah extends SpecialPage {
 	 * @param CurationService $curation
 	 * @param ProposalPolicy $policy
 	 * @param ProposalLookup $proposalLookup
+	 * @param ScreeningReasons $screening
 	 * @param LanguageNameUtils $languageNameUtils
 	 * @param RevisionLookup $revisionLookup
 	 */
@@ -89,6 +98,7 @@ class SpecialBenangMerah extends SpecialPage {
 		CurationService $curation,
 		ProposalPolicy $policy,
 		ProposalLookup $proposalLookup,
+		ScreeningReasons $screening,
 		LanguageNameUtils $languageNameUtils,
 		RevisionLookup $revisionLookup
 	) {
@@ -97,6 +107,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$this->curation = $curation;
 		$this->policy = $policy;
 		$this->proposalLookup = $proposalLookup;
+		$this->screening = $screening;
 		$this->languageNameUtils = $languageNameUtils;
 		$this->revisionLookup = $revisionLookup;
 	}
@@ -236,7 +247,8 @@ class SpecialBenangMerah extends SpecialPage {
 		$renderer = $this->newRenderer( null );
 		$rows = '';
 		foreach ( $this->pages->listPages( $slice->offset, $slice->limit ) as [ $title, $revision, $read ] ) {
-			if ( !$authority->probablyCan( 'read', $title ) ) {
+			// The full check, as the view of each result makes it, not the quick one.
+			if ( !$authority->definitelyCan( 'read', $title ) ) {
 				continue;
 			}
 			$rows .= $read->isOK()
@@ -358,6 +370,8 @@ class SpecialBenangMerah extends SpecialPage {
 			$this->historyLink( $title )
 		);
 		// The user name too, for languages whose words change with the editor's gender.
+		// GENDER needs it as an ordinary parameter; a user name cannot hold the braces
+		// or brackets of wikitext.
 		return $message->params( $user ? $user->getName() : '' )->escaped();
 	}
 
@@ -500,7 +514,9 @@ class SpecialBenangMerah extends SpecialPage {
 			: new Slice( count( $groups ), $request->getInt( 'bm-groups' ), ClustersRenderer::GROUPS_PER_PAGE );
 		$unique = $doc->getUnique();
 		$uniqueSlice = new Slice( count( $unique ), $request->getInt( 'bm-unique' ), self::UNIQUE_PER_PAGE );
-		$flags = $doc->getFlags();
+		// The flagged proposals are for curators only: no other reader gets them, or looks them up.
+		$isCurator = $this->getAuthority()->isAllowed( CurationService::RIGHT );
+		$flags = $isCurator ? $doc->getFlags() : [];
 		$flagSlice = new Slice( count( $flags ), $request->getInt( 'bm-flags' ), self::FLAGS_PER_PAGE );
 		$pageGroups = $groupSlice->items( $groups );
 		if ( $notice !== '' && !in_array( $shown, $pageGroups, true ) ) {
@@ -568,12 +584,18 @@ class SpecialBenangMerah extends SpecialPage {
 				$this->msg( 'benangmerah-unique-intro' )->text() ) .
 			( $forms && $unique ? $forms->voicesLink() : '' ) .
 			$uniquePager . $renderer->renderUnique( $doc, $uniqueSlice ) . $uniquePager;
-		$flagsPager = $renderer->pager( $flagSlice, 'flags', $page,
-			array_diff_key( $keep, [ 'bm-flags' => true ] ), 'bm-flags', 'ext-benangmerah-flags' );
-		$html .= $renderer->heading( 'h2', 'benangmerah-heading-flags', [ 'id' => 'ext-benangmerah-flags' ] ) .
-			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
-				$this->msg( 'benangmerah-flags-intro' )->text() ) .
-			$flagsPager . $renderer->renderFlags( $doc, $flagSlice ) . $flagsPager;
+		if ( $isCurator ) {
+			$flagsPager = $renderer->pager( $flagSlice, 'flags', $page,
+				array_diff_key( $keep, [ 'bm-flags' => true ] ), 'bm-flags', 'ext-benangmerah-flags' );
+			$html .= $renderer->heading( 'h2', 'benangmerah-heading-flags', [ 'id' => 'ext-benangmerah-flags' ] ) .
+				Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
+					$this->msg( 'benangmerah-flags-intro' )->text() ) .
+				$flagsPager .
+				$renderer->renderFlags( $doc, $flagSlice, $this->screening->get( $result->title->getArticleID() ) ) .
+				$flagsPager;
+		} else {
+			$html .= $renderer->renderNotQuoted( $doc );
+		}
 		$html .= $this->optOutNote();
 		$out->addHTML( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ], $html ) );
 	}
@@ -603,7 +625,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$size = $doc->getCombinedSize( $group );
 		$label = $renderer->labelOrNull( $group );
 		$described = $label === null
-			? $this->msg( 'benangmerah-merged-item-unlabelled', $id )->numParams( $size )->escaped()
+			? $this->msg( 'benangmerah-merged-item-unlabelled' )->plaintextParams( $id )->numParams( $size )->escaped()
 			: $this->msg( 'benangmerah-merged-item' )->rawParams(
 				htmlspecialchars( $id ), $renderer->renderLabel( $group, 'span' )
 			)->numParams( $size )->escaped();
