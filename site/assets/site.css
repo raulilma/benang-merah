@@ -51,6 +51,12 @@ caption {
   text-wrap: balance;
 }
 
+/* At least 24 px tall, the smallest target WCAG 2.2 asks for; the negative margin gives the room back, so nothing moves. */
+summary {
+  padding-block: 0.125rem;
+  margin-block: -0.125rem;
+}
+
 p,
 ul,
 ol,
