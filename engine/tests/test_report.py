@@ -7,7 +7,16 @@ from conftest import FIXTURES
 
 from benang_merah.embed import load_embedder
 from benang_merah.pipeline import build_document
-from benang_merah.report import LANGUAGES, TEXT, _code, _lang, _link, _md, render
+from benang_merah.report import (
+    LANGUAGES,
+    TEXT,
+    _code,
+    _lang,
+    _link,
+    _md,
+    render,
+    without_text,
+)
 from benang_merah.responses import Response
 from benang_merah.textutil import DIRECTION_CONTROLS
 
@@ -33,6 +42,29 @@ def test_english_report(doc):
     assert text.startswith("# Benang Merah report\n")
     assert "| Proposals | 72 |" in text
     assert "language does not match the field" in text
+
+
+@pytest.mark.parametrize(
+    ("ui", "row", "above", "below"),
+    [
+        ("en", "| With no text | 2 |", "| Unique voices |", "| Need a look |"),
+        ("id", "| Tanpa teks | 2 |", "| Suara unik |", "| Perlu dilihat |"),
+    ],
+)
+def test_the_summary_adds_up_with_the_proposals_that_have_no_text(doc, ui, row, above, below):
+    text = render(doc, ui)
+    assert text.index(above) < text.index(row) < text.index(below)
+    summary = doc["summary"]
+    assert summary["responses_total"] == (
+        summary["responses_grouped"] + summary["responses_unique"] + without_text(doc)
+    )
+
+
+def test_a_summary_has_no_row_for_proposals_with_no_text_when_there_are_none(doc):
+    flags = [flag for flag in doc["flags"] if "empty" not in flag["reasons"]]
+    text = render({**doc, "flags": flags}, "en")
+    assert "With no text" not in text
+    assert "| Unique voices |" in text and "| Need a look |" in text
 
 
 def test_original_words_come_before_a_labelled_reading_aid(doc):

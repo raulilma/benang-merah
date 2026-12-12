@@ -3,6 +3,10 @@
 Original words come first. A reading aid is printed after them with a label
 that says where it comes from, so it is never mistaken for the author's words.
 
+The summary counts the proposals with no text when there are any: by the
+accounting rule in docs/data-format.md they are in no group and not among the
+unique voices, so the summary adds up only with them.
+
 Before the groups, the report says in plain words whether the proposals look
 more alike than chance, when the result records it (``chance.py``). Above the
 flags, it says when the duplicate check stopped at its limit on work, and how
@@ -72,6 +76,7 @@ TEXT: dict[str, dict[str, Any]] = {
         "total": "Usulan",
         "grouped": "Masuk kelompok",
         "unique": "Suara unik",
+        "no_text": "Tanpa teks",
         "flagged": "Perlu dilihat",
         "unchecked": (
             "Pemeriksaan duplikat berhenti di batas kerjanya sebelum membandingkan setiap usulan "
@@ -160,6 +165,7 @@ TEXT: dict[str, dict[str, Any]] = {
         "total": "Proposals",
         "grouped": "In a group",
         "unique": "Unique voices",
+        "no_text": "With no text",
         "flagged": "Need a look",
         "unchecked": (
             "The duplicate check stopped at its limit on work before it compared every proposal "
@@ -394,6 +400,15 @@ def _chance(doc: dict[str, Any], ui: str) -> list[str]:
     return [text, ""]
 
 
+def without_text(doc: dict[str, Any]) -> int:
+    """How many proposals the result flags as having no text (``empty``).
+
+    They are in no group and not among the unique voices, so the counts of a
+    summary add up only with them.
+    """
+    return sum(1 for flag in doc.get("flags") or [] if "empty" in (flag.get("reasons") or []))
+
+
 def render(doc: dict[str, Any], ui: str = "id") -> str:
     """Markdown text for ``doc`` with headings and labels in ``ui`` (``id`` or ``en``)."""
     if ui not in TEXT:
@@ -411,13 +426,19 @@ def render(doc: dict[str, Any], ui: str = "id") -> str:
 
     summary = doc["summary"]
     out += [f"## {t['summary']}", "", "| | |", "|---|---|"]
-    for key, name in (
-        ("responses_total", "total"),
-        ("responses_grouped", "grouped"),
-        ("responses_unique", "unique"),
-        ("responses_flagged", "flagged"),
-    ):
-        out.append(f"| {t[name]} | {_md(summary.get(key, '?'))} |")
+    rows = [
+        (t[name], summary.get(key, "?"))
+        for key, name in (
+            ("responses_total", "total"),
+            ("responses_grouped", "grouped"),
+            ("responses_unique", "unique"),
+        )
+    ]
+    if empty := without_text(doc):
+        rows.append((t["no_text"], empty))
+    rows.append((t["flagged"], summary.get("responses_flagged", "?")))
+    for name, value in rows:
+        out.append(f"| {name} | {_md(value)} |")
     out.append(f"| {t['languages']} | {_langs(summary.get('languages'), ui)} |")
     out.append("")
     generator = doc["generator"]
