@@ -20,7 +20,9 @@ With Semantic MediaWiki (the MediaWiki 1.43 wiki):
   nothing;
 - a round does not start while another one holds the lock, and takes over a
   lock left behind by a round that is gone;
-- a result that a curator has worked on is not replaced, until --force;
+- a round over a result that a curator has worked on saves the new result
+  with the curator's note carried over, and --force starts again from the
+  engine;
 - a round for a Wikithon that no page names, as when its id is misspelt,
   stops at the export, says why and saves nothing;
 - after every round, the work folder holds the log and nothing else: no lock
@@ -285,20 +287,24 @@ def check_with_smw(rounds: Rounds, credentials: dict[str, str]) -> None:
         answer.stderr,
     )
     answer = rounds.run(rounds.by_hand)
+    carried = rounds.page(RESULT_PAGE)
     check(
-        answer.returncode == 1
-        and "curator decisions" in answer.stderr
-        and "Stopped at step 3 of 3 (saving)" in answer.stderr,
-        "a round does not replace a result that a curator worked on, and says how to",
+        answer.returncode == 0
+        and "the import carried over the curators' work" in answer.stdout
+        and noted is not None
+        and carried is not None
+        and carried["generated_at"] != noted["generated_at"]
+        and NOTE in json.dumps(carried),
+        "a round over a result that a curator worked on saves the new result, "
+        "with the curator's note carried over",
         output(answer),
     )
-    check(rounds.page(RESULT_PAGE) == noted, "the result keeps the curator's note")
-    rounds.clean("after a round that was refused")
+    rounds.clean("after a round that carried a note over")
     answer = rounds.run(rounds.by_hand, "--force")
     replaced = rounds.page(RESULT_PAGE)
     check(
         answer.returncode == 0 and replaced is not None and NOTE not in json.dumps(replaced),
-        "with --force, it replaces the result; the note stays in the page history",
+        "with --force, it starts again from the engine; the note stays in the page history",
         output(answer),
     )
 

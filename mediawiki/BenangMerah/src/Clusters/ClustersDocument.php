@@ -475,6 +475,101 @@ class ClustersDocument {
 	}
 
 	/**
+	 * @return string[] The proposals new since the latest import that carried
+	 *  the curation over (curation.new, since schema 1.1)
+	 */
+	public function getNew(): array {
+		return self::stringList( $this->data->curation->new ?? [] );
+	}
+
+	/**
+	 * @return stdClass[] The decisions an import could not carry over, kept
+	 *  for curators (curation.uncarried, since schema 1.1)
+	 */
+	public function getUncarried(): array {
+		$list = $this->data->curation->uncarried ?? [];
+		return array_values( array_filter(
+			is_array( $list ) ? $list : [],
+			static fn ( $entry ) => $entry instanceof stdClass && is_string( $entry->group ?? null )
+		) );
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return string[] Proposals suggested for the group (curation.suggested, since schema 1.1)
+	 */
+	public static function getSuggested( stdClass $group ): array {
+		return self::stringList( $group->curation->suggested ?? [] );
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return string[] The proposals suggested for the group that the result
+	 *  still places, elsewhere than in the group or a group merged into it
+	 */
+	public function getOpenSuggestions( stdClass $group ): array {
+		$own = array_flip( $this->getCombinedMembers( $group ) );
+		return array_values( array_filter(
+			self::getSuggested( $group ),
+			fn ( string $responseId ) => $this->getPlace( $responseId ) !== null && !isset( $own[$responseId] )
+		) );
+	}
+
+	/**
+	 * Where the result gives a proposal's language: in its group's member
+	 * details (since schema 1.1), in an excerpt that quotes it, or in a pointer
+	 * to it among the closest proposals of another.
+	 *
+	 * @return array<string,string> Language by response id
+	 */
+	public function getLanguages(): array {
+		$langs = [];
+		foreach ( $this->getNeighbours() as $pointers ) {
+			foreach ( $pointers as $pointer ) {
+				if ( is_string( $pointer->response_id ?? null ) && is_string( $pointer->lang ?? null ) ) {
+					$langs[$pointer->response_id] = $pointer->lang;
+				}
+			}
+		}
+		foreach ( self::excerptsByPath( $this->data ) as $excerpt ) {
+			if ( is_string( $excerpt->response_id ?? null ) && is_string( $excerpt->lang ?? null ) ) {
+				$langs[$excerpt->response_id] = $excerpt->lang;
+			}
+		}
+		foreach ( $this->getGroups() as $group ) {
+			foreach ( self::getMemberDetails( $group ) as $responseId => $detail ) {
+				if ( is_string( $detail->lang ?? null ) ) {
+					$langs[$responseId] = $detail->lang;
+				}
+			}
+		}
+		return $langs;
+	}
+
+	/**
+	 * An excerpt to quote for a group that has none: its first proposal that
+	 * the engine did not flag, or else the first one it did not flag for words
+	 * a person should read first, or else its first proposal; each of them one
+	 * whose language is known.
+	 *
+	 * @param string[] $members
+	 * @param array<string,string> $langs Language by response id
+	 * @return stdClass|null The excerpt, or null when the language of none is known
+	 */
+	public function pickRepresentative( array $members, array $langs ): ?stdClass {
+		$flagged = array_fill_keys( array_map( 'strval', array_column( $this->getFlags(), 'response_id' ) ), true );
+		$known = array_values( array_filter( $members, static fn ( string $member ) => isset( $langs[$member] ) ) );
+		foreach ( [ $flagged, $this->getScreened(), [] ] as $avoid ) {
+			foreach ( $known as $member ) {
+				if ( !isset( $avoid[$member] ) ) {
+					return (object)[ 'response_id' => $member, 'lang' => $langs[$member] ];
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * @return array<string,array{0:int,1:int}> The page and the revision each
 	 *  proposal was read from, by response id: [ page id, revision id ]
 	 *  (revisions, since schema 1.1). A proposal that came without them, as in a
