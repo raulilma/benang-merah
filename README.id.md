@@ -97,7 +97,7 @@ Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md). Hanya bat
 
 - **Tidak ada usulan asli di sini.** Tulisan anak muda tidak diterbitkan ulang di repositori ini, di pengujian, maupun di demo.
 - **Wikithon sintetis.** Pengujian dan demo memakai usulan rekaan yang ditandai sintetis di setiap berkas.
-- **NusaX** ([Winata dkk., 2023](https://aclanthology.org/2023.eacl-main.57/)) menyediakan kalimat yang sama dalam bahasa Indonesia, Inggris, dan sepuluh bahasa daerah. Korpus ini dipakai untuk mengukur apakah kalimat yang sama, ditulis dalam bahasa berbeda, berada berdekatan, dan seberapa sering terjemahan dari satu kalimat masuk ke satu kelompok ([temuan](docs/evaluation.md)).
+- **NusaX** ([Winata dkk., 2023](https://aclanthology.org/2023.eacl-main.57/)) menyediakan kalimat yang sama dalam bahasa Indonesia, Inggris, dan sepuluh bahasa daerah. Korpus ini dipakai untuk mengukur apakah kalimat yang sama, ditulis dalam bahasa berbeda, berada berdekatan, dan seberapa sering terjemahan dari satu kalimat masuk ke satu kelompok ([temuan, dalam bahasa Inggris](docs/evaluation.md)).
 - **LoraxBench** ([Aji dan Cohn, 2025](https://aclanthology.org/2025.emnlp-main.881/)) menyediakan 251 kalimat bahasa Indonesia dari Wikipedia, berita, dan artikel web, yang berasal dari IndoNLI ([Mahendra dkk., 2021](https://aclanthology.org/2021.emnlp-main.821/)), diterjemahkan oleh penutur asli ke 19 bahasa di Indonesia. Korpus ini dipakai untuk mengukur bahasa Sasak, yang tidak ada di NusaX, dan empat bahasa NusaX sekali lagi: kalimat bahasa Sasak berada di dekat terjemahan bahasa Indonesianya (top 1 `e5-small` 0,988, selang kepercayaan 95% 0,974 sampai 0,998), tetapi pembanding yang hanya melihat ejaan pun sama baiknya. Kalimat yang diberi label bahasa Makassar di sana sebagian besar berbahasa Bugis, jadi bahasa Makassar belum diukur ([temuan](docs/evaluation.md#loraxbench-sasak-and-four-languages-again)).
 
 ## Langkah berikutnya
@@ -110,7 +110,7 @@ Rencana dua belas bulan ke depan ada di [docs/roadmap.id.md](docs/roadmap.id.md)
 - Ekstensi MediaWiki di `mediawiki/`: [GPL 2.0 atau lebih baru](LICENSES/GPL-2.0-or-later.txt), seperti MediaWiki sendiri.
 - Dokumentasi dan dataset sintetis: [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt).
 - Data turunan NusaX mengikuti lisensi NusaX, dengan atribusi.
-- Kalau kamu memakai ulang atau mengadaptasi kodenya, sertakan berkas [`NOTICE`](NOTICE) seperti yang diminta Apache License, dan kutip proyek ini lewat [`CITATION.cff`](CITATION.cff) (di GitHub muncul sebagai "Cite this repository").
+- Kalau Anda memakai ulang atau mengadaptasi kodenya, sertakan berkas [`NOTICE`](NOTICE) seperti yang diminta Apache License, dan kutip proyek ini lewat [`CITATION.cff`](CITATION.cff) (di GitHub muncul sebagai "Cite this repository").
 - Berkas LoraxBench di `eval/data/loraxbench/` tetap berlisensi CC BY 4.0; hasil yang diturunkan darinya, dan dari kalimat IndoNLI di dalamnya, dibagikan dengan CC BY-SA 4.0, dengan atribusi.
 
 ## Ucapan terima kasih

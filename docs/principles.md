@@ -2,7 +2,7 @@
 
 [Bahasa Indonesia](principles.id.md)
 
-The policy proposals Benang Merah works with are written by people aged roughly 16 to 21, and many of them are under 18. They wrote to be heard by the people who make decisions, not to become raw material. These principles come before any real data is touched. Each one says what the code does to keep it, so they can be checked rather than taken on trust.
+The policy proposals Benang Merah works with are written by people aged roughly 16 to 21 (an assumption to check with the host wiki), and many of them are under 18. They wrote to be heard by the people who make decisions, not to become raw material. These principles come before any real data is touched. Each one says what the code does to keep it, so they can be checked rather than taken on trust.
 
 ## The floor that stays fixed
 

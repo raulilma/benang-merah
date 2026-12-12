@@ -2,7 +2,7 @@
 
 [English](principles.md)
 
-Usulan kebijakan yang diolah Benang Merah ditulis oleh orang berusia sekitar 16 sampai 21 tahun, dan banyak di antaranya belum genap 18 tahun. Mereka menulis supaya didengar oleh para pengambil keputusan, bukan untuk dijadikan bahan mentah. Prinsip-prinsip ini berlaku sebelum data asli mana pun disentuh. Setiap prinsip menyebutkan apa yang dilakukan kode untuk menjaganya, supaya bisa diperiksa, bukan sekadar dipercaya.
+Usulan kebijakan yang diolah Benang Merah ditulis oleh orang berusia sekitar 16 sampai 21 tahun (asumsi yang perlu dicek bersama wiki tuan rumah), dan banyak di antaranya belum genap 18 tahun. Mereka menulis supaya didengar oleh para pengambil keputusan, bukan untuk dijadikan bahan mentah. Prinsip-prinsip ini berlaku sebelum data asli mana pun disentuh. Setiap prinsip menyebutkan apa yang dilakukan kode untuk menjaganya, supaya bisa diperiksa, bukan sekadar dipercaya.
 
 ## Batas aman yang tetap
 
