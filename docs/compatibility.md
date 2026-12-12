@@ -105,6 +105,7 @@ The first run on the host's own machine is the real test, and `generator.setting
 
 - Lines 1, 2 and 5 decide whether the wiki can run the extension, and lines 6, 7 and 8 whether the host can run the engine on a machine of its own.
 - Line 9 is settled before any real proposal is exported. The first pilot on a real Wikithon waits until the host has agreed to it and the youth panel has reviewed the consent and opt-out text ([governance](../GOVERNANCE.md#what-holds-today-while-there-is-no-panel)).
+- Once every line fits, [Before real proposals](before-real-data.md) is the checklist to go through before the first real round: the decisions for the host and the youth panel, the safe settings, what to protect and how to run rounds.
 - A line that does not fit yet, and has no workaround the host can accept, is worth an issue in this repository.
 
 ## Licence

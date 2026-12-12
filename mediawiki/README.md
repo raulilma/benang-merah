@@ -69,6 +69,7 @@ On MediaWiki 1.47, `setup.sh` and the smoke test do the same as on 1.43, apart f
 
    It reads each revision of the pages in the proposal namespaces that has no answer yet with the templates as they are now, and keeps the answer. Until it has run, Benang Merah reads those revisions again whenever it needs their answers, as earlier versions did. On a wiki without proposals yet it has nothing to do.
 5. Give curators the right (see [Rights](#rights)), and read [Privacy](#privacy) before the first export.
+6. Before real proposals from young people go through it, go through the host's checklist, [Before real proposals](../docs/before-real-data.md) ([Bahasa Indonesia](../docs/before-real-data.id.md)): the decisions for the host and the youth panel, the safe settings, what to protect and how to run rounds.
 
 The SQL for the tables, for MySQL and MariaDB, SQLite and PostgreSQL, is generated from [`sql/tables.json`](BenangMerah/sql/tables.json) with MediaWiki's `maintenance/generateSchemaSql.php`; `benangmerah_reading` and `benangmerah_screening`, which came after `benangmerah_answer`, also have a file each, made from [`sql/abstractSchemaChanges`](BenangMerah/sql/abstractSchemaChanges), for a wiki that has the first table already. To remove the extension, drop the tables after taking it out of `LocalSettings.php`.
 
