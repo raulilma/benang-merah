@@ -11,8 +11,10 @@ namespace MediaWiki\Extension\BenangMerah\Consent;
  * its own.
  *
  * - Opt-in, the default: a proposal is used only when its author said yes in
- *   a revision of their own, or when a curator recorded consent that was
- *   given outside the wiki, such as a parent's or guardian's.
+ *   a revision of their own, or when a curator recorded the yes its writer
+ *   gave outside the wiki, such as on paper. A parent's or guardian's
+ *   agreement is a record of its own, which GuardianRecord asks for in
+ *   addition to the writer's yes, never instead of it.
  * - Opt-out, for Wikithons where every writer is an adult: every proposal is
  *   used unless it says no.
  *
