@@ -42,6 +42,7 @@ Save the file as UTF-8; a byte order mark at the start is fine, and so is UTF-16
 | `title` | no | The author's title, per language. It may be empty or a form default. |
 | `created` | no | RFC 3339 timestamp. |
 | `url` | no | Link back to the response page on its wiki: a full `http` or `https` address, without spaces, quotes or the brackets `<>[]{}`. Anything else is left out, with a warning. |
+| `page_id`, `revision_id` | no | The id of the wiki page the response was read from, and of the revision whose words were read: the one a reviewer accepted where the wiki reviews proposals, the latest one otherwise. Whole numbers from 1 up, both or neither (since 1.1). The engine copies them into its result (see `revisions`), so that a wiki quotes a proposal only while it still says what the engine screened. |
 | `meta` | no | Context such as an age band. **Never copied into any output.** |
 
 Other fields are left out, with a warning.
@@ -78,7 +79,7 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 
 | Field | Meaning |
 |---|---|
-| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline`, `keyword_langs` and `member_details` to groups, six flag reasons (`personal_data`, `link`, `needs_care`, `unscreened_script`, `too_long`, `unreadable_script`), the `masked` and `truncated` marks on excerpts, `closest_group` on unique voices, `neighbours` and `glosses`. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
+| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline`, `keyword_langs` and `member_details` to groups, six flag reasons (`personal_data`, `link`, `needs_care`, `unscreened_script`, `too_long`, `unreadable_script`), the `masked` and `truncated` marks on excerpts, `closest_group` on unique voices, `neighbours`, `glosses` and `revisions`. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
 | `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. `settings.threshold` records how the threshold was chosen and the model's `floor`, below which no two proposals share a group (`null` when the model has none). With an ONNX model, `settings.machine` records the CPU, the vector instructions it offers and the ONNX Runtime version: the 8-bit models round a little differently on different CPUs, so two results can only be compared knowing where each was made. |
 | `wikithon` | The question, in the languages it was asked in, and `source`: `synthetic`, `nusax` or `wiki`. |
 | `summary` | Counts: total, grouped, unique, flagged, and proposals per original language. |
@@ -87,7 +88,8 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 | `flags` | Proposals that need a human look, with reasons. |
 | `neighbours` | For each proposal the engine compared, up to three proposals in other languages that are closest to it, as pointers (see below). Left out when none are recorded. |
 | `glosses` | With a dictionary, its word glosses for every proposal that may be quoted, quoted in the file or not (see [Glosses for every proposal](#glosses-for-every-proposal)). Words, not pointers, so a wiki leaves the field out. |
-| `curation` | What curators decided about single proposals, written by the wiki and never by the engine: `moved`, where a curator moved each proposal they moved, by response id, as a group id or `unique`. A proposal moved again has its latest place; one left alone in a group that a move removed has none, since no curator chose where it went. Left out until a curator moves a proposal. Since schema 1.1. |
+| `revisions` | For each proposal that came with `page_id` and `revision_id`, by response id, those two ids: `{"WikithonResponse:Contoh_ruang_curhat": {"page_id": 12, "revision_id": 345}}`. A wiki finds the proposal by its page, so a move keeps it and a page created again at its title is not it, and quotes it only while the revision it would read is that one, or has the same text. Left out when no proposal came with them. |
+| `curation` | What curators decided beyond single groups, written by the wiki and never by the engine. `moved`: where a curator moved each proposal they moved, by response id, as a group id or `unique`. A proposal moved again has its latest place; one left alone in a group that a move removed has none, since no curator chose where it went, while an import that removes a merged group with one proposal left records that proposal in the group it joins. `new`: the proposals that the latest import carrying the curation over placed for the first time. `uncarried`: the decisions that an import could not give to a group of the new result without guessing, each with the `group` id it was about, which no group of the result has, its `status` when curators confirmed or rejected it, its `label`, `note` and `priority`, and its `proposals` still in the result. See [When the engine runs again](../mediawiki/README.md#when-the-engine-runs-again). Each field is left out while empty. Since schema 1.1. |
 
 ### Accounting
 
@@ -96,7 +98,7 @@ Every response is accounted for exactly once:
 - a response with text is either a member of one group or listed in `unique`;
 - a response with no text in any language appears only in `flags`, with the reason `empty`.
 
-So `responses_total` equals `responses_grouped + responses_unique` plus the number of responses flagged `empty`. A flagged response that has text is still grouped or listed as unique. Every proposal in `neighbours`, as a key or as a neighbour, is grouped or listed as unique too, and none is its own neighbour or named twice in one list. Every proposal in `glosses` is grouped or listed as unique as well, and none is flagged `personal_data`, `link`, `needs_care` or `unscreened_script`. A group's `member_details` name exactly its members, a unique voice's `closest_group` is a group of the result, and each proposal in `curation.moved` is where it says.
+So `responses_total` equals `responses_grouped + responses_unique` plus the number of responses flagged `empty`. A flagged response that has text is still grouped or listed as unique. Every proposal in `neighbours`, as a key or as a neighbour, is grouped or listed as unique too, and none is its own neighbour or named twice in one list. Every proposal in `glosses` is grouped or listed as unique as well, and none is flagged `personal_data`, `link`, `needs_care`, `unscreened_script` or `too_long`. A group's `member_details` name exactly its members, a unique voice's `closest_group` is a group of the result, each proposal in `curation.moved` is where it says, the proposals in `curation.new` and in a group's `suggested` are grouped or listed as unique (a suggested one in another group than the one that suggests it), and an entry of `curation.uncarried` names no group of the result and only proposals that are grouped or listed as unique.
 
 ### Groups
 
@@ -112,7 +114,7 @@ So `responses_total` equals `responses_grouped + responses_unique` plus the numb
 | `representatives` | A few proposals that show the group well, each in its original language first. A proposal flagged `duplicate`, `field_mismatch`, `personal_data`, `link`, `needs_care`, `unscreened_script` or `too_long` is picked only when no other member can be. |
 | `members` | Response ids. |
 | `member_details` | For each member, by response id: `lang`, the language of its original words, and `similarity`, its mean cosine similarity to the other members of the group. A hint for curators: a member much less similar than the others may belong elsewhere. A proposal a curator moved into the group has a `lang` but no `similarity`, since the wiki cannot measure one. Written by the engine since schema 1.1. |
-| `curation` | `status` (`auto`, `confirmed`, `merged`, `rejected`), `priority`, `note`, and `merged_into` when merged. |
+| `curation` | `status` (`auto`, `confirmed`, `merged`, `rejected`), `priority`, `note`, `merged_into` when merged, and `suggested` (since schema 1.1): proposals placed elsewhere that the engine put together with the group's proposals at the latest import that kept the group as curators left it. |
 
 A unique voice the engine compared carries `closest_group`: the `id` of the group whose members it is most similar to on average, and that `similarity`. With average linkage it is always below the threshold in `generator.settings.threshold`, or the engine would have put the proposal in that group; the gap says how far the proposal stayed from joining, and a curator can still move it there. Unique voices the engine did not compare (too short, only filler, or in a script the model cannot read) have none. Since schema 1.1.
 

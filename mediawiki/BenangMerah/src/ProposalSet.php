@@ -9,7 +9,9 @@ use MediaWiki\Title\Title;
 /**
  * What one reader may see of the proposals a result names, decided by
  * ProposalLookup once per view. A proposal that is not shown is withdrawn:
- * views neither link it nor name it nor quote it.
+ * views neither link it nor name it nor quote it. A proposal that is shown but
+ * changed since the result was made is linked and named, but its words and its
+ * title are not shown, since the engine has not screened them.
  */
 class ProposalSet {
 
@@ -24,6 +26,9 @@ class ProposalSet {
 	/** @var array<string,array<string,string>> */
 	private array $titles;
 
+	/** @var array<string,true> */
+	private array $changed;
+
 	/**
 	 * @param array<string,Title> $shown The pages of the proposals the reader may see, by response id
 	 * @param array<string,array<string,string>> $texts The words of the quoted ones among them,
@@ -31,12 +36,17 @@ class ProposalSet {
 	 * @param bool $canQuote Whether this wiki can read a proposal's words to quote them
 	 * @param array<string,array<string,string>> $titles The titles of the titled ones among
 	 *  them, by response id, as language code => title
+	 * @param array<string,true> $changed The shown proposals, by response id, that
+	 *  changed since the result was made, so that they are not quoted
 	 */
-	public function __construct( array $shown, array $texts, bool $canQuote, array $titles = [] ) {
+	public function __construct(
+		array $shown, array $texts, bool $canQuote, array $titles = [], array $changed = []
+	) {
 		$this->shown = $shown;
 		$this->texts = $texts;
 		$this->canQuote = $canQuote;
 		$this->titles = $titles;
+		$this->changed = $changed;
 	}
 
 	/**
@@ -46,6 +56,15 @@ class ProposalSet {
 	 */
 	public function getPage( string $responseId ): ?Title {
 		return $this->shown[$responseId] ?? null;
+	}
+
+	/**
+	 * @param string $responseId
+	 * @return bool Whether the proposal is shown, but its page no longer says what
+	 *  the engine screened: the revision a view would read is another one now
+	 */
+	public function isChanged( string $responseId ): bool {
+		return isset( $this->shown[$responseId] ) && isset( $this->changed[$responseId] );
 	}
 
 	/**

@@ -16,15 +16,20 @@ on:
       - "data/synthetic/**"
       - "docs/evaluation.md"
       - ".github/workflows/eval.yml"
-  # By hand: run the LoraxBench step with registry models on GitHub's Linux
-  # runner and keep loraxbench.json as an artifact, for models too large to
-  # download on a small laptop.
+  # By hand: run steps of the evaluation with registry models on GitHub's
+  # Linux runner, one job per model, and keep the result files as one
+  # artifact, for models too large to download on a small laptop. Each
+  # model's files are cached between runs.
   workflow_dispatch:
     inputs:
       models:
         description: Registry models, comma separated
         type: string
         default: e5-small,minilm-l12,labse,e5-base,bge-m3,hash
+      steps:
+        description: Steps for each model, comma separated, in the order they run
+        type: string
+        default: loraxbench
 
 permissions:
   contents: read
@@ -38,7 +43,7 @@ jobs:
       run:
         working-directory: eval
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
@@ -59,18 +64,37 @@ jobs:
           (cd data/nusax && sha256sum --check --quiet SHA256SUMS)
           (cd data/loraxbench && sha256sum --check --quiet SHA256SUMS)
 
-  loraxbench:
-    name: LoraxBench with registry models
+  plan:
+    name: Models to run
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    outputs:
+      models: ${{ steps.list.outputs.models }}
+    steps:
+      - id: list
+        env:
+          MODELS: ${{ inputs.models }}
+        run: |
+          echo "models=$(jq -cn --arg models "$MODELS" \
+            '$models | split(",") | map(gsub("^ +| +$"; "")) | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
+
+  run:
+    name: Steps with ${{ matrix.model }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(needs.plan.outputs.models) }}
     env:
-      MODELS: ${{ inputs.models }}
+      MODEL: ${{ matrix.model }}
+      STEPS: ${{ inputs.steps }}
     defaults:
       run:
         working-directory: eval
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
@@ -78,10 +102,74 @@ jobs:
           cache-dependency-glob: eval/uv.lock
       - name: Install from the lock file
         run: uv sync --locked
-      - name: Run the LoraxBench step
-        run: uv run benang-merah-eval loraxbench --models "$MODELS" --cache-dir "$RUNNER_TEMP/models"
-      - uses: actions/upload-artifact@v7
+      - name: Name the model's files
+        id: files
+        run: |
+          key=$(uv run python -c 'import sys; from benang_merah_eval.engine import fingerprint; print(fingerprint(sys.argv[1]))' "$MODEL" | sha256sum | cut -c1-16)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Restore the model from the cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          name: loraxbench-results
-          path: eval/results/loraxbench.json
+          path: ${{ runner.temp }}/models
+          key: eval-model-${{ matrix.model }}-${{ steps.files.outputs.key }}
+      - name: Run the steps
+        run: |
+          for step in ${STEPS//,/ }; do
+            uv run benang-merah-eval "$step" --models "$MODEL" --cache-dir "$RUNNER_TEMP/models" --keep-models
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ matrix.model }}
+          path: eval/results/*.json
+          if-no-files-found: error
+
+  collect:
+    name: One set of result files
+    needs: [plan, run]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      STEPS: ${{ inputs.steps }}
+    defaults:
+      run:
+        working-directory: eval
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: eval/uv.lock
+      - name: Install from the lock file
+        run: uv sync --locked
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: results-*
+          path: ${{ runner.temp }}/runs
+      - name: Keep each model's new entries
+        run: |
+          uv run python - "$RUNNER_TEMP/runs" <<'EOF'
+          import os
+          import sys
+          from pathlib import Path
+
+          from benang_merah_eval.jsonio import read_json, update_model
+          from benang_merah_eval.paths import RESULTS_DIR
+
+          steps = [step.strip() for step in os.environ["STEPS"].split(",") if step.strip()]
+          for folder in sorted(Path(sys.argv[1]).glob("results-*")):
+              model = folder.name.removeprefix("results-")
+              for step in steps:
+                  found = read_json(folder / f"{step}.json")
+                  if model not in found.get("models", {}):
+                      print(f"{model}: no {step} entry")
+                      continue
+                  header = {key: value for key, value in found.items() if key != "models"}
+                  update_model(RESULTS_DIR / f"{step}.json", header, model, found["models"][model])
+                  print(f"{model}: {step} kept")
+          EOF
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eval-results
+          path: eval/results/*.json
           if-no-files-found: error

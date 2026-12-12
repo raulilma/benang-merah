@@ -107,9 +107,28 @@ class CurationForms {
 		if ( $open ) {
 			$attribs['open'] = '';
 		}
-		return Html::rawElement( 'details', $attribs,
+		return $this->suggestionsLink( $doc, $group ) . Html::rawElement( 'details', $attribs,
 			Html::element( 'summary', [], $this->msg( 'benangmerah-curate-summary', $id )->text() ) .
 			Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-curate-body' ], $body )
+		);
+	}
+
+	/**
+	 * @param ClustersDocument $doc
+	 * @param stdClass $group
+	 * @return string HTML link to the proposals the last import suggested for
+	 *  the group, outside the folded controls so that it shows, or nothing
+	 */
+	private function suggestionsLink( ClustersDocument $doc, stdClass $group ): string {
+		$count = count( $doc->getOpenSuggestions( $group ) );
+		if ( !$count ) {
+			return '';
+		}
+		$id = (string)$group->id;
+		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-merge-link' ],
+			Html::element( 'a', [
+				'href' => $this->action->getLocalURL( [ 'bm-members' => $id ] ) . '#ext-benangmerah-suggested',
+			], $this->msg( 'benangmerah-suggested-link' )->numParams( $count )->params( $id )->text() )
 		);
 	}
 

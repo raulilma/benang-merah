@@ -278,6 +278,23 @@ def test_only_web_addresses_are_kept_as_url(tmp_path, caplog, url, kept):
     assert ("so it was left out" in caplog.text) is not kept
 
 
+def test_page_and_revision_ids_come_together(tmp_path):
+    def read(**ids):
+        line = json.dumps({"id": "a", "wikithon": "w", "text": {"id": "Ya"}, **ids})
+        return load_responses(write(tmp_path, line + "\n"))[0]
+
+    pinned = read(page_id=12, revision_id=345)
+    assert (pinned.page_id, pinned.revision_id) == (12, 345)
+    assert (read().page_id, read().revision_id) == (None, None)
+    with pytest.raises(InputError, match="page_id and revision_id come together"):
+        read(page_id=12)
+    with pytest.raises(InputError, match="page_id and revision_id come together"):
+        read(revision_id=345)
+    for wrong in (0, -1, True, 1.5, "12"):
+        with pytest.raises(InputError, match="must be a whole number from 1 up"):
+            read(page_id=wrong, revision_id=345)
+
+
 def test_proposals_without_text_or_for_another_question_stop_early():
     wikithon = {"id": "w", "question": {"id": "Apa?"}}
     with pytest.raises(InputError, match="no proposals found"):

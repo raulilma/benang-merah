@@ -290,7 +290,9 @@ def flag_responses(responses: Sequence[Response], rules: FlagRules) -> dict[str,
                     "field_mismatch",
                     f"The {lang} field reads as {LANGUAGE_NAMES[other]}.",
                 )
-        _screen(flag, texts.values(), rules)
+        # Titles too: a wiki shows a proposal's title next to others in its reading box.
+        titles = [title for title in response.title.values() if title.strip()]
+        _screen(flag, [*texts.values(), *titles], rules)
         if response.cut:
             fields = " and ".join(
                 f"the {lang} {name}"

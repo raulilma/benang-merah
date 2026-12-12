@@ -59,7 +59,7 @@ elif script == "BenangMerah:importClusters":
     call["file_exists"] = os.path.isfile(options[-1])
     code = int(os.environ.get("FAKE_IMPORT_EXIT", "0"))
     if code:
-        print("W has curator decisions. Run again with --force.", file=sys.stderr)
+        print("This is not a valid grouping result, so nothing was saved.", file=sys.stderr)
     elif "--dry-run" in options:
         print("Dry run: would update BenangMerah:W.")
     else:
@@ -389,8 +389,9 @@ class RoundTest(unittest.TestCase):
                 self.assertIn("shows what it showed before.", result.stderr)
                 self.assertIn(f"Stopped at step {failing}", self.log())
                 self.assert_clean()
-        self.assertIn("    W has curator decisions. Run again with --force.", result.stderr)
-        self.assertIn("    W has curator decisions. Run again with --force.", self.log())
+        refusal = "    This is not a valid grouping result, so nothing was saved."
+        self.assertIn(refusal, result.stderr)
+        self.assertIn(refusal, self.log())
 
     def test_no_proposal_to_group_stops_after_the_export(self) -> None:
         result = self.round(FAKE_EXPORT_NOTHING="1")

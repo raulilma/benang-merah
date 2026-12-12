@@ -240,13 +240,15 @@ A round can run at any time with the same command as the first one. When another
 
 ### When curators start their review
 
-A new round replaces the whole result with new groups from the engine. So once curators start working (confirming, renaming or merging groups, moving proposals, or writing notes), a round refuses to save over their work and stops at step 3. That is on purpose. At that point, stop the schedule:
+Rounds can go on while curators work. Each round carries their work over to the engine's new result, proposal by proposal: groups they confirmed, rejected or merged keep their proposals, a proposal they moved stays where they put it, and labels, notes and priorities follow the group that holds most of their old group's proposals. New proposals land where the engine puts them, marked as new for curators, and a proposal that the engine now puts with a group curators kept is only suggested for it. When a round cannot tell which group a decision belongs to, it keeps the decision on a list for curators instead of guessing. The rules, with an example, are in [When the engine runs again](../mediawiki/README.md#when-the-engine-runs-again). Each round's edit summary says what it carried over and what needs a look, so the page history shows it.
+
+To start again from the engine's groups, for example when the team decides that the groups no longer fit after many new proposals came in, run once with `--force`. The curators' decisions stay in the result page's history, but what it shows starts again from the engine's groups. To stop the rounds, for example when the review is over:
 
 ```sh
 sudo systemctl disable --now benang-merah-round.timer
 ```
 
-or put a `#` in front of the cron line. If the team decides to group again anyway, for example because many new proposals came in, run once with `--force`. The curators' decisions stay in the result page's history, but what it shows starts again from the engine's groups.
+or put a `#` in front of the cron line.
 
 ### Another Wikithon
 
@@ -281,7 +283,7 @@ The messages of `round.sh` itself are in English. The messages of its steps are 
 | `Stopped at step 2 of 3 (grouping), which ended with exit code 3. The engine's model files are missing or damaged …` | The engine's model is missing or damaged, and was not downloaded. Run `--fetch-model` once (install step 6). |
 | `Stopped at step 2 of 3 (grouping), which ended with exit code …` | The engine failed. The `benang-merah: error:` line above it says why and what to do. |
 | `Stopped at step … of 3 (…): it ran longer than the time limit of …` | The step ran longer than `TIME_LIMIT` and was stopped. In step 2 the first download of the model, on a slow connection, can take long: fetch it ahead with `--fetch-model` (install step 6). Otherwise raise `TIME_LIMIT` in the settings. Nothing was saved, unless step 3 had saved the whole result just before. |
-| `Stopped at step 3 of 3 (saving), which ended with exit code …` | The result was not saved. The line above it says why, most often because curators have started working (see [When curators start their review](#when-curators-start-their-review)). |
+| `Stopped at step 3 of 3 (saving), which ended with exit code …` | The result was not saved. The indented lines above it say why (see the next table). |
 | `The round was stopped (TERM) before it ended.` | The round was stopped, for example with Ctrl+C or `systemctl stop`. The wiki shows what it showed before, or the new result if step 3 had saved it already. |
 | `Another round is still running (process …), so this one did not start.` | Another round is running; wait for it to end. The lock ends with the round, however it ends, so a round cut off when the server went down keeps no round out. |
 | `A round that stopped without cleaning up (process …) left its lock behind; it was removed.` | A round of an earlier version of `round.sh` was cut off, for example when the server went down, and its lock folder was cleaned up. Nothing to do. |
@@ -315,8 +317,10 @@ The messages of `round.sh` itself are in English. The messages of its steps are 
 | `benang-merah: error: … the proposals are for …, but the question is …` | The `id` in the question file written by hand is not the Wikithon that was exported. Make them the same. |
 | `Created …` or `Updated …, revision …` | The result is saved on the wiki, with its revision number. |
 | `… already holds this result; nothing to do.` | The wiki already holds exactly this result. |
+| `As the curators had worked on it, the import carried over the curators' work: …` | The new result is saved with the curators' work carried over to it, and the rest of the line says what needs a look ([When curators start their review](#when-curators-start-their-review)). The edit summary in the page history says the same. |
+| `… already holds this result, with the curators' work carried over; nothing to do.` | The result was imported before, and the curators' work is already carried over to it. |
 | `The page keeps no copy of the words of the … quoted proposals …` | As expected: the result page points to the proposals and keeps none of their words. |
-| `… has curator decisions (labels, statuses, priorities, notes, merges or moves).` | Curators have started working, so the new result was not saved. See [When curators start their review](#when-curators-start-their-review). |
+| `Carrying the curators' work over gave a result that is not valid, so nothing was saved. …` | The curators' work could not be carried over to the new result; the lines above it say what does not fit. Run the round with `--force` to save the new result as the engine made it: the curators' decisions stay in the page's history ([When curators start their review](#when-curators-start-their-review)). |
 | `This result would take up …, more than the … that a page on this wiki may hold, so it was not saved.` | The result is too large for one wiki page. A wiki administrator can raise `$wgMaxArticleSize` ([how many proposals](compatibility.md#10-how-many-proposals)). |
 | `There is no user called "…".` | The name in `SAVE_AS` is not a wiki user. Fix it, or remove the setting. |
 

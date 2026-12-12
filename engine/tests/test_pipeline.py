@@ -120,6 +120,31 @@ def test_a_proposal_too_long_to_read_in_full_is_grouped_and_never_quoted(
     }
 
 
+def test_the_page_and_revision_of_each_proposal_are_carried(
+    tmp_path, hash_embedder, clusters_validator
+):
+    records = [
+        {
+            "id": f"r{i}",
+            "wikithon": "W",
+            "text": {"id": f"Sekolah perlu ruang konseling yang nyaman nomor {i}"},
+            **({"page_id": 10 + i, "revision_id": 100 + i} if i != 2 else {}),
+        }
+        for i in range(4)
+    ]
+    path = tmp_path / "responses.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+    wikithon = {"id": "W", "question": {"id": "Apa usulmu?"}, "source": "synthetic"}
+    out = build_document(load_responses(path), wikithon, hash_embedder)
+    clusters_validator.validate(out)
+    # A proposal that came without them has none, and the others keep theirs.
+    assert out["revisions"] == {
+        "r0": {"page_id": 10, "revision_id": 100},
+        "r1": {"page_id": 11, "revision_id": 101},
+        "r3": {"page_id": 13, "revision_id": 103},
+    }
+
+
 def test_synthetic_meta_is_not_copied(doc):
     text = json.dumps(doc)
     for key in ("intended_idea", "age_band", "meta"):

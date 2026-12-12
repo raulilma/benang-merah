@@ -240,13 +240,15 @@ Putaran bisa dijalankan kapan saja dengan perintah yang sama seperti di putaran 
 
 ### Saat kurator mulai meninjau
 
-Putaran baru menggantikan seluruh hasil dengan kelompok-kelompok baru dari mesin. Karena itu, begitu kurator mulai bekerja (mengonfirmasi, mengganti nama, menggabungkan kelompok, memindahkan usulan, atau menulis catatan), putaran menolak menyimpan di atas pekerjaan mereka dan berhenti di langkah 3. Itu disengaja. Saat itu, hentikan jadwalnya:
+Putaran boleh terus berjalan selama kurator bekerja. Setiap putaran membawa pekerjaan mereka ke hasil baru dari mesin, usulan demi usulan: kelompok yang mereka konfirmasi, tolak, atau gabungkan tetap memegang usulannya, usulan yang mereka pindahkan tetap di tempat yang mereka pilih, dan label, catatan, serta prioritas ikut ke kelompok yang memegang sebagian besar usulan dari kelompok lamanya. Usulan baru masuk ke tempat yang dipilih mesin, ditandai sebagai baru untuk kurator, dan usulan yang sekarang ditaruh mesin bersama kelompok yang dipertahankan kurator hanya disarankan untuk kelompok itu. Kalau putaran tidak bisa memastikan sebuah keputusan milik kelompok mana, keputusan itu disimpan di daftar untuk kurator, bukan ditebak. Aturannya, dengan contoh, ada di [When the engine runs again](../mediawiki/README.md#when-the-engine-runs-again) (dalam bahasa Inggris). Ringkasan suntingan tiap putaran menyebutkan apa yang dibawa dan apa yang perlu dilihat, jadi riwayat halaman menunjukkannya.
+
+Untuk mulai lagi dari kelompok-kelompok mesin, misalnya kalau tim memutuskan kelompoknya tidak cocok lagi setelah banyak usulan baru masuk, jalankan sekali dengan `--force`. Keputusan kurator tetap tersimpan di riwayat halaman hasil, tetapi yang ditampilkan mulai lagi dari kelompok-kelompok mesin. Untuk menghentikan putaran, misalnya saat peninjauan selesai:
 
 ```sh
 sudo systemctl disable --now benang-merah-round.timer
 ```
 
-atau beri `#` di depan baris cron-nya. Kalau tim memutuskan untuk tetap mengelompokkan ulang, misalnya karena banyak usulan baru masuk, jalankan sekali dengan `--force`. Keputusan kurator tetap tersimpan di riwayat halaman hasil, tetapi yang ditampilkan mulai lagi dari kelompok-kelompok mesin.
+atau beri `#` di depan baris cron-nya.
 
 ### Wikithon lain
 
@@ -281,7 +283,7 @@ Pesan dari `round.sh` sendiri dalam bahasa Inggris. Pesan dari langkah-langkahny
 | `Stopped at step 2 of 3 (grouping), which ended with exit code 3. The engine's model files are missing or damaged …` | Model mesin belum ada atau rusak, dan tidak diunduh. Jalankan `--fetch-model` sekali (langkah 6 pemasangan). |
 | `Stopped at step 2 of 3 (grouping), which ended with exit code …` | Mesin gagal. Baris `benang-merah: error:` di atasnya menyebut sebab dan jalan keluarnya. |
 | `Stopped at step … of 3 (…): it ran longer than the time limit of …` | Langkah itu berjalan lebih lama dari `TIME_LIMIT` lalu dihentikan. Di langkah 2, unduhan pertama model lewat koneksi yang lambat bisa makan waktu lama: unduh lebih dulu dengan `--fetch-model` (langkah 6 pemasangan). Kalau bukan itu sebabnya, naikkan `TIME_LIMIT` di pengaturan. Tidak ada yang disimpan, kecuali langkah 3 sudah menyimpan seluruh hasilnya tepat sebelum dihentikan. |
-| `Stopped at step 3 of 3 (saving), which ended with exit code …` | Hasil tidak disimpan. Sebabnya ada di baris di atasnya, paling sering karena kurator sudah mulai bekerja (lihat [Saat kurator mulai meninjau](#saat-kurator-mulai-meninjau)). |
+| `Stopped at step 3 of 3 (saving), which ended with exit code …` | Hasil tidak disimpan. Sebabnya ada di baris-baris menjorok di atasnya (lihat tabel berikutnya). |
 | `The round was stopped (TERM) before it ended.` | Putaran dihentikan, misalnya dengan Ctrl+C atau `systemctl stop`. Wiki tetap menampilkan apa yang ditampilkannya sebelum putaran, atau hasil baru kalau langkah 3 sudah menyimpannya. |
 | `Another round is still running (process …), so this one did not start.` | Putaran lain sedang berjalan; tunggu sampai selesai. Kuncinya berakhir bersama putarannya, bagaimanapun putaran itu berakhir, jadi putaran yang terputus karena server mati tidak menghalangi putaran berikutnya. |
 | `A round that stopped without cleaning up (process …) left its lock behind; it was removed.` | Putaran dari versi `round.sh` yang lebih lama terputus, misalnya karena server mati, dan folder kuncinya sudah dibersihkan. Tidak perlu berbuat apa-apa. |
@@ -315,8 +317,10 @@ Pesan dari `round.sh` sendiri dalam bahasa Inggris. Pesan dari langkah-langkahny
 | `benang-merah: error: … the proposals are for …, but the question is …` | `id` di berkas pertanyaan tulisan tangan tidak sama dengan Wikithon yang diekspor. Samakan. |
 | `Created …` atau `Updated …, revision …` | Hasil tersimpan di wiki, dengan nomor revisinya. |
 | `… already holds this result; nothing to do.` | Wiki sudah menyimpan hasil yang persis sama. |
+| `As the curators had worked on it, the import carried over the curators' work: …` | Hasil baru tersimpan dengan pekerjaan kurator dibawa ke dalamnya, dan sisa barisnya menyebutkan apa yang perlu dilihat ([Saat kurator mulai meninjau](#saat-kurator-mulai-meninjau)). Ringkasan suntingan di riwayat halaman menyebutkan hal yang sama. |
+| `… already holds this result, with the curators' work carried over; nothing to do.` | Hasil ini sudah pernah diimpor, dan pekerjaan kurator sudah dibawa ke dalamnya. |
 | `The page keeps no copy of the words of the … quoted proposals …` | Biasa: halaman hasil hanya menunjuk ke usulan, tidak menyimpan kata-katanya. |
-| `… has curator decisions (labels, statuses, priorities, notes, merges or moves).` | Kurator sudah mulai bekerja, jadi hasil baru tidak disimpan. Lihat [Saat kurator mulai meninjau](#saat-kurator-mulai-meninjau). |
+| `Carrying the curators' work over gave a result that is not valid, so nothing was saved. …` | Pekerjaan kurator tidak bisa dibawa ke hasil baru; baris-baris di atasnya menyebutkan apa yang tidak cocok. Jalankan putaran dengan `--force` untuk menyimpan hasil baru seperti yang dibuat mesin: keputusan kurator tetap tersimpan di riwayat halaman ([Saat kurator mulai meninjau](#saat-kurator-mulai-meninjau)). |
 | `This result would take up …, more than the … that a page on this wiki may hold, so it was not saved.` | Hasilnya terlalu besar untuk satu halaman wiki. Pengurus wiki bisa menaikkan `$wgMaxArticleSize` ([jumlah usulan](compatibility.id.md#10-banyaknya-usulan)). |
 | `There is no user called "…".` | Nama di `SAVE_AS` bukan pengguna wiki. Perbaiki atau hapus pengaturannya. |
 

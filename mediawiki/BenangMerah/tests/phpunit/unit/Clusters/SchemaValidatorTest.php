@@ -170,6 +170,20 @@ class SchemaValidatorTest extends TestCase {
 		}
 	}
 
+	public function testResponsesSchemaTakesAPageAndARevisionTogether() {
+		$validator = new SchemaValidator( self::schemaPath( 'responses' ) );
+		$record = self::json( '{"id": "A", "wikithon": "B", "text": {"jv": "Teks"}, ' .
+			'"page_id": 12, "revision_id": 345}' );
+		$this->assertSame( [], $validator->validate( $record ) );
+		unset( $record->revision_id );
+		$this->assertNotSame( [], $validator->validate( $record ), 'a page without its revision' );
+		$record = self::json( '{"id": "A", "wikithon": "B", "text": {"jv": "Teks"}, "revision_id": 345}' );
+		$this->assertNotSame( [], $validator->validate( $record ), 'a revision without its page' );
+		$record = self::json( '{"id": "A", "wikithon": "B", "text": {"jv": "Teks"}, ' .
+			'"page_id": 0, "revision_id": 345}' );
+		$this->assertNotSame( [], $validator->validate( $record ), 'no page has id 0' );
+	}
+
 	public function testResponsesSchemaRefusesALineFeedAfterALanguageKey() {
 		$validator = new SchemaValidator( self::schemaPath( 'responses' ) );
 		foreach ( [ 'title', 'text' ] as $field ) {

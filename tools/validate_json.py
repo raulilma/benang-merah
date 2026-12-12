@@ -10,8 +10,11 @@ the response itself, and to each one once. Dictionary glosses are only for
 responses placed that way that no screening flag keeps from being quoted. A
 group that gives its keywords' languages gives one per keyword. A group's
 member details name exactly its members, a unique voice's closest group is a
-group of the result, and the record of proposals curators moved says where
-each one is.
+group of the result, the record of proposals curators moved says where
+each one is, the proposals marked as new and those a group suggests are
+placed (and a suggested one not in that group), and the list of decisions an
+import could not carry over names no group of the result and only placed
+proposals.
 
 Usage: uv run --with jsonschema --with rfc3339-validator python tools/validate_json.py
 """
@@ -84,6 +87,19 @@ def accounting_errors(doc: dict) -> list[str]:
         where = "unique" if place == "unique" else f"group {place}"
         if seen.get(rid) != where:
             errors.append(f"curators moved {rid} to {place}, but it is not there")
+    for rid in doc.get("curation", {}).get("new", []):
+        if rid not in seen:
+            errors.append(f"{rid} is marked as new, but the result does not place it")
+    for group in doc["groups"]:
+        for rid in group["curation"].get("suggested", []):
+            if rid not in seen or seen[rid] == f"group {group['id']}":
+                errors.append(f"group {group['id']} suggests {rid}, which it holds or no one places")
+    for entry in doc.get("curation", {}).get("uncarried", []):
+        if entry["group"] in group_ids:
+            errors.append(f"the list of decisions names {entry['group']}, a group of the result")
+        for rid in entry["proposals"]:
+            if rid not in seen:
+                errors.append(f"the list of decisions gives {rid} for {entry['group']}, but it is not placed")
     empty = {f["response_id"] for f in doc["flags"] if "empty" in f["reasons"]}
     for rid in empty & set(seen):
         errors.append(f"response {rid} is flagged empty but also appears in {seen[rid]}")
