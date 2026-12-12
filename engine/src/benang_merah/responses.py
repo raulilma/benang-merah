@@ -37,7 +37,13 @@ NATIONAL = ("id", "en")
 SOURCES = ("synthetic", "nusax", "wiki")
 FIELDS = ("id", "wikithon", "title", "text", "created", "url", "page_id", "revision_id", "meta")
 # Field names as someone might type them in Indonesian, for a hint.
-_INDONESIAN_FIELDS = {"teks": "text", "jawaban": "text", "isi": "text", "judul": "title"}
+_INDONESIAN_FIELDS = {
+    "teks": "text",
+    "usulan": "text",
+    "jawaban": "text",
+    "isi": "text",
+    "judul": "title",
+}
 
 ALIASES: dict[str, str] = {
     # ISO 639-2 and 639-3 codes of languages that have a two-letter code. NusaX

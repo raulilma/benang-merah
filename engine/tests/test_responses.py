@@ -229,6 +229,14 @@ def test_unknown_language_codes_and_fields_are_warned_about(tmp_path, caplog):
         load_responses(path)
 
 
+@pytest.mark.parametrize("name", ["usulan", "jawaban"])
+def test_a_field_named_for_the_proposal_hints_at_text(tmp_path, caplog, name):
+    record = {"id": "a", "wikithon": "w", "text": {"id": "Saya setuju"}, name: {"id": "Saya"}}
+    with caplog.at_level(logging.WARNING):
+        load_responses(write(tmp_path, json.dumps(record) + "\n"))
+    assert f"unknown field '{name}' was left out (did you mean text?)" in caplog.text
+
+
 def test_ids_are_normalised_and_must_be_plain_text(tmp_path):
     decomposed = unicodedata.normalize("NFD", "Jawab\u00e1n")
     lines = [json.dumps({"id": f" {decomposed} ", "wikithon": "w", "text": {}})]
