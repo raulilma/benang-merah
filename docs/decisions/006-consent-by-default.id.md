@@ -11,7 +11,7 @@ Sejak [#191](https://github.com/raulilma/benang-merah/pull/191), persetujuan yan
 
 ## Latar belakang
 
-[Batas aman](../principles.id.md#batas-aman-yang-tetap) menyatakan bahwa tidak ada tulisan asli anak muda yang dipakai tanpa persetujuan mereka, atau tanpa persetujuan orang tua atau wali bila mereka belum 18 tahun. Namun ekstensi masih mengekspor, mengelompokkan, dan mengutip setiap usulan, kecuali halamannya masuk kategori keluar (opt-out) ([#90](https://github.com/raulilma/benang-merah/issues/90)). Siapa pun yang bisa menyunting halaman bisa melepas kategori itu, halaman yang dipindahkan meninggalkannya di pengalihan, dan salah ketik di pengaturan menyebut kategori kosong sementara ekspor tetap berjalan.
+[Batas aman](../principles.id.md#batas-aman-yang-tetap) menyatakan bahwa tidak ada tulisan asli anak muda yang dipakai tanpa persetujuan mereka, atau tanpa persetujuan orang tua atau wali bila mereka belum 18 tahun. Namun saat itu ekstensi masih mengekspor, mengelompokkan, dan mengutip setiap usulan, kecuali halamannya masuk kategori keluar (opt-out) ([#90](https://github.com/raulilma/benang-merah/issues/90)). Siapa pun yang bisa menyunting halaman bisa melepas kategori itu, halaman yang dipindahkan meninggalkannya di pengalihan, dan salah ketik di pengaturan menyebut kategori kosong sementara ekspor tetap berjalan.
 
 ## Keputusan
 
@@ -21,7 +21,7 @@ Catatan ini tidak memutuskan kalimat pertanyaan persetujuannya. Formulir di wiki
 
 ## Akibatnya
 
-- Usulan tanpa "ya" tidak diekspor dan dihitung dalam laporan ekspor, menurut alasannya, sehingga tuan rumah bisa melihat berapa banyak usulan yang masih menunggu persetujuan.
+- Usulan tanpa "ya" tidak diekspor, tetapi dihitung dalam laporan ekspor, menurut alasannya, sehingga tuan rumah bisa melihat berapa banyak usulan yang masih menunggu persetujuan.
 - Sebelum Benang Merah memakai apa pun di sebuah wiki, wiki itu perlu pertanyaan persetujuan di formulirnya, kategori persetujuan dan kategori keluar yang sama-sama punya halaman, dan templat yang dilindungi.
 - Usulan yang diketikkan orang lain untuk penulis muda perlu dicatat kurator, karena penulisnya adalah akun yang membuat halaman itu.
 - Catatan persetujuan tersimpan di log yang hanya bisa dibaca kurator, masing-masing dengan alasan yang bisa diperiksa kurator lain.
