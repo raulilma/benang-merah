@@ -25,9 +25,9 @@ Every curator decision is an ordinary edit to a page, with an edit summary, a ch
 - [Development wiki and tests](#development-wiki-and-tests)
 - [Known limits](#known-limits)
 
-![Special:BenangMerah listing the example result and an earlier result of the engine for the synthetic Wikithon, in English](../docs/img/mediawiki-list-en.png)
+![Special:BenangMerah in English, listing two synthetic results: the example, whose one group a curator marked as a priority, and the synthetic Wikithon, with 72 proposals, 15 groups, 34 unique voices and 9 flagged](../docs/img/mediawiki-list-en.png)
 
-*Taken on 4 December 2026; what has changed in the views since is under [Screenshots](#screenshots).*
+*Taken by CI on 12 December 2026; more under [Screenshots](#screenshots).*
 
 ## Requirements
 
@@ -276,9 +276,9 @@ A quote stops after about 1,000 characters, with a note, as the engine's quotes 
 
 Each text a view takes from a result or a page is marked with its language when the result or the page gives it, so that a screen reader reads it in that language: the question, the labels, the proposals and their Indonesian versions, and the keywords, whose languages a schema 1.1 result gives in `keyword_langs` (the keywords of a schema 1.0 result stay unmarked). A group's label shows in the reader's language, or else in the first language it has along MediaWiki's fallbacks from the reader's language, then the wiki's language, Indonesian and English; so a reader of Javanese gets the Indonesian label when there is no Javanese one. Numbers, lists and dates in the views and edit summaries are written the way the language of the message writes them. The views fit a screen 320 px wide, in Vector 2022 and in MinervaNeue: a long label, word or address breaks instead of widening the page, and a wide table scrolls in a box of its own, which is a tab stop only while it can scroll. [`a11y.sh`](#development-wiki-and-tests) checks them in both skins.
 
-![An earlier result of the engine for the synthetic Wikithon on Special:BenangMerah, up to its third group, in Indonesian](../docs/img/mediawiki-result-id.png)
+![The engine's result for the synthetic Wikithon on Special:BenangMerah as readers see it, in Indonesian: the question, the counts and the languages, the note that the proposals look no more alike than chance, and the first three groups, with proposals in their writers' own words](../docs/img/mediawiki-result-id.png)
 
-*Taken on 4 December 2026; what has changed in the views since is under [Screenshots](#screenshots).*
+*Taken by CI on 12 December 2026; more under [Screenshots](#screenshots).*
 
 Curators also see, under each group:
 
@@ -291,9 +291,13 @@ Curators also see, under each group:
 | Merge | Moves a group's proposals into another group. The link under the group opens a page with one menu of the groups that can take it; the menu starts empty, so nothing is merged until a curator chooses a group. The merged group keeps its own members and can be split off again with Undo merge |
 | Move, New group | Moves some proposals into another group or out of every group, or makes a new group of some. The link under the group opens the page of its proposals, with a box to choose each one and one menu of where the chosen ones go: another group, or the unique voices. The menu starts empty, so nothing moves until a curator chooses a place. The second button makes a new group of the chosen proposals instead, at least two, right after the group they came from. The unique voices have such a page too, linked under them, from which they move into a group or make a new one |
 
-![The curator controls of one group as they were before merging had a page of its own, with the merge menu under the group, in English](../docs/img/mediawiki-curate-en.png)
+![The groups of the synthetic result as a curator sees them, in English: the note on chance with its numbers open, then the largest group with the curator controls open, to confirm, reject or mark it as a priority, its label in English and Indonesian, a note, and the links to merge it into another group and to move its proposals or make a new group of some of them](../docs/img/mediawiki-curate-en.png)
 
-*Taken on 4 December 2026; what has changed in the views since is under [Screenshots](#screenshots).*
+*Taken by CI on 12 December 2026; more under [Screenshots](#screenshots).*
+
+![The merge page of group g15, a group of two, in Indonesian: the borderline mark, which says that the group would split if the engine grouped a little more strictly and asks to read its proposals again, and the menu of groups to merge it into, which starts empty](../docs/img/mediawiki-merge-id.png)
+
+*Taken by CI on 12 December 2026; more under [Screenshots](#screenshots).*
 
 On those pages a curator also sees how close each proposal is, as the engine measured it when it drew the groups. A member shows its similarity to the rest of its group (`member_details`, since schema 1.1). A unique voice shows the group it is closest to and its similarity to that group (`closest_group`), labelled as below the grouping threshold when it is: with the engine's average linkage it always is, since a proposal that close would have joined the group. A proposal that a curator moved shows that a curator moved it, as the engine never measured it against its new group; the others keep the similarity the engine measured, against the group it drew. A group whose proposals changed loses its cohesion and its borderline mark, which describe the group the engine drew. Readers see the lists without boxes or similarities.
 
@@ -354,13 +358,14 @@ MediaWiki renders a page once for all its readers, so the groups show only when 
 
 ### Screenshots
 
-Taken from the MediaWiki 1.43 development wiki with `dev/screenshots.sh`. They show the synthetic Wikithon as the engine grouped it on an Apple M3 Pro before the threshold rule of [#24](https://github.com/raulilma/benang-merah/issues/24): 72 proposals, 50 of them in 19 groups, 20 unique voices and 9 flagged. The engine now puts 36 of them in 15 groups on that Mac and keeps 34 unique voices, as it never groups below its floor ([#109](https://github.com/raulilma/benang-merah/issues/109)), and the views now show the borderline mark ([#68](https://github.com/raulilma/benang-merah/issues/68)) and, for this Wikithon, the note that its proposals look no more alike than chance ([#119](https://github.com/raulilma/benang-merah/issues/119)). The screenshots, taken on 4 December 2026, predate more than that: they say responses where the views now say proposals, the note under the list speaks only of the opt-out category, where it now says that a proposal is used only with consent, as it is by default ([#104](https://github.com/raulilma/benang-merah/pull/104)), the merge menu sits under each group where merging now has a page of its own ([#88](https://github.com/raulilma/benang-merah/pull/88)), and no group has the link to move its proposals or make a new group of some ([#163](https://github.com/raulilma/benang-merah/pull/163)). New ones will show all of it ([#98](https://github.com/raulilma/benang-merah/issues/98), [#134](https://github.com/raulilma/benang-merah/issues/134)). Another CPU can group a few proposals near the threshold differently, so a development wiki built elsewhere may show other numbers.
+Taken on 12 December 2026 by CI, in the accessibility job on MediaWiki 1.43 (see [Development wiki and tests](#development-wiki-and-tests)), on a GitHub runner with an AMD EPYC 9V45, from commit `COMMIT` on main. They show the synthetic Wikithon as the engine grouped it there: 72 proposals, 36 of them in 15 groups, 34 unique voices and 9 flagged, the same counts as on an Apple M3 Pro, though not all the same groups (see [Known limits](#known-limits)). One group carries the borderline mark ([#68](https://github.com/raulilma/benang-merah/issues/68)): `g15`, the pair `Sintetis_054` and `Sintetis_055`, which a threshold 0.01 higher would split; the pictures of the merge page show that group, with its mark and what to check. Above the groups the result says that its proposals look no more alike than chance ([#119](https://github.com/raulilma/benang-merah/issues/119)), and in the fold under that note a curator finds the numbers: 32 of the 2,209 pairs of proposals reach the engine's floor, different sentences would give about 31 such pairs, and chance alone gives as many or more 45% of the time. Another CPU can group a few proposals near the threshold differently, so a development wiki built elsewhere may show other groups and numbers.
 
 | View | English | Indonesian |
 |---|---|---|
-| The list on `Special:BenangMerah`, with the example and the synthetic result | [mediawiki-list-en.png](../docs/img/mediawiki-list-en.png) | [mediawiki-list-id.png](../docs/img/mediawiki-list-id.png) |
-| The synthetic result as readers see it, from the top to the end of its third group | [mediawiki-result-en.png](../docs/img/mediawiki-result-en.png) | [mediawiki-result-id.png](../docs/img/mediawiki-result-id.png) |
-| Its largest group with the curator controls open, with the merge menu of the time | [mediawiki-curate-en.png](../docs/img/mediawiki-curate-en.png) | [mediawiki-curate-id.png](../docs/img/mediawiki-curate-id.png) |
+| The list on `Special:BenangMerah`: the example, whose group a curator marked as a priority, and the synthetic result | [mediawiki-list-en.png](../docs/img/mediawiki-list-en.png) | [mediawiki-list-id.png](../docs/img/mediawiki-list-id.png) |
+| The synthetic result as readers see it, from the top to the end of its third group, with the note on chance above the groups | [mediawiki-result-en.png](../docs/img/mediawiki-result-en.png) | [mediawiki-result-id.png](../docs/img/mediawiki-result-id.png) |
+| Its groups as a curator sees them, from the note on chance, with its numbers open, to the end of its largest group, with the curator controls open | [mediawiki-curate-en.png](../docs/img/mediawiki-curate-en.png) | [mediawiki-curate-id.png](../docs/img/mediawiki-curate-id.png) |
+| The merge page of its borderline group, with the mark and the menu of groups to merge it into | [mediawiki-merge-en.png](../docs/img/mediawiki-merge-en.png) | [mediawiki-merge-id.png](../docs/img/mediawiki-merge-id.png) |
 
 ## Curation history
 
@@ -595,7 +600,7 @@ The curator view no longer grows either: 411 kB at 1,000 and at 3,000 proposals 
 
 ## Known limits
 
-- The engine's result in the development wiki depends a little on the CPU it is made on. For the synthetic Wikithon an Apple M3 Pro and GitHub's x86 runners all choose the floor, 0.28, but a few pairs near it form differently: `Sintetis_029` and `Sintetis_057` pair on the Mac only, and `Sintetis_054` and `Sintetis_055` on x86 only, each marked borderline where it forms, and `Sintetis_038` joins `Sintetis_037` on the Mac and the EPYC 7763 but `Sintetis_063` on the AVX-512 VNNI runners, unmarked ([how often this happens](../engine/README.md#results-on-other-cpus)). The views show the borderline mark (see [Review the groups](#4-review-the-groups)), and `e5-small-fp32` gives the same groups on every CPU measured ([the same groups on any CPU](../engine/README.md#the-same-groups-on-any-cpu)). The screenshots and the numbers above, apart from the [measurements at scale](#measured-at-scale), come from an Apple M3 Pro.
+- The engine's result in the development wiki depends a little on the CPU it is made on. For the synthetic Wikithon an Apple M3 Pro and GitHub's x86 runners all choose the floor, 0.28, but a few pairs near it form differently: `Sintetis_029` and `Sintetis_057` pair on the Mac only, and `Sintetis_054` and `Sintetis_055` on x86 only, each marked borderline where it forms, and `Sintetis_038` joins `Sintetis_037` on the Mac and the EPYC 7763 but `Sintetis_063` on the AVX-512 VNNI runners, unmarked ([how often this happens](../engine/README.md#results-on-other-cpus)). The views show the borderline mark (see [Review the groups](#4-review-the-groups)), and `e5-small-fp32` gives the same groups on every CPU measured ([the same groups on any CPU](../engine/README.md#the-same-groups-on-any-cpu)). The numbers above, apart from the [measurements at scale](#measured-at-scale), come from an Apple M3 Pro, and the screenshots from a GitHub runner (see [Screenshots](#screenshots)).
 - `exportResponses.php` reads at most `$smwgQMaxLimit` responses (10000 by default) in one run and says so when there are more.
 - On MediaWiki 1.47, `exportResponses.php` waits for Semantic MediaWiki to support that release (see [Tested versions](#tested-versions)), and `Special:BenangMerah` links to proposals instead of quoting them; everything else runs.
 - A redirect made by hand, rather than by moving the page, is not followed: a quoted proposal whose title became such a redirect counts as withdrawn.
