@@ -9,18 +9,24 @@ use MediaWiki\Content\Hook\ContentModelCanBeUsedOnHook;
 use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Extension\BenangMerah\View\LanguageLocalizer;
+use MediaWiki\Hook\MovePageIsValidMoveHook;
 use MediaWiki\Hook\ParserFirstCallInitHook;
 use MediaWiki\Html\Html;
 use MediaWiki\Languages\LanguageNameUtils;
+use MediaWiki\Message\Message;
 use MediaWiki\Parser\Parser;
+use MediaWiki\Revision\SlotRecord;
+use MediaWiki\SpecialPage\SpecialPage;
 
 /**
  * Hook handlers: the {{#benangmerah:}} parser function, the content model of
- * the BenangMerah namespace, and the change tags on Benang Merah edits.
+ * the BenangMerah namespace, moves in it, and the change tags on Benang Merah
+ * edits.
  */
 class Hooks implements
 	ParserFirstCallInitHook,
 	ContentModelCanBeUsedOnHook,
+	MovePageIsValidMoveHook,
 	ListDefinedTagsHook,
 	ChangeTagsListActiveHook
 {
@@ -68,20 +74,34 @@ class Hooks implements
 			$title, $title->getArticleID(), $revision ? $revision->getId() : null
 		);
 		$parser->getOutput()->addModuleStyles( [ 'ext.benangMerah.styles' ] );
-		$result = $revision ? $this->pages->fromRevision( $revision ) : null;
-		if ( !$result ) {
+		$name = DirectionControls::strip( strtr( $this->pages->getWikithonId( $title ), '_', ' ' ) );
+		if ( !$revision ) {
 			// Not an error: a Wikithon has no result until its responses are grouped,
 			// and the page refreshes when one is imported.
 			$html = Html::rawElement( 'div', [ 'class' => 'ext-benangmerah ext-benangmerah-embed' ],
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
-					$localizer->msg( 'benangmerah-embed-noresult' )
-						->plaintextParams( DirectionControls::strip(
-							strtr( $this->pages->getWikithonId( $title ), '_', ' ' )
-						) )->text()
+					$localizer->msg( 'benangmerah-embed-noresult' )->plaintextParams( $name )->text()
 				)
 			);
 			return [ $html, 'isHTML' => true, 'noparse' => true ];
 		}
+		$read = $this->pages->read( $revision );
+		if ( !$read->isOK() ) {
+			// The page holds no result this wiki can read; Special:BenangMerah says why.
+			return [
+				Html::rawElement( 'strong', [ 'class' => 'error' ],
+					$localizer->msg( 'benangmerah-embed-error-unreadable' )->plaintextParams( $name )->rawParams(
+						$parser->getLinkRenderer()->makeKnownLink(
+							SpecialPage::getTitleFor( 'BenangMerah', $this->pages->getWikithonId( $title ) ),
+							$localizer->msg( 'benangmerah-embed-error-unreadable-link' )->text()
+						)
+					)->escaped()
+				),
+				'isHTML' => true,
+				'noparse' => true,
+			];
+		}
+		$result = $read->getValue();
 		$renderer = new ClustersRenderer(
 			$localizer,
 			$parser->getTargetLanguage(),
@@ -113,6 +133,29 @@ class Hooks implements
 			$ok = false;
 			return false;
 		}
+		return true;
+	}
+
+	/**
+	 * A result page cannot be moved: it is named after its Wikithon, and the
+	 * views, the curator actions and the imports find it by that name, so a
+	 * moved page would hold a result for a Wikithon it is no longer named after.
+	 * The one move allowed is to the title its result names, which puts right a
+	 * page that was moved before this rule, or brought in under another title.
+	 *
+	 * @inheritDoc
+	 */
+	public function onMovePageIsValidMove( $oldTitle, $newTitle, $status ) {
+		if ( !$oldTitle->inNamespace( NS_BENANGMERAH ) ) {
+			return true;
+		}
+		$revision = $this->pages->getLatestRevision( $oldTitle );
+		$read = $revision ? $this->pages->readContent( $revision->getContent( SlotRecord::MAIN ) ) : null;
+		if ( $read && $read->isOK() && $this->pages->belongsOn( $newTitle, $read->getValue() ) ) {
+			return true;
+		}
+		$status->fatal( 'benangmerah-move-refused',
+			Message::plaintextParam( $this->pages->getWikithonId( $oldTitle ) ) );
 		return true;
 	}
 
