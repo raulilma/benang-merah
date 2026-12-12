@@ -8,3 +8,19 @@ CREATE TABLE benangmerah_answer (
   bma_member SMALLINT DEFAULT 0 NOT NULL,
   PRIMARY KEY(bma_rev, bma_category)
 );
+
+
+CREATE TABLE benangmerah_reading (
+  bmrd_key TEXT NOT NULL,
+  bmrd_result INT NOT NULL,
+  PRIMARY KEY(bmrd_key, bmrd_result)
+);
+
+CREATE INDEX bmrd_result ON benangmerah_reading (bmrd_result);
+
+
+CREATE TABLE benangmerah_screening (
+  bms_page INT NOT NULL,
+  bms_flags TEXT NOT NULL,
+  PRIMARY KEY(bms_page)
+);

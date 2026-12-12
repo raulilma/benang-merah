@@ -18,7 +18,9 @@ use MediaWiki\Extension\BenangMerah\MovedPages;
 use MediaWiki\Extension\BenangMerah\ProposalLookup;
 use MediaWiki\Extension\BenangMerah\ProposalPages;
 use MediaWiki\Extension\BenangMerah\ProposalPolicy;
+use MediaWiki\Extension\BenangMerah\ReadingIndex;
 use MediaWiki\Extension\BenangMerah\ReviewedRevisions;
+use MediaWiki\Extension\BenangMerah\ScreeningReasons;
 use MediaWiki\Extension\BenangMerah\WikithonPages;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MainConfigNames;
@@ -80,7 +82,8 @@ return [
 			),
 			$services->getReadOnlyMode(),
 			(int)$services->getMainConfig()->get( MainConfigNames::MaxArticleSize ),
-			$services->get( 'BenangMerah.ProposalLookup' )
+			$services->get( 'BenangMerah.ProposalLookup' ),
+			$services->get( 'BenangMerah.ScreeningReasons' )
 		);
 	},
 
@@ -160,6 +163,10 @@ return [
 		);
 	},
 
+	'BenangMerah.ReadingIndex' => static function ( MediaWikiServices $services ): ReadingIndex {
+		return new ReadingIndex( $services->getConnectionProvider(), $services->getTitleFactory() );
+	},
+
 	'BenangMerah.RevisionAnswers' => static function ( MediaWikiServices $services ): RevisionAnswers {
 		return new RevisionAnswers( $services->getConnectionProvider() );
 	},
@@ -171,6 +178,10 @@ return [
 			$services->getWikiPageFactory(),
 			LoggerFactory::getInstance( 'BenangMerah' )
 		);
+	},
+
+	'BenangMerah.ScreeningReasons' => static function ( MediaWikiServices $services ): ScreeningReasons {
+		return new ScreeningReasons( $services->getConnectionProvider() );
 	},
 
 	'BenangMerah.WikithonPages' => static function ( MediaWikiServices $services ): WikithonPages {

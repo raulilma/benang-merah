@@ -14,6 +14,12 @@ use MediaWiki\Installer\Hook\LoadExtensionSchemaUpdatesHook;
  * then. Every revision saved after it is recorded as it is saved; the ones up
  * to it were saved before, and recordConsentAnswers.php records those.
  *
+ * It makes the reading index (see ReadingIndex) and the table of screening
+ * reasons kept for curators (see ScreeningReasons) too. They are in
+ * sql/tables.json as well, so a new wiki gets all three from
+ * tables-generated.sql; a wiki that has the first already gets each of them
+ * from a file of its own, made from sql/abstractSchemaChanges.
+ *
  * MediaWiki runs this hook without services, so it is a handler of its own.
  */
 class SchemaHooks implements LoadExtensionSchemaUpdatesHook {
@@ -25,6 +31,9 @@ class SchemaHooks implements LoadExtensionSchemaUpdatesHook {
 			RevisionAnswers::TABLE,
 			dirname( __DIR__ ) . "/sql/$type/tables-generated.sql"
 		);
+		foreach ( [ ReadingIndex::TABLE, ScreeningReasons::TABLE ] as $table ) {
+			$updater->addExtensionTable( $table, dirname( __DIR__ ) . "/sql/$type/patch-$table.sql" );
+		}
 		$updater->addExtensionUpdate( [ [ self::class, 'noteStart' ] ] );
 	}
 

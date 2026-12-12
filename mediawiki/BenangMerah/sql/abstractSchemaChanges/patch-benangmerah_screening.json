@@ -1,0 +1,22 @@
+[
+	{
+		"name": "benangmerah_screening",
+		"comment": "Why the engine held proposals of a result back from quotes, for curators only: the result page keeps read_first in place of these reasons. Written by importClusters.php.",
+		"columns": [
+			{
+				"name": "bms_page",
+				"comment": "The result page (page_id)",
+				"type": "integer",
+				"options": { "unsigned": true, "notnull": true }
+			},
+			{
+				"name": "bms_flags",
+				"comment": "JSON: for each proposal flagged with a screening reason, by its id, its reasons and the engine's note",
+				"type": "blob",
+				"options": { "length": 16777215, "notnull": true }
+			}
+		],
+		"indexes": [],
+		"pk": [ "bms_page" ]
+	}
+]

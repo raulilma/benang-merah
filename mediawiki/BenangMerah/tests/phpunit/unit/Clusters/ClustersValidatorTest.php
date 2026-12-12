@@ -498,6 +498,82 @@ class ClustersValidatorTest extends TestCase {
 		);
 	}
 
+	/**
+	 * The engine's result with a flag of each kind the wiki keeps apart:
+	 * screening reasons with a note, and an excerpt it masked.
+	 */
+	private static function screened(): stdClass {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->flags[] = (object)[
+			'response_id' => 'WikithonResponse:Uji_08',
+			'reasons' => [ 'too_short', 'personal_data', 'needs_care' ],
+			'detail' => 'Has what looks like a phone number, masked in quotes.',
+		];
+		$data->summary->responses_flagged = 3;
+		$data->unique[0]->masked = true;
+		return $data;
+	}
+
+	public function testReadFirstInTheWikisCopy() {
+		$data = ClustersDocument::withoutReasons( self::screened() );
+		$this->assertSame( [ 'too_short', 'read_first' ], $data->flags[2]->reasons );
+		$this->assertSame( [], self::validate( $data ), 'the schema and the rules take read_first' );
+		$this->assertSame( [], ClustersValidator::reasonErrors( new ClustersDocument( $data ) ),
+			'and the wiki keeps it' );
+	}
+
+	public static function provideBrokenReadFirst(): array {
+		return [
+			'with a screening reason' => [
+				static function ( stdClass $d ) {
+					$d->flags[2]->reasons = [ 'link', 'read_first' ];
+				},
+			],
+			'with a note' => [
+				static function ( stdClass $d ) {
+					$d->flags[2]->detail = 'Has 1 link, masked in quotes.';
+				},
+			],
+		];
+	}
+
+	/**
+	 * @dataProvider provideBrokenReadFirst
+	 */
+	public function testBrokenReadFirst( callable $break ) {
+		$data = ClustersDocument::withoutReasons( self::screened() );
+		$break( $data );
+		$this->assertSame(
+			[ [ 'benangmerah-validation-read-first', [ 'WikithonResponse:Uji_08' ] ] ],
+			self::validate( $data )
+		);
+	}
+
+	public function testScreeningReasonsAreRefusedOnTheWiki() {
+		$data = self::screened();
+		$this->assertSame( [], self::validate( $data ), 'the engine writes them, and the schema allows them' );
+		$this->assertSame(
+			[ [ 'benangmerah-validation-reasons', [ 3, '/unique/0/masked' ] ] ],
+			ClustersValidator::reasonErrors( new ClustersDocument( $data ) ),
+			'but the wiki does not keep them: the mask, the reasons and the note'
+		);
+		unset( $data->unique[0]->masked );
+		unset( $data->flags[2]->detail );
+		foreach ( [ 'unscreened_script', 'too_long' ] as $reason ) {
+			$data->flags[2]->reasons = [ $reason ];
+			$this->assertSame(
+				[ [ 'benangmerah-validation-reasons', [ 1, '/flags/2/reasons' ] ] ],
+				ClustersValidator::reasonErrors( new ClustersDocument( $data ) ),
+				"$reason on its own too"
+			);
+		}
+		$data->flags[2]->reasons = [ 'unreadable_script' ];
+		$data->flags[2]->detail = 'Written in a script the model cannot read, so it is listed on its own.';
+		$this->assertSame( [], ClustersValidator::reasonErrors( new ClustersDocument( $data ) ),
+			'other reasons and their notes stay' );
+	}
+
 	public function testDictionaryGlossesAreRefusedOnTheWiki() {
 		$data = ClustersDocument::withoutWords( self::fixture() );
 		$data->glosses = (object)[

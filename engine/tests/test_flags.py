@@ -259,7 +259,11 @@ def test_script_that_screening_cannot_read_word_by_word_is_flagged():
 
 def test_every_reason_is_in_the_schema_and_the_report():
     schema = json.loads((REPO / "schema" / "clusters.schema.json").read_text(encoding="utf-8"))
-    assert list(REASONS) == schema["$defs"]["flag"]["properties"]["reasons"]["items"]["enum"]
+    # read_first is the schema's last reason: a wiki writes it in place of the
+    # screening reasons, and the engine never does.
+    enum = schema["$defs"]["flag"]["properties"]["reasons"]["items"]["enum"]
+    assert [*REASONS, "read_first"] == enum
+    assert "read_first" not in REASONS
     for lang, strings in TEXT.items():
         assert list(strings["reasons"]) == list(REASONS), lang
 

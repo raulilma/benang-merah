@@ -109,9 +109,10 @@ $wgBenangMerahGuardianRecord = 'none';
 
 // The smoke test tries other settings, such as opt-out mode, a category that
 // has no page or the reading box, by writing them to this file, and removes it
-// again. Only those seven settings are read from it, and TemporaryAccounts, which
-// lets a logged-out visitor edit with a temporary account, as on a wiki that
-// turns them on.
+// again. Only those seven settings are read from it, and two more: TemporaryAccounts,
+// which lets a logged-out visitor edit with a temporary account, as on a wiki that
+// turns them on, and BenangMerahDevHidden, the pages that only curators may read,
+// as a wiki can keep pages from some readers with an extension such as Lockdown.
 $benangMerahDevConsent = "$benangMerahDevWork/consent-settings.json";
 if ( is_file( $benangMerahDevConsent ) ) {
 	$benangMerahDevSettings = json_decode( (string)file_get_contents( $benangMerahDevConsent ), true );
@@ -133,5 +134,19 @@ if ( is_file( $benangMerahDevConsent ) ) {
 		$wgAutoCreateTempUser['enabled'] = true;
 		$wgGroupPermissions['*']['edit'] = true;
 		$wgGroupPermissions['*']['createaccount'] = true;
+	}
+	$benangMerahDevHidden = $benangMerahDevSettings['BenangMerahDevHidden'] ?? [];
+	if ( is_array( $benangMerahDevHidden ) && $benangMerahDevHidden ) {
+		$wgHooks['getUserPermissionsErrors'][] = static function (
+			$title, $user, $action, &$result
+		) use ( $benangMerahDevHidden ) {
+			if ( $action !== 'read' || $user->isAllowed( 'benangmerah-curate' )
+				|| !in_array( $title->getPrefixedDBkey(), $benangMerahDevHidden, true )
+			) {
+				return true;
+			}
+			$result = [ 'badaccess-group0' ];
+			return false;
+		};
 	}
 }
