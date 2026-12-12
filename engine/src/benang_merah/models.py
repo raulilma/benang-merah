@@ -323,6 +323,9 @@ MODELS: dict[str, ModelSpec] = {
             pooling="mean",
             prefix="query: ",
             max_tokens=512,
+            group_floor=0.26,
+            raw_group_floor=0.90,
+            neighbour_floor=0.26,
         ),
         ModelSpec(
             name="e5-large-instruct",
@@ -355,6 +358,9 @@ MODELS: dict[str, ModelSpec] = {
             pooling="mean",
             prefix=f"Instruct: {INSTRUCTION}\nQuery: ",
             max_tokens=512,
+            group_floor=0.26,
+            raw_group_floor=0.90,
+            neighbour_floor=0.26,
         ),
         ModelSpec(
             name="arctic-l-v2",
