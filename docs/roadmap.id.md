@@ -8,7 +8,7 @@ Ini usulan, bukan janji yang dibuat atas nama siapa pun. Benang Merah dimulai ol
 
 Dibangun secara terbuka, tanpa satu pun usulan kebijakan asli dari Wikithon:
 
-- mesin yang mengelompokkan usulan berdasarkan gagasan lintas bahasa di CPU, menjaga suara unik, dan menandai entri yang perlu dicek;
+- mesin yang menyarankan kelompok usulan lintas bahasa di CPU, sedikit tetapi kebanyakan tepat pada data sintetis (presisi pasangan 0,86, recall pasangan 0,10), menjaga suara unik, dan menandai entri yang perlu dicek;
 - evaluasi dengan korpus paralel berlisensi terbuka yang mencakup bahasa Indonesia, Inggris, dan sepuluh bahasa daerah, serta dengan korpus kedua untuk bahasa Sasak;
 - ekstensi MediaWiki tempat kurasi berlangsung sebagai suntingan wiki biasa;
 - demo publik, [prinsip](principles.id.md) yang mengatur pekerjaan ini (batas aman singkat yang tetap, dan rancangan untuk selebihnya), serta [catatan](decisions/README.id.md) keputusan yang sudah diambil sejauh ini.

@@ -8,7 +8,7 @@ This is a proposal, not a promise made on anyone's behalf. Benang Merah was star
 
 Built in the open, without any real policy proposals from a Wikithon:
 
-- an engine that groups proposals by idea across languages on a CPU, keeps unique voices and flags entries for review;
+- an engine that suggests groups of proposals across languages on a CPU, few and mostly right on synthetic data (pair precision 0.86, pair recall 0.10), keeps unique voices and flags entries for review;
 - an evaluation on an openly licensed parallel corpus covering Indonesian, English and ten local languages, and on a second one for Sasak;
 - a MediaWiki extension where curation happens as ordinary wiki edits;
 - a public demo, the [principles](principles.md) that govern the work (a short safety floor that stays fixed, and a draft for the rest), and [records](decisions/README.md) of the decisions made so far.
