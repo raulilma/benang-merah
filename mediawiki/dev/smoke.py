@@ -79,9 +79,18 @@ and stops the export. Then reviewed revisions, on a proposal that Approved
 Revs reviews: it is withdrawn until an administrator approves it, still quoted
 with the approved words while a change by its author waits for review, and
 counted as such by the export, withdrawn at once when a change that waits says
-no, and quoted with its new words as soon as the change is approved, without
-rebuilding Semantic MediaWiki's data. Other settings go in a file that
+no, and, once a later change is approved, linked as changed since the last
+round until a new result names the approved revision, which is then quoted
+without rebuilding Semantic MediaWiki's data. Other settings go in a file that
 LocalSettings.dev.php reads, removed again whether the checks pass or not.
+
+Then a result that names each proposal's page by its id and the revision the
+engine screened: the proposal is quoted; as soon as its author changes it, it
+is linked as changed since the last round, without the old words or the new;
+quoted again once its words are again the screened ones, and after a move,
+since its page keeps its id; withdrawn once its page is deleted, and still
+withdrawn when a new page with the same words is created at its title, until
+a new result names that page.
 
 Then direction controls, on a proposal whose words, Indonesian version and
 title hold them, and a result whose question, label, keyword, note and flag
@@ -178,6 +187,9 @@ GROUP_LABEL = "ruang BK yang nyaman"
 # name; and, without Semantic MediaWiki, instead of the words of one that is not.
 WITHDRAWN = "This proposal was withdrawn, so its words are not shown."
 WITHDRAWN_SHORT = "a withdrawn proposal"
+# What readers see instead of the words of a proposal whose page changed since
+# the result was made, which the engine has not screened.
+CHANGED = "Not quoted here: this proposal changed since the last round"
 ELSEWHERE = "Read the author's own words on the proposal's page."
 # A result brought in by an XML import, and taken out again afterwards.
 IMPORTED_WIKITHON = "Wikithon:Smoke_test_import"
@@ -216,6 +228,14 @@ REVIEW_RESULT_PAGE = f"BenangMerah:{REVIEW_WIKITHON}"
 REVIEWED_PAGE = "WikithonResponse:Smoke_test_reviewed_proposal"
 FIRST_WORDS = "Versi pertama usulan sintetis yang ditinjau"
 SECOND_WORDS = "Versi kedua usulan sintetis yang ditinjau"
+# A Wikithon whose result names its proposal's page and revision, the page, the
+# title it is moved to, and the words before and after an edit.
+PIN_WIKITHON = "Wikithon:Smoke_test_pinned"
+PIN_RESULT_PAGE = f"BenangMerah:{PIN_WIKITHON}"
+PINNED_PAGE = "WikithonResponse:Smoke_test_pinned_proposal"
+PINNED_MOVED = "WikithonResponse:Smoke_test_moved_pin"
+PINNED_WORDS = "Usulan sintetis yang kata-katanya sudah diperiksa"
+PINNED_EDITED = "Usulan sintetis yang diubah sesudah putaran"
 # A Wikithon whose result, and a proposal whose page and title, hold the
 # direction controls, which no view shows; and a page that embeds the result.
 # A title can hold only the isolates and U+061C: MediaWiki leaves the others out.
@@ -1429,6 +1449,17 @@ def check_export(mw: Path, root: Path, work: Path) -> None:
         "every record comes back with the same Wikithon, titles, texts and time",
         ", ".join(different[:5]),
     )
+    unpinned = [
+        record["id"]
+        for record in records
+        if not isinstance(record.get("page_id"), int)
+        or not isinstance(record.get("revision_id"), int)
+    ]
+    check(
+        not unpinned,
+        "every record names the page and the revision its words were read from",
+        ", ".join(unpinned[:5]),
+    )
     blank = sum(1 for record in records if not record["text"])
     check(
         blank == 2,
@@ -1499,14 +1530,18 @@ def check_consent(
 
     def shown(title: str, when: str) -> str:
         html = view()
-        if smw:
+        # Its words, while it says what the result's round read, which a change of
+        # mind can make it say again; a link without them once it says more.
+        if CHANGED in html:
+            ok = WRITER_WORDS not in html
+        elif smw:
             ok = WRITER_WORDS in html and WRITER_GLOSS in html
         else:
             ok = ELSEWHERE in html and WRITER_WORDS not in html
         check(
             ok and names(html, title) and WITHDRAWN not in html,
             f"{when}, Special:BenangMerah "
-            + ("quotes the proposal" if smw else "links to the proposal"),
+            + ("quotes or links to the proposal" if smw else "links to the proposal"),
         )
         return html
 
@@ -1588,6 +1623,7 @@ def check_consent(
         example = (root / "docs/examples/clusters.json").read_text(encoding="utf-8")
         result = json.loads(example.replace(QUOTED_RESPONSE, WRITER_PAGE))
         result["wikithon"]["id"] = CONSENT_WIKITHON
+        result["generated_at"] = made_now()
         result_file = work / "consent.clusters.json"
         result_file.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
         run_maintenance(mw, "BenangMerah:importClusters", str(result_file))
@@ -1758,15 +1794,39 @@ def write_proposal(
     return int(answer["edit"]["newrevid"])
 
 
+def made_now() -> str:
+    """A result's generated_at for one made now, a little after the pages it names
+    were saved: a result made before results named revisions counts only pages,
+    and quotes only revisions, older than itself."""
+    return datetime.fromtimestamp(time.time() + 2, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def pinned_to(session: Session, *titles: str) -> dict[str, dict[str, int]]:
+    """The page and the latest revision of each page, as a result names them."""
+    return {
+        title: {"page_id": int(info["pageid"]), "revision_id": int(info["lastrevid"])}
+        for title, info in zip(titles, page_info(session, *titles), strict=True)
+    }
+
+
 def import_result(
-    mw: Path, root: Path, work: Path, wikithon: str, proposals: dict[str, str]
+    mw: Path,
+    root: Path,
+    work: Path,
+    wikithon: str,
+    proposals: dict[str, str],
+    revisions: dict[str, dict[str, int]] | None = None,
 ) -> None:
-    """The example result, made over for another Wikithon and other proposals."""
+    """The example result, made over for another Wikithon and other proposals,
+    as if a round made it now; with the page and revision of some of them."""
     example = (root / "docs/examples/clusters.json").read_text(encoding="utf-8")
     for old, new in proposals.items():
         example = example.replace(old, new)
     result = json.loads(example)
     result["wikithon"]["id"] = wikithon
+    result["generated_at"] = made_now()
+    if revisions:
+        result["revisions"] = revisions
     path = work / "smoke.clusters.json"
     path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
     run_maintenance(mw, "BenangMerah:importClusters", str(path))
@@ -2022,17 +2082,32 @@ def check_reviewed(
             " or its name",
         )
 
-    def exported(words: str, pending: int, when: str) -> None:
+    def changed(when: str) -> None:
+        html = view()
+        check(
+            CHANGED in html
+            and FIRST_WORDS not in html
+            and SECOND_WORDS not in html
+            and names(html, REVIEWED_PAGE)
+            and WITHDRAWN not in html,
+            f"{when}, Special:BenangMerah links to the proposal as changed since the last"
+            " round, without its words",
+        )
+
+    def exported(words: str, pending: int, revision: int, when: str) -> None:
         answer = export_wikithon(mw, REVIEW_WIKITHON)
         records = records_of(answer)
         check(
             answer.returncode == 0
             and [record["id"] for record in records] == [REVIEWED_PAGE]
             and records[0]["text"].get("id") == f"{words}."
+            and records[0].get("revision_id") == revision
+            and records[0].get("page_id")
+            == pinned_to(admin, REVIEWED_PAGE)[REVIEWED_PAGE]["page_id"]
             and "Reviewed revisions, through Approved Revs:" in answer.stderr
             and f"while a later edit waits for review: {pending}\n" in answer.stderr,
-            f"{when}, exportResponses.php exports the words a reviewer accepted, and counts"
-            f" {pending} from an older accepted revision",
+            f"{when}, exportResponses.php exports the words a reviewer accepted, with their"
+            f" page and revision, and counts {pending} from an older accepted revision",
             answer.stderr.strip()[-400:],
         )
 
@@ -2051,7 +2126,16 @@ def check_reviewed(
     try:
         first = write(FIRST_WORDS, "Smoke test: write a proposal that a reviewer has to accept")
         run_maintenance(mw, "runJobs")
-        import_result(mw, root, work, REVIEW_WIKITHON, {QUOTED_RESPONSE: REVIEWED_PAGE})
+        # A round read the proposal before any review, as an export on a wiki
+        # without review would have; the result names its page and revision.
+        import_result(
+            mw,
+            root,
+            work,
+            REVIEW_WIKITHON,
+            {QUOTED_RESPONSE: REVIEWED_PAGE},
+            pinned_to(admin, REVIEWED_PAGE),
+        )
         withdrawn("before a reviewer accepts it")
         if smw:
             left_out("not reviewed yet", "before a reviewer accepts it")
@@ -2059,14 +2143,14 @@ def check_reviewed(
         approve(first)
         shown(FIRST_WORDS, SECOND_WORDS, "once a reviewer accepts it")
         if smw:
-            exported(FIRST_WORDS, 0, "once a reviewer accepts it")
+            exported(FIRST_WORDS, 0, first, "once a reviewer accepts it")
 
         # No job runs between an edit and the view that follows it: the words a
         # reviewer accepted stay in use at once, and the new ones are not used.
         write(SECOND_WORDS, "Smoke test: change the proposal")
         shown(FIRST_WORDS, SECOND_WORDS, "as soon as its author changes it, while the change waits")
         if smw:
-            exported(FIRST_WORDS, 1, "while the change waits for a reviewer")
+            exported(FIRST_WORDS, 1, first, "while the change waits for a reviewer")
 
         # A no needs no reviewer: it counts at once, even in an edit that waits.
         write(SECOND_WORDS, "Smoke test: say no in a change that waits", consent="no")
@@ -2078,18 +2162,142 @@ def check_reviewed(
         run_maintenance(mw, "runJobs")
         shown(FIRST_WORDS, SECOND_WORDS, "once the changes are undone")
         if smw:
-            exported(FIRST_WORDS, 1, "once the changes are undone")
+            exported(FIRST_WORDS, 1, first, "once the changes are undone")
 
         second = write(SECOND_WORDS, "Smoke test: change the proposal again")
         shown(FIRST_WORDS, SECOND_WORDS, "when its author changes it again")
+        # Once a reviewer accepts the change, its words are the ones to use, but
+        # the engine has not screened them: the views link to the proposal until a
+        # new round names the accepted revision. The export uses them at once.
+        approve(second)
+        changed("once a reviewer accepts the change, until a new round")
+        if smw:
+            exported(SECOND_WORDS, 0, second, "once a reviewer accepts the change")
         # Approving a revision saved earlier leaves Semantic MediaWiki's data for
         # the page with the words approved before (Approved Revs 2.4.2 and
         # Semantic MediaWiki 7.4). Benang Merah reads the approved revision
-        # itself, so the new words show at once, without rebuilding that data.
-        approve(second)
-        shown(SECOND_WORDS, FIRST_WORDS, "once a reviewer accepts the change, without a rebuild")
-        if smw:
-            exported(SECOND_WORDS, 0, "once a reviewer accepts the change, without a rebuild")
+        # itself, so the new words show without rebuilding that data.
+        import_result(
+            mw,
+            root,
+            work,
+            REVIEW_WIKITHON,
+            {QUOTED_RESPONSE: REVIEWED_PAGE},
+            pinned_to(admin, REVIEWED_PAGE),
+        )
+        shown(SECOND_WORDS, FIRST_WORDS, "once a new round names it, without a rebuild")
+    finally:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
+            clean_up()
+
+
+def check_pinned(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
+    """A result names each proposal's page by its id and the revision the engine
+    screened. The views quote the proposal only while it still says that, find
+    it wherever it is moved, and never take another page at its title for it."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    anon = Session(base)
+    path = f"Special:BenangMerah/{PIN_WIKITHON}"
+
+    def clean_up() -> None:
+        delete_pages(admin, PINNED_PAGE, PINNED_MOVED, PIN_RESULT_PAGE)
+
+    def write(words: str, summary: str) -> None:
+        write_proposal(writer, PINNED_PAGE, PIN_WIKITHON, words, summary)
+
+    def new_round() -> None:
+        """A result that names the page's latest revision, as a round would."""
+        import_result(
+            mw,
+            root,
+            work,
+            PIN_WIKITHON,
+            {QUOTED_RESPONSE: PINNED_PAGE},
+            pinned_to(admin, PINNED_PAGE),
+        )
+
+    def view() -> str:
+        status, _, html = anon.get("index.php", title=path, uselang="en")
+        if status != 200:
+            raise SystemExit(f"FAILED: {path} answered {status}")
+        return html
+
+    def quoted(title: str, when: str) -> None:
+        html = view()
+        check(
+            (PINNED_WORDS in html if smw else ELSEWHERE in html)
+            and CHANGED not in html
+            and names(html, title)
+            and WITHDRAWN not in html,
+            f"{when}, Special:BenangMerah "
+            + ("quotes the words the engine screened" if smw else "links to the proposal"),
+        )
+
+    def changed(when: str) -> None:
+        html = view()
+        check(
+            CHANGED in html
+            and PINNED_WORDS not in html
+            and PINNED_EDITED not in html
+            and names(html, PINNED_PAGE)
+            and WITHDRAWN not in html,
+            f"{when}, Special:BenangMerah links to the proposal as changed since the last"
+            " round, without the old words or the new",
+        )
+
+    def withdrawn(when: str) -> None:
+        html = view()
+        check(
+            WITHDRAWN in html
+            and PINNED_WORDS not in html
+            and not names(html, PINNED_PAGE)
+            and not names(html, PINNED_MOVED),
+            f"{when}, Special:BenangMerah says the proposal was withdrawn, without its words"
+            " or its name",
+        )
+
+    clean_up()
+    try:
+        write(PINNED_WORDS, "Smoke test: write a proposal")
+        run_maintenance(mw, "runJobs")
+        new_round()
+        check(
+            latest_revision(anon, PIN_RESULT_PAGE)["data"].get("revisions")
+            == pinned_to(admin, PINNED_PAGE),
+            "the result page keeps the page and the revision that the result names",
+        )
+        quoted(PINNED_PAGE, "once a round names the proposal's page and revision")
+
+        # No job runs between an edit and the view that follows it.
+        write(PINNED_EDITED, "Smoke test: change the proposal after the round")
+        changed("as soon as its author changes it after the round")
+        write(PINNED_WORDS, "Smoke test: change it back")
+        quoted(PINNED_PAGE, "once its words are again the ones the engine screened")
+
+        answer = admin.api(
+            action="move",
+            to=PINNED_MOVED,
+            reason="Smoke test: move a proposal",
+            noredirect="1",
+            token=admin.token(),
+            **{"from": PINNED_PAGE},
+        )
+        check("move" in answer, "an admin moves the proposal, leaving no redirect")
+        quoted(PINNED_MOVED, "once its page is moved, which keeps its id")
+
+        delete_pages(admin, PINNED_MOVED)
+        withdrawn("once its page is deleted")
+        write(PINNED_WORDS, "Smoke test: a new page at the proposal's first title")
+        run_maintenance(mw, "runJobs")
+        withdrawn("when a new page with the same words is created at its title")
+        new_round()
+        quoted(PINNED_PAGE, "once a new round names the new page")
     finally:
         # A failure above is the one to report.
         with contextlib.suppress(SystemExit):
@@ -2172,6 +2380,7 @@ def check_direction_controls(
         example = json.loads((root / "docs/examples/clusters.json").read_text(encoding="utf-8"))
         result = json.loads(json.dumps(example).replace(QUOTED_RESPONSE, DIRECTION_PAGE))
         result["wikithon"]["id"] = DIRECTION_WIKITHON
+        result["generated_at"] = made_now()
         question = dict(result["wikithon"]["question"])
         result["wikithon"]["question"] = {
             "en": with_controls(question["en"], "\u202b", "\u202c"),
@@ -3433,6 +3642,7 @@ def check_reading_box(
             example = example.replace(old, new)
         result = json.loads(example)
         result["wikithon"]["id"] = READING_WIKITHON
+        result["generated_at"] = made_now()
         others = (READING_SCREENED, READING_UNREVIEWED, READING_MISSING)
         result["unique"] += [{"response_id": other, "lang": "en"} for other in others]
         result["summary"]["responses_unique"] += len(others)
@@ -4179,6 +4389,7 @@ def main() -> None:
     check_consent(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_proposal_pages(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_reviewed(args.base, args.mw, args.root, args.work, credentials, args.smw)
+    check_pinned(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_direction_controls(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_borderline(args.base, args.mw, args.root, args.work, credentials)
     check_reading_box(args.base, args.mw, args.root, args.work, credentials, args.smw)
