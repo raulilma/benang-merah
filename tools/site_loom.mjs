@@ -175,6 +175,7 @@ function block(page, model, doc, pictures, quality) {
     `<svg class="icon${extra ? ` ${extra}` : ""}" aria-hidden="true" focusable="false"><use href="${page.base}assets/icons.svg#${name}"/></svg>`;
   const known = (lang) => (["id", "jv", "en"].includes(lang) ? lang : "und");
   const smallest = pictures[pictures.length - 1];
+  const borderline = model.groups.filter((g) => g.borderline).length;
   const lines = [
     "<!-- loom:start -->",
     "<!-- Written by tools/site_loom.mjs from the engine's synthetic result: change the tool or assets/strings.js, then run it again. -->",
@@ -206,6 +207,7 @@ function block(page, model, doc, pictures, quality) {
     "    </ul>",
     "    <ul class=\"legend__marks\">",
     `      <li>${icon("knot")}${esc(S.legendKnot)} <b>${esc(S.num(c.groups))}</b></li>`,
+    ...(borderline ? [`      <li>${icon("borderline")}${esc(S.legendBorderline)} <b>${esc(S.num(borderline))}</b></li>`] : []),
     ...(c.unique ? [`      <li>${icon("single")}${esc(S.legendSingle)} <b>${esc(S.num(c.unique))}</b></li>`] : []),
     "    </ul>",
     "  </figcaption>",
