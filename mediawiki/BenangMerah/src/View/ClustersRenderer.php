@@ -136,7 +136,8 @@ class ClustersRenderer {
 				}
 				$items .= Html::rawElement( 'li', [],
 					Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
-						$this->msg( 'benangmerah-in-language', $this->languageName( $lang ) )->text() ) . ' ' .
+						$this->msg( 'benangmerah-in-language' )
+							->plaintextParams( $this->languageName( $lang ) )->text() ) . ' ' .
 					Html::element( 'q', [ 'lang' => $lang, 'dir' => 'auto' ], $text )
 				);
 			}
@@ -160,7 +161,8 @@ class ClustersRenderer {
 			)
 		)->escaped();
 		$generator = $doc->getGenerator();
-		$facts[] = $this->msg( 'benangmerah-generated' )->params(
+		// The engine's version and model come from the result: plain text, never wikitext.
+		$facts[] = $this->msg( 'benangmerah-generated' )->plaintextParams(
 			$this->formatDate( $doc->getGeneratedAt() ),
 			DirectionControls::strip( (string)( $generator->version ?? '' ) ),
 			DirectionControls::strip( (string)( $generator->embedding ?? '' ) )
@@ -205,6 +207,48 @@ class ClustersRenderer {
 	}
 
 	/**
+	 * The note, above the groups, that the proposals look no more alike than
+	 * unrelated texts would be by chance, so the groups are weak hints: one
+	 * sentence, and for curators the numbers behind it, in a fold. It hides,
+	 * moves or changes no group.
+	 *
+	 * @param ClustersDocument $doc
+	 * @param bool $numbers Whether to add the numbers, for curators
+	 * @return string HTML, empty unless the engine found the proposals no more
+	 *  alike than chance, as for a result without the field
+	 */
+	public function renderChance( ClustersDocument $doc, bool $numbers = false ): string {
+		$note = $doc->getChanceNote();
+		if ( $note === null ) {
+			return '';
+		}
+		$html = Html::element( 'p', [], $this->msg( 'benangmerah-chance-note' )->text() );
+		if ( $numbers ) {
+			// Whole from 10, with one decimal below, as "about" asks.
+			$expected = $note['expected'] >= 10 ? round( $note['expected'] ) : round( $note['expected'], 1 );
+			$items = Html::element( 'li', [], $this->msg( 'benangmerah-chance-observed' )
+					->numParams( $note['observed'], $note['pairs'] )->text() ) .
+				Html::element( 'li', [], $this->msg( 'benangmerah-chance-expected' )
+					->numParams( $expected )->text() ) .
+				Html::element( 'li', [], $this->msg( 'benangmerah-chance-p' )
+					->params( $this->percent( $note['p'] ), $this->percent( $note['alpha'] ) )->text() );
+			$html .= Html::rawElement( 'details', [ 'class' => 'ext-benangmerah-chance-numbers' ],
+				Html::element( 'summary', [], $this->msg( 'benangmerah-chance-numbers' )->text() ) .
+				Html::rawElement( 'ul', [], $items )
+			);
+		}
+		return Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-chance' ], $html );
+	}
+
+	/**
+	 * @param float $share Between 0 and 1
+	 * @return string The share as a whole percentage, in the output language
+	 */
+	private function percent( float $share ): string {
+		return $this->msg( 'percent', $this->language->formatNum( (int)round( 100 * $share ) ) )->text();
+	}
+
+	/**
 	 * @param array<string,int> $counts Responses per original language
 	 * @return string HTML
 	 */
@@ -226,7 +270,7 @@ class ClustersRenderer {
 						'aria-hidden' => 'true',
 					] ) .
 					Html::element( 'span', [ 'class' => 'ext-benangmerah-percent' ],
-						$this->msg( 'percent', $this->language->formatNum( $percent ) )->text() )
+						$this->msg( 'percent' )->plaintextParams( $this->language->formatNum( $percent ) )->text() )
 				)
 			);
 		}
@@ -266,13 +310,13 @@ class ClustersRenderer {
 		$size = $doc->getCombinedSize( $group );
 		$facts = [
 			$this->msg( 'benangmerah-group-size' )->numParams( $size )->escaped(),
-			$this->msg( 'benangmerah-group-id', $id )->escaped(),
+			$this->msg( 'benangmerah-group-id' )->plaintextParams( $id )->escaped(),
 			$this->msg( ClustersDocument::isCuratorLabel( $group )
 				? 'benangmerah-label-curator' : 'benangmerah-label-auto' )->escaped(),
 		];
 		if ( isset( $group->cohesion ) && is_numeric( $group->cohesion ) ) {
 			$facts[] = $this->msg( 'benangmerah-group-cohesion' )
-				->params( $this->language->formatNum( round( (float)$group->cohesion, 2 ) ) )->escaped();
+				->plaintextParams( $this->language->formatNum( round( (float)$group->cohesion, 2 ) ) )->escaped();
 		}
 		$body = $this->factList( $facts );
 		$body .= $this->languageChips( $doc->getCombinedLanguages( $group ) );
@@ -301,7 +345,7 @@ class ClustersRenderer {
 			foreach ( $merged as $child ) {
 				$size = (int)( $child->size ?? 0 );
 				$text = $this->labelOrNull( $child ) === null
-					? $this->msg( 'benangmerah-merged-item-unlabelled', (string)$child->id )
+					? $this->msg( 'benangmerah-merged-item-unlabelled' )->plaintextParams( (string)$child->id )
 						->numParams( $size )->escaped()
 					: $this->msg( 'benangmerah-merged-item' )->rawParams(
 						htmlspecialchars( (string)$child->id ),
@@ -356,16 +400,19 @@ class ClustersRenderer {
 	 * @param array<string,true>|null $chosen The proposals whose box is checked, or
 	 *  null for a list without boxes
 	 * @param array<string,true> $new The proposals to mark as new since the last import
+	 * @param string $boxPrefix The start of each box's id, which a second list of
+	 *  boxes on the same page needs to be another
 	 * @return string HTML
 	 */
 	public function renderMemberList(
-		array $responseIds, int $start = 1, array $notes = [], ?array $chosen = null, array $new = []
+		array $responseIds, int $start = 1, array $notes = [], ?array $chosen = null, array $new = [],
+		string $boxPrefix = 'bm-proposal-'
 	): string {
 		$items = '';
 		$position = $start;
 		foreach ( $responseIds as $responseId ) {
 			$item = $this->responseLink( $responseId );
-			$boxId = 'bm-proposal-' . $position++;
+			$boxId = $boxPrefix . $position++;
 			if ( $chosen !== null && $this->proposals && $this->proposals->getPage( $responseId ) ) {
 				$item = Html::element( 'input', [
 					'type' => 'checkbox',
@@ -460,11 +507,19 @@ class ClustersRenderer {
 	}
 
 	/**
+	 * The flagged proposals, for curators: each with its reasons in the reader's
+	 * language, the proposal it repeats, and the engine's own note. A wiki's copy
+	 * of a result gives read_first in place of the screening reasons, so those,
+	 * and the note that says what was found, come from what the wiki keeps for
+	 * curators apart from the result (see ScreeningReasons).
+	 *
 	 * @param ClustersDocument $doc
 	 * @param Slice|null $slice The page of flags to show; all of them when null
+	 * @param array<string,stdClass> $kept The screening reasons kept for curators, by
+	 *  response id, as ScreeningReasons::get() gives them
 	 * @return string HTML table of flagged responses
 	 */
-	public function renderFlags( ClustersDocument $doc, ?Slice $slice = null ): string {
+	public function renderFlags( ClustersDocument $doc, ?Slice $slice = null, array $kept = [] ): string {
 		$flags = $doc->getFlags();
 		if ( !$flags ) {
 			return Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
@@ -472,12 +527,24 @@ class ClustersRenderer {
 		}
 		$rows = '';
 		foreach ( $slice ? $slice->items( $flags ) : $flags as $flag ) {
+			$responseId = (string)$flag->response_id;
+			$given = is_array( $flag->reasons ?? null ) ? $flag->reasons : [];
+			$note = $flag->detail ?? null;
+			$missing = false;
+			if ( in_array( ClustersDocument::READ_FIRST, $given, true ) ) {
+				$missing = !isset( $kept[$responseId] );
+				if ( !$missing ) {
+					$given = $kept[$responseId]->reasons;
+					$note = $kept[$responseId]->detail ?? null;
+				}
+			}
 			$reasons = [];
-			foreach ( $flag->reasons ?? [] as $reason ) {
+			foreach ( $given as $reason ) {
 				// Messages: benangmerah-flag-empty, benangmerah-flag-too_short, benangmerah-flag-placeholder,
 				// benangmerah-flag-duplicate, benangmerah-flag-field_mismatch, benangmerah-flag-personal_data,
 				// benangmerah-flag-link, benangmerah-flag-needs_care, benangmerah-flag-unscreened_script,
-				// benangmerah-flag-unreadable_script
+				// benangmerah-flag-too_long, benangmerah-flag-unreadable_script,
+				// benangmerah-flag-read_first
 				$reasons[] = Html::element( 'li', [], $this->msg( "benangmerah-flag-$reason" )->text() );
 			}
 			$details = '';
@@ -487,17 +554,21 @@ class ClustersRenderer {
 						->rawParams( $this->responseLink( $flag->duplicate_of ) )->escaped()
 				);
 			}
-			if ( isset( $flag->detail ) && is_string( $flag->detail ) && trim( $flag->detail ) !== '' ) {
+			if ( is_string( $note ) && trim( $note ) !== '' ) {
 				// The reasons are translated; the engine writes its own note in English only,
 				// so it comes second, labelled, and marked as English.
 				$details .= Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-engine-note' ],
 					Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
 						$this->msg( 'benangmerah-flag-engine-note' )->text() ) . ' ' .
-					self::isolate( $flag->detail, 'en' )
+					self::isolate( $note, 'en' )
 				);
 			}
+			if ( $missing ) {
+				$details .= Html::element( 'p', [ 'class' => 'ext-benangmerah-reasons-missing' ],
+					$this->msg( 'benangmerah-flag-reasons-missing' )->text() );
+			}
 			$rows .= Html::rawElement( 'tr', [],
-				Html::rawElement( 'td', [], $this->responseLink( (string)$flag->response_id ) ) .
+				Html::rawElement( 'td', [], $this->responseLink( $responseId ) ) .
 				Html::rawElement( 'td', [], Html::rawElement( 'ul', [ 'class' => 'ext-benangmerah-reasons' ],
 					implode( '', $reasons ) ) ) .
 				Html::rawElement( 'td', [ 'class' => 'ext-benangmerah-flag-details' ], $details )
@@ -512,6 +583,22 @@ class ClustersRenderer {
 			) ) .
 			Html::rawElement( 'tbody', [], $rows )
 		);
+	}
+
+	/**
+	 * What readers who are not curators see in place of the flagged proposals:
+	 * one line that says that some proposals are not quoted and can be read on
+	 * their pages, when the engine held any back. It names none of them.
+	 *
+	 * @param ClustersDocument $doc
+	 * @return string HTML, empty when the engine held no proposal back
+	 */
+	public function renderNotQuoted( ClustersDocument $doc ): string {
+		if ( !$doc->getScreened() ) {
+			return '';
+		}
+		return Html::element( 'p', [ 'class' => 'ext-benangmerah-notquoted' ],
+			$this->msg( 'benangmerah-notquoted' )->text() );
 	}
 
 	/**
@@ -535,7 +622,7 @@ class ClustersRenderer {
 		);
 		$html .= $this->renderIntro( $doc, $resultPage );
 		$html .= $this->heading( 'h2', 'benangmerah-heading-summary' ) . $this->renderSummary( $doc );
-		$html .= $this->heading( 'h2', 'benangmerah-heading-groups' );
+		$html .= $this->heading( 'h2', 'benangmerah-heading-groups' ) . $this->renderChance( $doc );
 		$groups = $doc->getTopLevelGroups();
 		$slice = new Slice( count( $groups ), 0, self::GROUPS_PER_PAGE );
 		$rows = '';
@@ -569,7 +656,7 @@ class ClustersRenderer {
 			[ 'aria-label' => $this->msg( 'benangmerah-heading-groups' )->text() ]
 		) . ( $borderline ? Html::element( 'p', [ 'class' => 'ext-benangmerah-borderline-legend' ],
 			$this->msg( 'benangmerah-borderline-legend' )
-				->params( $this->msg( 'benangmerah-status-borderline' )->text() )->text()
+				->plaintextParams( $this->msg( 'benangmerah-status-borderline' )->text() )->text()
 		) : '' ) . $pager;
 	}
 
@@ -601,7 +688,7 @@ class ClustersRenderer {
 					[ 'lang' => $title[0], 'dir' => 'auto' ] );
 			$items .= Html::rawElement( 'li', [],
 				$this->msg( 'benangmerah-reading-item' )->rawParams( $link )
-					->params( $this->languageName( $lang ) )->escaped()
+					->plaintextParams( $this->languageName( $lang ) )->escaped()
 			);
 		}
 		if ( $items === '' ) {
@@ -642,12 +729,14 @@ class ClustersRenderer {
 			$html .= Html::element( 'p', [ 'class' => 'ext-benangmerah-embed-source' ],
 				$this->msg( 'benangmerah-source-' . $doc->getSource() )->text() );
 		}
+		$html .= $this->renderChance( $doc );
 		$items = '';
 		foreach ( $doc->getPriorityGroups() as $group ) {
 			$languages = [];
 			foreach ( $doc->getCombinedLanguages( $group ) as $lang => $count ) {
-				$languages[] = $this->msg( 'benangmerah-language-count',
-					$this->language->ucfirst( $this->languageName( $lang ) ) )->numParams( $count )->escaped();
+				$languages[] = $this->msg( 'benangmerah-language-count' )
+					->plaintextParams( $this->language->ucfirst( $this->languageName( $lang ) ) )
+					->numParams( $count )->escaped();
 			}
 			$item = $this->renderLabel( $group, 'span', [ 'class' => 'ext-benangmerah-embed-label' ] ) . ' ' .
 				Html::rawElement( 'span', [ 'class' => 'ext-benangmerah-embed-facts' ],
@@ -770,7 +859,7 @@ class ClustersRenderer {
 		$picked = $this->pickText( ClustersDocument::getLabels( $group ) );
 		if ( !$picked ) {
 			return Html::element( $element, $attribs,
-				$this->msg( 'benangmerah-label-missing', (string)$group->id )->text() );
+				$this->msg( 'benangmerah-label-missing' )->plaintextParams( (string)$group->id )->text() );
 		}
 		return Html::rawElement( $element, $attribs,
 			Html::element( 'span', [ 'lang' => $picked[0], 'dir' => 'auto' ], $picked[1] ) );
@@ -782,7 +871,7 @@ class ClustersRenderer {
 	 */
 	public function labelText( stdClass $group ): string {
 		return $this->labelOrNull( $group )
-			?? $this->msg( 'benangmerah-label-missing', (string)$group->id )->text();
+			?? $this->msg( 'benangmerah-label-missing' )->plaintextParams( (string)$group->id )->text();
 	}
 
 	/**
@@ -896,8 +985,8 @@ class ClustersRenderer {
 		if ( $words->gloss !== null ) {
 			$html .= Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-gloss ext-benangmerah-gloss--author' ],
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-gloss-label' ],
-					$this->msg( 'benangmerah-gloss-author', $this->languageName( LiveExcerpt::GLOSS_LANGUAGE ) )
-						->text() ) .
+					$this->msg( 'benangmerah-gloss-author' )
+						->plaintextParams( $this->languageName( LiveExcerpt::GLOSS_LANGUAGE ) )->text() ) .
 				Html::element( 'p', [
 					'class' => 'ext-benangmerah-gloss-text',
 					'lang' => LiveExcerpt::GLOSS_LANGUAGE,
@@ -927,7 +1016,7 @@ class ClustersRenderer {
 	 */
 	private function excerptSource( string $lang, Title $page ): string {
 		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-excerpt-source' ],
-			$this->msg( 'benangmerah-written-in', $this->languageName( $lang ) )->escaped() . ' ' .
+			$this->msg( 'benangmerah-written-in' )->plaintextParams( $this->languageName( $lang ) )->escaped() . ' ' .
 			$this->link( $page )
 		);
 	}
@@ -960,7 +1049,8 @@ class ClustersRenderer {
 			Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-more' ],
 				$this->linkRenderer->makeKnownLink(
 					SpecialPage::getTitleFor( 'BenangMerah', $doc->getWikithonId() ),
-					$this->msg( 'benangmerah-members-all' )->numParams( count( $members ) )->params( $id )->text(),
+					$this->msg( 'benangmerah-members-all' )
+						->numParams( count( $members ) )->plaintextParams( $id )->text(),
 					[],
 					[ 'bm-members' => $id ]
 				)
@@ -1025,7 +1115,8 @@ class ClustersRenderer {
 		$chips = '';
 		foreach ( $counts as $lang => $count ) {
 			$chips .= $this->chip(
-				$this->msg( 'benangmerah-language-count', $this->language->ucfirst( $this->languageName( $lang ) ) )
+				$this->msg( 'benangmerah-language-count' )
+					->plaintextParams( $this->language->ucfirst( $this->languageName( $lang ) ) )
 					->numParams( $count )->text(),
 				'ext-benangmerah-chip--language'
 			);
@@ -1079,7 +1170,8 @@ class ClustersRenderer {
 			return $iso;
 		}
 		$utc = $date->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'YmdHis' );
-		return $this->msg( 'benangmerah-date-utc', $this->language->timeanddate( $utc, false ) )->text();
+		return $this->msg( 'benangmerah-date-utc' )
+			->plaintextParams( $this->language->timeanddate( $utc, false ) )->text();
 	}
 
 	/**

@@ -18,6 +18,12 @@ use stdClass;
  * and make a new group from some of the proposals of a group or of the unique
  * voices (see Moves).
  *
+ * After an import that carried their work over (see Carry), curators act on
+ * what it left them: they give the decisions on the list of those it could
+ * not carry over to a group, or take them off the list, and they move the
+ * proposals it suggested for a group into it, or turn them down, so that the
+ * next import does not suggest them for that group again.
+ *
  * When two curators work on one result, an action only conflicts with a change
  * to a group it acts on (see changedGroups()); a change to any other group is
  * kept, and the action is applied to the result as it is now.
@@ -28,9 +34,10 @@ class Curation {
 
 	public const OPERATIONS = [
 		'rename', 'confirm', 'reject', 'setpriority', 'clearpriority', 'note', 'merge', 'unmerge', 'move', 'split',
+		'give', 'dismiss', 'take', 'decline',
 	];
 
-	/** The most proposals one move or split takes: as many as the list of a group's proposals shows at once. */
+	/** The most proposals one action takes: as many as the list of a group's proposals shows at once. */
 	public const MAX_PROPOSALS = 500;
 
 	public const MAX_LABEL_LENGTH = 200;
@@ -41,13 +48,14 @@ class Curation {
 	 * @param stdClass $data The current result. It is not changed.
 	 * @param string $op One of self::OPERATIONS
 	 * @param string $groupId The group to act on. For move and split, the group the
-	 *  proposals are in, or ClustersDocument::UNIQUE for the unique voices.
+	 *  proposals are in, or ClustersDocument::UNIQUE for the unique voices. For give
+	 *  and dismiss, the group an entry on the list of decisions names.
 	 * @param array $args For rename, either 'labels' (language code to text), which
 	 *  replace every label, or 'lang' and 'label', which set the label in one language
 	 *  and keep the others as the result has them; 'note' for note, where an empty
-	 *  note removes it; 'into' (target group id) for merge; 'proposals' (response
-	 *  ids) for move and split, and 'into' for move, a group id or
-	 *  ClustersDocument::UNIQUE
+	 *  note removes it; 'into' (target group id) for merge and give; 'proposals'
+	 *  (response ids) for move, split, take and decline, and 'into' for move, a group
+	 *  id or ClustersDocument::UNIQUE
 	 * @phan-param array{labels?:array<string,string>,lang?:string,label?:string,note?:string|null,into?:string,
 	 *  proposals?:string[]} $args
 	 * @return CurationChange
@@ -64,7 +72,19 @@ class Curation {
 		if ( $op === 'split' ) {
 			return Moves::split( $copy, $groupId, $args['proposals'] ?? [] );
 		}
+		if ( $op === 'take' ) {
+			return Moves::take( $copy, $groupId, $args['proposals'] ?? [] );
+		}
 		$doc = new ClustersDocument( $copy );
+		if ( $op === 'give' || $op === 'dismiss' ) {
+			$entry = $doc->getUncarriedEntry( $groupId );
+			if ( !$entry ) {
+				throw new CurationException( 'benangmerah-error-noentry', [ $groupId ] );
+			}
+			return $op === 'give'
+				? self::give( $copy, $doc, $entry, (string)( $args['into'] ?? '' ) )
+				: self::unlist( $copy, $entry, 'benangmerah-editsummary-dismiss', [ $groupId ] );
+		}
 		$group = $doc->getGroup( $groupId );
 		if ( !$group ) {
 			throw new CurationException( 'benangmerah-error-nogroup', [ $groupId ] );
@@ -130,6 +150,9 @@ class Curation {
 				$group->curation->status = 'auto';
 				unset( $group->curation->merged_into );
 				return new CurationChange( $copy, true, 'benangmerah-editsummary-unmerge', [ $groupId, $from ] );
+
+			case 'decline':
+				return self::decline( $copy, $doc, $group, $args['proposals'] ?? [] );
 		}
 		// @codeCoverageIgnoreStart
 		throw new CurationException( 'benangmerah-error-op', [ $op ] );
@@ -143,6 +166,11 @@ class Curation {
 	 * A move or a split acts on the group the proposals are in and on the groups
 	 * merged into it, whose proposals the curator saw with its own, on the group
 	 * they go to, and on every group that holds one of them in either result.
+	 * Taking suggested proposals into a group acts on that group and on every
+	 * group that holds one of them in either result. Giving the decisions of an
+	 * entry on the list to a group acts on the entry and on that group, taking an
+	 * entry off the list on the entry, and turning suggestions down on the group
+	 * they were suggested for.
 	 * When none of them changed, the action means the same on the result as it is
 	 * now, so it can be applied there; otherwise it conflicts with the other change.
 	 *
@@ -151,12 +179,21 @@ class Curation {
 	 * @param string $op One of self::OPERATIONS
 	 * @param string $groupId The group to act on
 	 * @param array $args As for apply()
-	 * @return string[] Ids of the groups that changed, or that one of the two results
-	 *  lacks; empty when the action does not conflict
+	 * @return string[] Ids of the groups, or of the entries on the list, that changed,
+	 *  or that one of the two results lacks; empty when the action does not conflict
 	 */
 	public static function changedGroups(
 		ClustersDocument $seen, ClustersDocument $now, string $op, string $groupId, array $args = []
 	): array {
+		if ( $op === 'give' || $op === 'dismiss' ) {
+			$changed = json_encode( $seen->getUncarriedEntry( $groupId ) )
+				!== json_encode( $now->getUncarriedEntry( $groupId ) ) ? [ $groupId ] : [];
+			if ( $op === 'give' ) {
+				$into = (string)( $args['into'] ?? '' );
+				array_push( $changed, ...self::changedGroups( $seen, $now, 'confirm', $into ) );
+			}
+			return $changed;
+		}
 		$ids = [ $groupId ];
 		if ( $op === 'merge' || $op === 'move' ) {
 			$ids[] = (string)( $args['into'] ?? '' );
@@ -168,7 +205,7 @@ class Curation {
 				}
 			}
 		}
-		if ( $op === 'move' || $op === 'split' ) {
+		if ( $op === 'move' || $op === 'split' || $op === 'take' ) {
 			$proposals = is_array( $args['proposals'] ?? null ) ? $args['proposals'] : [];
 			foreach ( [ $seen, $now ] as $doc ) {
 				foreach ( $proposals as $responseId ) {
@@ -307,6 +344,137 @@ class Curation {
 				[ $groupId, $into, count( $moved ), new TextList( TextList::COMMA, $moved ) ] );
 		}
 		return new CurationChange( $copy, true, 'benangmerah-editsummary-merge', [ $groupId, $into ] );
+	}
+
+	/**
+	 * Give a group the decisions of an entry on the list, in place of its own,
+	 * as if each was made on it: its label, note, status and priority, those
+	 * the entry gives. The entry leaves the list.
+	 *
+	 * @param stdClass $copy
+	 * @param ClustersDocument $doc
+	 * @param stdClass $entry
+	 * @param string $into The group that takes them
+	 * @return CurationChange
+	 */
+	private static function give(
+		stdClass $copy, ClustersDocument $doc, stdClass $entry, string $into
+	): CurationChange {
+		if ( $into === '' ) {
+			// The menu's first choice is empty, so that nothing is given by accident.
+			throw new CurationException( 'benangmerah-error-give-into', [ (string)$entry->group ] );
+		}
+		$group = $doc->getGroup( $into );
+		if ( !$group ) {
+			throw new CurationException( 'benangmerah-error-nogroup', [ $into ] );
+		}
+		if ( !isset( $group->curation ) || !$group->curation instanceof stdClass ) {
+			$group->curation = (object)[ 'status' => 'auto' ];
+		}
+		self::assertNotMerged( $group );
+		if ( ( $entry->priority ?? false ) === true && ClustersDocument::getStatus( $group ) === 'rejected' ) {
+			throw new CurationException( 'benangmerah-error-priority-rejected', [ $into ] );
+		}
+		$label = $entry->label ?? null;
+		$labels = self::cleanLabels(
+			$label instanceof stdClass ? array_filter( get_object_vars( $label ), 'is_string' ) : []
+		);
+		if ( $labels ) {
+			if ( !isset( $group->label ) || !$group->label instanceof stdClass ) {
+				$group->label = new stdClass();
+			}
+			$group->label->text = (object)$labels;
+			$group->label->source = 'curator';
+		}
+		$note = is_string( $entry->note ?? null )
+			? trim( str_replace( [ "\r\n", "\r" ], "\n", DirectionControls::strip( $entry->note ) ) )
+			: '';
+		if ( $note !== '' ) {
+			if ( mb_strlen( $note ) > self::MAX_NOTE_LENGTH ) {
+				throw new CurationException( 'benangmerah-error-note-long', [ self::MAX_NOTE_LENGTH ] );
+			}
+			$group->curation->note = $note;
+		}
+		$status = $entry->status ?? null;
+		if ( $status === 'confirmed' || $status === 'rejected' ) {
+			$group->curation->status = $status;
+		}
+		if ( ( $entry->priority ?? false ) === true ) {
+			$group->curation->priority = true;
+		}
+		return self::unlist( $copy, $entry, 'benangmerah-editsummary-give', [ (string)$entry->group, $into ] );
+	}
+
+	/**
+	 * Take an entry off the list of decisions an import could not carry over.
+	 *
+	 * @param stdClass $copy
+	 * @param stdClass $entry
+	 * @param string $key Edit summary
+	 * @param array $params Its parameters
+	 * @return CurationChange
+	 */
+	private static function unlist( stdClass $copy, stdClass $entry, string $key, array $params ): CurationChange {
+		$copy->curation->uncarried = array_values( array_filter(
+			$copy->curation->uncarried, static fn ( $other ) => $other !== $entry
+		) );
+		if ( !$copy->curation->uncarried ) {
+			unset( $copy->curation->uncarried );
+			if ( !get_object_vars( $copy->curation ) ) {
+				unset( $copy->curation );
+			}
+		}
+		return new CurationChange( $copy, true, $key, $params );
+	}
+
+	/**
+	 * Turn down proposals suggested for a group: they stay where they are, and
+	 * the group records them, so that an import does not suggest them for it again.
+	 *
+	 * @param stdClass $copy
+	 * @param ClustersDocument $doc
+	 * @param stdClass $group
+	 * @param mixed $proposals Response ids
+	 * @return CurationChange
+	 */
+	private static function decline(
+		stdClass $copy, ClustersDocument $doc, stdClass $group, $proposals
+	): CurationChange {
+		$groupId = (string)$group->id;
+		$ids = self::chosenIds( $proposals );
+		if ( !$ids ) {
+			throw new CurationException( 'benangmerah-error-suggested-choose' );
+		}
+		if ( count( $ids ) > self::MAX_PROPOSALS ) {
+			throw new CurationException( 'benangmerah-error-decline-many', [ self::MAX_PROPOSALS ] );
+		}
+		$open = array_flip( $doc->getOpenSuggestions( $group ) );
+		foreach ( $ids as $responseId ) {
+			if ( !isset( $open[$responseId] ) ) {
+				throw new CurationException( 'benangmerah-error-notsuggested', [ $responseId, $groupId ] );
+			}
+		}
+		$suggested = array_values( array_diff( ClustersDocument::getSuggested( $group ), $ids ) );
+		if ( $suggested ) {
+			$group->curation->suggested = $suggested;
+		} else {
+			unset( $group->curation->suggested );
+		}
+		$group->curation->declined = array_values( array_unique(
+			array_merge( ClustersDocument::getDeclined( $group ), $ids )
+		) );
+		return new CurationChange( $copy, true, 'benangmerah-editsummary-decline', [ count( $ids ), $groupId ] );
+	}
+
+	/**
+	 * @param mixed $proposals Response ids, as a curator sent them
+	 * @return string[] Each of them once, without empty ones
+	 */
+	public static function chosenIds( $proposals ): array {
+		return array_values( array_unique( array_filter(
+			is_array( $proposals ) ? $proposals : [],
+			static fn ( $id ) => is_string( $id ) && $id !== ''
+		) ) );
 	}
 
 	/**

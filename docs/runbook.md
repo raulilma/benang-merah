@@ -7,7 +7,7 @@ This guide is for the wiki's own team: the people who look after the wiki's serv
 A grouping round has three steps:
 
 1. **Export.** The proposals of one Wikithon are taken from the wiki, only those that may be used (see [Privacy](../mediawiki/README.md#privacy)), together with the Wikithon's question.
-2. **Grouping.** The Benang Merah engine groups the proposals by idea, on this server, with no outside service.
+2. **Grouping.** The Benang Merah engine suggests groups of proposals that may share an idea, on this server, with no outside service. Curators do the rest on the wiki.
 3. **Saving.** The result is saved on the wiki as the page `BenangMerah:<Wikithon name>`. Curators then review it on `Special:BenangMerah`, where they confirm, name and merge groups, and move proposals into a group, out of one, or into a new one.
 
 One command, `round.sh`, runs all three. It stops at the first step that fails and says why, never saves half a result, refuses to run twice at once, and keeps a short log of what it did. A round's files hold the words of the proposals' writers, so only the user who runs it can read them, and they are deleted as soon as the round ends, whether it succeeded or not.
@@ -15,6 +15,7 @@ One command, `round.sh`, runs all three. It stops at the first step that fails a
 - [What you need](#what-you-need)
 - [Install](#install)
 - [The Wikithon's question](#the-wikithons-question)
+- [The guardian's record](#the-guardians-record)
 - [The first round](#the-first-round)
 - [During a Wikithon](#during-a-wikithon)
 - [What each message means](#what-each-message-means)
@@ -26,6 +27,7 @@ One command, `round.sh`, runs all three. It stops at the first step that fails a
 - The Linux server the wiki runs on, and an account that may use `sudo` there.
 - MediaWiki 1.43 with Semantic MediaWiki. The export reads proposals through Semantic MediaWiki, which does not support MediaWiki 1.47 yet; on 1.47 a round stops at step 1 ([tested versions](../mediawiki/README.md#tested-versions)).
 - PHP for the command line, the same one that runs the wiki's maintenance scripts.
+- The commands `flock` and `timeout`, from util-linux and GNU coreutils, which Debian, Ubuntu and most other Linux systems always have.
 - About 1 GB of free memory while the engine runs, and disk space for the engine's model (135 MB) and its Python environment ([measured figures](compatibility.md#the-smallest-server-for-the-engine)).
 - Internet once, while installing: for the code, uv, the engine's Python packages and its model. After that a round uses no network at all.
 
@@ -64,7 +66,17 @@ Then add this line at the end of `/var/www/mediawiki/LocalSettings.php`:
 wfLoadExtension( 'BenangMerah' );
 ```
 
-Before the first export, also set in `LocalSettings.php` which namespaces hold proposals, which properties hold each field of a proposal, and the consent mode. The [extension's README](../mediawiki/README.md#configuration) explains all of it, with the [Privacy](../mediawiki/README.md#privacy) section, which comes first. The extension has no database tables, so `update.php` is not needed for it.
+Before the first export, also set in `LocalSettings.php` which namespaces hold proposals, which properties hold each field of a proposal, the consent mode, and who needs a [guardian's record](#the-guardians-record). The [extension's README](../mediawiki/README.md#configuration) explains all of it, with the [Privacy](../mediawiki/README.md#privacy) section, which comes first.
+
+Then run `update.php`, which makes the table where Benang Merah records what each new revision of a proposal answers as it is saved, and record the answers of the revisions saved before, once, before anyone changes the response template:
+
+```sh
+cd /var/www/mediawiki
+sudo -u www-data php maintenance/run.php update --quick
+sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers
+```
+
+The second command reads each older revision of the proposal pages with the templates as they are now and keeps its answer, so that a later change to a template cannot change it. On a wiki without proposals yet it has nothing to do.
 
 ### 3. Install the engine
 
@@ -105,8 +117,9 @@ One setting per line, written `NAME=value`. Lines that start with `#` are notes.
 | `ENGINE` | The engine program, `/opt/benang-merah/engine/.venv/bin/benang-merah`. |
 | `OFFLINE` | `yes`: a round never uses the network, so the model must be downloaded already (step 6). `no`: when the model is missing, the first round downloads it. |
 | `QUESTION` | Optional. A question file written by hand, used instead of the one the export writes (see [The Wikithon's question](#the-wikithons-question)). |
-| `DICTIONARY`, `NEEDS_CARE` | Optional. The community's word list for reading aids and keywords, and its list of words that need care ([the engine's README](../engine/README.md#group-responses)). |
+| `DICTIONARY`, `NEEDS_CARE` | Optional. The community's word list for reading aids and keywords, and its list of words that need care ([the engine's README](../engine/README.md#group-proposals)). |
 | `SAVE_AS` | Optional. The wiki user that saves the result. Default: `Maintenance script`. |
+| `TIME_LIMIT` | Optional. How long each step of a round may run before it is stopped, and the round with it: seconds, or minutes or hours with `m` or `h`, such as `45m`. Default: `1h`. The first download of the model counts towards the grouping step. |
 | `PHP`, `MODEL`, `MODELS` | Optional. The PHP program (default `php`), the engine's model (default `e5-small`; `e5-small-fp32` gives the same groups on any machine, for a larger download and more memory, see [where the engine runs](compatibility.md#6-where-the-engine-runs)) and the folder of its files (default `models` in `WORK`). |
 
 ### 5. Make the work folder
@@ -169,6 +182,20 @@ When the Wikithon's page does not store its question, a round still runs: the ex
 
 `id` must be exactly the title of the Wikithon's page, with underscores for spaces, as the export writes it.
 
+## The guardian's record
+
+Many writers in a Wikithon are under 18. For them, the writer's own yes is not enough: a parent or guardian has to agree too, and a curator records that on `Special:BenangMerahConsent`. Benang Merah only records that a guardian agreed. What a guardian is asked, and how, is for the host and the youth panel to write; the signed forms, or whatever the host's own process keeps, stay outside the wiki.
+
+Choose with the host which proposals need the record, with `$wgBenangMerahGuardianRecord` in `LocalSettings.php`:
+
+- `'under18'`, the default: each proposal whose writer gives an age band under 18, or gives none. The form then needs to ask the age band, in the property that `$wgBenangMerahAgeBandProperty` names (`Response age band` by default), and Semantic MediaWiki to read it.
+- `'all'`: every proposal. Choose it for a Wikithon of school pupils.
+- `'none'`: no proposal. Choose it only for a Wikithon where every writer is 18 or over, or when the host's own process has every guardian's agreement before anyone writes.
+
+**When the form asks no age.** With `'under18'`, a proposal without an age band counts as under 18, so every proposal waits for a guardian's record, as with `'all'`. That is on purpose: nothing is used on a guess. Add an age band field to the form before the Wikithon starts (the development wiki's form has one, `age_band`), or keep the default and record each guardian's agreement, or, for a Wikithon of adults only, set `'none'`.
+
+**Recording it.** On `Special:BenangMerahConsent`, a curator chooses "A parent or guardian agreed, outside the wiki", gives the proposal's page, or several, one per line (up to 100 at once, as for a class whose forms came back together), and a reason that says where the agreement is kept, without names, contact details or ages. Each page gets an entry of its own in the consent log, with who recorded it and when. When a guardian takes the agreement back, record "The parent's or guardian's agreement was withdrawn": the proposal is left out from the next view and the next export. `exportResponses.php --verbose` lists the proposals still waiting, as "no parent's or guardian's agreement recorded".
+
 ## The first round
 
 1. **A dry run.** The round runs as usual, but step 3 only checks the result:
@@ -218,6 +245,8 @@ The timer runs a round at 02:30 by the server's clock. Change the time in `benan
 | Read its messages | `journalctl -u benang-merah-round.service`, or the log in the work folder |
 | Run a round now | `sudo systemctl start benang-merah-round.service` |
 
+Under the service, a round sees the whole system read only, except the work folder, and no home folders at all, and it is stopped after 4 hours in any case (`TimeoutStartSec`), longer than three steps of `TIME_LIMIT` can take. If the wiki's maintenance scripts write somewhere else, for example to the database folder of a wiki on SQLite, to `$wgCacheDirectory` or to its log files, or if the wiki or the code is under `/home`, change the service as its comments say.
+
 ### Or with cron
 
 Write this one line in a new file, `/etc/cron.d/benang-merah`:
@@ -228,13 +257,15 @@ Write this one line in a new file, `/etc/cron.d/benang-merah`:
 
 With `--quiet`, a round prints nothing when all goes well, so cron only sends mail when something went wrong (if the server can send mail). The log is complete either way.
 
+What a round prints can name the pages of proposals, and it ends up in cron's mail and in the systemd journal, so both are for the wiki's administrators only: send cron's mail to an administrator (a `MAILTO=` line in the cron file), and let only administrators read the journal (on Debian and Ubuntu, the groups `adm` and `systemd-journal`).
+
 ### By hand
 
 A round can run at any time with the same command as the first one. When another round is running, from the timer for example, the second one stops at once and changes nothing.
 
 ### When curators start their review
 
-Rounds can go on while curators work. Each round carries their work over to the engine's new result, proposal by proposal: groups they confirmed, rejected or merged keep their proposals, a proposal they moved stays where they put it, and labels, notes and priorities follow the group that holds most of their old group's proposals. New proposals land where the engine puts them, marked as new for curators, and a proposal that the engine now puts with a group curators kept is only suggested for it. When a round cannot tell which group a decision belongs to, it keeps the decision on a list for curators instead of guessing. The rules, with an example, are in [When the engine runs again](../mediawiki/README.md#when-the-engine-runs-again). Each round's edit summary says what it carried over and what needs a look, so the page history shows it.
+Rounds can go on while curators work. Each round carries their work over to the engine's new result, proposal by proposal: groups they confirmed, rejected or merged keep their proposals, a proposal they moved stays where they put it, and labels, notes and priorities follow the group that holds most of their old group's proposals. New proposals land where the engine puts them, marked as new for curators, and a proposal that the engine now puts with a group curators kept is only suggested for it. When a round cannot tell which group a decision belongs to, it keeps the decision on a list for curators instead of guessing. Curators give each decision on that list to a group, or take it off the list, and move each suggested proposal in or turn it down, so that the next round does not suggest it again. The rules, with an example, are in [When the engine runs again](../mediawiki/README.md#when-the-engine-runs-again). Each round's edit summary says what it carried over and what needs a look, so the page history shows it.
 
 To start again from the engine's groups, for example when the team decides that the groups no longer fit after many new proposals came in, run once with `--force`. The curators' decisions stay in the result page's history, but what it shows starts again from the engine's groups. To stop the rounds, for example when the review is over:
 
@@ -257,7 +288,7 @@ The messages of `round.sh` itself are in English. The messages of its steps are 
 | Code | Meaning |
 |---|---|
 | 0 | All went well. |
-| 1 | A step failed, or the round was stopped part way. The wiki shows what it showed before. |
+| 1 | A step failed or ran longer than `TIME_LIMIT`, or the round was stopped part way. The wiki shows what it showed before. |
 | 2 | A setting, a file or a program is missing or wrong. Nothing ran yet. |
 | 3 | Another round is running. Nothing ran. |
 
@@ -276,16 +307,19 @@ The messages of `round.sh` itself are in English. The messages of its steps are 
 | `Stopped after step 1 of 3 (export): there is no proposal of … to group.` | No proposal may be used yet: nobody has written one, or nobody has said yes. Read the export's report in the log. |
 | `Stopped at step 2 of 3 (grouping), which ended with exit code 3. The engine's model files are missing or damaged …` | The engine's model is missing or damaged, and was not downloaded. Run `--fetch-model` once (install step 6). |
 | `Stopped at step 2 of 3 (grouping), which ended with exit code …` | The engine failed. The `benang-merah: error:` line above it says why and what to do. |
+| `Stopped at step … of 3 (…): it ran longer than the time limit of …` | The step ran longer than `TIME_LIMIT` and was stopped. In step 2 the first download of the model, on a slow connection, can take long: fetch it ahead with `--fetch-model` (install step 6). Otherwise raise `TIME_LIMIT` in the settings. Nothing was saved, unless step 3 had saved the whole result just before. |
 | `Stopped at step 3 of 3 (saving), which ended with exit code …` | The result was not saved. The indented lines above it say why (see the next table). |
 | `The round was stopped (TERM) before it ended.` | The round was stopped, for example with Ctrl+C or `systemctl stop`. The wiki shows what it showed before, or the new result if step 3 had saved it already. |
-| `Another round is still running (process …), so this one did not start.` | Another round is running; wait for it to end. If none is running, for example after the server restarted, delete the folder `round.lock` in the work folder and try again. |
-| `A round that stopped without cleaning up (process …) left its lock behind; it was removed.` | An earlier round was cut off, for example when the server went down, and its lock was cleaned up. Nothing to do. |
+| `Another round is still running (process …), so this one did not start.` | Another round is running; wait for it to end. The lock ends with the round, however it ends, so a round cut off when the server went down keeps no round out. |
+| `A round that stopped without cleaning up (process …) left its lock behind; it was removed.` | A round of an earlier version of `round.sh` was cut off, for example when the server went down, and its lock folder was cleaned up. Nothing to do. |
+| `The lock … cannot be made` | `round.lock` in the work folder is not a file that `www-data` may write. Repeat install step 5. |
 | `Settings: …` | Something in the settings file is wrong; the message names the line and the setting. Fix it in `/etc/benang-merah/round.conf`. |
 | `There is no maintenance/run.php in …` | `WIKI` is not the MediaWiki folder. Set it to the folder that holds `LocalSettings.php`. |
 | `PHP is not found as "php".` | PHP for the command line is not installed, or is somewhere else. Install it, or set `PHP` to its full path. |
 | `The engine is not found at …` or `The engine at … does not start.` | The engine is not installed, or needs installing again. Repeat install step 3. |
 | `QUESTION is …, but that file cannot be read.` | The file is not there, or `www-data` may not read it. The same goes for `DICTIONARY` and `NEEDS_CARE`. |
 | `The work folder … cannot be created or written to by this user.` | Repeat install step 5. |
+| `The command flock is not found.` or `The command timeout is not found.` | Install util-linux (for `flock`) or GNU coreutils (for `timeout`). |
 | `The model … is not downloaded in …, and OFFLINE is yes.` | From `--check`: run `--fetch-model` once. |
 | `The model … could not be downloaded.` | From `--fetch-model`: check the internet connection and try again, or copy the model from another machine (install step 6). |
 
@@ -330,6 +364,7 @@ sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
 
 - `git pull` updates the extension, the engine and `round.sh` at once, since the wiki uses the extension through a link to this folder. Read the changes in the [extension's README](../mediawiki/README.md) first, the Configuration and Privacy sections above all.
 - `uv sync --locked` brings the engine's Python packages in line with the new version.
+- Run `update.php` after every update, as for any extension: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. The update that first records each revision's consent answer as it is saved makes a table for it; right after that update, run `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` once, before anyone changes the response template. Running it again records only what is still missing.
 - When `--check` says the model is not downloaded, the new version uses another model: run `--fetch-model` once more.
 - When `benang-merah-round.service` or `.timer` in the folder `mediawiki/round` changed, copy them to `/etc/systemd/system/` again and run `sudo systemctl daemon-reload`.
 
@@ -352,6 +387,8 @@ sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
    ```sh
    sudo rm /var/www/mediawiki/extensions/BenangMerah
    ```
+
+   Then drop its table, which holds, for each revision of a proposal page, whether it said yes or no when it was saved, and nothing else: `DROP TABLE benangmerah_answer;` with the wiki's table prefix in front of the name, if it has one, in the wiki's database (`sudo -u www-data php maintenance/run.php sql` opens a prompt for it).
 
 4. **Delete the settings, the work folder and the code.** The work folder holds the log and the model.
 

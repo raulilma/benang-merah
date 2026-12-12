@@ -63,6 +63,8 @@ class CurationService {
 
 	private ProposalLookup $proposals;
 
+	private ScreeningReasons $screening;
+
 	/** The largest page this wiki takes, in bytes. */
 	private int $maxSize;
 
@@ -73,6 +75,7 @@ class CurationService {
 	 * @param ReadOnlyMode $readOnlyMode
 	 * @param int $maxArticleSize The largest page this wiki takes, in kibibytes ($wgMaxArticleSize)
 	 * @param ProposalLookup $proposals Says which proposals a curator may move
+	 * @param ScreeningReasons $screening Keeps the screening reasons a save takes out
 	 */
 	public function __construct(
 		WikithonPages $pages,
@@ -80,7 +83,8 @@ class CurationService {
 		ITextFormatter $contentLanguageFormatter,
 		ReadOnlyMode $readOnlyMode,
 		int $maxArticleSize,
-		ProposalLookup $proposals
+		ProposalLookup $proposals,
+		ScreeningReasons $screening
 	) {
 		$this->pages = $pages;
 		$this->wikiPageFactory = $wikiPageFactory;
@@ -88,6 +92,7 @@ class CurationService {
 		$this->readOnlyMode = $readOnlyMode;
 		$this->maxSize = $maxArticleSize * 1024;
 		$this->proposals = $proposals;
+		$this->screening = $screening;
 	}
 
 	/**
@@ -102,9 +107,9 @@ class CurationService {
 	 * between (see Curation::changedGroups()): a change to another group, by
 	 * another curator, is kept.
 	 *
-	 * A curator moves only proposals they may see in the views: a proposal that
-	 * is withdrawn (see ProposalLookup), or one they may not read, is not moved,
-	 * and the message does not name it.
+	 * A curator moves, takes in or turns down only proposals they may see in
+	 * the views: a proposal that is withdrawn (see ProposalLookup), or one they
+	 * may not read, is left as it is, and the message does not name it.
 	 *
 	 * @param Authority $performer
 	 * @param Title $title Page in the BenangMerah namespace
@@ -156,10 +161,13 @@ class CurationService {
 				);
 			}
 		}
-		if ( $op === 'move' || $op === 'split' ) {
+		if ( in_array( $op, [ 'move', 'split', 'take', 'decline' ], true ) ) {
 			$withdrawn = $this->countWithdrawn( $performer, $current->document, $args['proposals'] ?? [] );
 			if ( $withdrawn ) {
-				return StatusValue::newFatal( 'benangmerah-error-move-withdrawn', $withdrawn );
+				return StatusValue::newFatal(
+					$op === 'decline' ? 'benangmerah-error-decline-withdrawn' : 'benangmerah-error-move-withdrawn',
+					Message::numParam( $withdrawn )
+				);
 			}
 		}
 		try {
@@ -195,10 +203,7 @@ class CurationService {
 	 * @return int How many of them are withdrawn, or not for the curator to read
 	 */
 	private function countWithdrawn( Authority $performer, ClustersDocument $result, $proposals ): int {
-		$ids = array_values( array_unique( array_filter(
-			is_array( $proposals ) ? $proposals : [],
-			static fn ( $id ) => is_string( $id ) && $id !== ''
-		) ) );
+		$ids = Curation::chosenIds( $proposals );
 		if ( !$ids || count( $ids ) > Curation::MAX_PROPOSALS ) {
 			// Curation::apply() says what is wrong with the choice.
 			return 0;
@@ -214,7 +219,10 @@ class CurationService {
 	 * The proposals' words are left out: the page keeps a pointer to each
 	 * proposal, and views read its words from the proposal's page. A result
 	 * imported before the wiki worked that way loses its copy of the words with
-	 * its next save, a curator action included.
+	 * its next save, a curator action included. So does what the engine's
+	 * screening found: the page gives read_first in place of the reasons, and
+	 * a result that still carries them, such as one imported before the wiki
+	 * kept them apart, has them kept for curators (see ScreeningReasons).
 	 *
 	 * @param Authority|UserIdentity $performer
 	 * @param Title $title
@@ -238,6 +246,7 @@ class CurationService {
 		if ( !$size->isOK() ) {
 			return $size;
 		}
+		$reasons = ( new ClustersDocument( $data ) )->getScreeningReasons();
 		$updater = $this->wikiPageFactory->newFromTitle( $title )->newPageUpdater( $performer );
 		// Compare and swap: refuse to overwrite an edit that came in after the result was read.
 		if ( $updater->hasEditConflict( $expectedParent ? $expectedParent->getId() : 0 ) ) {
@@ -253,6 +262,9 @@ class CurationService {
 		if ( !$status->isOK() ) {
 			return $status;
 		}
+		if ( $reasons && $revision ) {
+			$this->screening->record( $revision->getPageId(), $reasons );
+		}
 		return StatusValue::newGood( [
 			'revision' => $revision,
 			'parent' => $expectedParent,
@@ -261,13 +273,15 @@ class CurationService {
 	}
 
 	/**
-	 * @param stdClass $data A result; the engine's file may still carry words
-	 * @return ClustersContent The page content it is saved as: without the proposals' words
+	 * @param stdClass $data A result; the engine's file may still carry words and
+	 *  screening reasons
+	 * @return ClustersContent The page content it is saved as: without the proposals'
+	 *  words, and with read_first in place of the screening reasons
 	 */
 	public function newContent( stdClass $data ): ClustersContent {
-		return new ClustersContent(
-			FormatJson::encode( ClustersDocument::withoutWords( $data ), "\t", FormatJson::UTF8_OK )
-		);
+		return new ClustersContent( FormatJson::encode(
+			ClustersDocument::withoutReasons( ClustersDocument::withoutWords( $data ) ), "\t", FormatJson::UTF8_OK
+		) );
 	}
 
 	/**
@@ -301,25 +315,28 @@ class CurationService {
 	/**
 	 * An edit summary, whose parameters, such as a label or the engine's
 	 * version from a result, are given without direction controls, so that
-	 * the page history shows them in the order they are stored. A number is
-	 * written the way the wiki's language writes numbers, and a list is joined
-	 * the way it joins lists.
+	 * the page history shows them in the order they are stored, and as plain
+	 * text, so that a template or a link in a curator's label is shown as the
+	 * text it is and never expanded. A number is written the way the wiki's
+	 * language writes numbers, and a list is joined the way it joins lists.
 	 *
 	 * @param string $key
 	 * @param array<int,string|int|TextList> $params
 	 * @return string Message text in the wiki's language
 	 */
 	public function format( string $key, array $params ): string {
-		$params = array_map( static function ( $param ) {
+		$text = static fn ( string $value ) =>
+			new ScalarParam( ParamType::PLAINTEXT, DirectionControls::strip( $value ) );
+		$params = array_map( static function ( $param ) use ( $text ) {
 			if ( $param instanceof TextList ) {
 				// ListType's constants, which MediaWiki 1.45 made the cases of an enum.
 				return new ListParam( $param->type === TextList::SEMICOLON ? ListType::SEMICOLON : ListType::COMMA,
-					array_map( [ DirectionControls::class, 'strip' ], $param->items ) );
+					array_map( $text, $param->items ) );
 			}
 			if ( is_int( $param ) ) {
 				return new ScalarParam( ParamType::NUM, $param );
 			}
-			return is_string( $param ) ? DirectionControls::strip( $param ) : $param;
+			return is_string( $param ) ? $text( $param ) : $param;
 		}, $params );
 		return $this->contentLanguageFormatter->format( MessageValue::new( $key, $params ) );
 	}

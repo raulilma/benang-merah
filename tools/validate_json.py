@@ -8,13 +8,19 @@ group member, a unique voice, or flagged empty, exactly once. Neighbours, too,
 point only to responses placed in a group or among the unique voices, never to
 the response itself, and to each one once. Dictionary glosses are only for
 responses placed that way that no screening flag keeps from being quoted. A
+flag with read_first, which a wiki gives in place of the screening reasons,
+gives none of them and no detail. A
 group that gives its keywords' languages gives one per keyword. A group's
 member details name exactly its members, a unique voice's closest group is a
 group of the result, the record of proposals curators moved says where
 each one is, the proposals marked as new and those a group suggests are
-placed (and a suggested one not in that group), and the list of decisions an
-import could not carry over names no group of the result and only placed
-proposals.
+placed (and a suggested one not in that group), those a group turned down are
+placed elsewhere and not suggested for it too, and the list of decisions an
+import could not carry over names no group of the result, no group twice and
+only placed proposals. The chance check gives its counts exactly when it ran,
+and its reason exactly when it did not; it counts no more pairs than the
+proposals the result places make, and no more of them at the floor than it
+counts.
 
 Usage: uv run --with jsonschema --with rfc3339-validator python tools/validate_json.py
 """
@@ -30,7 +36,11 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 ROOT = Path(__file__).resolve().parent.parent
 # Flags that keep a proposal's words from being quoted (docs/data-format.md#flags).
-SCREENING = {"personal_data", "link", "needs_care", "unscreened_script"}
+SCREENING = {"personal_data", "link", "needs_care", "unscreened_script", "too_long"}
+# What a wiki's copy of a result gives in their place.
+READ_FIRST = "read_first"
+# What the chance check records when it ran (docs/data-format.md#compared-with-chance).
+CHANCE_COUNTS = ("pairs", "at_or_above_floor", "by_chance", "p", "alpha", "unrelated")
 
 
 def load_validator(name: str) -> Draft202012Validator:
@@ -91,12 +101,22 @@ def accounting_errors(doc: dict) -> list[str]:
         if rid not in seen:
             errors.append(f"{rid} is marked as new, but the result does not place it")
     for group in doc["groups"]:
-        for rid in group["curation"].get("suggested", []):
+        suggested = group["curation"].get("suggested", [])
+        for rid in suggested:
             if rid not in seen or seen[rid] == f"group {group['id']}":
                 errors.append(f"group {group['id']} suggests {rid}, which it holds or no one places")
+        for rid in group["curation"].get("declined", []):
+            if rid not in seen or seen[rid] == f"group {group['id']}" or rid in suggested:
+                errors.append(
+                    f"group {group['id']} turned down {rid}, which it holds, suggests or no one places"
+                )
+    listed: set[str] = set()
     for entry in doc.get("curation", {}).get("uncarried", []):
         if entry["group"] in group_ids:
             errors.append(f"the list of decisions names {entry['group']}, a group of the result")
+        if entry["group"] in listed:
+            errors.append(f"the list of decisions names {entry['group']} more than once")
+        listed.add(entry["group"])
         for rid in entry["proposals"]:
             if rid not in seen:
                 errors.append(f"the list of decisions gives {rid} for {entry['group']}, but it is not placed")
@@ -125,12 +145,34 @@ def accounting_errors(doc: dict) -> list[str]:
             errors.append(f"{rid} is listed as its own neighbour")
         if len(set(pointed)) != len(pointed):
             errors.append(f"neighbours of {rid} name a response more than once")
-    screened = {f["response_id"] for f in doc["flags"] if set(f["reasons"]) & SCREENING}
+    for f in doc["flags"]:
+        if READ_FIRST in f["reasons"] and (set(f["reasons"]) & SCREENING or "detail" in f):
+            errors.append(f"the flag of {f['response_id']} gives read_first with a screening reason or a detail")
+    screened = {f["response_id"] for f in doc["flags"] if set(f["reasons"]) & (SCREENING | {READ_FIRST})}
     for rid in doc.get("glosses", {}):
         if rid not in seen:
             errors.append(f"glosses for {rid}, which is neither in a group nor a unique voice")
         elif rid in screened:
             errors.append(f"glosses for {rid}, which is flagged so that no word of it is quoted")
+    return errors + chance_errors(doc.get("chance"), len(seen))
+
+
+def chance_errors(chance: dict | None, placed: int) -> list[str]:
+    """The chance check of a result that places ``placed`` proposals."""
+    if chance is None:
+        return []
+    given = [key for key in CHANCE_COUNTS if key in chance]
+    if not chance["available"]:
+        if given or "reason" not in chance:
+            return ["chance: a check that did not run gives its reason and no counts"]
+        return []
+    if len(given) != len(CHANCE_COUNTS) or "reason" in chance:
+        return ["chance: a check that ran gives every count and no reason"]
+    errors = []
+    if chance["pairs"] > placed * (placed - 1) // 2:
+        errors.append(f"chance: {chance['pairs']} pairs, but the result places {placed} proposals")
+    if chance["at_or_above_floor"] > chance["pairs"]:
+        errors.append(f"chance: {chance['at_or_above_floor']} pairs at the floor of {chance['pairs']}")
     return errors
 
 

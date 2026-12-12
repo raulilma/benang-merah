@@ -7,6 +7,8 @@
 - **Date:** 2026-12
 - **Panel review:** not yet
 
+Since [#163](https://github.com/raulilma/benang-merah/pull/163), a curator can also move proposals between groups and to or from the unique voices, and make a new group of some of them. Since [#176](https://github.com/raulilma/benang-merah/pull/176), a new import carries the curators' work over, proposal by proposal, and only `--force` starts again from the engine's groups ([when the engine runs again](../../mediawiki/README.md#when-the-engine-runs-again)). So the third consequence below no longer holds.
+
 ## Context
 
 Deciding which proposals belong together, what a group is called and which groups matter most changes how young people's ideas are seen. Those decisions need to be visible, tied to a person, and easy to undo. A wiki already gives every edit a history, an author, a summary and an undo, and already has a way to give a right to the people it trusts.

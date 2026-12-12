@@ -8,9 +8,27 @@
 
 > **Status: prototipe awal, dimulai Desember 2026.** Ini proyek open source independen, tidak berafiliasi dengan dan tidak didukung oleh wiki, organisasi, atau penyandang dana mana pun yang disebut di sini. Repositori ini tidak memuat usulan kebijakan asli dari anak muda: pengujian dan demo memakai dataset sintetis yang ditulis khusus untuk proyek ini, dan evaluasinya memakai korpus riset berlisensi terbuka.
 
-**Coba sendiri.** [Situs demo](https://raulilma.github.io/benang-merah/) menenun Wikithon sintetis, 72 usulan rekaan dalam bahasa Indonesia, Jawa, dan Inggris, menjadi tenunan: setiap usulan satu benang, benang merah mengikat kelompok yang disarankan mesin, dan setiap usulan lain tetap tampil sebagai suara unik. Situs itu juga menunjukkan seberapa sering kelompok itu tepat dan berapa banyak gagasan bersama yang terlewat, dan memungkinkan Anda membaca sebuah usulan di samping usulan terdekat dalam bahasa lain. Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, juga dalam bahasa Sasak, dan berapa biayanya di CPU biasa, ada di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris). [Ekstensi MediaWiki](mediawiki/), yang diuji di rilis dukungan jangka panjang 1.43 dan 1.47, menyimpan hasil yang sama di wiki, tempat kurator mengonfirmasi, mengganti nama, dan menggabungkan kelompok sebagai suntingan biasa. Bisa tidaknya sebuah wiki menjalankannya, dan apa yang dibutuhkan, ada di [daftar periksa](docs/compatibility.id.md) yang diisi bersama tuan rumah.
+**Untuk siapa.** Staf, juri, dan sesama kontributor yang membaca usulan kebijakan sebuah Wikithon, di wiki komunitas yang memakai MediaWiki.
 
-![Situs demo: apa yang dilakukan Benang Merah, bagian-bagian halamannya, dan pertanyaan Wikithon sintetis di atas tenunan, tempat setiap usulan menjadi benang yang diwarnai menurut bahasanya, simpul merah mengikat kelompok yang disarankan mesin, dan suara unik tetap menjadi benang tunggal](docs/img/site-id.png)
+**Yang sudah jalan.** Di CPU biasa, mesin menyarankan sedikit kelompok dan menyimpan setiap usulan lain sebagai suara unik. Pada Wikithon sintetis, 86% pasangan yang disatukannya memang berbagi gagasan, tetapi mesin hanya menemukan 10% dari pasangan seperti itu, jadi sebagian besar pengelompokan dikerjakan kurator ([evaluasi, dalam bahasa Inggris](docs/evaluation.md#choosing-the-grouping-rule)). Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, juga dalam bahasa Sasak, dan berapa biayanya, ada di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris). [Ekstensi MediaWiki](mediawiki/), yang diuji di rilis dukungan jangka panjang 1.43 dan 1.47, menyimpan hasilnya di wiki; di sana kurator mengonfirmasi, menolak, mengganti nama, menggabungkan, dan memecah kelompok serta memindahkan usulan, masing-masing sebagai suntingan biasa.
+
+**Yang belum.** Alat ini belum pernah dipakai di Wikithon sungguhan, dan belum ada ambang yang ditala pada usulan asli. Penandanya hanya dugaan yang harus dicek orang. Alat ini tidak pernah menerjemahkan.
+
+**Coba dalam lima menit.** [Situs demo](https://raulilma.github.io/benang-merah/) menenun Wikithon sintetis, 72 usulan rekaan dalam bahasa Indonesia, Jawa, dan Inggris, menjadi tenunan: setiap usulan satu benang, benang merah mengikat kelompok yang disarankan mesin, dan setiap usulan lain tetap tampil sebagai suara unik. Situs itu juga menunjukkan seberapa sering kelompok itu tepat dan berapa banyak gagasan bersama yang terlewat, dan memungkinkan Anda membaca sebuah usulan di samping usulan terdekat dalam bahasa lain. Atau jalankan mesinnya pada Wikithon sintetis dengan [uv](https://docs.astral.sh/uv/); saat pertama dijalankan, mesin mengunduh model 135 MB:
+
+```sh
+git clone https://github.com/raulilma/benang-merah
+cd benang-merah/engine && uv sync
+uv run benang-merah group ../data/synthetic/responses.jsonl \
+    --wikithon ../data/synthetic/wikithon.json \
+    --dictionary ../data/synthetic/dictionary.tsv \
+    -o synthetic.clusters.json
+uv run benang-merah report synthetic.clusters.json > laporan.md
+```
+
+Bisa tidaknya sebuah wiki menjalankannya, dan apa yang dibutuhkan, ada di [daftar periksa](docs/compatibility.id.md) yang diisi bersama tuan rumah.
+
+![Situs demo: apa yang dilakukan Benang Merah, bagian-bagian halamannya, pertanyaan Wikithon sintetis, catatan mesin bahwa usulannya tidak lebih mirip daripada kebetulan, dan tenunan, tempat setiap usulan menjadi benang yang diwarnai menurut bahasanya, simpul merah mengikat kelompok yang disarankan mesin, dan suara unik tetap menjadi benang tunggal](docs/img/site-id.png)
 
 ## Kenapa
 
@@ -30,8 +48,8 @@ Benang Merah membantu orang yang membaca usulan-usulan ini (sesama kontributor, 
 - **Menyarankan kelompok usulan, lintas bahasa.** Model multibahasa yang kecil, berjalan di server CPU biasa, menempatkan sebuah usulan dan terjemahannya secara berdekatan walaupun bahasanya berbeda. Usulan yang gagasannya sama tetapi ditulis dengan kata berbeda lebih sulit: pada Wikithon sintetis mesin hanya mengikat sedikit pasangan, dan sebagian besar pasangan yang diikatnya memang bergagasan sama (presisi pasangan 0,86, recall pasangan 0,10), jadi sebagian besar pengelompokan dikerjakan kurator ([evaluasi, dalam bahasa Inggris](docs/evaluation.md#choosing-the-grouping-rule)). Usulan beraksara Bali, Jawa, Lontara, atau Makasar dibaca dalam huruf Latin dengan aturan tetap, hanya untuk pencocokan dan pemeriksaan sebelum dikutip.
 - **Menjaga setiap suara.** Usulan yang tidak masuk kelompok mana pun ditampilkan sebagai suara unik. Tidak ada yang dibuang.
 - **Kata-kata asli lebih dulu.** Alat bantu baca, entah teks penulis sendiri dalam bahasa lain atau glosa per kata dari kamus komunitas, selalu diberi label dan tidak pernah disajikan sebagai kata-kata penulis.
-- **Menandai entri yang perlu dicek manusia.** Usulan kosong, terlalu pendek, judul templat, duplikat, dan teks yang masuk ke kolom bahasa yang salah diberi tanda, bukan dihapus. Begitu juga usulan yang memuat sesuatu yang tampak seperti data pribadi, tautan, atau kata dari daftar needs_care milik komunitas; kata-kata itu disembunyikan dalam kutipan sampai ada orang yang membaca usulannya. Usulan dengan aksara yang tidak bisa diperiksa mesin kata demi kata juga ditandai, tetap dikelompokkan, tetapi tidak dikutip; usulan dengan aksara yang tidak bisa dibaca model ditandai dan ditampilkan sebagai suara unik.
-- **Keputusan tetap di tangan manusia, di dalam wiki.** Kurator mengganti nama kelompok, mengonfirmasi atau menggabungkan kelompok, menandai prioritas, dan menambah catatan. Setiap tindakan adalah suntingan wiki biasa, jadi punya riwayat dan bisa dibatalkan.
+- **Menandai entri yang perlu dicek manusia.** Usulan kosong, terlalu pendek, judul templat, duplikat, dan teks yang masuk ke kolom bahasa yang salah diberi tanda, bukan dihapus. Begitu juga usulan yang memuat sesuatu yang tampak seperti data pribadi, tautan, atau kata dari daftar needs_care milik komunitas; kata-kata itu disembunyikan dalam kutipan sampai ada orang yang membaca usulannya. Usulan dengan aksara yang tidak bisa diperiksa mesin kata demi kata juga ditandai, tetap dikelompokkan, tetapi tidak dikutip; usulan dengan aksara yang tidak bisa dibaca model ditandai dan ditampilkan sebagai suara unik. Usulan yang lebih panjang dari 20.000 karakter hanya dibaca sampai batas itu, ditandai, dikelompokkan berdasarkan bagian yang terbaca, dan tidak dikutip.
+- **Keputusan tetap di tangan manusia, di dalam wiki.** Kurator mengonfirmasi atau menolak kelompok, mengganti namanya, menggabungkan atau memecahnya, memindahkan usulan antarkelompok, juga dari dan ke suara unik, menandai prioritas, dan menambahkan catatan. Setiap tindakan adalah suntingan wiki biasa, jadi punya riwayat dan bisa dibatalkan, dan impor berikutnya mempertahankannya.
 
 ## Cara kerja
 
@@ -79,7 +97,7 @@ Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md). Hanya bat
 
 - **Tidak ada usulan asli di sini.** Tulisan anak muda tidak diterbitkan ulang di repositori ini, di pengujian, maupun di demo.
 - **Wikithon sintetis.** Pengujian dan demo memakai usulan rekaan yang ditandai sintetis di setiap berkas.
-- **NusaX** ([Winata dkk., 2023](https://aclanthology.org/2023.eacl-main.57/)) menyediakan kalimat yang sama dalam bahasa Indonesia, Inggris, dan sepuluh bahasa daerah. Korpus ini dipakai untuk mengukur apakah kalimat yang sama, ditulis dalam bahasa berbeda, berada berdekatan, dan seberapa sering terjemahan dari satu kalimat masuk ke satu kelompok ([temuan](docs/evaluation.md)).
+- **NusaX** ([Winata dkk., 2023](https://aclanthology.org/2023.eacl-main.57/)) menyediakan kalimat yang sama dalam bahasa Indonesia, Inggris, dan sepuluh bahasa daerah. Korpus ini dipakai untuk mengukur apakah kalimat yang sama, ditulis dalam bahasa berbeda, berada berdekatan, dan seberapa sering terjemahan dari satu kalimat masuk ke satu kelompok ([temuan, dalam bahasa Inggris](docs/evaluation.md)).
 - **LoraxBench** ([Aji dan Cohn, 2025](https://aclanthology.org/2025.emnlp-main.881/)) menyediakan 251 kalimat bahasa Indonesia dari Wikipedia, berita, dan artikel web, yang berasal dari IndoNLI ([Mahendra dkk., 2021](https://aclanthology.org/2021.emnlp-main.821/)), diterjemahkan oleh penutur asli ke 19 bahasa di Indonesia. Korpus ini dipakai untuk mengukur bahasa Sasak, yang tidak ada di NusaX, dan empat bahasa NusaX sekali lagi: kalimat bahasa Sasak berada di dekat terjemahan bahasa Indonesianya (top 1 `e5-small` 0,988, selang kepercayaan 95% 0,974 sampai 0,998), tetapi pembanding yang hanya melihat ejaan pun sama baiknya. Kalimat yang diberi label bahasa Makassar di sana sebagian besar berbahasa Bugis, jadi bahasa Makassar belum diukur ([temuan](docs/evaluation.md#loraxbench-sasak-and-four-languages-again)).
 
 ## Langkah berikutnya
@@ -92,7 +110,7 @@ Rencana dua belas bulan ke depan ada di [docs/roadmap.id.md](docs/roadmap.id.md)
 - Ekstensi MediaWiki di `mediawiki/`: [GPL 2.0 atau lebih baru](LICENSES/GPL-2.0-or-later.txt), seperti MediaWiki sendiri.
 - Dokumentasi dan dataset sintetis: [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt).
 - Data turunan NusaX mengikuti lisensi NusaX, dengan atribusi.
-- Kalau kamu memakai ulang atau mengadaptasi kodenya, sertakan berkas [`NOTICE`](NOTICE) seperti yang diminta Apache License, dan kutip proyek ini lewat [`CITATION.cff`](CITATION.cff) (di GitHub muncul sebagai "Cite this repository").
+- Kalau Anda memakai ulang atau mengadaptasi kodenya, sertakan berkas [`NOTICE`](NOTICE) seperti yang diminta Apache License, dan kutip proyek ini lewat [`CITATION.cff`](CITATION.cff) (di GitHub muncul sebagai "Cite this repository").
 - Berkas LoraxBench di `eval/data/loraxbench/` tetap berlisensi CC BY 4.0; hasil yang diturunkan darinya, dan dari kalimat IndoNLI di dalamnya, dibagikan dengan CC BY-SA 4.0, dengan atribusi.
 
 ## Ucapan terima kasih

@@ -3,10 +3,13 @@ message: "If you use or adapt Benang Merah, please cite it as below."
 type: software
 title: "Benang Merah"
 abstract: >-
-  An open source prototype that groups policy proposals written by young
-  people in Indonesian and local languages by idea, inside MediaWiki, with a
-  small multilingual model on an ordinary CPU. It keeps every voice, shows
-  the authors' own words first, and leaves decisions to people.
+  An open source prototype that suggests groups among policy proposals
+  written by young people in Indonesian and local languages, inside
+  MediaWiki, with a small multilingual model on an ordinary CPU. On a
+  synthetic Wikithon, 86% of the pairs of proposals it puts in one group
+  share an idea, but it puts together only 10% of the pairs that do, so it
+  suggests few groups and leaves most of the grouping, and every decision,
+  to people. It keeps every voice and shows the authors' own words first.
 authors:
   - given-names: "Raul Ilma"
     family-names: "Rajasa"

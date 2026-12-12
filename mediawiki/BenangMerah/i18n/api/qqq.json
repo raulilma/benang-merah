@@ -18,6 +18,10 @@
 	"apihelp-benangmerah-paramvalue-op-unmerge": "{{doc-apihelp-paramvalue|benangmerah|op|unmerge}}",
 	"apihelp-benangmerah-paramvalue-op-move": "{{doc-apihelp-paramvalue|benangmerah|op|move}}",
 	"apihelp-benangmerah-paramvalue-op-split": "{{doc-apihelp-paramvalue|benangmerah|op|split}}",
+	"apihelp-benangmerah-paramvalue-op-give": "{{doc-apihelp-paramvalue|benangmerah|op|give}}",
+	"apihelp-benangmerah-paramvalue-op-dismiss": "{{doc-apihelp-paramvalue|benangmerah|op|dismiss}}",
+	"apihelp-benangmerah-paramvalue-op-take": "{{doc-apihelp-paramvalue|benangmerah|op|take}}",
+	"apihelp-benangmerah-paramvalue-op-decline": "{{doc-apihelp-paramvalue|benangmerah|op|decline}}",
 	"apihelp-benangmerah-param-group": "{{doc-apihelp-param|benangmerah|group}}",
 	"apihelp-benangmerah-param-label": "{{doc-apihelp-param|benangmerah|label}}",
 	"apihelp-benangmerah-param-lang": "{{doc-apihelp-param|benangmerah|lang}}",
@@ -29,5 +33,7 @@
 	"apihelp-benangmerah-example-rename": "{{doc-apihelp-example|benangmerah}}",
 	"apihelp-benangmerah-example-merge": "{{doc-apihelp-example|benangmerah}}",
 	"apihelp-benangmerah-example-move": "{{doc-apihelp-example|benangmerah}}",
-	"apihelp-benangmerah-example-split": "{{doc-apihelp-example|benangmerah}}"
+	"apihelp-benangmerah-example-split": "{{doc-apihelp-example|benangmerah}}",
+	"apihelp-benangmerah-example-give": "{{doc-apihelp-example|benangmerah}}",
+	"apihelp-benangmerah-example-decline": "{{doc-apihelp-example|benangmerah}}"
 }

@@ -3,10 +3,13 @@
 
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
 use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
+use MediaWiki\Extension\BenangMerah\Consent\AgeBands;
 use MediaWiki\Extension\BenangMerah\Consent\CategorySetting;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentHistory;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentLog;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
+use MediaWiki\Extension\BenangMerah\Consent\GuardianRecord;
+use MediaWiki\Extension\BenangMerah\Consent\RevisionAnswers;
 use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\Export\FieldMap;
 use MediaWiki\Extension\BenangMerah\Export\ResponseExporter;
@@ -15,7 +18,9 @@ use MediaWiki\Extension\BenangMerah\MovedPages;
 use MediaWiki\Extension\BenangMerah\ProposalLookup;
 use MediaWiki\Extension\BenangMerah\ProposalPages;
 use MediaWiki\Extension\BenangMerah\ProposalPolicy;
+use MediaWiki\Extension\BenangMerah\ReadingIndex;
 use MediaWiki\Extension\BenangMerah\ReviewedRevisions;
+use MediaWiki\Extension\BenangMerah\ScreeningReasons;
 use MediaWiki\Extension\BenangMerah\WikithonPages;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MainConfigNames;
@@ -27,6 +32,18 @@ use SMW\StoreFactory;
 return [
 	'BenangMerah.ClustersValidator' => static function ( MediaWikiServices $services ): ClustersValidator {
 		return new ClustersValidator( new SchemaValidator( dirname( __DIR__ ) . '/schema/clusters.schema.json' ) );
+	},
+
+	'BenangMerah.ConsentHistory' => static function ( MediaWikiServices $services ): ConsentHistory {
+		return new ConsentHistory(
+			$services->getConnectionProvider(),
+			$services->getRevisionLookup(),
+			$services->getRevisionRenderer(),
+			$services->getMainWANObjectCache(),
+			LoggerFactory::getInstance( 'BenangMerah' ),
+			$services->get( 'BenangMerah.RevisionAnswers' ),
+			$services->getUserNameUtils()
+		);
 	},
 
 	'BenangMerah.ConsentLog' => static function ( MediaWikiServices $services ): ConsentLog {
@@ -52,13 +69,7 @@ return [
 				$services->getLinksMigration()
 			),
 			$services->get( 'BenangMerah.ConsentLog' ),
-			new ConsentHistory(
-				$services->getConnectionProvider(),
-				$services->getRevisionLookup(),
-				$services->getRevisionRenderer(),
-				$services->getMainWANObjectCache(),
-				LoggerFactory::getInstance( 'BenangMerah' )
-			)
+			$services->get( 'BenangMerah.ConsentHistory' )
 		);
 	},
 
@@ -71,7 +82,8 @@ return [
 			),
 			$services->getReadOnlyMode(),
 			(int)$services->getMainConfig()->get( MainConfigNames::MaxArticleSize ),
-			$services->get( 'BenangMerah.ProposalLookup' )
+			$services->get( 'BenangMerah.ProposalLookup' ),
+			$services->get( 'BenangMerah.ScreeningReasons' )
 		);
 	},
 
@@ -91,7 +103,8 @@ return [
 					$services->get( 'BenangMerah.ProposalPolicy' ),
 					StoreFactory::getStore(),
 					$services->get( 'BenangMerah.RevisionData' ),
-					(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 )
+					(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 ),
+					(bool)$services->getMainConfig()->get( 'BenangMerahSubobjects' )
 				);
 			} catch ( InvalidArgumentException $e ) {
 				$logger->warning( '$wgBenangMerahFieldMap: {message}', [ 'message' => $e->getMessage() ] );
@@ -105,7 +118,8 @@ return [
 			$services->getPageStore(),
 			$services->getRevisionLookup(),
 			$source,
-			$logger
+			$logger,
+			(bool)$services->getMainConfig()->get( 'BenangMerahSubobjects' )
 		);
 	},
 
@@ -132,8 +146,29 @@ return [
 				array_filter( ReviewedRevisions::EXTENSIONS, [ $registry, 'isLoaded' ] ),
 				$services->getConnectionProvider(),
 				LoggerFactory::getInstance( 'BenangMerah' )
+			),
+			new GuardianRecord(
+				$config->get( 'BenangMerahGuardianRecord' ),
+				$services->get( 'BenangMerah.ConsentLog' ),
+				// Without Semantic MediaWiki, or a property to read, no proposal has an age band.
+				$registry->isLoaded( 'SemanticMediaWiki' ) && is_string( $config->get( 'BenangMerahAgeBandProperty' ) )
+					&& $config->get( 'BenangMerahAgeBandProperty' ) !== ''
+					? new AgeBands(
+						StoreFactory::getStore(),
+						$services->get( 'BenangMerah.RevisionData' ),
+						$config->get( 'BenangMerahAgeBandProperty' )
+					)
+					: null
 			)
 		);
+	},
+
+	'BenangMerah.ReadingIndex' => static function ( MediaWikiServices $services ): ReadingIndex {
+		return new ReadingIndex( $services->getConnectionProvider(), $services->getTitleFactory() );
+	},
+
+	'BenangMerah.RevisionAnswers' => static function ( MediaWikiServices $services ): RevisionAnswers {
+		return new RevisionAnswers( $services->getConnectionProvider() );
 	},
 
 	'BenangMerah.RevisionData' => static function ( MediaWikiServices $services ): RevisionData {
@@ -143,6 +178,10 @@ return [
 			$services->getWikiPageFactory(),
 			LoggerFactory::getInstance( 'BenangMerah' )
 		);
+	},
+
+	'BenangMerah.ScreeningReasons' => static function ( MediaWikiServices $services ): ScreeningReasons {
+		return new ScreeningReasons( $services->getConnectionProvider() );
 	},
 
 	'BenangMerah.WikithonPages' => static function ( MediaWikiServices $services ): WikithonPages {

@@ -8,7 +8,7 @@ Ini usulan, bukan janji yang dibuat atas nama siapa pun. Benang Merah dimulai ol
 
 Dibangun secara terbuka, tanpa satu pun usulan kebijakan asli dari Wikithon:
 
-- mesin yang mengelompokkan usulan berdasarkan gagasan lintas bahasa di CPU, menjaga suara unik, dan menandai entri yang perlu dicek;
+- mesin yang menyarankan kelompok usulan lintas bahasa di CPU, sedikit tetapi kebanyakan tepat pada data sintetis (presisi pasangan 0,86, recall pasangan 0,10), menjaga suara unik, dan menandai entri yang perlu dicek;
 - evaluasi dengan korpus paralel berlisensi terbuka yang mencakup bahasa Indonesia, Inggris, dan sepuluh bahasa daerah, serta dengan korpus kedua untuk bahasa Sasak;
 - ekstensi MediaWiki tempat kurasi berlangsung sebagai suntingan wiki biasa;
 - demo publik, [prinsip](principles.id.md) yang mengatur pekerjaan ini (batas aman singkat yang tetap, dan rancangan untuk selebihnya), serta [catatan](decisions/README.id.md) keputusan yang sudah diambil sejauh ini.
@@ -26,7 +26,7 @@ Yang belum ada: pemakaian di Wikithon sungguhan, suara anak muda dalam menentuka
 
 Supaya tanda-tanda itu bisa diperiksa:
 
-- di setidaknya satu wiki komunitas, kurator memakai Benang Merah untuk Wikithon sungguhan, dengan persetujuan kontributor yang usulannya dipakai, yang bisa ditarik kembali oleh masing-masing dari mereka;
+- di setidaknya satu wiki komunitas, kurator memakai Benang Merah untuk Wikithon sungguhan, dengan persetujuan kontributor yang usulannya dipakai, dan persetujuan orang tua atau wali bagi yang belum 18 tahun, yang bisa ditarik kembali oleh masing-masing dari mereka;
 - kontributor muda ikut memutuskan cara kerja bagian-bagian penting (cara menamai kelompok, apa yang dilihat kontributor, cara meminta persetujuan), dan panel anak muda meninjau setiap perubahan;
 - evaluasi mencakup bahasa yang benar-benar dipakai menulis di wiki itu, memakai set uji yang ditulis dan diperiksa penuturnya, dan diterbitkan dengan lisensi terbuka;
 - tim wiki sendiri bisa memasang, menjalankan, dan memperbarui alat ini tanpa pengelola.
@@ -41,7 +41,7 @@ Supaya tanda-tanda itu bisa diperiksa:
 
 ## Rencana per kuartal
 
-Masa fellowship berjalan dari Juni 2027 sampai Mei 2028. Setiap kuartal punya hasil kerja dan tanda yang menunjukkan berhasil atau tidaknya.
+Kalau terwujud, masa fellowship akan berjalan dari Juni 2027 sampai Mei 2028. Setiap kuartal punya hasil kerja dan tanda yang menunjukkan berhasil atau tidaknya.
 
 ### Sebelum Juni 2027: tunjukkan, lalu dengarkan
 
@@ -67,7 +67,7 @@ Masa fellowship berjalan dari Juni 2027 sampai Mei 2028. Setiap kuartal punya ha
 - Kurator memakai `Special:BenangMerah` berdampingan dengan proses biasa mereka.
 - Mempresentasikan uji coba di MozFest Oktober 2027, sebaiknya bersama anggota panel anak muda.
 
-**Hasil:** laporan uji coba yang mencakup waktu membaca, prioritas bersama yang terlewat oleh proses biasa, seberapa jauh kurator memercayai pengelompokan, berapa orang yang memilih keluar dan alasannya; set uji buatan penutur versi pertama untuk setidaknya dua bahasa. **Tanda:** kurator memilih tetap memakainya untuk Wikithon berikutnya.
+**Hasil:** laporan uji coba yang mencakup waktu membaca, prioritas bersama yang terlewat oleh proses biasa, seberapa jauh kurator memercayai pengelompokan, berapa orang yang setuju, berapa yang menolak atau menarik diri, dan alasannya; set uji buatan penutur versi pertama untuk setidaknya dua bahasa. **Tanda:** kurator memilih tetap memakainya untuk Wikithon berikutnya.
 
 ### Kuartal 3 (Desember 2027 sampai Februari 2028): kontributor dan juri
 
@@ -103,7 +103,7 @@ Yang tidak pernah dikorbankan: batas aman, bayaran panel anak muda, pekerjaan pe
 | Model lemah di sebagian bahasa | Glosa kamus, set uji buatan penutur, dan keputusan akhir di tangan manusia. Hasil yang lemah diterbitkan, tidak disembunyikan. |
 | Usulan memperlihatkan kesusahan atau data pribadi | Prinsip: tanpa profil, persetujuan sebagai bawaan, pemrosesan lokal, dan prosedur perlindungan yang disepakati sebelum topik sensitif. |
 | Biaya menjalankan | Hanya CPU, model kecil, [biaya diukur](../engine/README.md#speed-and-memory). |
-| Wiki tuan rumah memakai MediaWiki versi lama | Ekstensi ini membutuhkan MediaWiki 1.43 LTS atau yang lebih baru, dan CI mengujinya di kedua rilis dukungan jangka panjang, 1.43 dan 1.47 (rilis November 2026). Semuanya berjalan di keduanya, kecuali ekspor usulan di 1.47: ekspor membaca usulan lewat Semantic MediaWiki, yang belum mendukung 1.47. Wiki Wikithon yang memakai Semantic MediaWiki bisa tetap di 1.43, yang mendapat dukungan keamanan sampai Desember 2027, lalu pindah ke 1.47 begitu Semantic MediaWiki mendukungnya. Kalau perlu naik versi, itu direncanakan bersama tim wiki sebelum uji coba dan dicoba di salinan staging lebih dulu; kenaikan versi itu juga mengembalikan wiki ke masa dukungan keamanan. |
+| Wiki tuan rumah memakai MediaWiki versi lama | Ekstensi ini membutuhkan MediaWiki 1.43 LTS atau yang lebih baru, dan CI mengujinya di kedua rilis dukungan jangka panjang, 1.43 dan 1.47 (rilis November 2026). Semuanya berjalan di keduanya, kecuali dua hal di 1.47 yang menunggu Semantic MediaWiki mendukungnya: ekspor usulan, dan kutipan usulan di `Special:BenangMerah`, yang menautkan ke usulan sebagai gantinya. Wiki Wikithon yang memakai Semantic MediaWiki bisa tetap di 1.43, yang mendapat dukungan keamanan sampai Desember 2027, lalu pindah ke 1.47 begitu Semantic MediaWiki mendukungnya. Kalau perlu naik versi, itu direncanakan bersama tim wiki sebelum uji coba dan dicoba di salinan staging lebih dulu; kenaikan versi itu juga mengembalikan wiki ke masa dukungan keamanan. |
 | Semua bergantung pada satu orang | Kuartal terakhir adalah serah terima, dengan pengelola dari komunitas dan panduan tertulis. |
 
 ## Lisensi

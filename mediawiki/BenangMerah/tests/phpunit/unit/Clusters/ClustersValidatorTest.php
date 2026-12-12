@@ -147,6 +147,41 @@ class ClustersValidatorTest extends TestCase {
 		$this->assertStringContainsString( 'groups[0].borderline', $errors[0][1][0] );
 	}
 
+	public static function provideChance(): array {
+		$ran = [
+			'available' => true, 'pairs' => 2209, 'at_or_above_floor' => 33, 'by_chance' => 31.0312,
+			'p' => 0.3854, 'alpha' => 0.05, 'unrelated' => true,
+		];
+		return [
+			'the check ran' => [ $ran, true ],
+			'it found more alike than chance' => [ [ 'p' => 0, 'unrelated' => false ] + $ran, true ],
+			'it did not run' => [ [ 'available' => false, 'reason' => 'no_pairs' ], true ],
+			'a reason the schema does not know' => [ [ 'available' => false, 'reason' => 'tired' ], false ],
+			'counts without a verdict' => [ array_diff_key( $ran, [ 'unrelated' => true ] ), false ],
+			'a verdict without counts' => [ [ 'available' => true, 'unrelated' => true ], false ],
+			'a probability above 1' => [ [ 'p' => 1.5 ] + $ran, false ],
+			'no pair to count' => [ [ 'pairs' => 0, 'at_or_above_floor' => 0 ] + $ran, false ],
+			'words in the note' => [ [ 'text' => 'Usulan ini mirip.' ] + $ran, false ],
+		];
+	}
+
+	/**
+	 * @dataProvider provideChance
+	 */
+	public function testChanceFromSchemaOnePointOne( array $chance, bool $valid ) {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->chance = (object)$chance;
+		$errors = self::validate( $data );
+		if ( $valid ) {
+			$this->assertSame( [], $errors );
+			return;
+		}
+		$this->assertNotEmpty( $errors );
+		$this->assertSame( 'benangmerah-validation-schema', $errors[0][0] );
+		$this->assertStringContainsString( 'chance', $errors[0][1][0] );
+	}
+
 	public function testScreeningFromSchemaOnePointOne() {
 		$data = self::fixture();
 		$data->schema_version = '1.1';
@@ -496,6 +531,82 @@ class ClustersValidatorTest extends TestCase {
 			ClustersValidator::wordErrors( new ClustersDocument( $data ) ),
 			'but the wiki does not'
 		);
+	}
+
+	/**
+	 * The engine's result with a flag of each kind the wiki keeps apart:
+	 * screening reasons with a note, and an excerpt it masked.
+	 */
+	private static function screened(): stdClass {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->flags[] = (object)[
+			'response_id' => 'WikithonResponse:Uji_08',
+			'reasons' => [ 'too_short', 'personal_data', 'needs_care' ],
+			'detail' => 'Has what looks like a phone number, masked in quotes.',
+		];
+		$data->summary->responses_flagged = 3;
+		$data->unique[0]->masked = true;
+		return $data;
+	}
+
+	public function testReadFirstInTheWikisCopy() {
+		$data = ClustersDocument::withoutReasons( self::screened() );
+		$this->assertSame( [ 'too_short', 'read_first' ], $data->flags[2]->reasons );
+		$this->assertSame( [], self::validate( $data ), 'the schema and the rules take read_first' );
+		$this->assertSame( [], ClustersValidator::reasonErrors( new ClustersDocument( $data ) ),
+			'and the wiki keeps it' );
+	}
+
+	public static function provideBrokenReadFirst(): array {
+		return [
+			'with a screening reason' => [
+				static function ( stdClass $d ) {
+					$d->flags[2]->reasons = [ 'link', 'read_first' ];
+				},
+			],
+			'with a note' => [
+				static function ( stdClass $d ) {
+					$d->flags[2]->detail = 'Has 1 link, masked in quotes.';
+				},
+			],
+		];
+	}
+
+	/**
+	 * @dataProvider provideBrokenReadFirst
+	 */
+	public function testBrokenReadFirst( callable $break ) {
+		$data = ClustersDocument::withoutReasons( self::screened() );
+		$break( $data );
+		$this->assertSame(
+			[ [ 'benangmerah-validation-read-first', [ 'WikithonResponse:Uji_08' ] ] ],
+			self::validate( $data )
+		);
+	}
+
+	public function testScreeningReasonsAreRefusedOnTheWiki() {
+		$data = self::screened();
+		$this->assertSame( [], self::validate( $data ), 'the engine writes them, and the schema allows them' );
+		$this->assertSame(
+			[ [ 'benangmerah-validation-reasons', [ 3, '/unique/0/masked' ] ] ],
+			ClustersValidator::reasonErrors( new ClustersDocument( $data ) ),
+			'but the wiki does not keep them: the mask, the reasons and the note'
+		);
+		unset( $data->unique[0]->masked );
+		unset( $data->flags[2]->detail );
+		foreach ( [ 'unscreened_script', 'too_long' ] as $reason ) {
+			$data->flags[2]->reasons = [ $reason ];
+			$this->assertSame(
+				[ [ 'benangmerah-validation-reasons', [ 1, '/flags/2/reasons' ] ] ],
+				ClustersValidator::reasonErrors( new ClustersDocument( $data ) ),
+				"$reason on its own too"
+			);
+		}
+		$data->flags[2]->reasons = [ 'unreadable_script' ];
+		$data->flags[2]->detail = 'Written in a script the model cannot read, so it is listed on its own.';
+		$this->assertSame( [], ClustersValidator::reasonErrors( new ClustersDocument( $data ) ),
+			'other reasons and their notes stay' );
 	}
 
 	public function testDictionaryGlossesAreRefusedOnTheWiki() {

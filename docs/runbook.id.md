@@ -7,7 +7,7 @@ Panduan ini untuk tim wiki sendiri: orang yang mengurus server wiki, walaupun bu
 Satu putaran pengelompokan terdiri dari tiga langkah:
 
 1. **Ekspor.** Usulan-usulan untuk satu Wikithon diambil dari wiki, hanya yang boleh dipakai (lihat [Privasi](../mediawiki/README.md#privacy)), bersama pertanyaan Wikithon itu.
-2. **Pengelompokan.** Mesin Benang Merah mengelompokkan usulan menurut gagasannya, di server ini sendiri, tanpa layanan dari luar.
+2. **Pengelompokan.** Mesin Benang Merah menyarankan kelompok usulan yang mungkin berbagi gagasan, di server ini sendiri, tanpa layanan dari luar. Sisanya dikerjakan kurator di wiki.
 3. **Penyimpanan.** Hasilnya disimpan di wiki sebagai halaman `BenangMerah:<nama Wikithon>`. Kurator lalu meninjaunya di `Special:BenangMerah`: mengonfirmasi, memberi nama, dan menggabungkan kelompok, serta memindahkan usulan ke sebuah kelompok, keluar dari kelompok, atau ke kelompok baru.
 
 Satu perintah, `round.sh`, menjalankan ketiganya. Perintah ini berhenti di langkah pertama yang gagal dan bilang kenapa, tidak pernah menyimpan hasil setengah jadi, tidak mau berjalan dua kali bersamaan, dan mencatat apa yang dilakukannya di sebuah log pendek. Berkas-berkas putaran memuat kata-kata para penulis usulan, jadi hanya bisa dibaca pengguna yang menjalankannya, dan dihapus begitu putaran selesai, berhasil atau tidak.
@@ -15,6 +15,7 @@ Satu perintah, `round.sh`, menjalankan ketiganya. Perintah ini berhenti di langk
 - [Yang dibutuhkan](#yang-dibutuhkan)
 - [Memasang](#memasang)
 - [Pertanyaan Wikithon](#pertanyaan-wikithon)
+- [Catatan wali](#catatan-wali)
 - [Putaran pertama](#putaran-pertama)
 - [Selama Wikithon](#selama-wikithon)
 - [Arti setiap pesan](#arti-setiap-pesan)
@@ -26,6 +27,7 @@ Satu perintah, `round.sh`, menjalankan ketiganya. Perintah ini berhenti di langk
 - Server Linux tempat wiki berjalan, dan akun yang boleh memakai `sudo` di sana.
 - MediaWiki 1.43 dengan Semantic MediaWiki. Langkah ekspor membaca usulan lewat Semantic MediaWiki, yang belum mendukung MediaWiki 1.47; di 1.47 putaran berhenti di langkah 1 ([versi yang diuji](../mediawiki/README.md#tested-versions)).
 - PHP untuk baris perintah, yang sama dengan yang menjalankan skrip pemeliharaan wiki.
+- Perintah `flock` dan `timeout`, dari util-linux dan GNU coreutils, yang selalu ada di Debian, Ubuntu, dan kebanyakan sistem Linux lain.
 - Memori kosong sekitar 1 GB selama mesin berjalan, dan ruang disk untuk model mesin (135 MB) serta lingkungan Python-nya ([angka yang diukur](compatibility.id.md#server-terkecil-untuk-mesin)).
 - Internet sekali saja, waktu memasang: untuk mengambil kode, uv, paket Python mesin, dan modelnya. Sesudah itu putaran tidak memakai jaringan sama sekali.
 
@@ -64,7 +66,17 @@ Lalu tambahkan baris ini di akhir `/var/www/mediawiki/LocalSettings.php`:
 wfLoadExtension( 'BenangMerah' );
 ```
 
-Sebelum ekspor pertama, atur di `LocalSettings.php` juga di ruang nama mana usulan berada, properti mana yang memuat setiap kolom usulan, dan mode persetujuannya. Semua itu dijelaskan di [README ekstensi](../mediawiki/README.md#configuration), termasuk bagian [Privasi](../mediawiki/README.md#privacy), yang wajib dibaca dulu. Ekstensi ini tidak punya tabel basis data, jadi `update.php` tidak perlu dijalankan untuknya.
+Sebelum ekspor pertama, atur di `LocalSettings.php` juga di ruang nama mana usulan berada, properti mana yang memuat setiap kolom usulan, mode persetujuannya, dan siapa yang memerlukan [catatan wali](#catatan-wali). Semua itu dijelaskan di [README ekstensi](../mediawiki/README.md#configuration), termasuk bagian [Privasi](../mediawiki/README.md#privacy), yang wajib dibaca dulu.
+
+Lalu jalankan `update.php`, yang membuat tabel tempat Benang Merah mencatat jawaban setiap revisi baru sebuah usulan saat revisi itu disimpan, dan catat jawaban revisi yang disimpan sebelumnya, sekali saja, sebelum ada yang mengubah templat tanggapan:
+
+```sh
+cd /var/www/mediawiki
+sudo -u www-data php maintenance/run.php update --quick
+sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers
+```
+
+Perintah kedua membaca setiap revisi lama halaman usulan dengan templat seperti sekarang, lalu menyimpan jawabannya, supaya perubahan templat kelak tidak bisa mengubahnya. Di wiki yang belum punya usulan, perintah ini tidak mengerjakan apa pun.
 
 ### 3. Pasang mesinnya
 
@@ -105,8 +117,9 @@ Satu pengaturan per baris, ditulis `NAMA=nilai`. Baris yang diawali `#` hanya ca
 | `ENGINE` | Program mesin, `/opt/benang-merah/engine/.venv/bin/benang-merah`. |
 | `OFFLINE` | `yes`: putaran tidak pernah memakai jaringan, jadi model harus sudah diunduh (langkah 6). `no`: kalau model belum ada, putaran pertama mengunduhnya sendiri. |
 | `QUESTION` | Tidak wajib. Berkas pertanyaan yang ditulis tangan, dipakai sebagai ganti yang ditulis ekspor (lihat [Pertanyaan Wikithon](#pertanyaan-wikithon)). |
-| `DICTIONARY`, `NEEDS_CARE` | Tidak wajib. Daftar kata komunitas untuk bantuan membaca dan kata kunci, dan daftar kata yang perlu perhatian ([README mesin](../engine/README.md#group-responses)). |
+| `DICTIONARY`, `NEEDS_CARE` | Tidak wajib. Daftar kata komunitas untuk bantuan membaca dan kata kunci, dan daftar kata yang perlu perhatian ([README mesin](../engine/README.md#group-proposals)). |
 | `SAVE_AS` | Tidak wajib. Pengguna wiki yang tercatat menyimpan hasil. Bawaannya `Maintenance script`. |
+| `TIME_LIMIT` | Tidak wajib. Berapa lama tiap langkah putaran boleh berjalan sebelum dihentikan, bersama putarannya: dalam detik, atau dalam menit atau jam dengan `m` atau `h`, misalnya `45m`. Bawaannya `1h`. Unduhan pertama model ikut dihitung dalam langkah pengelompokan. |
 | `PHP`, `MODEL`, `MODELS` | Tidak wajib. Program PHP (bawaan `php`), model mesin (bawaan `e5-small`; `e5-small-fp32` memberi kelompok yang sama di komputer mana pun, dengan unduhan lebih besar dan memori lebih banyak, lihat [tempat mesin berjalan](compatibility.id.md#6-tempat-mesin-berjalan)), dan folder modelnya (bawaan `models` di dalam `WORK`). |
 
 ### 5. Siapkan folder kerja
@@ -169,6 +182,20 @@ Kalau halaman Wikithon tidak menyimpan pertanyaannya, putaran tetap berjalan: ek
 
 `id` harus sama persis dengan judul halaman Wikithon, dengan garis bawah sebagai pengganti spasi, seperti yang ditulis ekspor.
 
+## Catatan wali
+
+Banyak penulis dalam sebuah Wikithon belum berusia 18 tahun. Bagi mereka, "ya" dari penulis sendiri belum cukup: orang tua atau wali juga harus setuju, dan kurator mencatatnya di `Special:BenangMerahConsent`. Benang Merah hanya mencatat bahwa wali setuju. Apa yang ditanyakan kepada wali, dan bagaimana caranya, ditulis oleh tuan rumah dan panel anak muda; formulir yang ditandatangani, atau apa pun yang disimpan menurut proses tuan rumah sendiri, tetap berada di luar wiki.
+
+Tentukan bersama tuan rumah usulan mana yang memerlukan catatan itu, dengan `$wgBenangMerahGuardianRecord` di `LocalSettings.php`:
+
+- `'under18'`, bawaannya: setiap usulan yang penulisnya mengisi rentang usia di bawah 18 tahun, atau tidak mengisinya. Untuk ini formulirnya perlu menanyakan rentang usia, dalam properti yang disebut `$wgBenangMerahAgeBandProperty` (bawaannya `Response age band`), dan Semantic MediaWiki perlu ada untuk membacanya.
+- `'all'`: setiap usulan. Pilih ini untuk Wikithon pelajar sekolah.
+- `'none'`: tidak ada usulan. Pilih ini hanya untuk Wikithon yang semua penulisnya sudah 18 tahun atau lebih, atau bila proses tuan rumah sendiri sudah mendapat persetujuan setiap wali sebelum ada yang menulis.
+
+**Bila formulirnya tidak menanyakan usia.** Dengan `'under18'`, usulan tanpa rentang usia dihitung sebagai di bawah 18 tahun, jadi setiap usulan menunggu catatan wali, sama seperti `'all'`. Ini disengaja: tidak ada yang dipakai berdasarkan tebakan. Tambahkan kolom rentang usia ke formulir sebelum Wikithon dimulai (formulir wiki pengembangan punya satu, `age_band`), atau tetap pakai bawaannya dan catat persetujuan setiap wali, atau, untuk Wikithon yang semua penulisnya dewasa, pakai `'none'`.
+
+**Mencatatnya.** Di `Special:BenangMerahConsent`, kurator memilih "Orang tua atau wali setuju, di luar wiki", menulis halaman usulannya, atau beberapa sekaligus, satu per baris (paling banyak 100, misalnya untuk satu kelas yang formulirnya kembali bersamaan), dan alasan yang menyebut di mana persetujuan itu disimpan, tanpa nama, kontak, atau usia. Setiap halaman mendapat catatannya sendiri di log persetujuan, beserta siapa yang mencatat dan kapan. Bila wali menarik persetujuannya, catat "Persetujuan orang tua atau wali ditarik": usulan itu tidak dipakai lagi sejak tampilan dan ekspor berikutnya. `exportResponses.php --verbose` mendaftar usulan yang masih menunggu, sebagai "belum ada catatan persetujuan orang tua atau wali".
+
 ## Putaran pertama
 
 1. **Uji coba tanpa menyimpan.** Putaran berjalan seperti biasa, tetapi langkah 3 hanya memeriksa hasilnya:
@@ -218,6 +245,8 @@ Pengatur waktu ini menjalankan putaran pukul 02.30 menurut jam server. Ubah jamn
 | Membaca pesan-pesannya | `journalctl -u benang-merah-round.service`, atau log di folder kerja |
 | Menjalankan putaran sekarang | `sudo systemctl start benang-merah-round.service` |
 
+Di bawah layanan ini, putaran melihat seluruh sistem sebagai baca saja, kecuali folder kerja, tanpa folder rumah sama sekali, dan dihentikan setelah 4 jam apa pun yang terjadi (`TimeoutStartSec`), lebih lama dari tiga langkah dengan `TIME_LIMIT`. Kalau skrip pemeliharaan wiki menulis ke tempat lain, misalnya ke folder basis data wiki yang memakai SQLite, ke `$wgCacheDirectory` atau ke berkas lognya, atau kalau wiki atau kodenya ada di bawah `/home`, ubah layanannya seperti yang dijelaskan komentar di dalamnya.
+
 ### Atau dengan cron
 
 Tulis satu baris ini di berkas baru, `/etc/cron.d/benang-merah`:
@@ -228,13 +257,15 @@ Tulis satu baris ini di berkas baru, `/etc/cron.d/benang-merah`:
 
 Dengan `--quiet`, putaran tidak mencetak apa-apa kalau semuanya lancar, jadi cron hanya mengirim surel kalau ada masalah (kalau server bisa mengirim surel). Lognya tetap lengkap.
 
+Apa yang dicetak putaran bisa menyebut halaman usulan, dan semuanya masuk ke surel cron dan ke jurnal systemd, jadi keduanya hanya untuk administrator wiki: kirim surel cron ke administrator (baris `MAILTO=` di berkas cron), dan biarkan hanya administrator yang bisa membaca jurnal (di Debian dan Ubuntu, grup `adm` dan `systemd-journal`).
+
 ### Dengan tangan
 
 Putaran bisa dijalankan kapan saja dengan perintah yang sama seperti di putaran pertama. Kalau putaran lain sedang berjalan, misalnya dari pengatur waktu, yang kedua langsung berhenti dan tidak mengubah apa pun.
 
 ### Saat kurator mulai meninjau
 
-Putaran boleh terus berjalan selama kurator bekerja. Setiap putaran membawa pekerjaan mereka ke hasil baru dari mesin, usulan demi usulan: kelompok yang mereka konfirmasi, tolak, atau gabungkan tetap memegang usulannya, usulan yang mereka pindahkan tetap di tempat yang mereka pilih, dan label, catatan, serta prioritas ikut ke kelompok yang memegang sebagian besar usulan dari kelompok lamanya. Usulan baru masuk ke tempat yang dipilih mesin, ditandai sebagai baru untuk kurator, dan usulan yang sekarang ditaruh mesin bersama kelompok yang dipertahankan kurator hanya disarankan untuk kelompok itu. Kalau putaran tidak bisa memastikan sebuah keputusan milik kelompok mana, keputusan itu disimpan di daftar untuk kurator, bukan ditebak. Aturannya, dengan contoh, ada di [When the engine runs again](../mediawiki/README.md#when-the-engine-runs-again) (dalam bahasa Inggris). Ringkasan suntingan tiap putaran menyebutkan apa yang dibawa dan apa yang perlu dilihat, jadi riwayat halaman menunjukkannya.
+Putaran boleh terus berjalan selama kurator bekerja. Setiap putaran membawa pekerjaan mereka ke hasil baru dari mesin, usulan demi usulan: kelompok yang mereka konfirmasi, tolak, atau gabungkan tetap memegang usulannya, usulan yang mereka pindahkan tetap di tempat yang mereka pilih, dan label, catatan, serta prioritas ikut ke kelompok yang memegang sebagian besar usulan dari kelompok lamanya. Usulan baru masuk ke tempat yang dipilih mesin, ditandai sebagai baru untuk kurator, dan usulan yang sekarang ditaruh mesin bersama kelompok yang dipertahankan kurator hanya disarankan untuk kelompok itu. Kalau putaran tidak bisa memastikan sebuah keputusan milik kelompok mana, keputusan itu disimpan di daftar untuk kurator, bukan ditebak. Kurator memberikan setiap keputusan di daftar itu ke sebuah kelompok, atau mengeluarkannya dari daftar, dan memindahkan setiap usulan yang disarankan ke kelompoknya atau menolaknya, supaya putaran berikutnya tidak menyarankannya lagi. Aturannya, dengan contoh, ada di [When the engine runs again](../mediawiki/README.md#when-the-engine-runs-again) (dalam bahasa Inggris). Ringkasan suntingan tiap putaran menyebutkan apa yang dibawa dan apa yang perlu dilihat, jadi riwayat halaman menunjukkannya.
 
 Untuk mulai lagi dari kelompok-kelompok mesin, misalnya kalau tim memutuskan kelompoknya tidak cocok lagi setelah banyak usulan baru masuk, jalankan sekali dengan `--force`. Keputusan kurator tetap tersimpan di riwayat halaman hasil, tetapi yang ditampilkan mulai lagi dari kelompok-kelompok mesin. Untuk menghentikan putaran, misalnya saat peninjauan selesai:
 
@@ -257,7 +288,7 @@ Pesan dari `round.sh` sendiri dalam bahasa Inggris. Pesan dari langkah-langkahny
 | Kode | Artinya |
 |---|---|
 | 0 | Semua lancar. |
-| 1 | Sebuah langkah gagal, atau putaran dihentikan di tengah jalan. Wiki tetap menampilkan apa yang ditampilkannya sebelum putaran. |
+| 1 | Sebuah langkah gagal atau berjalan lebih lama dari `TIME_LIMIT`, atau putaran dihentikan di tengah jalan. Wiki tetap menampilkan apa yang ditampilkannya sebelum putaran. |
 | 2 | Ada pengaturan, berkas, atau program yang hilang atau salah. Belum ada yang dijalankan. |
 | 3 | Putaran lain sedang berjalan. Tidak ada yang dijalankan. |
 
@@ -276,16 +307,19 @@ Pesan dari `round.sh` sendiri dalam bahasa Inggris. Pesan dari langkah-langkahny
 | `Stopped after step 1 of 3 (export): there is no proposal of … to group.` | Belum ada usulan yang boleh dipakai: belum ada yang menulis, atau belum ada yang setuju. Baca laporan ekspor di log. |
 | `Stopped at step 2 of 3 (grouping), which ended with exit code 3. The engine's model files are missing or damaged …` | Model mesin belum ada atau rusak, dan tidak diunduh. Jalankan `--fetch-model` sekali (langkah 6 pemasangan). |
 | `Stopped at step 2 of 3 (grouping), which ended with exit code …` | Mesin gagal. Baris `benang-merah: error:` di atasnya menyebut sebab dan jalan keluarnya. |
+| `Stopped at step … of 3 (…): it ran longer than the time limit of …` | Langkah itu berjalan lebih lama dari `TIME_LIMIT` lalu dihentikan. Di langkah 2, unduhan pertama model lewat koneksi yang lambat bisa makan waktu lama: unduh lebih dulu dengan `--fetch-model` (langkah 6 pemasangan). Kalau bukan itu sebabnya, naikkan `TIME_LIMIT` di pengaturan. Tidak ada yang disimpan, kecuali langkah 3 sudah menyimpan seluruh hasilnya tepat sebelum dihentikan. |
 | `Stopped at step 3 of 3 (saving), which ended with exit code …` | Hasil tidak disimpan. Sebabnya ada di baris-baris menjorok di atasnya (lihat tabel berikutnya). |
 | `The round was stopped (TERM) before it ended.` | Putaran dihentikan, misalnya dengan Ctrl+C atau `systemctl stop`. Wiki tetap menampilkan apa yang ditampilkannya sebelum putaran, atau hasil baru kalau langkah 3 sudah menyimpannya. |
-| `Another round is still running (process …), so this one did not start.` | Putaran lain sedang berjalan; tunggu sampai selesai. Kalau ternyata tidak ada yang berjalan, misalnya setelah server dinyalakan ulang, hapus folder `round.lock` di folder kerja lalu coba lagi. |
-| `A round that stopped without cleaning up (process …) left its lock behind; it was removed.` | Putaran sebelumnya terputus, misalnya karena server mati, dan kuncinya sudah dibersihkan. Tidak perlu berbuat apa-apa. |
+| `Another round is still running (process …), so this one did not start.` | Putaran lain sedang berjalan; tunggu sampai selesai. Kuncinya berakhir bersama putarannya, bagaimanapun putaran itu berakhir, jadi putaran yang terputus karena server mati tidak menghalangi putaran berikutnya. |
+| `A round that stopped without cleaning up (process …) left its lock behind; it was removed.` | Putaran dari versi `round.sh` yang lebih lama terputus, misalnya karena server mati, dan folder kuncinya sudah dibersihkan. Tidak perlu berbuat apa-apa. |
+| `The lock … cannot be made` | `round.lock` di folder kerja bukan berkas yang boleh ditulisi `www-data`. Ulangi langkah 5 pemasangan. |
 | `Settings: …` | Ada yang salah di berkas pengaturan; pesannya menyebut baris dan pengaturan mana. Perbaiki di `/etc/benang-merah/round.conf`. |
 | `There is no maintenance/run.php in …` | `WIKI` bukan folder MediaWiki. Isi dengan folder yang memuat `LocalSettings.php`. |
 | `PHP is not found as "php".` | PHP untuk baris perintah belum terpasang, atau ada di tempat lain. Pasang, atau isi `PHP` dengan jalur lengkapnya. |
 | `The engine is not found at …` atau `The engine at … does not start.` | Mesin belum terpasang, atau perlu dipasang ulang. Ulangi langkah 3 pemasangan. |
 | `QUESTION is …, but that file cannot be read.` | Berkas itu tidak ada, atau `www-data` tidak boleh membacanya. Sama untuk `DICTIONARY` dan `NEEDS_CARE`. |
 | `The work folder … cannot be created or written to by this user.` | Ulangi langkah 5 pemasangan. |
+| `The command flock is not found.` atau `The command timeout is not found.` | Pasang util-linux (untuk `flock`) atau GNU coreutils (untuk `timeout`). |
 | `The model … is not downloaded in …, and OFFLINE is yes.` | Dari `--check`: jalankan `--fetch-model` sekali. |
 | `The model … could not be downloaded.` | Dari `--fetch-model`: periksa internetnya lalu coba lagi, atau salin modelnya dari komputer lain (langkah 6 pemasangan). |
 
@@ -330,6 +364,7 @@ sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
 
 - `git pull` memperbarui ekstensi, mesin, dan `round.sh` sekaligus, karena wiki memakai ekstensi lewat tautan ke folder ini. Baca dulu perubahan di [README ekstensi](../mediawiki/README.md), terutama bagian Pengaturan dan Privasi.
 - `uv sync --locked` menyamakan paket Python mesin dengan versi barunya.
+- Jalankan `update.php` setiap kali memperbarui, seperti untuk ekstensi apa pun: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. Pembaruan yang pertama kali mencatat jawaban persetujuan setiap revisi saat disimpan membuat tabel untuk itu; tepat setelah pembaruan tersebut, jalankan `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` sekali, sebelum ada yang mengubah templat tanggapan. Kalau dijalankan lagi, perintah ini hanya mencatat yang masih kurang.
 - Kalau `--check` bilang modelnya belum diunduh, berarti versi baru memakai model lain: jalankan `--fetch-model` sekali lagi.
 - Kalau `benang-merah-round.service` atau `.timer` di folder `mediawiki/round` berubah, salin lagi ke `/etc/systemd/system/` dan jalankan `sudo systemctl daemon-reload`.
 
@@ -352,6 +387,8 @@ sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
    ```sh
    sudo rm /var/www/mediawiki/extensions/BenangMerah
    ```
+
+   Lalu hapus tabelnya, yang hanya memuat, untuk setiap revisi halaman usulan, apakah revisi itu berkata ya atau tidak saat disimpan: `DROP TABLE benangmerah_answer;` di basis data wiki, dengan awalan tabel wiki di depan namanya kalau ada (`sudo -u www-data php maintenance/run.php sql` membuka prompt untuk itu).
 
 4. **Hapus pengaturan, folder kerja, dan kodenya.** Folder kerja memuat log dan model.
 

@@ -18,15 +18,17 @@ With Semantic MediaWiki (the MediaWiki 1.43 wiki):
   synthetic; it runs with OFFLINE=yes, so it uses no network;
 - a dry run with the question from the wiki checks a new result and saves
   nothing;
-- a round does not start while another one holds the lock, and takes over a
-  lock left behind by a round that is gone;
+- a round does not start while another one holds the lock, and clears the
+  lock folder that an earlier version of round.sh left behind when the round
+  that made it is gone;
 - a round over a result that a curator has worked on saves the new result
   with the curator's note carried over, and --force starts again from the
   engine;
 - a round for a Wikithon that no page names, as when its id is misspelt,
   stops at the export, says why and saves nothing;
-- after every round, the work folder holds the log and nothing else: no lock
-  and no file with proposals' words, and the log holds none of their words;
+- after every round, the work folder holds the log and the lock file, which
+  nothing holds, and nothing else: no file with proposals' words, and the log
+  holds none of their words;
 - none of these rounds made the extension raise a PHP warning or a
   deprecation notice.
 
@@ -40,6 +42,7 @@ Needs what smoke.py needs, for its check of PHP notices: uv run --no-project
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import shutil
@@ -123,9 +126,25 @@ class Rounds:
         path = self.work / "round.log"
         return path.read_text(encoding="utf-8") if path.exists() else ""
 
+    def held(self) -> bool:
+        """Whether something holds the lock, which a round holds with flock."""
+        if not self.lock.is_file():
+            return False
+        with self.lock.open() as handle:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+            fcntl.flock(handle, fcntl.LOCK_UN)
+        return False
+
     def clean(self, what: str) -> None:
         left = sorted(path.name for path in self.work.iterdir()) if self.work.exists() else []
-        check(left == ["round.log"], f"{what}: the work folder holds only the log", ", ".join(left))
+        check(
+            left in (["round.log"], ["round.lock", "round.log"]) and not self.held(),
+            f"{what}: the work folder holds only the log and the lock file, which nothing holds",
+            ", ".join(left),
+        )
 
 
 def output(answer: subprocess.CompletedProcess) -> str:
@@ -244,17 +263,22 @@ def check_with_smw(rounds: Rounds, credentials: dict[str, str]) -> None:
     check(rounds.page(RESULT_PAGE) == after, "and saves nothing")
     rounds.clean("after a dry run")
 
-    rounds.lock.mkdir()
-    (rounds.lock / "pid").write_text(f"{os.getpid()}\n")
-    answer = rounds.run(rounds.by_hand)
+    with rounds.lock.open("w") as handle:
+        handle.write(f"{os.getpid()}\n")
+        handle.flush()
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        answer = rounds.run(rounds.by_hand)
     check(
-        answer.returncode == 3 and "Another round is still running" in answer.stderr,
+        answer.returncode == 3
+        and f"Another round is still running (process {os.getpid()})" in answer.stderr,
         "a round does not start while another one holds the lock",
         output(answer),
     )
-    check(rounds.page(RESULT_PAGE) == after and rounds.lock.exists(), "and changes nothing")
+    check(rounds.page(RESULT_PAGE) == after, "and changes nothing")
     gone = subprocess.Popen(["true"])
     gone.wait()
+    rounds.lock.unlink()
+    rounds.lock.mkdir()
     (rounds.lock / "pid").write_text(f"{gone.pid}\n")
     answer = rounds.run(rounds.by_hand)
     latest = rounds.page(RESULT_PAGE)
@@ -263,10 +287,10 @@ def check_with_smw(rounds: Rounds, credentials: dict[str, str]) -> None:
         and "left its lock behind; it was removed." in answer.stdout
         and latest is not None
         and latest["generated_at"] != after["generated_at"],
-        "a round takes over a lock left behind by a round that is gone, and saves its result",
+        "a round clears the lock folder of an earlier round.sh whose round is gone, and saves",
         output(answer),
     )
-    rounds.clean("after taking over a lock")
+    rounds.clean("after clearing a lock folder")
 
     # A curator's note, saved as an edit of the result page.
     assert latest is not None

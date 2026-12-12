@@ -267,3 +267,32 @@ def test_default_cache_dir_follows_the_environment(monkeypatch, tmp_path):
     monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
     assert default_cache_dir().parts[-2:] == ("benang-merah", "models")
     assert Path.home() in default_cache_dir().parents
+
+
+@pytest.mark.skipif(not hasattr(os, "O_NOFOLLOW"), reason="needs O_NOFOLLOW")
+@pytest.mark.parametrize("side", [".part", ".lock"])
+def test_a_link_planted_as_a_side_file_is_not_followed(server, tmp_path, side):
+    """The cache can sit in a folder others write to. A symbolic link where the
+    partial download or the lock goes stops the download, naming the link,
+    and the file it points to is left as it was."""
+    victim = tmp_path / "victim.txt"
+    victim.write_bytes(b"untouched")
+    dest = local_path(remote(), tmp_path / "cache")
+    dest.parent.mkdir(parents=True)
+    link = dest.with_name(dest.name + side)
+    link.symlink_to(victim)
+    with pytest.raises(DownloadError, match="is a symbolic link, which the engine does not follow"):
+        fetch(remote(), tmp_path / "cache")
+    assert victim.read_bytes() == b"untouched"
+    assert not dest.exists()
+
+
+@pytest.mark.skipif(not hasattr(os, "O_NOFOLLOW"), reason="needs O_NOFOLLOW")
+def test_a_link_where_the_note_goes_only_costs_a_second_hash(server, tmp_path):
+    victim = tmp_path / "victim.txt"
+    victim.write_bytes(b"untouched")
+    dest = local_path(remote(), tmp_path / "cache")
+    dest.parent.mkdir(parents=True)
+    dest.with_name(dest.name + ".verified").symlink_to(victim)
+    assert fetch(remote(), tmp_path / "cache").read_bytes() == PAYLOAD
+    assert victim.read_bytes() == b"untouched"

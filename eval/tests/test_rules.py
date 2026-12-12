@@ -7,8 +7,10 @@ from collections import Counter
 
 import numpy as np
 import pytest
+from benang_merah import chance as engine_chance
 from benang_merah import grouping, pipeline
 from benang_merah.embed import Embedder
+from benang_merah.models import MODELS
 from benang_merah.responses import Response
 
 from benang_merah_eval import engine, rules
@@ -164,6 +166,39 @@ def test_the_check_leaves_out_pairs_of_copies(hashing: Embedder) -> None:
     assert found["pairs"] == 0 and found["unrelated"] is True
     labels, _ = rules.checked(rules.at_floor(None))(copied, context(hashing))
     assert len(set(labels.tolist())) == 1
+
+
+def test_the_engine_notes_the_check_measured_here(hashing: Embedder) -> None:
+    """benang_merah.chance runs this check on every result, with the shares in
+    the registry: pair for pair the same counts, chance and verdict."""
+    shares = MODELS["e5-small"].chance_shares
+    assert shares is not None
+    found = context(hashing, shares.same_language, shares.cross_language)
+    synthetic, _, _ = rules.synthetic_case(hashing)
+    clear = toy(groups=4, size=6, alone=2)
+    raw = rules.Case(clear.responses, noise(26, 5), False, ((0, 3),), {"centre": False})
+    for case in (synthetic, clear, raw):
+        measured = rules.chance(case, found)
+        floor = hashing.spec.group_floor if case.centred else hashing.spec.raw_group_floor
+        sims = grouping.similarity_matrix(case.vectors)
+        noted = engine_chance.check(sims, case.langs, case.copies, floor, shares)
+        assert noted == {
+            "available": True,
+            "pairs": measured["pairs"],
+            "at_or_above_floor": measured["at_or_above_floor"],
+            "by_chance": round(measured["by_chance"], 4),
+            "p": round(measured["p"], 4),
+            "alpha": rules.ALPHA,
+            "unrelated": measured["unrelated"],
+        }
+    # With no pair to count, the rule groups nothing, and the note says it did not run.
+    copied = rules.Case(clear.responses[:4], clear.vectors[:4], True, ((0, 1, 2, 3),), {})
+    assert rules.chance(copied, found)["pairs"] == 0
+    sims = grouping.similarity_matrix(copied.vectors)
+    assert engine_chance.check(sims, copied.langs, copied.copies, 0.28, shares) == {
+        "available": False,
+        "reason": "no_pairs",
+    }
 
 
 def test_the_floor_rules_run_the_engines_search(hashing: Embedder) -> None:

@@ -11,8 +11,10 @@ namespace MediaWiki\Extension\BenangMerah\Consent;
  * its own.
  *
  * - Opt-in, the default: a proposal is used only when its author said yes in
- *   a revision of their own, or when a curator recorded consent that was
- *   given outside the wiki, such as a parent's or guardian's.
+ *   a revision of their own, or when a curator recorded the yes its writer
+ *   gave outside the wiki, such as on paper. A parent's or guardian's
+ *   agreement is a record of its own, which GuardianRecord asks for in
+ *   addition to the writer's yes, never instead of it.
  * - Opt-out, for Wikithons where every writer is an adult: every proposal is
  *   used unless it says no.
  *
@@ -149,6 +151,29 @@ class ConsentRule {
 	}
 
 	/**
+	 * What a revision said for a category, the consent category or the opt-out
+	 * one: the answer recorded when it was saved (see RevisionAnswers). Only a
+	 * revision saved before Benang Merah recorded answers is read again, with
+	 * the templates as they are now, since nothing else can tell. A revision
+	 * saved since then that has no answer, because its record is not written
+	 * yet or could not be, tells nothing: reading it now could let a changed
+	 * template answer for it.
+	 *
+	 * @param bool|null $recorded The answer recorded for the revision, or null when there is none
+	 * @param bool $savedBefore Whether the revision was saved before answers were recorded
+	 * @param callable():?bool $readNow What the revision says when it is read now, or null when
+	 *  that cannot be told. Called only for a revision saved before, without an answer.
+	 * @return bool|null Whether the revision put its page in the category, or null when that
+	 *  cannot be told
+	 */
+	public static function answer( ?bool $recorded, bool $savedBefore, callable $readNow ): ?bool {
+		if ( $recorded !== null ) {
+			return $recorded;
+		}
+		return $savedBefore ? $readNow() : null;
+	}
+
+	/**
 	 * A page's history up to the revision its consent is decided on, for
 	 * recordedByAuthor(): the edits after it wait for review, so they neither
 	 * give the yes nor take it from its author.
@@ -177,9 +202,12 @@ class ConsentRule {
 	 *
 	 * The author is whoever made the first revision, and only a named user
 	 * counts: an IP address can be shared, by a whole school for example, so
-	 * a yes recorded from one is never taken as the author's. A revision whose
-	 * text is hidden, or that was suppressed, is never read, so where the answer
-	 * depends on one, the yes is not confirmed.
+	 * a yes recorded from one is never taken as the author's. A temporary
+	 * account counts as an IP address, on purpose: it belongs to a browser,
+	 * which a whole class may share, not to a person, and once it expires
+	 * nobody can edit as it again. A revision whose text is hidden, or that
+	 * was suppressed, is never read, so where the answer depends on one, the
+	 * yes is not confirmed.
 	 *
 	 * @param array<int,array{id:int,actor:int,named:bool}> $revisions The page's
 	 *  revisions, oldest first

@@ -6,6 +6,7 @@ namespace MediaWiki\Extension\BenangMerah\Maintenance;
 use InvalidArgumentException;
 use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
+use MediaWiki\Extension\BenangMerah\Consent\GuardianRecord;
 use MediaWiki\Extension\BenangMerah\Export\ExportException;
 use MediaWiki\Extension\BenangMerah\Export\ExportResult;
 use MediaWiki\Extension\BenangMerah\Export\FieldMap;
@@ -95,7 +96,8 @@ class ExportResponses extends Maintenance {
 			$policy,
 			StoreFactory::getStore(),
 			$this->getServiceContainer()->get( 'BenangMerah.RevisionData' ),
-			(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 )
+			(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 ),
+			(bool)$this->getConfig()->get( 'BenangMerahSubobjects' )
 		);
 		$wikithon = $this->getOption( 'wikithon' );
 		try {
@@ -201,6 +203,10 @@ class ExportResponses extends Maintenance {
 				$optOutCategory ? $optOutCategory->getPrefixedText() : ''
 			)->text()
 		);
+		$guardian = $policy->getGuardian()?->getMode() ?? GuardianRecord::NONE;
+		// Messages: benangmerah-export-guardian-under18, benangmerah-export-guardian-all,
+		// benangmerah-export-guardian-none
+		$this->report( wfMessage( "benangmerah-export-guardian-$guardian" )->text() );
 		$reviewers = $policy->getReview()->getNames();
 		if ( $reviewers ) {
 			$this->report( wfMessage( 'benangmerah-export-review' )
@@ -212,6 +218,7 @@ class ExportResponses extends Maintenance {
 		$reasons = array_diff(
 			array_unique( array_merge(
 				ProposalRule::leftOutReasons( $mode, (bool)$reviewers ),
+				$guardian === GuardianRecord::NONE ? [] : [ GuardianRecord::LEFT_NO_GUARDIAN ],
 				array_keys( $result->leftOut )
 			) ),
 			[ ProposalRule::LEFT_ELSEWHERE ]
@@ -223,7 +230,8 @@ class ExportResponses extends Maintenance {
 			// Messages: benangmerah-left-out-opted-out, benangmerah-left-out-withdrawn,
 			// benangmerah-left-out-no-consent, benangmerah-left-out-not-author,
 			// benangmerah-left-out-unreviewed, benangmerah-left-out-hidden,
-			// benangmerah-left-out-missing, benangmerah-left-out-settings
+			// benangmerah-left-out-missing, benangmerah-left-out-settings,
+			// benangmerah-left-out-subobject, benangmerah-left-out-no-guardian
 			$labels[$reason] = wfMessage( "benangmerah-left-out-$reason" )->text();
 			$count = count( $result->leftOut[$reason] ?? [] );
 			$total += $count;

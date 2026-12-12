@@ -110,13 +110,15 @@ def test_the_rule_comparison_starts_from_the_engines_own_results() -> None:
         assert found["calibration"]["centred"]["floors"]["floor"] == spec.group_floor
         assert found["calibration"]["raw"]["floors"]["floor"] == spec.raw_group_floor
         # The registry keeps, next to each floor, how often different NusaX
-        # sentences reach it, as this step measured it (#119).
+        # sentences reach it, as this step measured it, for every model, and
+        # the engine's chance check counts with those shares.
         for variant, shares in (("centred", spec.chance_shares), ("raw", spec.raw_chance_shares)):
-            calibrated = found["calibration"][variant]
-            assert shares == registry.ChanceShares(
-                same_language=round(calibrated["same_language_at_or_above_floor"], 4),
-                cross_language=round(calibrated["cross_language_at_or_above_floor"], 4),
-            ), (model, variant)
+            assert shares is not None, (model, variant)
+            calibration = found["calibration"][variant]
+            same = calibration["same_language_at_or_above_floor"]
+            assert shares.same_language == same, model
+            cross = calibration["cross_language_at_or_above_floor"]
+            assert shares.cross_language == cross, model
         focus = read_json(RESULTS_DIR / "grouping.json")["models"][model]["result"]
         auto = focus["settings"]["focus"]["centred"]["auto"]
         shipped = found["nusax"]["rules"]["floor"]

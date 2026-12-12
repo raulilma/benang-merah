@@ -30,9 +30,10 @@ about three and a half times the download, about 365 MB more memory and
 about twice the time (#69, engine README).
 
 Next to each floor, a model can carry the shares of pairs of different NusaX
-sentences that reach it, in one language and in two (``ChanceShares``), for
-a check that says when a Wikithon's proposals look no more alike than chance
-(#119).
+sentences that reach it, in one language and in two (``ChanceShares``). The
+engine compares each Wikithon with them, to say when its proposals look no
+more alike than chance (``chance``). A model without them records that the
+check is not available.
 
 The ``hash`` entry is not a language model. It is a deterministic character
 n-gram embedding that needs no download, used by the tests and by CI.
@@ -78,8 +79,8 @@ class ChanceShares:
 
     Measured on the validation split, focus languages, as the floor was, by
     the evaluation's choice of grouping rule (docs/evaluation.md#the-candidates),
-    and rounded to 0.0001. A check of whether a Wikithon's proposals look no more
-    alike than chance counts each pair of proposals with one of the two (#119)."""
+    and rounded to 0.0001. The engine's check of ``chance`` counts each pair of
+    proposals with one of the two."""
 
     same_language: float
     """Share of the pairs of different sentences in one language that reach the floor."""
@@ -143,7 +144,8 @@ class ModelSpec:
     chance_shares: ChanceShares | None = None
     """How often pairs of different NusaX sentences reach ``group_floor``, on
     centred vectors, for the check that says when a Wikithon's proposals look
-    no more alike than chance (#119). None means they are not measured yet."""
+    no more alike than chance (see ``chance``). None, as for a model whose
+    shares are not measured yet, records that the check is not available."""
     raw_chance_shares: ChanceShares | None = None
     """The same for ``raw_group_floor``, on vectors that are not centred."""
     neighbour_floor: float | None = None

@@ -17,6 +17,7 @@ use MediaWiki\Message\Message;
 use MediaWiki\Parser\Parser;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\SpecialPage\SpecialPage;
+use MediaWiki\User\UserFactory;
 
 /**
  * Hook handlers: the {{#benangmerah:}} parser function, the content model of
@@ -35,13 +36,19 @@ class Hooks implements
 
 	private LanguageNameUtils $languageNameUtils;
 
+	private UserFactory $userFactory;
+
 	/**
 	 * @param WikithonPages $pages
 	 * @param LanguageNameUtils $languageNameUtils
+	 * @param UserFactory $userFactory
 	 */
-	public function __construct( WikithonPages $pages, LanguageNameUtils $languageNameUtils ) {
+	public function __construct(
+		WikithonPages $pages, LanguageNameUtils $languageNameUtils, UserFactory $userFactory
+	) {
 		$this->pages = $pages;
 		$this->languageNameUtils = $languageNameUtils;
+		$this->userFactory = $userFactory;
 	}
 
 	/** @inheritDoc */
@@ -56,6 +63,13 @@ class Hooks implements
 	 * so an edit to the result (a curator action or a new import) purges and
 	 * re-renders every page that embeds it, as an edit to a template does.
 	 *
+	 * The page that embeds a result is rendered once for all its readers, so it
+	 * shows the groups only when a reader who is not logged in may read the
+	 * result page, and otherwise a link to the result, which Special:BenangMerah
+	 * shows to those who may read it. A wiki that keeps results out of some
+	 * readers' reach changes nothing for them by embedding one. (Transclusion
+	 * in MediaWiki has the same limit, and no such check.)
+	 *
 	 * @param Parser $parser
 	 * @param string $wikithon
 	 * @return array
@@ -69,12 +83,32 @@ class Hooks implements
 		if ( !$parser->incrementExpensiveFunctionCount() ) {
 			return $this->error( $localizer->msg( 'benangmerah-embed-error-expensive' )->text() );
 		}
-		$revision = $parser->fetchCurrentRevisionRecordOfTitle( $title );
+		$parser->getOutput()->addModuleStyles( [ 'ext.benangMerah.styles' ] );
+		// The latest revision as the database holds it. The parser's own lookup
+		// goes through the link cache, which for this namespace lives in the main
+		// object cache: when that is APCu, inside the web server, an import from
+		// the command line cannot clear it, and a page refreshed by the job queue
+		// would still show the result before the import.
+		$revision = $this->pages->getLatestRevision( $title );
 		$parser->getOutput()->addTemplate(
 			$title, $title->getArticleID(), $revision ? $revision->getId() : null
 		);
-		$parser->getOutput()->addModuleStyles( [ 'ext.benangMerah.styles' ] );
 		$name = DirectionControls::strip( strtr( $this->pages->getWikithonId( $title ), '_', ' ' ) );
+		if ( !$this->userFactory->newAnonymous()->definitelyCan( 'read', $title ) ) {
+			return [
+				Html::rawElement( 'div', [ 'class' => 'ext-benangmerah ext-benangmerah-embed' ],
+					Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-embed-restricted' ],
+						$localizer->msg( 'benangmerah-embed-restricted' )->plaintextParams( $name )
+							->rawParams( $parser->getLinkRenderer()->makeKnownLink(
+								SpecialPage::getTitleFor( 'BenangMerah', $this->pages->getWikithonId( $title ) ),
+								$localizer->msg( 'benangmerah-embed-more' )->text()
+							) )->escaped()
+					)
+				),
+				'isHTML' => true,
+				'noparse' => true,
+			];
+		}
 		if ( !$revision ) {
 			// Not an error: a Wikithon has no result until its responses are grouped,
 			// and the page refreshes when one is imported.

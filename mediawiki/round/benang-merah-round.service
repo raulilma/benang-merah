@@ -20,8 +20,25 @@ Group=www-data
 ExecStart=/bin/sh /opt/benang-merah/mediawiki/round/round.sh --config /etc/benang-merah/round.conf
 # The engine needs a few seconds of CPU; let the wiki go first.
 Nice=10
+# round.sh stops each step after TIME_LIMIT (1h unless round.conf says
+# otherwise). This stops the whole round in any case: keep it above three
+# times TIME_LIMIT.
+TimeoutStartSec=4h
+# Files a round makes hold proposals' words: for this user only.
+UMask=0077
 NoNewPrivileges=yes
 PrivateTmp=yes
+# The round sees the whole system read only, except the work folder (WORK in
+# round.conf, with the model in it). Add MODELS when it is elsewhere, and the
+# wiki's own folders that its maintenance scripts write to: the database
+# folder of a wiki on SQLite, $wgCacheDirectory when it is set, and the
+# folder of the wiki's log files. The folders must exist: round.sh --check
+# makes the work folder.
+ProtectSystem=strict
+ReadWritePaths=/var/lib/benang-merah
+# No home folders. Use ProtectHome=read-only if the wiki or this checkout is
+# under /home.
+ProtectHome=yes
 # With OFFLINE=yes, nothing in a round uses the network. To have systemd
 # enforce that too, remove the # from the next two lines. Keep them out if
 # the wiki's database runs on another machine.

@@ -7,9 +7,12 @@ use MediaWiki\Content\Content;
 use MediaWiki\Content\JsonContentHandler;
 use MediaWiki\Content\Renderer\ContentParseParams;
 use MediaWiki\Content\ValidationParams;
+use MediaWiki\Deferred\MWCallableUpdate;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
 use MediaWiki\Extension\BenangMerah\CurationService;
+use MediaWiki\Extension\BenangMerah\ReadingIndex;
+use MediaWiki\Extension\BenangMerah\ScreeningReasons;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Extension\BenangMerah\View\LanguageLocalizer;
 use MediaWiki\Extension\BenangMerah\View\UnreadableNotice;
@@ -18,9 +21,12 @@ use MediaWiki\Html\Html;
 use MediaWiki\Json\FormatJson;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Parser\ParserOutput;
+use MediaWiki\Revision\SlotRecord;
+use MediaWiki\Revision\SlotRenderingProvider;
 use MediaWiki\Title\Title;
 use StatusValue;
 use stdClass;
+use Wikimedia\Rdbms\IDBAccessObject;
 
 /**
  * Content handler for grouping results. The text is JSON, as for core's JSON
@@ -32,21 +38,38 @@ use stdClass;
  * save whose excerpts carry text or a gloss is refused with a message that
  * says where, and an XML import (Special:Import, importDump.php), which skips
  * the save checks, has them taken out before the revision is stored. Any
- * other way in is refused by ClustersContent::isValid(). An import checks
- * nothing else, so the page view reads a result with the checks of a save, and
- * shows a page that fails them as JSON, under a message that says what is wrong.
+ * other way in is refused by ClustersContent::isValid(). The same goes for
+ * what the engine's screening found (see ClustersDocument::withoutReasons()):
+ * a wiki's copy says read_first in place of the reasons, which only curators
+ * see (see ScreeningReasons). An import checks nothing else, so the page view
+ * reads a result with the checks of a save, and shows a page that fails them
+ * as JSON, under a message that says what is wrong.
+ *
+ * Each save of a result page brings the reading index up to date (see
+ * ReadingIndex), and deleting the page takes its rows and the screening
+ * reasons kept for it away.
  */
 class ClustersContentHandler extends JsonContentHandler {
 
 	private WikithonPages $pages;
 
+	private ReadingIndex $readingIndex;
+
+	private ScreeningReasons $screening;
+
 	/**
 	 * @param string $modelId
 	 * @param WikithonPages $pages
+	 * @param ReadingIndex $readingIndex
+	 * @param ScreeningReasons $screening
 	 */
-	public function __construct( string $modelId, WikithonPages $pages ) {
+	public function __construct(
+		string $modelId, WikithonPages $pages, ReadingIndex $readingIndex, ScreeningReasons $screening
+	) {
 		parent::__construct( $modelId );
 		$this->pages = $pages;
+		$this->readingIndex = $readingIndex;
+		$this->screening = $screening;
 	}
 
 	/** @inheritDoc */
@@ -62,11 +85,13 @@ class ClustersContentHandler extends JsonContentHandler {
 	/** @inheritDoc */
 	public function validateSave( Content $content, ValidationParams $validationParams ) {
 		'@phan-var ClustersContent $content';
-		// Words come first, with a message that says where they are: the parent
-		// would only call the content not valid, as ClustersContent::isValid() does.
+		// Words and screening reasons come first, with a message that says where they
+		// are: the parent would only call the content not valid, as
+		// ClustersContent::isValid() does.
 		$parsed = $content->getData();
 		if ( $parsed->isGood() && $parsed->getValue() instanceof stdClass ) {
-			$words = ClustersValidator::wordErrors( new ClustersDocument( $parsed->getValue() ) );
+			$document = new ClustersDocument( $parsed->getValue() );
+			$words = [ ...ClustersValidator::wordErrors( $document ), ...ClustersValidator::reasonErrors( $document ) ];
 			if ( $words ) {
 				$status = StatusValue::newGood();
 				foreach ( $words as [ $key, $params ] ) {
@@ -98,17 +123,65 @@ class ClustersContentHandler extends JsonContentHandler {
 
 	/**
 	 * Imported revisions are stored without the save checks, so the proposals'
-	 * words are taken out here instead, whatever the dump holds.
+	 * words, and what the engine's screening found, are taken out here instead,
+	 * whatever the dump holds.
 	 *
 	 * @inheritDoc
 	 */
 	public function importTransform( $blob, $format = null ) {
 		$blob = parent::importTransform( $blob, $format );
 		$data = json_decode( $blob );
-		if ( !$data instanceof stdClass || !( new ClustersDocument( $data ) )->getWordPaths() ) {
+		if ( !$data instanceof stdClass ) {
 			return $blob;
 		}
-		return FormatJson::encode( ClustersDocument::withoutWords( $data ), "\t", FormatJson::UTF8_OK );
+		$document = new ClustersDocument( $data );
+		if ( !$document->getWordPaths() && !$document->getReasonPaths() ) {
+			return $blob;
+		}
+		return FormatJson::encode(
+			ClustersDocument::withoutReasons( ClustersDocument::withoutWords( $data ) ), "\t", FormatJson::UTF8_OK
+		);
+	}
+
+	/**
+	 * After each save of a result page, the reading index learns which proposals
+	 * it lists close proposals for. A page that holds no result this wiki can
+	 * read lists none.
+	 *
+	 * @inheritDoc
+	 */
+	public function getSecondaryDataUpdates(
+		Title $title, Content $content, $role, SlotRenderingProvider $slotOutput
+	) {
+		$updates = parent::getSecondaryDataUpdates( $title, $content, $role, $slotOutput );
+		if ( $role !== SlotRecord::MAIN ) {
+			return $updates;
+		}
+		$read = $this->pages->readContent( $content, $title );
+		$document = $read->isOK() ? $read->getValue() : null;
+		$updates[] = new MWCallableUpdate( function () use ( $title, $document ) {
+			$this->readingIndex->update( $title->getArticleID( IDBAccessObject::READ_LATEST ), $document );
+		}, __METHOD__ );
+		return $updates;
+	}
+
+	/**
+	 * A deleted result page leaves the reading index, and the screening reasons
+	 * kept for curators go with it.
+	 *
+	 * @inheritDoc
+	 */
+	public function getDeletionUpdates( Title $title, $role ) {
+		$updates = parent::getDeletionUpdates( $title, $role );
+		$pageId = $title->getArticleID();
+		if ( $role !== SlotRecord::MAIN || $pageId <= 0 ) {
+			return $updates;
+		}
+		$updates[] = new MWCallableUpdate( function () use ( $pageId ) {
+			$this->readingIndex->update( $pageId, null );
+			$this->screening->forget( $pageId );
+		}, __METHOD__ );
+		return $updates;
 	}
 
 	/** @inheritDoc */

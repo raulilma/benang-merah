@@ -5,35 +5,36 @@
   design sketches, and the loom's data file.
 
   The copy is made in a temporary folder and deleted at the end, so nothing of
-  it is ever committed. It takes six proposals that the real result quotes
+  it is ever committed. It takes seven proposals that the real result quotes
   freely and changes one thing about each, so that one rule at a time keeps
   each back:
 
   - a representative is flagged personal_data, a member that no excerpt
     quotes is flagged link (or a representative of the fifth group, when
     every such member is flagged already), a unique voice is flagged
-    needs_care, and a representative is flagged unscreened_script, each with
-    its quote left unmasked, so only the flag keeps it back;
+    needs_care, a representative is flagged unscreened_script, and a
+    representative of the sixth group is flagged too_long, each with its quote
+    left unmasked, so only the flag keeps it back;
   - the quote of a representative is masked, with no flag;
   - a representative is opted out after the result was made: it leaves the
     proposals, while the result still places and quotes it.
 
-  The changed result also gives each of the first five a dictionary gloss,
+  The changed result also gives each of the first six a dictionary gloss,
   which the engine itself would not, so the reader's reading aids are checked
   too. The repository's own tools then write the loom's data, the language
   lens, the proposal reader and the sketches into the copy, from the changed
   data, and the check reads what they wrote: the words and glosses of the
-  first five appear nowhere, and the reader shows a note and the id of each.
-  For the sixth, the loom's tool and the reader's tool both refuse proposals
+  first six appear nowhere, and the reader shows a note and the id of each.
+  For the last, the loom's tool and the reader's tool both refuse proposals
   that leave out one the result places.
 
   Then the pages are opened in a headless Chromium with the loom's data as it
-  was before the change, with the words of all six but the opted out one, as
-  a page pointed at a newer result might find it, so only the rule keeps the
-  words back. The cards of the loom and of the lens show each of the six with
-  its id and a note instead of its words. A proposal that may be quoted, also
-  given a gloss, still shows its words on both cards and its gloss in the
-  reader, so the check can fail.
+  was before the change, with the words of all seven but the opted out one,
+  as a page pointed at a newer result might find it, so only the rule keeps
+  the words back. The cards of the loom and of the lens show each of the
+  seven with its id and a note instead of its words. A proposal that may be
+  quoted, also given a gloss, still shows its words on both cards and its
+  gloss in the reader, so the check can fail.
 
   Usage, from tools/site-check: npm ci, then npm run quoting. The exit status
   is 1 when a check fails and 2 when it cannot run. CHROMIUM_PATH works as for
@@ -87,9 +88,9 @@ function probes(record) {
 }
 
 /*
-  Six proposals the real result quotes freely, picked by the same rules on any
-  result, and one to compare with. Each is on the lens, and shares none of the
-  pieces looked for with another proposal, such as a duplicate of it.
+  Seven proposals the real result quotes freely, picked by the same rules on
+  any result, and one to compare with. Each is on the lens, and shares none
+  of the pieces looked for with another proposal, such as a duplicate of it.
 */
 function choose(doc, records, points) {
   const flagged = new Set(list(doc.flags).map((f) => f.response_id));
@@ -105,6 +106,7 @@ function choose(doc, records, points) {
     link: groups.flatMap(others)[0] || reps(groups[4] || {})[0],
     needs_care: unique[0] && unique[0].response_id,
     unscreened_script: reps(groups[1] || {})[0],
+    too_long: reps(groups[5] || {})[0],
     masked: reps(groups[2] || {})[0],
     opted_out: reps(groups[3] || {})[0],
   };
@@ -119,13 +121,13 @@ function choose(doc, records, points) {
 }
 
 /*
-  The changed result: four flags, a mask, and a gloss for each of those five
+  The changed result: five flags, a mask, and a gloss for each of those six
   and for the proposal that may be quoted. The opted out proposal stays in it,
   as in a result made before the author opted out.
 */
 function change(doc, picked, control) {
   const out = JSON.parse(JSON.stringify(doc));
-  for (const reason of ["personal_data", "link", "needs_care", "unscreened_script"]) {
+  for (const reason of ["personal_data", "link", "needs_care", "unscreened_script", "too_long"]) {
     const id = picked[reason];
     let flag = out.flags.find((f) => f.response_id === id);
     if (!flag) {
@@ -146,7 +148,7 @@ function change(doc, picked, control) {
   return out;
 }
 
-/* The five kinds the result itself keeps back, without the opted out one. */
+/* The six kinds the result itself keeps back, without the opted out one. */
 const kept = (picked) => Object.entries(picked).filter(([kind]) => kind !== "opted_out");
 
 function run(root, tool) {
@@ -160,7 +162,7 @@ function readerView(html, R, id) {
   return start < 0 ? "" : flat(html.slice(start, html.indexOf("</article>", start)));
 }
 
-/* What the tools wrote from the changed copy: no words or glosses of the five kept back, a note and the id of each. */
+/* What the tools wrote from the changed copy: no words or glosses of the six kept back, a note and the id of each. */
 function checkWritten(root, picked, control, records, problems) {
   const data = JSON.parse(readFileSync(join(root, "site/data/synthetic.proposals.json"), "utf8")).proposals;
   for (const [kind, id] of kept(picked)) {

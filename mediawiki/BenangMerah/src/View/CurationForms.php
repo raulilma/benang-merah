@@ -22,7 +22,10 @@ use stdClass;
  * result has: each group has a link to a page of its own, where one menu lists
  * the groups it can be merged into. Moving proposals takes two steps as well:
  * the page that lists a group's proposals, or the unique voices, has a box to
- * choose each one, and one menu of where to move them.
+ * choose each one, and one menu of where to move them. The proposals an import
+ * suggested for a group are listed on that page too, each with a box, to move
+ * them in or turn them down; each entry on the list of decisions an import
+ * could not carry over has one menu of the groups to give them to.
  */
 class CurationForms {
 
@@ -108,7 +111,7 @@ class CurationForms {
 			$attribs['open'] = '';
 		}
 		return $this->suggestionsLink( $doc, $group ) . Html::rawElement( 'details', $attribs,
-			Html::element( 'summary', [], $this->msg( 'benangmerah-curate-summary', $id )->text() ) .
+			Html::element( 'summary', [], $this->msg( 'benangmerah-curate-summary' )->plaintextParams( $id )->text() ) .
 			Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-curate-body' ], $body )
 		);
 	}
@@ -144,7 +147,7 @@ class CurationForms {
 			$this->button( $this->msg( 'benangmerah-unmerge-button' )->text(), [
 				'name' => 'bm-op',
 				'value' => 'unmerge',
-				'aria-label' => $this->msg( 'benangmerah-unmerge-label', $id )->text(),
+				'aria-label' => $this->msg( 'benangmerah-unmerge-label' )->plaintextParams( $id )->text(),
 			], 'cdx-button--weight-quiet' ),
 			'ext-benangmerah-form--inline'
 		);
@@ -179,7 +182,8 @@ class CurationForms {
 		}
 		return $this->form( 'review', $id,
 			Html::rawElement( 'fieldset', [],
-				Html::element( 'legend', [], $this->msg( 'benangmerah-review-legend', $id )->text() ) .
+				Html::element( 'legend', [],
+					$this->msg( 'benangmerah-review-legend' )->plaintextParams( $id )->text() ) .
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ],
 					$this->msg( 'benangmerah-review-help' )->text() ) .
 				Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-buttons' ], $buttons )
@@ -206,7 +210,8 @@ class CurationForms {
 			$inputId = "bm-$id-label-$lang";
 			$fields .= $this->field(
 				$inputId,
-				$this->msg( 'benangmerah-label-field', $this->renderer->languageName( $lang ) )->text(),
+				$this->msg( 'benangmerah-label-field' )
+					->plaintextParams( $this->renderer->languageName( $lang ) )->text(),
 				Html::rawElement( 'div', [ 'class' => 'cdx-text-input' ],
 					Html::input( "bm-label[$lang]", $labels[$lang] ?? '', 'text', [
 						'id' => $inputId,
@@ -220,7 +225,8 @@ class CurationForms {
 		}
 		return $this->form( 'rename', $id,
 			Html::rawElement( 'fieldset', [],
-				Html::element( 'legend', [], $this->msg( 'benangmerah-label-legend', $id )->text() ) .
+				Html::element( 'legend', [],
+					$this->msg( 'benangmerah-label-legend' )->plaintextParams( $id )->text() ) .
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ],
 					$this->msg( 'benangmerah-label-help' )->text() ) .
 				Html::hidden( 'bm-op', 'rename' ) .
@@ -241,7 +247,7 @@ class CurationForms {
 			Html::hidden( 'bm-op', 'note' ) .
 			$this->field(
 				$inputId,
-				$this->msg( 'benangmerah-note-field', $id )->text(),
+				$this->msg( 'benangmerah-note-field' )->plaintextParams( $id )->text(),
 				Html::rawElement( 'div', [ 'class' => 'cdx-text-area' ],
 					Html::textarea( 'bm-note', $this->typed[$id]['note']
 						?? DirectionControls::strip( ClustersDocument::getNote( $group ) ), [
@@ -274,7 +280,7 @@ class CurationForms {
 		$id = (string)$group->id;
 		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-merge-link' ],
 			Html::element( 'a', [ 'href' => $this->action->getLocalURL( [ 'bm-merge' => $id ] ) ],
-				$this->msg( 'benangmerah-merge-link', $id )->text() )
+				$this->msg( 'benangmerah-merge-link' )->plaintextParams( $id )->text() )
 		);
 	}
 
@@ -286,7 +292,7 @@ class CurationForms {
 		$id = (string)$group->id;
 		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-merge-link' ],
 			Html::element( 'a', [ 'href' => $this->action->getLocalURL( [ 'bm-members' => $id ] ) ],
-				$this->msg( 'benangmerah-moves-link', $id )->text() )
+				$this->msg( 'benangmerah-moves-link' )->plaintextParams( $id )->text() )
 		);
 	}
 
@@ -359,6 +365,85 @@ class CurationForms {
 	}
 
 	/**
+	 * Around the list of proposals an import suggested for a group, each with
+	 * a box to choose it: a button that moves the chosen ones into the group,
+	 * unless no proposal can be moved into it, and one that turns them down.
+	 *
+	 * @param stdClass $group
+	 * @param string $list HTML list of the proposals, with their boxes
+	 * @return string HTML
+	 */
+	public function suggestionsForm( stdClass $group, string $list ): string {
+		$buttons = '';
+		if ( !in_array( ClustersDocument::getStatus( $group ), [ 'merged', 'rejected' ], true ) ) {
+			$buttons .= $this->button( $this->msg( 'benangmerah-suggested-take' )->text(),
+				[ 'name' => 'bm-op', 'value' => 'take' ],
+				'cdx-button--action-progressive cdx-button--weight-primary' );
+		}
+		$buttons .= $this->button( $this->msg( 'benangmerah-suggested-decline' )->text(),
+			[ 'name' => 'bm-op', 'value' => 'decline' ] );
+		return $this->form( 'suggested', (string)$group->id,
+			Html::rawElement( 'fieldset', [ 'class' => 'ext-benangmerah-choose' ],
+				Html::element( 'legend', [], $this->msg( 'benangmerah-suggested-legend' )->text() ) . $list
+			) .
+			Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ],
+				$this->msg( 'benangmerah-suggested-help' )->text() ) .
+			Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-buttons' ], $buttons )
+		);
+	}
+
+	/**
+	 * Under an entry on the list of decisions an import could not carry over:
+	 * one required menu of the groups to give them to, with an empty first
+	 * choice, so that nothing is given until a curator picks a group, and a
+	 * button that takes the entry off the list instead.
+	 *
+	 * @param ClustersDocument $doc
+	 * @param stdClass $entry
+	 * @param string $describedBy The id of the entry's name, which tells the
+	 *  buttons of one entry from those of the others
+	 * @param string $into The group chosen before, when the action was refused
+	 * @return string HTML
+	 */
+	public function listForm( ClustersDocument $doc, stdClass $entry, string $describedBy, string $into = '' ): string {
+		$id = (string)$entry->group;
+		$options = Html::element( 'option', [ 'value' => '' ], $this->msg( 'benangmerah-merge-choose' )->text() );
+		foreach ( $doc->getTopLevelGroups() as $target ) {
+			$value = (string)$target->id;
+			$options .= Html::element( 'option', [ 'value' => $value ] +
+				( $value === $into ? [ 'selected' => '' ] : [] ), $this->groupOption( $doc, $target ) );
+		}
+		$inputId = "bm-give-$id";
+		return $this->form( 'give', $id,
+			$this->field(
+				$inputId,
+				$this->msg( 'benangmerah-uncarried-field' )->plaintextParams( $id )->text(),
+				Html::rawElement( 'select', [
+					'id' => $inputId,
+					'name' => 'bm-into',
+					'class' => 'cdx-select',
+					'required' => '',
+					'aria-describedby' => "$inputId-help",
+				], $options ),
+				$this->msg( 'benangmerah-uncarried-help' )->text(),
+				"$inputId-help"
+			) .
+			Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-buttons' ],
+				$this->button( $this->msg( 'benangmerah-uncarried-give' )->text(),
+					[ 'name' => 'bm-op', 'value' => 'give', 'aria-describedby' => $describedBy ],
+					'cdx-button--action-progressive' ) .
+				// Taking the entry off the list needs no group, so the menu need not be chosen for it.
+				$this->button( $this->msg( 'benangmerah-uncarried-dismiss' )->text(), [
+					'name' => 'bm-op',
+					'value' => 'dismiss',
+					'formnovalidate' => '',
+					'aria-describedby' => $describedBy,
+				] )
+			)
+		);
+	}
+
+	/**
 	 * @param ClustersDocument $doc
 	 * @param stdClass $target
 	 * @return string A group as a menu option names it: id, label and size, and
@@ -370,9 +455,9 @@ class CurationForms {
 		// around it with the plain text form of dir="auto": U+2068 first strong
 		// isolate before it and U+2069 pop directional isolate after it.
 		$message = $label === null
-			? $this->msg( 'benangmerah-merge-option-unlabelled', (string)$target->id )
-			: $this->msg( 'benangmerah-merge-option', (string)$target->id )
-				->plaintextParams( self::FSI . $label . self::PDI );
+			? $this->msg( 'benangmerah-merge-option-unlabelled' )->plaintextParams( (string)$target->id )
+			: $this->msg( 'benangmerah-merge-option' )
+				->plaintextParams( (string)$target->id, self::FSI . $label . self::PDI );
 		$text = $message->numParams( $doc->getCombinedSize( $target ) )->text();
 		if ( ClustersDocument::getBorderline( $target ) ) {
 			// A menu option holds text only, so the borderline mark is in words.
@@ -394,7 +479,9 @@ class CurationForms {
 		$id = (string)$group->id;
 		$targets = $doc->getMergeTargets( $group );
 		if ( !$targets ) {
-			return Html::noticeBox( $this->msg( 'benangmerah-merge-none', $id )->escaped(), 'ext-benangmerah-none' );
+			return Html::noticeBox(
+				$this->msg( 'benangmerah-merge-none' )->plaintextParams( $id )->escaped(), 'ext-benangmerah-none'
+			);
 		}
 		$options = Html::element( 'option', [ 'value' => '' ], $this->msg( 'benangmerah-merge-choose' )->text() );
 		foreach ( $targets as $target ) {
@@ -406,7 +493,7 @@ class CurationForms {
 			Html::hidden( 'bm-op', 'merge' ) .
 			$this->field(
 				$inputId,
-				$this->msg( 'benangmerah-merge-field', $id )->text(),
+				$this->msg( 'benangmerah-merge-field' )->plaintextParams( $id )->text(),
 				Html::rawElement( 'select', [
 					'id' => $inputId,
 					'name' => 'bm-into',

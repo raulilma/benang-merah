@@ -218,3 +218,78 @@ def test_an_excerpt_without_words_is_never_an_empty_quote(doc):
     # Each is a list of its own, with a blank line before the next quote.
     assert f"\n{pointer(blank, 'en')}\n\n> " in text
     assert f"\n{pointer(gone, 'en')}\n\n> " in text
+
+
+# Compared with chance (#119).
+
+UNRELATED = {
+    "available": True,
+    "pairs": 2209,
+    "at_or_above_floor": 33,
+    "by_chance": 31.0312,
+    "p": 0.3854,
+    "alpha": 0.05,
+    "unrelated": True,
+}
+
+
+def groups_part(text: str, ui: str) -> str:
+    """The report from its groups heading to the first group."""
+    start = text.index(f"## {TEXT[ui]['groups']}\n")
+    return text[start : text.index("### ", start)]
+
+
+@pytest.mark.parametrize("ui", ["en", "id"])
+def test_the_report_says_when_proposals_look_no_more_alike_than_chance(doc, ui):
+    unrelated = copy.deepcopy(doc)
+    unrelated["chance"] = UNRELATED
+    part = groups_part(render(unrelated, ui), ui)
+    expected = TEXT[ui]["chance_unrelated"].format(
+        observed=33, pairs=2209, floor="0.13", expected="31", p="39%"
+    )
+    assert expected in part
+    related = copy.deepcopy(doc)
+    related["chance"] = {**UNRELATED, "at_or_above_floor": 3030, "p": 0.0, "unrelated": False}
+    part = groups_part(render(related, ui), ui)
+    assert (
+        TEXT[ui]["chance_related"].format(
+            observed=3030, pairs=2209, floor="0.13", expected="31", p=TEXT[ui]["below_one"]
+        )
+        in part
+    )
+    assert TEXT[ui]["chance_unrelated"][:30] not in part
+
+
+def test_the_report_says_in_english_what_to_do_with_the_groups(doc):
+    unrelated = copy.deepcopy(doc)
+    unrelated["chance"] = {**UNRELATED, "by_chance": 0.62}
+    text = render(unrelated, "en")
+    assert (
+        "These proposals are not more alike than unrelated texts would be by chance, so read "
+        "the suggested groups as weak hints: 33 of their 2209 pairs have a similarity of at "
+        "least 0.13, the model's floor, where different sentences would give about 0.6, and "
+        "chance alone gives as many or more 39% of the time."
+    ) in text
+
+
+@pytest.mark.parametrize(
+    ("reason", "key"), [("no_shares", "chance_no_shares"), ("no_pairs", "chance_no_pairs")]
+)
+def test_the_report_says_why_the_check_did_not_run(doc, reason, key):
+    edited = copy.deepcopy(doc)
+    edited["chance"] = {"available": False, "reason": reason}
+    for ui in ("en", "id"):
+        assert TEXT[ui][key] in groups_part(render(edited, ui), ui)
+
+
+def test_a_result_without_the_check_says_nothing_of_chance(doc):
+    edited = copy.deepcopy(doc)
+    del edited["chance"]
+    for ui in ("en", "id"):
+        text = render(edited, ui)
+        assert not any(TEXT[ui][key][:40] in text for key in TEXT[ui] if key.startswith("chance_"))
+    # Hand-edited counts show as unknown, and nothing breaks.
+    edited["chance"] = {**UNRELATED, "pairs": "many", "p": None}
+    edited["generator"]["settings"]["threshold"].pop("floor")
+    text = render(edited, "en")
+    assert "33 of their ? pairs have a similarity of at least ?" in text

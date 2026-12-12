@@ -82,6 +82,7 @@ const id = {
     link: "ada tautan",
     needs_care: "ada kata dari daftar needs_care milik komunitas",
     unscreened_script: "aksaranya tidak bisa diperiksa kata demi kata",
+    too_long: "terlalu panjang untuk diperiksa utuh",
     unreadable_script: "aksaranya tidak bisa dibaca model",
   },
 
@@ -181,6 +182,7 @@ const en = {
     link: "it has a link",
     needs_care: "a word from the community's needs_care list",
     unscreened_script: "a script screening cannot check word by word",
+    too_long: "too long to check in full",
     unreadable_script: "a script the model cannot read",
   },
 

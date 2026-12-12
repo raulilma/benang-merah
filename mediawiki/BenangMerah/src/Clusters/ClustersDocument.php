@@ -56,7 +56,16 @@ class ClustersDocument {
 	 * Flag reasons that keep a proposal's words from being quoted before a
 	 * person has read them (since schema 1.1). They do not judge anyone.
 	 */
-	public const SCREENING = [ 'personal_data', 'link', 'needs_care', 'unscreened_script' ];
+	public const SCREENING = [ 'personal_data', 'link', 'needs_care', 'unscreened_script', 'too_long' ];
+
+	/**
+	 * The one reason a wiki keeps in place of SCREENING (since schema 1.1): the
+	 * proposal is not quoted until a person has read it on its page. The engine
+	 * never writes it. A wiki's copy of a result says no more than this, so that
+	 * a reader of the result does not learn what the engine found where: the
+	 * reasons themselves are kept for curators only (see withoutReasons()).
+	 */
+	public const READ_FIRST = 'read_first';
 
 	/**
 	 * The ways a group can sit at the edge of the threshold (borderline, since
@@ -495,11 +504,35 @@ class ClustersDocument {
 	}
 
 	/**
+	 * @param string $groupId
+	 * @return stdClass|null The entry on the list of decisions an import could
+	 *  not carry over that gives this group id, if there is one
+	 */
+	public function getUncarriedEntry( string $groupId ): ?stdClass {
+		foreach ( $this->getUncarried() as $entry ) {
+			if ( $entry->group === $groupId ) {
+				return $entry;
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * @param stdClass $group
 	 * @return string[] Proposals suggested for the group (curation.suggested, since schema 1.1)
 	 */
 	public static function getSuggested( stdClass $group ): array {
 		return self::stringList( $group->curation->suggested ?? [] );
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return string[] Proposals curators turned down as suggestions for the
+	 *  group, which an import does not suggest for it again (curation.declined,
+	 *  since schema 1.1)
+	 */
+	public static function getDeclined( stdClass $group ): array {
+		return self::stringList( $group->curation->declined ?? [] );
 	}
 
 	/**
@@ -600,6 +633,46 @@ class ClustersDocument {
 	}
 
 	/**
+	 * The engine's comparison of the proposals with chance (chance, since schema
+	 * 1.1), when it found them no more alike than unrelated texts would be by
+	 * chance, so that the groups are weak hints. It is a note on the grouping,
+	 * never a gate: it hides, moves or changes no group.
+	 *
+	 * @return array{pairs:int,observed:int,expected:float,p:float,alpha:float}|null The
+	 *  pairs the engine compared, those at its floor or above, how many chance would
+	 *  give, the probability of as many by chance and the bar below which the
+	 *  proposals count as more alike; null when the engine found them more alike
+	 *  than chance, could not compare them, or the result does not say, as in
+	 *  schema 1.0
+	 */
+	public function getChanceNote(): ?array {
+		$chance = $this->data->chance ?? null;
+		if ( !$chance instanceof stdClass || ( $chance->available ?? null ) !== true
+			|| ( $chance->unrelated ?? null ) !== true
+		) {
+			return null;
+		}
+		$pairs = $chance->pairs ?? null;
+		$observed = $chance->at_or_above_floor ?? null;
+		$numbers = [ $chance->by_chance ?? null, $chance->p ?? null, $chance->alpha ?? null ];
+		if ( !is_int( $pairs ) || !is_int( $observed ) ) {
+			return null;
+		}
+		foreach ( $numbers as $number ) {
+			if ( !is_int( $number ) && !is_float( $number ) ) {
+				return null;
+			}
+		}
+		return [
+			'pairs' => $pairs,
+			'observed' => $observed,
+			'expected' => (float)$numbers[0],
+			'p' => (float)$numbers[1],
+			'alpha' => (float)$numbers[2],
+		];
+	}
+
+	/**
 	 * @return stdClass[]
 	 */
 	public function getFlags(): array {
@@ -661,18 +734,114 @@ class ClustersDocument {
 
 	/**
 	 * @return array<string,true> Ids of the responses the engine flagged for words
-	 *  that a person should read before they are quoted (SCREENING)
+	 *  that a person should read before they are quoted (SCREENING, or READ_FIRST
+	 *  in a wiki's copy)
 	 */
 	public function getScreened(): array {
 		if ( $this->screened === null ) {
 			$this->screened = [];
 			foreach ( $this->getFlags() as $flag ) {
-				if ( array_intersect( self::SCREENING, self::stringList( $flag->reasons ?? [] ) ) ) {
+				if ( self::isHeld( $flag ) ) {
 					$this->screened[(string)( $flag->response_id ?? '' )] = true;
 				}
 			}
 		}
 		return $this->screened;
+	}
+
+	/**
+	 * @param stdClass $flag
+	 * @return bool Whether the flag keeps its proposal from being quoted until a
+	 *  person has read it: with a reason of SCREENING, or READ_FIRST in its place
+	 */
+	public static function isHeld( stdClass $flag ): bool {
+		return (bool)array_intersect(
+			[ ...self::SCREENING, self::READ_FIRST ], self::stringList( $flag->reasons ?? [] )
+		);
+	}
+
+	/**
+	 * What the engine's screening found, as curators see it: for each proposal
+	 * flagged with a reason of SCREENING, all its reasons and the engine's note.
+	 * This is what withoutReasons() takes out of a wiki's copy.
+	 *
+	 * @return array<string,stdClass> By response id: objects with reasons (a list
+	 *  of strings) and, when the engine wrote one, detail
+	 */
+	public function getScreeningReasons(): array {
+		$out = [];
+		foreach ( $this->getFlags() as $flag ) {
+			$reasons = self::stringList( $flag->reasons ?? [] );
+			if ( !array_intersect( self::SCREENING, $reasons ) || !is_string( $flag->response_id ?? null ) ) {
+				continue;
+			}
+			$found = (object)[ 'reasons' => $reasons ];
+			if ( is_string( $flag->detail ?? null ) && trim( $flag->detail ) !== '' ) {
+				$found->detail = $flag->detail;
+			}
+			$out[$flag->response_id] = $found;
+		}
+		return $out;
+	}
+
+	/**
+	 * Where a result says what the engine's screening found, which a wiki's copy
+	 * does not: a flag with a reason of SCREENING, the note of a flag with
+	 * READ_FIRST, and an excerpt marked as masked.
+	 *
+	 * @return string[] JSON Pointers, such as /flags/2/reasons, /flags/3/detail or
+	 *  /unique/4/masked, in document order
+	 */
+	public function getReasonPaths(): array {
+		$paths = [];
+		foreach ( self::excerptsByPath( $this->data ) as $path => $excerpt ) {
+			if ( property_exists( $excerpt, 'masked' ) ) {
+				$paths[] = "$path/masked";
+			}
+		}
+		$flags = $this->data->flags ?? null;
+		foreach ( is_array( $flags ) ? $flags : [] as $f => $flag ) {
+			if ( !$flag instanceof stdClass ) {
+				continue;
+			}
+			if ( array_intersect( self::SCREENING, self::stringList( $flag->reasons ?? [] ) ) ) {
+				$paths[] = "/flags/$f/reasons";
+			}
+			if ( self::isHeld( $flag ) && property_exists( $flag, 'detail' ) ) {
+				$paths[] = "/flags/$f/detail";
+			}
+		}
+		return $paths;
+	}
+
+	/**
+	 * The result as a wiki keeps it, without what the engine's screening found:
+	 * the reasons of SCREENING in each flag become one READ_FIRST, after the
+	 * flag's other reasons; such a flag loses the engine's note, which says what
+	 * was found; and excerpts lose the mark that the engine masked words in its
+	 * own quote, which a wiki does not show. The views do not quote a proposal
+	 * with READ_FIRST, as they quote none with a reason of SCREENING.
+	 *
+	 * @param stdClass $data Decoded clusters.json; not changed
+	 * @return stdClass A copy without them
+	 */
+	public static function withoutReasons( stdClass $data ): stdClass {
+		$copy = json_decode( json_encode( $data, JSON_THROW_ON_ERROR ), false, 512, JSON_THROW_ON_ERROR );
+		foreach ( self::excerptsByPath( $copy ) as $excerpt ) {
+			unset( $excerpt->masked );
+		}
+		$flags = $copy->flags ?? null;
+		foreach ( is_array( $flags ) ? $flags : [] as $flag ) {
+			if ( !$flag instanceof stdClass || !self::isHeld( $flag ) ) {
+				continue;
+			}
+			$reasons = array_values( array_diff(
+				self::stringList( $flag->reasons ?? [] ), [ ...self::SCREENING, self::READ_FIRST ]
+			) );
+			$flag->reasons = [ ...$reasons, self::READ_FIRST ];
+			unset( $flag->detail );
+		}
+		return $copy;
 	}
 
 	/**

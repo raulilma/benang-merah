@@ -67,6 +67,8 @@ class ProposalLookup {
 
 	private LoggerInterface $logger;
 
+	private bool $subobjects;
+
 	/**
 	 * @param ProposalPolicy $policy
 	 * @param MovedPages $movedPages
@@ -76,6 +78,8 @@ class ProposalLookup {
 	 * @param RevisionLookup $revisionLookup
 	 * @param ResponseExporter|null $source Where words are read, or null when this wiki has no source
 	 * @param LoggerInterface $logger
+	 * @param bool $subobjects Whether a subobject of a page may be a proposal
+	 *  ($wgBenangMerahSubobjects). When not, a result's "Page#name" is withdrawn.
 	 */
 	public function __construct(
 		ProposalPolicy $policy,
@@ -85,7 +89,8 @@ class ProposalLookup {
 		PageStore $pageStore,
 		RevisionLookup $revisionLookup,
 		?ResponseExporter $source,
-		LoggerInterface $logger
+		LoggerInterface $logger,
+		bool $subobjects = false
 	) {
 		$this->policy = $policy;
 		$this->movedPages = $movedPages;
@@ -95,6 +100,7 @@ class ProposalLookup {
 		$this->revisionLookup = $revisionLookup;
 		$this->source = $source;
 		$this->logger = $logger;
+		$this->subobjects = $subobjects;
 	}
 
 	/**
@@ -111,6 +117,11 @@ class ProposalLookup {
 		$pinned = $result->getRevisions();
 		$madeAt = $result->getGeneratedAt();
 		$ids = array_map( 'strval', array_unique( array_merge( $responseIds, $quotedIds, $titledIds ) ) );
+		if ( !$this->subobjects ) {
+			// A subobject shares its page's consent, author and review, so each
+			// proposal needs a page of its own; no title holds a "#".
+			$ids = array_filter( $ids, static fn ( string $id ) => !str_contains( $id, '#' ) );
+		}
 		$pages = $this->pagesById( array_intersect_key( $pinned, array_flip( $ids ) ) );
 		$titles = [];
 		foreach ( $ids as $id ) {

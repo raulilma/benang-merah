@@ -4,8 +4,9 @@
 smoke.sh starts the web server and runs this script. It checks, over HTTP:
 
 - the list and result views, in English and Indonesian, for readers, and the
-  styles they load, with a flag's reasons in the reader's language and the
-  engine's own note, which is in English only, after them, labelled as such;
+  styles they load; and that only a curator sees the flagged proposals, each
+  with its reasons in the reader's language and the engine's own note, which
+  is in English only, after them, labelled as such;
 - that each wide table of the extension, the list of results and the table of
   groups on a result page, sits in a box that scrolls on a narrow screen,
   with role="region", a tab stop and a name, and that this check fails when
@@ -48,7 +49,12 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   a rejected group, a move and a name, suggests what the engine now puts with
   a kept group, marks a new proposal, lists a note it cannot place and lets go
   of a withdrawn proposal, says so in its edit summary, changes nothing when
-  run again, and starts again from the engine with --force; that while
+  run again, and starts again from the engine with --force; that curators then
+  turn the suggestion down through the form, which the next import keeps, and
+  undo that, move it in through the API, give the note on the list to a group
+  through the form and take it off the list through the API, each an edit with
+  its own summary that undo takes back, refused as a conflict only when what it
+  acts on changed, and never for a withdrawn proposal; that while
   the wiki is read-only, the form, the API, importClusters.php and the
   consent page say so, with the reason, and save nothing; that with Semantic MediaWiki, an
   export for a misspelt Wikithon id stops and writes nothing; and that a
@@ -74,6 +80,24 @@ recorded withdrawal wins over the author's yes; a moved proposal is followed,
 with or without a redirect; and a consent setting that cannot be used keeps
 every proposal out of the views and stops the export, saying why. With
 Semantic MediaWiki, the export is checked to agree in each mode.
+
+Then what each revision answered, which Benang Merah records as the revision
+is saved: an administrator gives the response template's consent switch a
+default, which puts a proposal saved without a yes in the consent category,
+yet the proposal stays withdrawn, and so it does once another account adds a
+yes, though rendering its author's first revision now would say yes; once the
+author saves a yes, it is used. A proposal written with a temporary account,
+whose yes is not taken as its author's, is withdrawn too, though opt-out mode
+uses it. With Semantic MediaWiki, the export agrees, and leaves out a proposal
+kept as a subobject of a page, counted as such.
+
+Then the guardian's record: with the default rule turned on, a proposal
+whose writer gives an age band under 18 waits for a curator's record that a
+parent or guardian agreed, while one whose writer is 18 or over is used (on
+1.47, without Semantic MediaWiki, no age band can be read, so it waits too);
+once a curator records the agreement for both pages at once, each in the
+log with who recorded it, both are used, and a recorded withdrawal takes the
+first out again. A value the setting does not know keeps every proposal out.
 
 Then which pages are proposals: a page in Writer's user space that uses the
 response template, in a result next to a proposal, is neither quoted, linked
@@ -113,14 +137,38 @@ result page and the embed mark exactly those groups and say what to check,
 in English and Indonesian, and the groups keep their order; a schema 1.0
 result, without the field, shows no mark.
 
+Then the note that a result's proposals look no more alike than chance: on the
+engine's own result it shows exactly when the engine's check says so; on a
+copy whose check says so, the result view, the result page and the embed say
+it once, above the groups, in English and Indonesian, curators also get the
+numbers in a fold and readers do not, and the groups keep their order; then
+each new import of a copy whose check found the proposals more alike than
+chance, one whose check did not run and one without the field takes the note
+away from every view, the embed included, once the job queue has run, with no
+purge.
+
+Then what the engine's screening found, on a result whose flags give each of
+its reasons, with a note, and a quote it masked: importClusters.php saves
+read_first in their place, without the note or the mask, and says so; no
+revision of the result page, in the API or the raw view, names them, and
+neither does an XML dump of it; an edit that puts a reason back is refused,
+and an XML import drops them too. A reader sees one line saying that some
+proposals are not quoted, and no flagged proposal, reason or note; a curator
+sees each reason and the note, kept apart from the page, and still does after
+a curator action; for a result that came in an XML import, a curator sees
+read_first and that the reasons are not recorded. Once the wiki keeps the
+result from readers who are not curators, the list of results leaves it out
+for them, and a page that embeds it links to it instead of showing its
+groups.
+
 Then the reading box: off by default; turned on, a proposal's page lists the
 close proposal in another language that may be shown, linked, with its title
 (its page name without Semantic MediaWiki) and language, in English and
 Indonesian, and none that the result flags for personal data, that waits for
-a reviewer or that has no page; it follows a moved page, tells browsers and
-caches not to keep the page, and drops a proposal at once when its author
-says no; and with the engine's own neighbours, a synthetic proposal's page
-lists some of them.
+a reviewer or that has no page; a reader who may not read the result gets no
+box from it; it follows a moved page, tells browsers and caches not to keep
+the page, and drops a proposal at once when its author says no; and with the
+engine's own neighbours, a synthetic proposal's page lists some of them.
 
 Then it measures the result views at scale: make_scale.py writes 3,000
 synthetic proposal pages and results for 72, 1,000 and 3,000 of them, which
@@ -129,7 +177,8 @@ group, the result page, one curator action, the list of results, and an
 import above the page size limit are timed on a web server of their own, and
 the table is printed, kept as bench.md in the work folder and added to the
 summary of a GitHub Actions run. With those results it checks that the
-groups, the unique voices and the flagged proposals of a result, the table of
+groups, the unique voices and the flagged proposals of a result (which only
+curators see), the table of
 groups on its result page, the proposals of a long group and the list of
 results come a page at a time, each page saying what it shows, and that a
 result larger than a page of the wiki may be is refused, by importClusters.php
@@ -166,6 +215,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from datetime import UTC, datetime
 from html import unescape
 from html.parser import HTMLParser
@@ -210,6 +260,31 @@ RENAMED_PAGE = "WikithonResponse:Smoke_test_proposal_renamed"
 # Its synthetic words in Javanese, and its author's own Indonesian version.
 WRITER_WORDS = "Iki usulan sintetis kanggo nguji persetujuan"
 WRITER_GLOSS = "Ini usulan sintetis untuk menguji persetujuan"
+# A Wikithon whose result quotes a proposal that Writer saves without a yes
+# and names one that a temporary account writes; and a page that holds a
+# proposal of its own and another one as a subobject. The response template,
+# and the start of its consent switch, which the check gives a default, as an
+# administrator might while tidying the template.
+ANSWERS_WIKITHON = "Wikithon:Smoke_test_answers"
+ANSWERS_RESULT_PAGE = f"BenangMerah:{ANSWERS_WIKITHON}"
+ANSWERED_PAGE = "WikithonResponse:Smoke_test_saved_answer"
+TEMPORARY_PAGE = "WikithonResponse:Smoke_test_temporary_account"
+SUBOBJECT_PAGE = "WikithonResponse:Smoke_test_subobjects"
+ANSWERED_WORDS = "Usulan sintetis yang jawabannya dicatat saat disimpan"
+KONSELOR = "WikithonResponse:Contoh_konselor_teman"
+TEMPLATE = "Template:WikithonResponse"
+CONSENT_SWITCH = "{{#switch:{{lc:{{{consent|}}}}}|"
+CONSENT_DEFAULT = "{{#switch:{{lc:{{{consent|}}}}}{{#if:{{{consent|}}}||yes}}|"
+# A Wikithon whose result quotes a proposal of a writer under 18 and names
+# one of a writer of 18 or over, both synthetic. The note under a result while
+# a guardian's agreement is needed for writers under 18.
+GUARDIAN_WIKITHON = "Wikithon:Smoke_test_guardian"
+GUARDIAN_RESULT_PAGE = f"BenangMerah:{GUARDIAN_WIKITHON}"
+YOUNG_PAGE = "WikithonResponse:Smoke_test_young_writer"
+ADULT_PAGE = "WikithonResponse:Smoke_test_adult_writer"
+YOUNG_WORDS = "Usulan sintetis dari penulis yang belum 18 tahun"
+GUARDIAN_NOTE = "is shown only once a curator also recorded that a parent or guardian agreed"
+NO_GUARDIAN = "no parent's or guardian's agreement recorded"
 # The file in the work folder where LocalSettings.dev.php finds other settings
 # for which proposals are used, and what the views say about consent.
 CONSENT_SETTINGS = "consent-settings.json"
@@ -261,6 +336,33 @@ BORDERLINE_ISSUE_PAGE = "Smoke_test_borderline_issue"
 SCHEMA_10_WIKITHON = "Wikithon:Smoke_test_schema_1_0"
 SCHEMA_10_RESULT_PAGE = f"BenangMerah:{SCHEMA_10_WIKITHON}"
 BORDERLINE_CHIP = "ext-benangmerah-chip--borderline"
+# A copy of the engine's synthetic result with a chance check chosen by the
+# test, a page that embeds it, and what the note and its numbers say.
+CHANCE_WIKITHON = "Wikithon:Smoke_test_chance"
+CHANCE_RESULT_PAGE = f"BenangMerah:{CHANCE_WIKITHON}"
+CHANCE_ISSUE_PAGE = "Smoke_test_chance_issue"
+CHANCE_CHECK = {
+    "available": True,
+    "pairs": 2209,
+    "at_or_above_floor": 33,
+    "by_chance": 31.0312,
+    "p": 0.3854,
+    "alpha": 0.05,
+    "unrelated": True,
+}
+CHANCE_NOTE = {
+    "en": "These proposals are not more alike than unrelated texts would be by chance; read the"
+    " suggested groups as weak hints.",
+    "id": "Usulan-usulan ini tidak lebih mirip daripada teks yang tidak berkaitan, yang hanya"
+    " mirip secara kebetulan; anggap kelompok yang disarankan sebagai petunjuk lemah.",
+}
+CHANCE_NUMBERS = (
+    "33 of the 2,209 pairs of proposals that the engine compared are at least as similar as its"
+    " floor.",
+    "Different sentences would give about 31 such pairs by chance.",
+    "Chance alone gives as many or more 39% of the time; the engine counts proposals as more"
+    " alike than chance only below 5%.",
+)
 # The reading box: a proposal whose page shows it, a close one in Javanese, one
 # the result flags for personal data, one that waits for a reviewer (Approved
 # Revs reviews only titles that start with Smoke_test_reviewed), and one without
@@ -274,6 +376,15 @@ READING_SCREENED = "WikithonResponse:Smoke_test_reading_screened"
 READING_UNREVIEWED = "WikithonResponse:Smoke_test_reviewed_reading"
 READING_MISSING = "WikithonResponse:Smoke_test_reading_missing"
 READING_CLOSE_TITLE = "Usulan sintetis kanggo nguji kothak wacan"
+# A result with what the engine's screening found, which only curators see.
+REASONS_WIKITHON = "Wikithon:Smoke_test_reasons"
+REASONS_RESULT_PAGE = f"BenangMerah:{REASONS_WIKITHON}"
+REASONS_IMPORTED_WIKITHON = "Wikithon:Smoke_test_reasons_import"
+REASONS_IMPORTED_PAGE = f"BenangMerah:{REASONS_IMPORTED_WIKITHON}"
+REASONS_ISSUE_PAGE = "Smoke_test_reasons_issue"
+REASONS_NOTE = "Smoke test: the engine's own note on what its screening found."
+SCREENING = ("personal_data", "link", "needs_care", "unscreened_script", "too_long")
+NOT_QUOTED = "Some proposals are not quoted here. Each of them can be read on its own page."
 BORDERLINE_SAYS = {
     "split": "this group would split",
     "join": "more proposals would join",
@@ -647,7 +758,7 @@ def every_revision(session: Session, title: str) -> list[dict]:
         params.update(answer["continue"])
 
 
-def check_reader_views(anon: Session, smw: bool) -> None:
+def check_reader_views(anon: Session, curator: Session, smw: bool) -> None:
     status, _, html = anon.get("index.php", title="Special:BenangMerah", uselang="en")
     check(status == 200 and "ext-benangmerah-list" in html, "the list of results loads")
     check(f"Special:BenangMerah/{EXAMPLE}" in html, "the list links to the example result")
@@ -674,10 +785,17 @@ def check_reader_views(anon: Session, smw: bool) -> None:
             "without Semantic MediaWiki to read the words, the view links to the proposal instead",
         )
     check(
-        "WikithonResponse:Contoh_judul_templat" in html and "No text in any language" in html,
-        "the flagged response is listed with its reason",
+        "ext-benangmerah-flags" not in html
+        and "Contoh_judul_templat" not in html
+        and "No text in any language" not in html,
+        "a reader sees no list of flagged proposals and no reason",
     )
     check("wpEditToken" not in html, "readers get no curator controls")
+    _, _, curated = curator.get("index.php", title=f"Special:BenangMerah/{EXAMPLE}", uselang="en")
+    check(
+        "WikithonResponse:Contoh_judul_templat" in curated and "No text in any language" in curated,
+        "a curator sees the flagged response with its reason",
+    )
     check("ext.benangMerah.styles" in html, "the result view asks for the extension's styles")
 
     status, _, css = anon.get(
@@ -696,6 +814,7 @@ def check_reader_views(anon: Session, smw: bool) -> None:
         status == 200 and "Ringkasan" in html and "Dengan kata-kata mereka sendiri" in html,
         "the result view speaks Indonesian with uselang=id",
     )
+    _, _, html = curator.get("index.php", title=f"Special:BenangMerah/{EXAMPLE}", uselang="id")
     engine_note = html.find(
         'Catatan mesin sendiri, dalam bahasa Inggris:</span> <bdi lang="en">No text in any language'
     )
@@ -1780,6 +1899,322 @@ def check_consent(
             clean_up()
 
 
+def check_answers(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
+    """Consent comes from what each revision answered when it was saved, never from
+    the templates as they are now, and only a named account is an author."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    classmate = Session(base)
+    classmate.login(credentials["CLASSMATE_USER"], credentials["CLASSMATE_PASS"])
+    visitor = Session(base)
+    anon = Session(base)
+    path = f"Special:BenangMerah/{ANSWERS_WIKITHON}"
+    # The template as the seed has it, even after a run that stopped halfway.
+    template = page_text(admin, TEMPLATE).replace(CONSENT_DEFAULT, CONSENT_SWITCH)
+
+    def view() -> str:
+        status, _, html = anon.get("index.php", title=path, uselang="en")
+        if status != 200:
+            raise SystemExit(f"FAILED: {path} answered {status}")
+        return html
+
+    def withdrawn(html: str) -> bool:
+        return WITHDRAWN in html and ANSWERED_WORDS not in html and not names(html, ANSWERED_PAGE)
+
+    def save(session: Session, title: str, text: str, summary: str) -> dict:
+        answer = session.api(
+            action="edit", title=title, text=text, summary=summary, token=session.token()
+        )
+        if "newrevid" not in answer.get("edit", {}):
+            raise SystemExit(f"FAILED: {summary}: {answer}")
+        return answer["edit"]
+
+    def write(session: Session, consent: str, summary: str) -> None:
+        write_proposal(session, ANSWERED_PAGE, ANSWERS_WIKITHON, ANSWERED_WORDS, summary, consent)
+
+    def exported(when: str, *expected: str) -> None:
+        if not smw:
+            return
+        answer = export_wikithon(mw, ANSWERS_WIKITHON, "--verbose")
+        check(
+            answer.returncode == 0 and all(line in answer.stderr for line in expected),
+            f"{when}, exportResponses.php agrees",
+            answer.stderr.strip()[-600:],
+        )
+
+    def use_template(text: str, summary: str) -> None:
+        # Reading it back also waits for the save's own updates, which queue the jobs
+        # that render the pages using it again.
+        if page_text(admin, TEMPLATE) != text:
+            save(admin, TEMPLATE, text, summary)
+            check(page_text(admin, TEMPLATE) == text, f"{summary}: the template is saved")
+        run_maintenance(mw, "runJobs")
+
+    def clean_up() -> None:
+        other_settings(work, None)
+        use_template(template, "Smoke test: put the consent switch back")
+        delete_pages(admin, ANSWERED_PAGE, TEMPORARY_PAGE, SUBOBJECT_PAGE, ANSWERS_RESULT_PAGE)
+
+    clean_up()
+    try:
+        # Writer saves a proposal without a yes. A logged-out visitor writes one with a
+        # temporary account and says yes. A result quotes the first and names the second.
+        write(writer, "", "Smoke test: write a proposal without a yes")
+        other_settings(work, {"TemporaryAccounts": True})
+        params = {"wikithon": ANSWERS_WIKITHON, "title_id": "Usulan sintetis", "consent": "yes"}
+        params |= {"text_id": "Usulan sintetis dari akun sementara.", "synthetic": "yes"}
+        text = "{{WikithonResponse\n" + "".join(f"|{k}={v}\n" for k, v in params.items()) + "}}"
+        saved = save(visitor, TEMPORARY_PAGE, text, "Smoke test: write with a temporary account")
+        author = first_author(anon, TEMPORARY_PAGE)
+        check(
+            author.startswith("~"),
+            "a logged-out visitor writes a proposal with a temporary account and says yes",
+            f"{author!r}: {saved}",
+        )
+        proposals = {QUOTED_RESPONSE: ANSWERED_PAGE, KONSELOR: TEMPORARY_PAGE}
+        import_result(mw, root, work, ANSWERS_WIKITHON, proposals)
+        html = view()
+        check(withdrawn(html), "a proposal saved without a yes is withdrawn")
+        check(
+            not names(html, TEMPORARY_PAGE),
+            "a yes saved with a temporary account is not its author's, as with an IP address",
+        )
+        exported(
+            "for both",
+            f"no consent: {ANSWERED_PAGE}",
+            f"consent not given by the author: {TEMPORARY_PAGE}",
+        )
+        other_settings(work, {"TemporaryAccounts": True, "BenangMerahConsentMode": "opt-out"})
+        check(
+            names(view(), TEMPORARY_PAGE),
+            "in opt-out mode, the proposal written with a temporary account is used",
+        )
+        other_settings(work, {"TemporaryAccounts": True})
+
+        # The template gets a default for its consent switch: every page that has no
+        # answer now renders in the consent category, as its category links show.
+        tidied = template.replace(CONSENT_SWITCH, CONSENT_DEFAULT, 1)
+        check(tidied != template, "the response template has the consent switch this check changes")
+        use_template(tidied, "Smoke test: give the consent switch a default")
+        check(
+            "Category:Benang Merah consent" in categories_of(anon, ANSWERED_PAGE),
+            "after the template change, the proposal's category links name the consent category",
+        )
+        check(
+            withdrawn(view()),
+            "a template change does not turn the revision saved without a yes into a yes",
+        )
+        exported("after the template change", f"no consent: {ANSWERED_PAGE}")
+        write(classmate, "yes", "Smoke test: say yes on someone else's page")
+        check(
+            withdrawn(view()),
+            "nor does it make the author's first revision the one that said yes, "
+            "once another account adds a yes",
+        )
+        exported(
+            "once another account adds a yes",
+            f"consent not given by the author: {ANSWERED_PAGE}",
+        )
+        use_template(template, "Smoke test: put the consent switch back")
+
+        # The author's own yes, as it is saved, counts.
+        write(writer, "", "Smoke test: take the yes back")
+        write(writer, "yes", "Smoke test: say yes")
+        check(names(view(), ANSWERED_PAGE), "once its author saves a yes, the proposal is used")
+
+        if smw:
+            # One page per proposal: a proposal kept as a subobject shares its page's
+            # consent, author and review, so the export leaves it out.
+            subobject = (
+                f"{{{{#subobject:another_proposal|Response wikithon={ANSWERS_WIKITHON}"
+                "|Response text id=Usulan sintetis kedua di halaman yang sama.}}"
+            )
+            write_proposal(
+                writer,
+                SUBOBJECT_PAGE,
+                ANSWERS_WIKITHON,
+                "Usulan sintetis pertama",
+                "Smoke test: write a page that holds a proposal",
+            )
+            text = page_text(admin, SUBOBJECT_PAGE) + "\n" + subobject
+            save(writer, SUBOBJECT_PAGE, text, "Smoke test: keep a second proposal as a subobject")
+            check(
+                page_text(admin, SUBOBJECT_PAGE).endswith(subobject),
+                "a page keeps a second proposal as a subobject",
+            )
+            answer = export_wikithon(mw, ANSWERS_WIKITHON, "--verbose")
+            ids = [record["id"] for record in records_of(answer)]
+            check(
+                answer.returncode == 0
+                and SUBOBJECT_PAGE in ids
+                and not any("#" in record_id for record_id in ids)
+                and f"a subobject, not a page of its own: {SUBOBJECT_PAGE}#another_proposal"
+                in answer.stderr,
+                "exportResponses.php leaves out a proposal kept as a subobject, and says so",
+                answer.stderr.strip()[-600:],
+            )
+    finally:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
+            clean_up()
+
+
+def check_guardian(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
+    """A proposal of a writer under 18, or without an age band, waits for a
+    curator's record that a parent or guardian agreed, then is used."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    anon = Session(base)
+    path = f"Special:BenangMerah/{GUARDIAN_WIKITHON}"
+
+    def view() -> str:
+        status, _, html = anon.get("index.php", title=path, uselang="en")
+        if status != 200:
+            raise SystemExit(f"FAILED: {path} answered {status}")
+        return html
+
+    def young_out(html: str) -> bool:
+        return WITHDRAWN in html and YOUNG_WORDS not in html and not names(html, YOUNG_PAGE)
+
+    def write(title: str, words: str, age_band: str) -> None:
+        summary = f"Smoke test: a proposal whose writer gives the age band {age_band}"
+        write_proposal(writer, title, GUARDIAN_WIKITHON, words, summary, age_band=age_band)
+
+    def record(kind: str, titles: list[str], reason: str) -> None:
+        """A curator records it on Special:BenangMerahConsent, for several pages at once."""
+        _, _, html = curator.get("index.php", title="Special:BenangMerahConsent", uselang="en")
+        form = next((f for f in forms_of(html) if "wpReason" in f["fields"]), None)
+        check(form is not None, "a curator gets the form on Special:BenangMerahConsent")
+        assert form is not None
+        values = {"wpPage": "", "wpPages": "\n".join(titles), "wpRecord": kind, "wpReason": reason}
+        _, _, html = submit(curator, base, form, **values)
+        check(
+            "ext-benangmerah-consent-saved" in html and all(names(html, t) for t in titles),
+            f"the curator records {kind} for {len(titles)} pages at once, with a reason",
+        )
+
+    def exported(when: str, *expected: str) -> list[str]:
+        if not smw:
+            return []
+        answer = export_wikithon(mw, GUARDIAN_WIKITHON, "--verbose")
+        check(
+            answer.returncode == 0 and all(line in answer.stderr for line in expected),
+            f"{when}, exportResponses.php agrees",
+            answer.stderr.strip()[-600:],
+        )
+        return [record["id"] for record in records_of(answer)]
+
+    def clean_up() -> None:
+        other_settings(work, None)
+        delete_pages(admin, YOUNG_PAGE, ADULT_PAGE, GUARDIAN_RESULT_PAGE)
+
+    clean_up()
+    try:
+        write(YOUNG_PAGE, YOUNG_WORDS, "16-17")
+        write(ADULT_PAGE, "Usulan sintetis dari penulis yang sudah dewasa", "18-19")
+        import_result(
+            mw, root, work, GUARDIAN_WIKITHON, {QUOTED_RESPONSE: YOUNG_PAGE, KONSELOR: ADULT_PAGE}
+        )
+        html = view()
+        check(
+            names(html, YOUNG_PAGE) and GUARDIAN_NOTE not in html,
+            "with no guardian's record asked for, as in the development wiki, a yes is enough",
+        )
+
+        other_settings(work, {"BenangMerahGuardianRecord": "under18"})
+        html = view()
+        check(GUARDIAN_NOTE in html, "the note under the result says who needs a guardian's record")
+        check(young_out(html), "a proposal whose writer is under 18 waits for a guardian's record")
+        if smw:
+            check(names(html, ADULT_PAGE), "a proposal whose writer is 18 or over needs none")
+        else:
+            check(
+                not names(html, ADULT_PAGE),
+                "without Semantic MediaWiki no age band can be read, so that proposal waits too",
+            )
+        exported("while it waits", f"{NO_GUARDIAN}: {YOUNG_PAGE}", "Guardian's record: needed")
+
+        reason = "Smoke test: the guardians agreed on paper, which the school keeps"
+        record("guardian", [YOUNG_PAGE, ADULT_PAGE], reason)
+        html = view()
+        check(
+            names(html, YOUNG_PAGE) and names(html, ADULT_PAGE) and not young_out(html),
+            "once the agreement is recorded, both proposals are used",
+        )
+        entries = curator.api(
+            action="query",
+            list="logevents",
+            letype="benangmerah",
+            leaction="benangmerah/guardian",
+            leprop="title|user|comment",
+            lelimit="50",
+        )["query"]["logevents"]
+        logged = {
+            entry["title"].replace(" ", "_")
+            for entry in entries
+            if entry.get("user") == credentials["CURATOR_USER"] and entry.get("comment") == reason
+        }
+        check(
+            {YOUNG_PAGE, ADULT_PAGE} <= logged,
+            "each page gets an entry of its own in the consent log, with who recorded it",
+        )
+        if smw:
+            ids = exported("once it is recorded")
+            check(YOUNG_PAGE in ids and ADULT_PAGE in ids, "exportResponses.php exports both")
+
+        record("guardian-withdraw", [YOUNG_PAGE], "Smoke test: a guardian withdrew")
+        check(young_out(view()), "a recorded withdrawal takes the proposal out again")
+
+        other_settings(work, {"BenangMerahGuardianRecord": "sometimes"})
+        html = view()
+        check(
+            SETTINGS_ERROR in html
+            and "$wgBenangMerahGuardianRecord" in html
+            and not names(html, ADULT_PAGE),
+            "a value the setting does not know keeps every proposal out, and the view says why",
+        )
+    finally:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
+            clean_up()
+
+
+def page_text(session: Session, title: str) -> str:
+    """The wikitext of a page's latest revision, or "" without a page."""
+    page = session.api(
+        action="query", prop="revisions", titles=title, rvprop="content", rvslots="main"
+    )["query"]["pages"][0]
+    if "revisions" not in page:
+        return ""
+    return page["revisions"][0]["slots"]["main"]["content"]
+
+
+def first_author(session: Session, title: str) -> str:
+    """Who made the first revision of a page."""
+    page = session.api(
+        action="query", prop="revisions", titles=title, rvprop="user", rvdir="newer", rvlimit="1"
+    )["query"]["pages"][0]
+    return page.get("revisions", [{}])[0].get("user", "")
+
+
+def categories_of(session: Session, title: str) -> list[str]:
+    """The categories a page is in, as its category links say."""
+    page = session.api(action="query", prop="categories", titles=title, cllimit="50")["query"][
+        "pages"
+    ][0]
+    return [category["title"] for category in page.get("categories", [])]
+
+
 def other_settings(work: Path, values: dict | None) -> None:
     """Settings for which proposals are used, which LocalSettings.dev.php reads
     instead of its own; None for its own."""
@@ -1791,10 +2226,16 @@ def other_settings(work: Path, values: dict | None) -> None:
 
 
 def write_proposal(
-    session: Session, title: str, wikithon: str, words: str, summary: str, consent: str = "yes"
+    session: Session,
+    title: str,
+    wikithon: str,
+    words: str,
+    summary: str,
+    consent: str = "yes",
+    age_band: str = "",
 ) -> int:
-    """A proposal in Indonesian whose writer says yes, unless told otherwise; the id
-    of the revision it makes."""
+    """A proposal in Indonesian whose writer says yes, unless told otherwise, and
+    gives an age band if one is given; the id of the revision it makes."""
     params = {
         "wikithon": wikithon,
         "title_id": "Usulan sintetis",
@@ -1802,6 +2243,8 @@ def write_proposal(
         "consent": consent,
         "synthetic": "yes",
     }
+    if age_band:
+        params["age_band"] = age_band
     text = "{{WikithonResponse\n" + "".join(f"|{k}={v}\n" for k, v in params.items()) + "}}"
     answer = session.api(
         action="edit", title=title, text=text, summary=summary, token=session.token()
@@ -2456,14 +2899,17 @@ def check_direction_controls(
             "the label": label,
             "the keyword": keyword,
             "the note": note,
-            "the flag's detail": detail,
             "the proposal's title": shown_title,
         }
         missing = [what for what, value in texts.items() if value not in reader]
+        curated = unescape(pages["the curator view"])
+        if detail not in curated:
+            missing.append("the flag's detail, on the curator view")
         check(
             not missing,
-            "the result view shows the question, label, keyword, note, flag detail and"
-            " proposal title as stored, in the same order, without the controls",
+            "the result view shows the question, label, keyword, note and proposal title, and"
+            " the curator view the flag detail, as stored, in the same order, without the"
+            " controls",
             ", ".join(missing),
         )
         isolated = {
@@ -2471,9 +2917,10 @@ def check_direction_controls(
             "the label": f'<span lang="id" dir="auto">{label}</span>',
             "the keyword": f'<bdi lang="id">{keyword}</bdi>',
             "the note": f'<span class="ext-benangmerah-note-text" dir="auto">{note}</span>',
-            "the flag's detail": f'<bdi lang="en">{detail}</bdi>',
         }
         missing = [what for what, value in isolated.items() if value not in reader]
+        if f'<bdi lang="en">{detail}</bdi>' not in curated:
+            missing.append("the flag's detail, on the curator view")
         if not re.search(rf'<a [^>]*dir="auto"[^>]*>{re.escape(shown_title)}</a>', reader):
             missing.append("the proposal's title")
         check(
@@ -2713,6 +3160,7 @@ def check_borderline(
         example = json.loads((root / "docs/examples/clusters.json").read_text(encoding="utf-8"))
         example["schema_version"] = "1.0"
         example["wikithon"]["id"] = SCHEMA_10_WIKITHON
+        example.pop("chance", None)
         for entry in example["groups"]:
             entry.pop("borderline", None)
         path = work / "schema-1.0.clusters.json"
@@ -2727,6 +3175,153 @@ def check_borderline(
             and BORDERLINE_CHIP not in shown + page,
             "a schema 1.0 result, which has no borderline field, shows its groups without a mark",
         )
+    finally:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
+            clean_up()
+
+
+def check_chance(base: str, mw: Path, work: Path, credentials: dict[str, str]) -> None:
+    """Every view that lists a result's groups says above them, in one sentence,
+    when the engine found the proposals no more alike than chance; curators also
+    get the numbers, in a fold. The note hides, moves or changes no group, and a
+    result whose check says otherwise, did not run or is not there shows none."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    anon = Session(base)
+    special = f"Special:BenangMerah/{CHANCE_WIKITHON}"
+
+    def clean_up() -> None:
+        for title in (CHANCE_RESULT_PAGE, CHANCE_ISSUE_PAGE):
+            admin.api(
+                action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
+            )
+
+    def view(session: Session, title: str, lang: str = "en", **params: str) -> str:
+        status, _, html = session.get("index.php", title=title, uselang=lang, **params)
+        if status != 200:
+            raise SystemExit(f"FAILED: {title} answered {status}")
+        return html
+
+    def above(html: str, marker: str) -> bool:
+        """Whether the note comes before ``marker``, the first group or the table of groups."""
+        note, first = html.find(CHANCE_NOTE["en"]), re.search(marker, html)
+        return note >= 0 and first is not None and note < first.start()
+
+    # The engine's own result: whatever this CPU counted, the note follows its check.
+    engine = latest_revision(anon, SYNTHETIC_RESULT_PAGE)["data"]
+    found = engine.get("chance", {})
+    says = found.get("available") is True and found.get("unrelated") is True
+    counted = f"{found.get('at_or_above_floor')} pairs at the floor, {found.get('by_chance')}"
+    check(
+        view(anon, f"Special:BenangMerah/{SYNTHETIC}").count(CHANCE_NOTE["en"]) == int(says),
+        f"the engine's result shows the chance note exactly when its check says so ({counted}"
+        " by chance)",
+    )
+
+    def load(chance: dict | None) -> None:
+        """Import the copy with ``chance``, or without the field, and run the job queue."""
+        data = json.loads(json.dumps(engine))
+        data["wikithon"]["id"] = CHANCE_WIKITHON
+        # No curator decisions, so that each import replaces the one before.
+        data.pop("curation", None)
+        for entry in data["groups"]:
+            entry["curation"] = {"status": "auto"}
+        data.pop("chance", None)
+        if chance is not None:
+            data["chance"] = chance
+        path = work / "chance.clusters.json"
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        imported = run_maintenance(mw, "BenangMerah:importClusters", str(path))
+        path.unlink()
+        # No purge: the job queue refreshes the page that embeds the result, as
+        # it does for an edited template, and the embed reads the new revision
+        # even though the import ran outside the web server and its caches.
+        run_maintenance(mw, "runJobs")
+        stored = latest_revision(admin, CHANCE_RESULT_PAGE)["data"].get("chance")
+        check(
+            stored == chance,
+            "the result page holds the copy "
+            + ("without the field" if chance is None else "with the check chosen for it"),
+            f"it holds {stored}; the import said: {imported.stdout.strip()[-500:]}",
+        )
+
+    clean_up()
+    try:
+        load(CHANCE_CHECK)
+        answer = admin.api(
+            action="edit",
+            title=CHANCE_ISSUE_PAGE,
+            text=f"{{{{#benangmerah:{CHANCE_WIKITHON}}}}}\n\nEverything here is synthetic.",
+            summary="Smoke test: embed a result whose proposals look no more alike than chance",
+            token=admin.token(),
+        )
+        if "newrevid" not in answer.get("edit", {}):
+            raise SystemExit(f"FAILED: could not write {CHANCE_ISSUE_PAGE}: {answer}")
+        run_maintenance(mw, "runJobs")
+        ids = [entry["id"] for entry in engine["groups"]]
+        first = r'id="ext-benangmerah-g\d+"'
+
+        html = view(anon, special)
+        check(
+            html.count(CHANCE_NOTE["en"]) == 1
+            and above(html, first)
+            and "ext-benangmerah-chance-numbers" not in html
+            and shown_groups(html) == ids[:50],
+            "the result view says once, above the groups, that the proposals look no more alike"
+            " than chance, keeps every group in its place, and shows readers no numbers",
+        )
+        html = view(curator, special)
+        check(
+            html.count(CHANCE_NOTE["en"]) == 1
+            and all(said in html for said in CHANCE_NUMBERS)
+            and html.find("ext-benangmerah-chance-numbers") > html.find(CHANCE_NOTE["en"]),
+            "a curator also gets the numbers behind the note, in a fold under it",
+            next((said for said in CHANCE_NUMBERS if said not in html), ""),
+        )
+        check(
+            CHANCE_NOTE["id"] in view(anon, special, lang="id"),
+            "the note speaks Indonesian with uselang=id",
+        )
+        page = view(anon, CHANCE_RESULT_PAGE)
+        check(
+            page.count(CHANCE_NOTE["en"]) == 1
+            and above(page, "ext-benangmerah-grouptable")
+            and "ext-benangmerah-chance-numbers" not in page,
+            "the result page says it once, above its table of groups",
+        )
+        check(
+            view(anon, CHANCE_ISSUE_PAGE).count(CHANCE_NOTE["en"]) == 1,
+            "the embed says it once, above its priority groups",
+        )
+
+        for chance, when in (
+            (
+                {**CHANCE_CHECK, "at_or_above_floor": 120, "p": 0.0, "unrelated": False},
+                "the check found the proposals more alike than chance",
+            ),
+            ({"available": False, "reason": "no_shares"}, "the check could not run"),
+            (None, "the result records no check"),
+        ):
+            # MediaWiki compares page and parser cache times in whole seconds, so
+            # an import in the same second as the last render of the embed could
+            # leave that render cached, as for any template. Import a second later.
+            time.sleep(1.1)
+            load(chance)
+            views = {
+                "the result view": view(curator, special),
+                "the result page": view(anon, CHANCE_RESULT_PAGE),
+                "the embed": view(anon, CHANCE_ISSUE_PAGE),
+            }
+            showing = [
+                f"{name}: {html[max(0, at - 200) : at + 200]!r}"
+                for name, html in views.items()
+                if (at := max(html.find("ext-benangmerah-chance"), html.find(CHANCE_NOTE["en"])))
+                >= 0
+            ]
+            check(not showing, f"no view shows the note when {when}", "; ".join(showing))
     finally:
         # A failure above is the one to report.
         with contextlib.suppress(SystemExit):
@@ -3293,8 +3888,11 @@ def check_carry_over(base: str, mw: Path, work: Path, credentials: dict[str, str
     proposal the engine now puts with them as a suggestion; a rejected group
     stays rejected; a name follows its group; a note whose group the engine
     broke up goes on the list; a proposal new since the first round is marked
-    as new. Importing the same file again changes nothing, and --force starts
-    again from the engine."""
+    as new. Importing the same file again changes nothing. Then curators act
+    on what the import left them: they turn the suggestion down, which the
+    next import keeps, and undo that, move it in, give the note on the list to
+    a group and take it off the list. Last, --force starts again from the
+    engine."""
     curator = Session(base)
     curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
     admin = Session(base)
@@ -3438,6 +4036,9 @@ def check_carry_over(base: str, mw: Path, work: Path, credentials: dict[str, str
             "importing the same file again changes nothing",
             (again.stderr + again.stdout)[-300:],
         )
+        check_carried_actions(
+            base, curator, reader, act, mw, work, second, carried["revid"], (kept, named, noted)
+        )
         forced = import_data(mw, work, second, "--force")
         fresh_start = latest_revision(curator, CARRY_RESULT_PAGE)
         check(
@@ -3450,6 +4051,226 @@ def check_carry_over(base: str, mw: Path, work: Path, credentials: dict[str, str
         )
     finally:
         delete_pages(admin, CARRY_RESULT_PAGE)
+
+
+def check_carried_actions(
+    base: str,
+    curator: Session,
+    reader: Session,
+    act: Callable[..., dict],
+    mw: Path,
+    work: Path,
+    second: dict,
+    carried: int,
+    ids: tuple[str, str, str],
+) -> None:
+    """What curators do with what the second import left them, by the rules of
+    the README: a suggestion turned down through the form stays turned down at
+    the next import, until an undo; one moved in through the API stays moved;
+    the decisions on the list go to a group through the form, or off the list
+    through the API. Each is an edit with its own summary, refused as a
+    conflict only when what it acts on changed, and never for a withdrawn
+    proposal."""
+    kept, named, noted = ids
+    special = f"Special:BenangMerah/{CARRY_WIKITHON}"
+    start = latest_revision(curator, CARRY_RESULT_PAGE)
+    wanderer = group(start, kept)["curation"]["suggested"][0]
+    listed = start["data"]["curation"]["uncarried"]
+
+    def post(form: dict, pairs: list[tuple[str, str]]) -> tuple[int, str, str]:
+        """Post a form with the chosen boxes, which share one name."""
+        fields = [
+            (name, value) for name, value in form["fields"].items() if name != "bm-proposals[]"
+        ]
+        action = urllib.parse.urljoin(base + "/", form["attrs"]["action"])
+        body = urllib.parse.urlencode(fields + pairs).encode("utf-8")
+        return curator._open(urllib.request.Request(action, data=body))
+
+    def latest() -> dict:
+        return latest_revision(curator, CARRY_RESULT_PAGE)
+
+    def undo(revid: int) -> dict:
+        return curator.api(
+            action="edit", title=CARRY_RESULT_PAGE, undo=str(revid), token=curator.token()
+        )
+
+    _, _, members = curator.get("index.php", title=special, uselang="en", **{"bm-members": kept})
+    _, _, public = reader.get("index.php", title=special, uselang="en", **{"bm-members": kept})
+    form = form_for(members, "suggested", kept)
+    check(
+        start["revid"] == carried
+        and form is not None
+        and form["fields"].get("bm-proposals[]") == wanderer
+        and 'id="bm-suggested-1"' in members
+        and {("bm-op", "take"), ("bm-op", "decline")} <= set(form["buttons"])
+        and "ext-benangmerah-form--suggested" not in public,
+        f"the proposal suggested for {kept} has a box, and buttons that move it in or turn it "
+        "down, for curators only",
+    )
+    if form is None:
+        return
+    status, url, html = post(form, [("bm-op", "decline")])
+    check(
+        status == 200
+        and "bm-saved=" not in url
+        and "Choose the suggested proposals." in html
+        and latest()["revid"] == carried,
+        "turning down a suggestion without choosing one saves nothing, and says why",
+        content_of(html)[:300],
+    )
+    status, url, html = post(form, [("bm-proposals[]", wanderer), ("bm-op", "decline")])
+    declined = latest()
+    summary = f"Benang Merah: turned down 1 suggested proposal for group {kept}"
+    check(
+        status == 200
+        and "bm-saved=" in url
+        and f"bm-members={kept}" in url
+        and summary in html
+        and declined["comment"] == summary
+        and "benangmerah-curation" in declined["tags"]
+        and "suggested" not in group(declined, kept)["curation"]
+        and group(declined, kept)["curation"].get("declined") == [wanderer]
+        and places(declined).get(wanderer) == "unique"
+        and 'id="ext-benangmerah-suggested"' not in html,
+        "a curator turns the suggestion down through the form, as an edit with its summary, "
+        "and the proposal stays where it is",
+        declined["comment"],
+    )
+    repeat = import_data(mw, work, second)
+    check(
+        repeat.returncode == 0
+        and "nothing to do" in repeat.stdout
+        and latest()["revid"] == declined["revid"],
+        "the next import does not suggest the proposal turned down again",
+        (repeat.stderr + repeat.stdout)[-300:],
+    )
+    answer = undo(declined["revid"])
+    undone = latest()
+    check(
+        answer.get("edit", {}).get("result") == "Success"
+        and group(undone, kept)["curation"].get("suggested") == [wanderer]
+        and "declined" not in group(undone, kept)["curation"],
+        "undo brings the suggestion back",
+        json.dumps(answer)[:300],
+    )
+
+    # A suggested proposal without a page is withdrawn: no view lists it, and no
+    # action moves it in or turns it down.
+    missing = "WikithonResponse:Smoke_test_carry_withdrawn"
+    data = json.loads(json.dumps(undone["data"]))
+    data["unique"].append({"response_id": missing, "lang": "id"})
+    data["summary"]["responses_total"] += 1
+    data["summary"]["responses_unique"] += 1
+    data["summary"]["languages"]["id"] = data["summary"]["languages"].get("id", 0) + 1
+    group({"data": data}, kept)["curation"]["suggested"].append(missing)
+    edit = curator.api(
+        action="edit",
+        title=CARRY_RESULT_PAGE,
+        text=json.dumps(data, ensure_ascii=False),
+        summary="Smoke test: suggest a proposal without a page",
+        token=curator.token(),
+    )
+    edited = edit.get("edit", {}).get("newrevid")
+    answers = [act("take", kept, proposals=missing), act("decline", kept, proposals=missing)]
+    _, _, members = curator.get("index.php", title=special, uselang="en", **{"bm-members": kept})
+    check(
+        edit.get("edit", {}).get("result") == "Success"
+        and "benangmerah-error-move-withdrawn" in error_codes(answers[0])
+        and "benangmerah-error-decline-withdrawn" in error_codes(answers[1])
+        and missing not in json.dumps(answers)
+        and missing not in members
+        and latest()["revid"] == edited,
+        "a withdrawn proposal is neither listed as suggested, moved in nor turned down, and "
+        "the errors do not name it",
+        json.dumps([edit, *answers])[:300],
+    )
+    undo(int(edited or 0))
+
+    taken = act("take", kept, proposals=wanderer)
+    took = latest()
+    summary = f"Benang Merah: moved 1 suggested proposal into group {kept}"
+    check(
+        taken.get("benangmerah", {}).get("result") == "Success"
+        and took["comment"] == summary
+        and places(took).get(wanderer) == kept
+        and took["data"]["curation"]["moved"].get(wanderer) == kept
+        and "suggested" not in group(took, kept)["curation"],
+        "through the API, a curator moves the suggestion in, and the record of moves keeps it "
+        "there for the next import",
+        json.dumps(taken)[:300],
+    )
+
+    _, _, view = curator.get("index.php", title=special, uselang="en")
+    form = form_for(view, "give", noted)
+    menu = form["menus"].get("bm-into", []) if form else []
+    check(
+        form is not None
+        and menu[:1] == [""]
+        and {kept, named} <= set(menu)
+        and {("bm-op", "give"), ("bm-op", "dismiss")} <= set(form["buttons"]),
+        f"the decisions listed for {noted} have a menu of groups that starts empty, and "
+        "buttons that give them to the group chosen or take them off the list",
+    )
+    if form is None:
+        return
+    status, url, html = submit(curator, base, form, **{"bm-into": "", "bm-op": "give"})
+    check(
+        status == 200
+        and "bm-saved=" not in url
+        and f"Choose the group to give the decisions of group {noted} to." in html
+        and latest()["revid"] == took["revid"],
+        "giving the decisions without choosing a group saves nothing, and says why",
+        content_of(html)[:300],
+    )
+    status, url, html = submit(curator, base, form, **{"bm-into": named, "bm-op": "give"})
+    given = latest()
+    summary = f"Benang Merah: gave the decisions listed for group {noted} to group {named}"
+    check(
+        status == 200
+        and "bm-saved=" in url
+        and f"bm-group={named}" in url
+        and summary in html
+        and given["comment"] == summary
+        and "benangmerah-curation" in given["tags"]
+        and group(given, named)["curation"].get("note") == CARRY_NOTE
+        and group(given, named)["label"] == group(took, named)["label"]
+        and "uncarried" not in given["data"].get("curation", {}),
+        f"a curator gives the note on the list to {named} through the form, which keeps its "
+        "own name, and the list is empty",
+        given["comment"],
+    )
+    status, url, html = submit(curator, base, form, **{"bm-into": kept, "bm-op": "give"})
+    answer = act("dismiss", noted)
+    check(
+        status == 200
+        and "bm-saved=" not in url
+        and "Someone else changed" in html
+        and "benangmerah-error-noentry" in error_codes(answer)
+        and latest()["revid"] == given["revid"],
+        "giving the same decisions again from the revision seen before is refused as a "
+        "conflict, and taking them off a list that no longer has them is refused",
+        content_of(html)[:300],
+    )
+    answer = undo(given["revid"])
+    back = latest()
+    check(
+        answer.get("edit", {}).get("result") == "Success"
+        and back["data"]["curation"].get("uncarried") == listed
+        and "note" not in group(back, named)["curation"],
+        "undo puts the decisions back on the list, and takes the note off the group",
+        json.dumps(answer)[:300],
+    )
+    dismissed = act("dismiss", noted)
+    off = latest()
+    summary = f"Benang Merah: took the decisions listed for group {noted} off the list"
+    check(
+        dismissed.get("benangmerah", {}).get("result") == "Success"
+        and off["comment"] == summary
+        and "uncarried" not in off["data"].get("curation", {})
+        and off["data"]["groups"] == back["data"]["groups"],
+        "through the API, a curator takes the decisions off the list, and no group changes",
+        json.dumps(dismissed)[:300],
+    )
 
 
 def check_regrouping_forms(base: str, curator: Session, one: str, other: str, seen: dict) -> None:
@@ -3766,6 +4587,228 @@ def check_empty_results(
         delete_pages(admin, EMPTY_RESULT_PAGE)
 
 
+def check_screening_reasons(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str]
+) -> None:
+    """What the engine's screening found is for curators only. The wiki's copy of a
+    result gives read_first in its place, however the result arrives, and the wiki
+    keeps the reasons apart from the page, where only the curators' view reads them.
+    Then, with the result kept from readers who are not curators, the list of
+    results leaves it out for them, and a page that embeds it links to it."""
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    anon = Session(base)
+    messages = json.loads((root / "mediawiki/BenangMerah/i18n/en.json").read_text(encoding="utf-8"))
+    said = {reason: messages[f"benangmerah-flag-{reason}"] for reason in SCREENING}
+    path = f"Special:BenangMerah/{REASONS_WIKITHON}"
+
+    def found(text: str) -> list[str]:
+        """What a text says of the screening: a reason, the note or the mask."""
+        names = [f'"{reason}"' for reason in SCREENING] + ['"masked"', REASONS_NOTE]
+        return [name for name in names if name in text]
+
+    def links_to_result(html: str) -> bool:
+        """Whether a page links to the result, and not only to the one from the XML import."""
+        pattern = re.escape(f"Special:BenangMerah/{REASONS_WIKITHON}") + r'["&]'
+        return re.search(pattern, html) is not None
+
+    def listed(session: Session) -> bool:
+        """Whether some page of the list of results links to the result."""
+        for offset in range(0, 1000, 50):
+            _, _, page = session.get(
+                "index.php", title="Special:BenangMerah", uselang="en", **{"bm-offset": str(offset)}
+            )
+            if links_to_result(urllib.parse.unquote(page)):
+                return True
+            shown = re.search(r"Showing results \d+ to (\d+) of (\d+)\.", page)
+            if not shown or shown.group(1) == shown.group(2):
+                return False
+        return False
+
+    def flags_table(html: str) -> str:
+        table = re.search(
+            r'<table class="wikitable ext-benangmerah-flags">(.*?)</table>', html, re.DOTALL
+        )
+        return unescape(table.group(1)) if table else ""
+
+    # The engine's result for the example, with every screening reason, a note and a masked quote.
+    engine = made_for(root, REASONS_WIKITHON)
+    engine["generated_at"] = made_now()
+    engine["flags"] += [
+        {
+            "response_id": "WikithonResponse:Contoh_konselor_teman",
+            "reasons": ["personal_data", "link"],
+            "detail": REASONS_NOTE,
+        },
+        {
+            "response_id": QUOTED_RESPONSE,
+            "reasons": ["needs_care", "unscreened_script", "too_long"],
+        },
+    ]
+    engine["summary"]["responses_flagged"] = len({flag["response_id"] for flag in engine["flags"]})
+    engine["groups"][0]["representatives"][0]["masked"] = True
+
+    delete_pages(admin, REASONS_RESULT_PAGE, REASONS_IMPORTED_PAGE, REASONS_ISSUE_PAGE)
+    try:
+        answer = import_data(mw, work, engine)
+        check(
+            answer.returncode == 0
+            and "read_first in place of the screening reasons of 2 proposals" in answer.stdout,
+            "importClusters.php saves a result with screening reasons, and says that the page"
+            " gives read_first in their place",
+            (answer.stdout + answer.stderr)[-400:],
+        )
+        stored = latest_revision(anon, REASONS_RESULT_PAGE)
+        _, _, raw = anon.get("index.php", title=REASONS_RESULT_PAGE, action="raw")
+        held = {flag["response_id"]: flag for flag in stored["data"]["flags"]}
+        check(
+            not found(stored["slots"]["main"]["content"])
+            and not found(raw)
+            and held[QUOTED_RESPONSE] == {"response_id": QUOTED_RESPONSE, "reasons": ["read_first"]}
+            and held["WikithonResponse:Contoh_konselor_teman"]["reasons"] == ["read_first"]
+            and held["WikithonResponse:Contoh_judul_templat"]["reasons"] == ["empty", "placeholder"]
+            and "detail" in held["WikithonResponse:Contoh_judul_templat"],
+            "the result page gives read_first in place of the screening reasons, in the API and"
+            " the raw view, without the engine's note or the mask, and keeps the other flags",
+            ", ".join(found(raw)),
+        )
+
+        # A reader sees one line, and a curator the reasons, kept apart from the page.
+        _, _, html = anon.get("index.php", title=path, uselang="en")
+        reader = unescape(html)
+        check(
+            reader.count(NOT_QUOTED) == 1
+            and "ext-benangmerah-flags" not in html
+            and not [text for text in said.values() if text in reader]
+            and REASONS_NOTE not in reader
+            and "Contoh_judul_templat" not in html,
+            "a reader sees one line saying that some proposals are not quoted, and no flagged"
+            " proposal, reason or note",
+        )
+        _, _, html = anon.get("index.php", title=path, uselang="id")
+        check(
+            "Beberapa usulan tidak dikutip di sini." in unescape(html),
+            "the line for readers speaks Indonesian with uselang=id",
+        )
+        _, _, html = curator.get("index.php", title=path, uselang="en")
+        table = flags_table(html)
+        check(
+            all(text in table for text in said.values())
+            and f'<bdi lang="en">{REASONS_NOTE}</bdi>' in table
+            and messages["benangmerah-flag-read_first"] not in table
+            and NOT_QUOTED not in unescape(html),
+            "a curator sees each screening reason and the engine's note, which the wiki keeps"
+            " apart from the page",
+            table[:600],
+        )
+
+        # An edit that puts a reason back is refused; a curator action saves none.
+        data = json.loads(json.dumps(stored["data"]))
+        next(f for f in data["flags"] if f["response_id"] == QUOTED_RESPONSE)["reasons"] = [
+            "needs_care"
+        ]
+        answer = curator.api(
+            action="edit",
+            title=REASONS_RESULT_PAGE,
+            text=json.dumps(data, ensure_ascii=False, indent="\t"),
+            summary="Smoke test: put a screening reason back in the result",
+            token=curator.token(),
+        )
+        check(
+            "benangmerah-validation-reasons" in error_codes(answer)
+            and latest_revision(anon, REASONS_RESULT_PAGE)["revid"] == stored["revid"],
+            "an edit that puts a screening reason back in the result page is refused",
+            ", ".join(error_codes(answer)),
+        )
+        answer = curator.api(
+            action="benangmerah",
+            wikithon=REASONS_WIKITHON,
+            op="confirm",
+            group="g1",
+            token=curator.token(),
+        )
+        if answer.get("benangmerah", {}).get("result") != "Success":
+            raise SystemExit(f"FAILED: could not confirm g1 of {REASONS_WIKITHON}: {answer}")
+        _, _, html = curator.get("index.php", title=path, uselang="en")
+        revisions = every_revision(anon, REASONS_RESULT_PAGE)
+        check(
+            len(revisions) == 2
+            and not [rev for rev in revisions if found(rev["slots"]["main"]["content"])]
+            and all(text in flags_table(html) for text in said.values()),
+            "after a curator action, no revision of the result page names a reason, and the"
+            " curator still sees them",
+        )
+        dump = run_maintenance(mw, "dumpBackup", "--full", "--quiet").stdout
+        check(
+            f"<title>{REASONS_RESULT_PAGE.replace('_', ' ')}</title>" in dump
+            and REASONS_NOTE not in dump,
+            "an XML dump of the wiki holds the result page, and not the engine's note",
+        )
+
+        # An XML import drops them on the way in, and the curators' view says so.
+        imported = json.loads(json.dumps(engine))
+        imported["wikithon"]["id"] = REASONS_IMPORTED_WIKITHON
+        file = work / "smoke-reasons.xml"
+        file.write_text(
+            result_dump(
+                [(REASONS_IMPORTED_PAGE, imported)], "Smoke test: a result with screening reasons"
+            ),
+            encoding="utf-8",
+        )
+        run_maintenance(mw, "importDump", "--username-prefix=smoke", str(file))
+        file.unlink()
+        content = latest_revision(admin, REASONS_IMPORTED_PAGE)["slots"]["main"]["content"]
+        _, _, html = curator.get(
+            "index.php", title=f"Special:BenangMerah/{REASONS_IMPORTED_WIKITHON}", uselang="en"
+        )
+        table = flags_table(html)
+        check(
+            not found(content)
+            and '"read_first"' in content
+            and messages["benangmerah-flag-read_first"] in table
+            and messages["benangmerah-flag-reasons-missing"] in table,
+            "an XML import drops the screening reasons too, and a curator sees read_first and"
+            " that the reasons are not recorded",
+            ", ".join(found(content)),
+        )
+
+        # A wiki can keep a result from some readers, as an extension such as Lockdown does.
+        other_settings(work, {"BenangMerahDevHidden": [REASONS_RESULT_PAGE]})
+        answer = admin.api(
+            action="edit",
+            title=REASONS_ISSUE_PAGE,
+            text=f"{{{{#benangmerah:{REASONS_WIKITHON}}}}}\n\nEverything here is synthetic.",
+            summary="Smoke test: embed a result that not every reader may read",
+            token=admin.token(),
+        )
+        if "newrevid" not in answer.get("edit", {}):
+            raise SystemExit(f"FAILED: could not write {REASONS_ISSUE_PAGE}: {answer}")
+        _, _, html = anon.get("index.php", title=REASONS_ISSUE_PAGE, uselang="en")
+        embed = unescape(html)
+        check(
+            "ext-benangmerah-embed-restricted" in html
+            and links_to_result(urllib.parse.unquote(embed))
+            and "not every reader of this page may read the result" in embed
+            and GROUP_LABEL not in embed,
+            "a page that embeds a result that not every reader may read links to it, and does"
+            " not show its groups",
+        )
+        status, _, html = anon.get("index.php", title=path, uselang="en")
+        check(
+            not listed(anon) and listed(curator) and "ext-benangmerah-group" not in html,
+            "the list of results leaves it out for a reader who may not read it, and the result"
+            " view does not show it to them",
+            str(status),
+        )
+    finally:
+        other_settings(work, None)
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
+            delete_pages(admin, REASONS_RESULT_PAGE, REASONS_IMPORTED_PAGE, REASONS_ISSUE_PAGE)
+
+
 def reading_box(html: str) -> str:
     """The reading box of a proposal page, or "" without one."""
     start = html.find('<aside class="ext-benangmerah ext-benangmerah-reading"')
@@ -3826,8 +4869,8 @@ def check_reading_box(
         if "newrevid" not in answer.get("edit", {}):
             raise SystemExit(f"FAILED: could not write {title}: {answer}")
 
-    def box(title: str, lang: str = "en") -> str:
-        status, _, html = anon.get("index.php", title=title, uselang=lang)
+    def box(title: str, lang: str = "en", session: Session | None = None) -> str:
+        status, _, html = (session or anon).get("index.php", title=title, uselang=lang)
         if status != 200:
             raise SystemExit(f"FAILED: {title} answered {status}")
         return reading_box(html)
@@ -3941,6 +4984,17 @@ def check_reading_box(
             linked_pages(box(READING_CLOSE)) == [READING_PAGE],
             "the close proposal's page lists the first one, and not the one without a page",
         )
+        # A wiki can keep a result from some readers, as an extension such as
+        # Lockdown does; the box then leaves out what the result says, for them.
+        other_settings(
+            work, {"BenangMerahReadingBox": True, "BenangMerahDevHidden": [READING_RESULT_PAGE]}
+        )
+        check(
+            box(READING_PAGE) == ""
+            and linked_pages(box(READING_PAGE, session=admin)) == [READING_CLOSE],
+            "a reader who may not read the result gets no box from it, and one who may still does",
+        )
+        other_settings(work, {"BenangMerahReadingBox": True})
 
         answer = admin.api(
             action="move",
@@ -3975,12 +5029,13 @@ def check_reading_box(
             " page shows none",
         )
 
-        # The engine's own neighbours for the synthetic Wikithon, if it kept any.
+        # The engine's own neighbours for the synthetic Wikithon, if it kept any. The
+        # wiki's copy gives read_first in place of the screening reasons.
         engine = latest_revision(anon, SYNTHETIC_RESULT_PAGE)["data"]
         screened = {
             flag["response_id"]
             for flag in engine["flags"]
-            if {"personal_data", "link", "needs_care", "unscreened_script"} & set(flag["reasons"])
+            if {*SCREENING, "read_first"} & set(flag["reasons"])
         }
         mine = next(
             (
@@ -4361,7 +5416,7 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
             " a page of the wiki may be, says why, and saves nothing",
             answer.stderr.strip()[:300],
         )
-        check_paging(mw, scale, base, anon)
+        check_paging(mw, scale, base, anon, curator)
         check_action_size_limit(mw, curator, over)
 
 
@@ -4416,11 +5471,11 @@ def report(
             out.write(table + "\n")
 
 
-def check_paging(mw: Path, scale: Path, base: str, anon: Session) -> None:
+def check_paging(mw: Path, scale: Path, base: str, anon: Session, curator: Session) -> None:
     """Long lists come a page at a time, and each page says what it shows: the
-    groups, the unique voices and the flagged proposals of a result, the table
-    of groups on the result page, the proposals of a group, and the list of
-    results."""
+    groups, the unique voices and the flagged proposals of a result (which only
+    curators see), the table of groups on the result page, the proposals of a
+    group, and the list of results."""
     data = make_scale.result(1000)
     groups, unique, flags = len(data["groups"]), len(data["unique"]), len(data["flags"])
     view = f"Special:BenangMerah/{data['wikithon']['id']}"
@@ -4460,12 +5515,17 @@ def check_paging(mw: Path, scale: Path, base: str, anon: Session) -> None:
         "a link to group g120 opens the page of groups that holds it",
     )
 
-    # The flagged proposals, and the table of groups on the result page.
+    # The flagged proposals, which only curators see, and the table of groups on the result page.
+    check(
+        flag_rows(html) == 0 and "Showing flagged proposals" not in html,
+        "a reader gets no list of flagged proposals, and no page of one",
+    )
+    _, _, html = curator.get("index.php", title=view, uselang="en")
     check(
         flag_rows(html) == 50 and f"Showing flagged proposals 1 to 50 of {flags}." in html,
-        f"a result with {flags} flagged proposals lists 50 of them, and says so",
+        f"a result with {flags} flagged proposals lists 50 of them to a curator, and says so",
     )
-    _, _, page = follow(anon, base, link(html, "Next 50 flagged proposals"))
+    _, _, page = follow(curator, base, link(html, "Next 50 flagged proposals"))
     check(
         flag_rows(page) == 50
         and f"Showing flagged proposals 51 to 100 of {flags}." in page
@@ -4475,8 +5535,8 @@ def check_paging(mw: Path, scale: Path, base: str, anon: Session) -> None:
         "Next 50 flagged proposals shows 51 to 100, and the groups and unique voices stay"
         " where they were",
     )
-    _, _, page = follow(anon, base, link(html, "Next 50 groups"))
-    _, _, page = follow(anon, base, link(page, "Next 50 flagged proposals"))
+    _, _, page = follow(curator, base, link(html, "Next 50 groups"))
+    _, _, page = follow(curator, base, link(page, "Next 50 flagged proposals"))
     check(
         f"Showing flagged proposals 51 to 100 of {flags}." in page
         and shown_groups(page) == [f"g{n}" for n in range(51, 101)],
@@ -4603,7 +5663,9 @@ def main() -> None:
     )
 
     check_extensions(Session(args.base), args.smw)
-    check_reader_views(Session(args.base), args.smw)
+    curator = Session(args.base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    check_reader_views(Session(args.base), curator, args.smw)
     check_scroll_boxes(Session(args.base))
     check_pointers_only(args.base, args.mw, args.root, args.work, credentials)
     check_curation(args.base, args.mw, credentials)
@@ -4622,11 +5684,15 @@ def main() -> None:
     else:
         check_export_needs_smw(args.mw)
     check_consent(args.base, args.mw, args.root, args.work, credentials, args.smw)
+    check_answers(args.base, args.mw, args.root, args.work, credentials, args.smw)
+    check_guardian(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_proposal_pages(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_reviewed(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_pinned(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_direction_controls(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_borderline(args.base, args.mw, args.root, args.work, credentials)
+    check_chance(args.base, args.mw, args.work, credentials)
+    check_screening_reasons(args.base, args.mw, args.root, args.work, credentials)
     check_reading_box(args.base, args.mw, args.root, args.work, credentials, args.smw)
     bench_scale(args.mw, args.work, credentials, args.smw)
     check_notices(args.mw, args.work)

@@ -97,7 +97,7 @@ const id = {
   results: {
     keyModel: (model) => `Model yang dipakai mesin, ${model}`,
     keyBase: (name) => `Ejaan saja, garis dasar ${name}`,
-    keyInterval: (confidence) => `Interval ${idf.percent(confidence)} untuk model`,
+    keyInterval: (confidence) => `Selang kepercayaan ${idf.percent(confidence)} model`,
     nusaxSub: (n) => `ulasan pendek, ${idf.num(n)} kalimat kandidat`,
     loraxSub: (n) => `kalimat Wikipedia dan berita, ${idf.num(n)} kalimat kandidat`,
     groups: { focus: "Bahasa fokus", others: "Bahasa lain di NusaX", missing: "Tidak ada di NusaX", again: "Juga ada di NusaX" },
@@ -109,17 +109,17 @@ const id = {
     both: "Rata-rata dua arah, dari bahasa itu ke bahasa Indonesia dan sebaliknya, dengan vektor yang dipusatkan per bahasa seperti saat mesin mengelompokkan.",
     spelling: (names) => `Pada bahasa ${idf.list(names)}, ejaan saja menemukan sama banyak atau lebih: terjemahannya berbagi banyak kata dengan kalimat bahasa Indonesia.`,
     leads: (names) => `Model paling unggul pada bahasa ${idf.list(names)}.`,
-    band: (confidence) => `Pita di sekitar titik model menunjukkan interval ${idf.percent(confidence)}.`,
-    noInterval: "Evaluasi belum memberi interval untuk NusaX, jadi tidak ada yang digambar.",
+    band: (confidence) => `Pita di sekitar titik model menunjukkan selang kepercayaan ${idf.percent(confidence)}.`,
+    noInterval: "Evaluasi belum memberi selang kepercayaan untuk NusaX, jadi tidak ada yang digambar.",
     notInNusax: (names) => `Bahasa ${idf.list(names)} tidak ada di NusaX: lihat grafik berikutnya.`,
     few: (n) => `Dengan hanya ${idf.num(n)} kalimat, angkanya belum pasti.`,
-    full: `Interval ${idf.percent(1)} sampai ${idf.percent(1)} berarti tidak ada kalimat yang meleset, bukan berarti tidak akan pernah meleset.`,
+    full: `Selang kepercayaan ${idf.percent(1)} sampai ${idf.percent(1)} berarti tidak ada kalimat yang meleset, bukan berarti tidak akan pernah meleset.`,
     easy: "Kalimatnya panjang dan penuh nama serta angka yang dipertahankan terjemahan, jadi ejaan saja menemukan hampir semuanya.",
     higher: "Bahasa yang juga ada di NusaX mendapat angka lebih tinggi di sini daripada di NusaX.",
     unknown: (names) => `Jadi kalimat bahasa ${idf.list(names)} memang berada dekat pasangan bahasa Indonesianya, tetapi cara usulan dalam bahasa ${idf.list(names)} dikelompokkan belum diketahui.`,
     paraphrase: "Tidak ada angka di sini yang menunjukkan seberapa baik usulan yang ditulis dengan kata berbeda dikelompokkan.",
     tableSummary: "Angka dalam tabel",
-    tableCaption: (title, confidence) => `${title}: bagian kalimat yang pasangan benarnya ditemukan lebih dulu, per bahasa${confidence ? `, dengan interval ${idf.percent(confidence)}` : ""}`,
+    tableCaption: (title, confidence) => `${title}: bagian kalimat yang pasangan benarnya ditemukan lebih dulu, per bahasa${confidence ? `, dengan selang kepercayaan ${idf.percent(confidence)}` : ""}`,
     colLang: "Bahasa",
     colModel: (model) => `Model ${model}`,
     colBase: (name) => `Ejaan saja, ${name}`,
@@ -127,7 +127,7 @@ const id = {
     /* What a screen reader hears for a chart: its title, scale and every row. */
     spoken: (title, low, parts) => `Grafik ${title}, per bahasa${low ? `, dengan skala yang dimulai dari ${idf.percent(low)}` : ""}. ${parts.join(" ")}`,
     spokenGroup: (name, rows) => `${name}: ${rows.join("; ")}.`,
-    spokenRow: (name, model, interval, base) => `${name}, model ${idf.share(model)}${interval ? ` (interval ${idf.share(interval[0])} sampai ${idf.share(interval[1])})` : ""}, ejaan saja ${idf.share(base)}`,
+    spokenRow: (name, model, interval, base) => `${name}, model ${idf.share(model)}${interval ? ` (selang kepercayaan ${idf.share(interval[0])} sampai ${idf.share(interval[1])})` : ""}, ejaan saja ${idf.share(base)}`,
     /* The engine as shipped on the synthetic Wikithon: the numbers come from eval/results/rules.json. */
     synthetic: {
       title: "Wikithon sintetis",
@@ -136,10 +136,13 @@ const id = {
         `Usulan sintetis ditulis seperti itu, masing-masing untuk membawa satu dari ${idf.num(ideas)} gagasan, jadi usulan itu menunjukkan cara mesin mengelompokkan tulisan semacam itu, dengan pengaturan seperti saat dirilis.`,
       precision: (p) => [["b", { class: "ev-pairs__n" }, idf.percent(p)], " pasangan usulan yang disatukan mesin dalam satu kelompok memang ditulis untuk membawa gagasan yang sama (presisi pasangan)."],
       recall: (r) => [["b", { class: "ev-pairs__n" }, idf.percent(r)], " pasangan usulan yang ditulis untuk membawa gagasan yang sama berakhir di satu kelompok (recall pasangan)."],
-      f1: (f1, low, high, confidence) => `F1 pasangan, yang menimbang keduanya, ${idf.hundredth(f1)} (interval ${idf.percent(confidence)}: ${idf.hundredth(low)} sampai ${idf.hundredth(high)}). ` +
+      f1: (f1, low, high, confidence) => `F1 pasangan, yang menimbang keduanya, ${idf.hundredth(f1)} (selang kepercayaan ${idf.percent(confidence)}: ${idf.hundredth(low)} sampai ${idf.hundredth(high)}). ` +
         "Jadi mesin menyarankan sedikit kelompok yang biasanya tepat, membiarkan setiap usulan lain tetap tampil sebagai suara unik, dan menyerahkan sebagian besar pengelompokan kepada kurator.",
       checks: (proposals, pairs, floor, close, chance) => `Mesin tetap bisa salah: ${idf.num(proposals)} usulan dengan topik yang tidak saling berkaitan masih membentuk ${idf.num(pairs)} pasangan. ` +
         `Selain itu, usulan yang berbagi gagasan dengan kata lain umumnya tidak lebih dekat daripada kalimat yang tidak berkaitan: Wikithon sintetis memuat ${idf.num(close)} pasangan dengan kemiripan paling sedikit ${idf.hundredth(floor)}, padahal kalimat yang berbeda sudah memberi ${idf.num(chance)} secara kebetulan.`,
+      /* When the engine's own result says so above the loom. */
+      noted: (link) => ["Karena itu hasil mesin menyatakannya ", link, ": anggap kelompoknya sebagai petunjuk lemah."],
+      notedLink: "di atas tenunan",
     },
     limitsLead: "Baca angka ini bersama batasannya:",
     derived: (dataset, licence) => ["Diturunkan dari ", dataset, ", dengan lisensi ", licence, ": "],
@@ -252,6 +255,8 @@ const en = {
         "So the engine suggests a few groups that are usually right, keeps every other proposal visible as a unique voice, and leaves most of the grouping to curators.",
       checks: (proposals, pairs, floor, close, chance) => `It still makes mistakes: ${enf.num(proposals)} proposals on unrelated topics form ${enf.num(pairs)} pairs. ` +
         `And proposals that share an idea in other words are mostly no closer than unrelated sentences: the synthetic Wikithon holds ${enf.num(close)} pairs with a similarity of at least ${enf.hundredth(floor)}, where different sentences would give ${enf.num(chance)} by chance.`,
+      noted: (link) => ["The engine's result says as much ", link, ": read its groups as weak hints."],
+      notedLink: "above the weave",
     },
     limitsLead: "Read these numbers with their limits:",
     derived: (dataset, licence) => ["Derived from ", dataset, ", under ", licence, ": "],

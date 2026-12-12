@@ -13,15 +13,18 @@ use Wikimedia\Message\MessageValue;
  * records and, only where the answer depends on it, a page's history, then
  * applies ConsentRule.
  *
- * Consent is decided on the revision whose words are used: the latest, as the
- * page's category links hold it, or, where a later edit waits for review, the
- * revision a reviewer accepted, whose categories are read from the revision
- * itself. A no in the edit that waits counts at once all the same.
+ * Consent is decided on the revision whose words are used: the latest or,
+ * where a later edit waits for review, the revision a reviewer accepted. What
+ * a revision says is what it answered when it was saved, as RevisionAnswers
+ * recorded it (see ConsentHistory), so a change to a template cannot turn an
+ * old revision into a yes. A no counts at once all the same: in the edit that
+ * waits for review, and in the page's category links as they are now, as
+ * after a template change, since a no always wins.
  *
  * Everything is keyed by page id, so a proposal keeps its answer when its page
- * is moved. Nothing is remembered between requests except whether a revision
- * carried a category, which never changes (see ConsentHistory), so a new
- * answer counts from the next view and the next export.
+ * is moved. Nothing is remembered between requests except what each revision
+ * answered, which never changes, so a new answer counts from the next view and
+ * the next export.
  *
  * While a setting is not usable, no proposal is used, the export stops, and
  * Special:BenangMerah says what is wrong.
@@ -148,12 +151,41 @@ class ConsentPolicy {
 		$mode = (string)$this->mode;
 		$accepted = array_intersect_key( $accepted, $ids );
 		$current = array_diff_key( $ids, $accepted );
-		$optedOut = $this->optOutCategory->getMembersAmong( $current );
-		$saysYes = $mode === ConsentRule::OPT_IN ? $this->consentCategory->getMembersAmong( $current ) : [];
 		$category = $this->getConsentCategory();
 		$categoryKey = $category ? $category->getDBkey() : '';
 		$optOut = $this->getOptOutCategory();
 		$optOutKey = $optOut ? $optOut->getDBkey() : '';
+
+		// What the latest revision of each page said when it was saved. Its no
+		// counts, and so do the category links when they say no now.
+		$latestOf = array_intersect_key( $latest, $current );
+		$linkedNo = $this->optOutCategory->getMembersAmong( $current );
+		$optedOut = $linkedNo;
+		foreach ( $this->history->latestInCategory( $latestOf, $optOutKey, static fn () => $linkedNo ) as $id => $no ) {
+			if ( $no === true ) {
+				$optedOut[$id] = true;
+			}
+		}
+		$saysYes = [];
+		if ( $mode === ConsentRule::OPT_IN ) {
+			$answers = $this->history->latestInCategory(
+				$latestOf,
+				$categoryKey,
+				fn ( array $pageIds ) => $this->consentCategory->getMembersAmong( $pageIds )
+			);
+			foreach ( $answers as $id => $yes ) {
+				if ( $yes === true ) {
+					$saysYes[$id] = true;
+				}
+			}
+		}
+
+		if ( $accepted ) {
+			$this->history->preload(
+				array_merge( array_values( $accepted ), array_values( array_intersect_key( $latest, $accepted ) ) ),
+				[ $categoryKey, $optOutKey ]
+			);
+		}
 		foreach ( $accepted as $id => $revId ) {
 			if ( ConsentRule::saysNo(
 				$this->history->isInCategory( $revId, $optOutKey ),
@@ -177,6 +209,14 @@ class ConsentPolicy {
 			if ( isset( $histories[$id] ) ) {
 				$histories[$id] = ConsentRule::historyUntil( $histories[$id], $revId );
 			}
+		}
+		// One query for what the revisions that may be read below answered.
+		$read = [];
+		foreach ( $histories as $history ) {
+			$read[] = array_column( array_slice( $history, -ConsentRule::MAX_REVISIONS_READ - 1 ), 'id' );
+		}
+		if ( $read ) {
+			$this->history->preload( array_merge( ...$read ), [ $categoryKey ] );
 		}
 
 		foreach ( $ids as $id ) {

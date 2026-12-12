@@ -3,6 +3,9 @@
 Original words come first. A reading aid is printed after them with a label
 that says where it comes from, so it is never mistaken for the author's words.
 
+Before the groups, the report says in plain words whether the proposals look
+more alike than chance, when the result records it (``chance.py``).
+
 A result kept on a wiki holds pointers to the proposals, not their words. The
 report then says so once and lists each proposal by its id and language,
 linked to its page when the pointer gives its address. It never prints an
@@ -74,6 +77,30 @@ TEXT: dict[str, dict[str, Any]] = {
         "fixed": "tetap",
         "groups": "Kelompok",
         "no_groups": "Tidak ada kelompok.",
+        "chance_unrelated": (
+            "Usulan-usulan ini tidak lebih mirip daripada teks yang tidak berkaitan, yang hanya "
+            "mirip secara kebetulan, jadi anggap kelompok yang disarankan sebagai petunjuk "
+            "lemah: {observed} dari {pairs} pasangannya punya kemiripan paling sedikit {floor}, "
+            "batas bawah model, sementara kalimat yang berbeda sudah memberi sekitar {expected}, "
+            "dan peluang kebetulan saja memberi sebanyak itu atau lebih adalah {p}."
+        ),
+        "chance_related": (
+            "Usulan-usulan ini lebih mirip daripada teks yang tidak berkaitan, yang hanya mirip "
+            "secara kebetulan: {observed} dari {pairs} pasangannya punya kemiripan paling "
+            "sedikit {floor}, batas bawah model, sementara kalimat yang berbeda hanya memberi "
+            "sekitar {expected}, dan peluang kebetulan saja memberi sebanyak itu atau lebih "
+            "adalah {p}."
+        ),
+        "chance_no_shares": (
+            "Dengan model ini mesin belum bisa mengatakan apakah usulan-usulan ini lebih mirip "
+            "daripada kebetulan: belum diukur seberapa sering kalimat yang berbeda mencapai "
+            "batas bawahnya."
+        ),
+        "chance_no_pairs": (
+            "Mesin membandingkan kurang dari dua usulan yang bukan salinan satu sama lain, jadi "
+            "tidak bisa mengatakan apakah usulan-usulan ini lebih mirip daripada kebetulan."
+        ),
+        "below_one": "kurang dari 1%",
         "label_auto": "label yang disarankan mesin",
         "label_curator": "label kurator",
         "members": "{size} usulan ({langs}), kekompakan {cohesion}",
@@ -115,6 +142,7 @@ TEXT: dict[str, dict[str, Any]] = {
             "link": "ada tautan",
             "needs_care": "ada kata yang perlu dibaca dulu",
             "unscreened_script": "aksaranya tidak bisa diperiksa per kata",
+            "too_long": "terlalu panjang untuk dibaca utuh",
             "unreadable_script": "aksaranya tidak terbaca mesin",
         },
     },
@@ -132,6 +160,27 @@ TEXT: dict[str, dict[str, Any]] = {
         "fixed": "fixed",
         "groups": "Groups",
         "no_groups": "No groups.",
+        "chance_unrelated": (
+            "These proposals are not more alike than unrelated texts would be by chance, so read "
+            "the suggested groups as weak hints: {observed} of their {pairs} pairs have a "
+            "similarity of at least {floor}, the model's floor, where different sentences would "
+            "give about {expected}, and chance alone gives as many or more {p} of the time."
+        ),
+        "chance_related": (
+            "These proposals are more alike than unrelated texts would be by chance: {observed} "
+            "of their {pairs} pairs have a similarity of at least {floor}, the model's floor, "
+            "where different sentences would give about {expected}, and chance alone gives as "
+            "many or more {p} of the time."
+        ),
+        "chance_no_shares": (
+            "With this model the engine cannot say yet whether these proposals are more alike "
+            "than chance: how often different sentences reach its floor has not been measured."
+        ),
+        "chance_no_pairs": (
+            "The engine compared fewer than two proposals that are not copies of each other, so "
+            "it cannot say whether they are more alike than chance."
+        ),
+        "below_one": "less than 1%",
         "label_auto": "label suggested by the engine",
         "label_curator": "curator's label",
         "members": "{size} proposals ({langs}), cohesion {cohesion}",
@@ -169,6 +218,7 @@ TEXT: dict[str, dict[str, Any]] = {
             "link": "has a link",
             "needs_care": "has words to read first",
             "unscreened_script": "in a script screening cannot read word by word",
+            "too_long": "too long to read in full",
             "unreadable_script": "in a script the model cannot read",
         },
     },
@@ -286,6 +336,45 @@ def _excerpt(item: dict[str, Any], ui: str) -> list[str]:
     return lines
 
 
+def _count(value: object) -> str:
+    return str(value) if isinstance(value, int) and not isinstance(value, bool) else "?"
+
+
+def _about(value: object) -> str:
+    """A count chance would give: whole from 10, with one decimal below."""
+    if not isinstance(value, int | float) or isinstance(value, bool):
+        return "?"
+    return f"{value:.0f}" if value >= 10 else f"{value:.1f}"
+
+
+def _percent(value: object, ui: str) -> str:
+    if not isinstance(value, int | float) or isinstance(value, bool):
+        return "?"
+    return TEXT[ui]["below_one"] if value < 0.005 else f"{value:.0%}"
+
+
+def _chance(doc: dict[str, Any], ui: str) -> list[str]:
+    """Whether the proposals look more alike than chance, in plain words, as a
+    paragraph; nothing for a result that does not record it."""
+    found = doc.get("chance")
+    if not isinstance(found, dict):
+        return []
+    t = TEXT[ui]
+    if found.get("available") is not True:
+        key = "chance_no_pairs" if found.get("reason") == "no_pairs" else "chance_no_shares"
+        return [t[key], ""]
+    floor = ((doc["generator"].get("settings") or {}).get("threshold") or {}).get("floor")
+    key = "chance_unrelated" if found.get("unrelated") is True else "chance_related"
+    text = t[key].format(
+        observed=_count(found.get("at_or_above_floor")),
+        pairs=_count(found.get("pairs")),
+        floor=f"{floor:.2f}" if isinstance(floor, int | float) else "?",
+        expected=_about(found.get("by_chance")),
+        p=_percent(found.get("p"), ui),
+    )
+    return [text, ""]
+
+
 def render(doc: dict[str, Any], ui: str = "id") -> str:
     """Markdown text for ``doc`` with headings and labels in ``ui`` (``id`` or ``en``)."""
     if ui not in TEXT:
@@ -336,6 +425,7 @@ def render(doc: dict[str, Any], ui: str = "id") -> str:
         out += [t["pointers"], ""]
 
     out += [f"## {t['groups']}", ""]
+    out += _chance(doc, ui)
     if not doc["groups"]:
         out += [t["no_groups"], ""]
     for item in doc["groups"]:

@@ -16,7 +16,8 @@ use stdClass;
  * - a proposal a curator moved stays where they put it;
  * - other proposals that the engine now puts with proposals of a kept group
  *   stay where the engine puts them, and the group lists them as suggested,
- *   unless it is rejected;
+ *   unless it is rejected, or curators turned them down for it or for a group
+ *   merged into it;
  * - every other proposal goes where the engine puts it;
  * - the label, note and priority of a group that is not kept follow the group
  *   of the new result that holds more than half of its proposals, which takes
@@ -246,6 +247,13 @@ final class Carry {
 		$groups = [];
 		$suggested = [];
 		$alone = [];
+		// What curators turned down for a kept group, or for a group merged into it.
+		$declined = [];
+		foreach ( $this->kept as $id => $group ) {
+			foreach ( ClustersDocument::getDeclined( $group ) as $member ) {
+				$declined[$this->topOf( (string)$id )][$member] = true;
+			}
+		}
 		foreach ( $this->now->getGroups() as $group ) {
 			$free = [];
 			$with = [];
@@ -262,7 +270,9 @@ final class Carry {
 			}
 			foreach ( array_keys( $with ) as $top ) {
 				foreach ( $free as $member ) {
-					$suggested[$top][$member] = true;
+					if ( !isset( $declined[$top][$member] ) ) {
+						$suggested[$top][$member] = true;
+					}
 				}
 			}
 			if ( count( $free ) >= 2 ) {
@@ -376,6 +386,15 @@ final class Carry {
 			$offered = array_keys( $suggested[$id] ?? [] );
 			if ( $offered ) {
 				$group->curation->suggested = array_map( 'strval', $offered );
+			}
+			// A proposal turned down stays turned down while the result places it elsewhere.
+			$own = array_flip( $group->members );
+			$declined = array_values( array_filter( ClustersDocument::getDeclined( $group ),
+				fn ( string $member ) => isset( $this->placed[$member] ) && !isset( $own[$member] )
+			) );
+			unset( $group->curation->declined );
+			if ( $declined ) {
+				$group->curation->declined = $declined;
 			}
 			$order[] = [ $position[$id], $group ];
 		}
