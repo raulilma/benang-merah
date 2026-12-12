@@ -527,6 +527,24 @@
   gap: 0.3rem 0.5rem;
 }
 
+/* The words beside a swatch or an icon wrap within their own line, so the icon never stands alone above them. */
+.sk-lang > span:not(.tag) {
+  max-width: calc(100% - 1.25em - 0.5rem);
+}
+
+/* A numbered mark stays on one line with the word or tag before it, so it never starts a line alone. */
+.sk-keep {
+  white-space: nowrap;
+}
+
+/* In a label the tag and its mark sit side by side, and a long tag can still wrap. */
+.sk-label > .sk-keep {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: normal;
+}
+
 .sk-meta,
 .sk-lang,
 .sk-count,
