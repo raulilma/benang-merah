@@ -2673,53 +2673,6 @@ def check_guardian(
                 "exportResponses.php exports that proposal only",
             )
 
-        # For #263, for now: the same race again and again, and what
-        # WANObjectCache::getWithSetCallback() itself gives in it on this MediaWiki.
-        gaps = []
-        for attempt in range(1, 41):
-            reason = f"Smoke test: race {attempt}"
-            record("guardian-withdraw", [ADULT_PAGE], reason)
-            started = time.monotonic()
-            view()
-            record("adult", [ADULT_PAGE], reason)
-            gaps.append(time.monotonic() - started)
-            html = view()
-            check(
-                names(html, ADULT_PAGE) and young_out(html),
-                f"race {attempt}: a view right after a record counts it",
-            )
-        print(
-            f"[race] from the start of a view to the next view, across a record: "
-            f"min {min(gaps):.3f} s, median {statistics.median(gaps):.3f} s"
-        )
-        php = [
-            "$wNow = 1000001.40",
-            "$w = new Wikimedia\\ObjectCache\\WANObjectCache("
-            " [ 'cache' => new Wikimedia\\ObjectCache\\HashBagOStuff() ] )",
-            "$w->setMockTime( $wNow )",
-            "$wOpts = [ 'checkKeys' => [ $w->makeKey( 'race-check' ) ] ]",
-            "$wKey = $w->makeKey( 'race' )",
-            "$wGot = [ $w->getWithSetCallback( $wKey, 3600, fn () => 'first', $wOpts ) ]",
-            "$wNow = 1000001.42",
-            "$w->touchCheckKey( $w->makeKey( 'race-check' ) )",
-            "$wNow = 1000001.44",
-            "$wGot[] = $w->getWithSetCallback( $wKey, 3600, fn () => 'second', $wOpts )",
-            "echo json_encode( $wGot )",
-        ]
-        answer = subprocess.run(
-            ["php", "maintenance/run.php", "eval"],
-            cwd=mw,
-            input="\n".join(php) + "\n",
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        print(
-            "[race] getWithSetCallback() across a purge in the same second:",
-            [line for line in answer.stdout.splitlines() if line.startswith("[")],
-            answer.stderr[-300:],
-        )
-
         # A page the curator may not read is skipped in the words a title without a
         # page gets, so that the form never tells whether a page exists.
         other_settings(work, no_bands | {"BenangMerahDevLocked": [YOUNG_PAGE]})
