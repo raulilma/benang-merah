@@ -43,7 +43,9 @@ use stdClass;
  * (bm-groups), the unique voices (bm-unique) and the flagged proposals
  * (bm-flags) of a result, and the proposals of one group, on a page of their
  * own (bm-members, bm-offset).
- * Merging a group (bm-merge) has a page of its own too.
+ * Merging a group (bm-merge) has a page of its own too. A curator moves
+ * proposals on the page that lists a group's proposals, or the unique voices
+ * (bm-members=unique), where each has a box to choose it.
  *
  * A curator action that is refused, for example because another curator
  * changed the same group in the meantime, shows the result as it is now with
@@ -171,6 +173,11 @@ class SpecialBenangMerah extends SpecialPage {
 			$args['note'] = $request->getCheck( 'bm-note' ) ? $request->getText( 'bm-note' ) : null;
 		} elseif ( $op === 'merge' ) {
 			$args['into'] = (string)$request->getRawVal( 'bm-into' );
+		} elseif ( $op === 'move' || $op === 'split' ) {
+			$args['proposals'] = $request->getArray( 'bm-proposals' ) ?? [];
+			if ( $op === 'move' ) {
+				$args['into'] = (string)$request->getRawVal( 'bm-into' );
+			}
 		}
 		$status = $this->curation->apply(
 			$this->getAuthority(), $title, $op, $groupId, $args, $request->getInt( 'bm-baserevid' )
@@ -179,6 +186,28 @@ class SpecialBenangMerah extends SpecialPage {
 			return $status;
 		}
 		$revision = $status->getValue()['revision'];
+		$wikithonId = $this->pages->getWikithonId( $title );
+		if ( ( $op === 'move' || $op === 'split' ) && $revision ) {
+			$data = $status->getValue()['data'] ?? null;
+			if ( $groupId === ClustersDocument::UNIQUE
+				|| ( $data && ( new ClustersDocument( $data ) )->getGroup( $groupId ) )
+			) {
+				// Back to the list the proposals were chosen from, to choose more.
+				$this->getOutput()->redirect( $this->getPageTitle( $wikithonId )->getFullURL( [
+					'bm-members' => $groupId,
+					'bm-saved' => $revision->getId(),
+				] ) );
+				return null;
+			}
+			// The group was left with fewer than two proposals and removed: to where they went.
+			if ( $op === 'split' || $args['into'] === ClustersDocument::UNIQUE ) {
+				$this->getOutput()->redirect( $this->getPageTitle( $wikithonId )->getFullURL( [
+					'bm-saved' => $revision->getId(),
+				] ) );
+				return null;
+			}
+			$groupId = $args['into'];
+		}
 		if ( $op === 'merge' && $revision ) {
 			// The merged group now shows inside the group it joined, next to Undo merge.
 			$groupId = $args['into'];
@@ -189,7 +218,7 @@ class SpecialBenangMerah extends SpecialPage {
 		} else {
 			$query['bm-nochange'] = '1';
 		}
-		$target = $this->getPageTitle( $this->pages->getWikithonId( $title ) )
+		$target = $this->getPageTitle( $wikithonId )
 			->createFragmentTarget( ClustersRenderer::anchor( $groupId ) );
 		$this->getOutput()->redirect( $target->getFullURL( $query ) );
 		return null;
@@ -406,11 +435,18 @@ class SpecialBenangMerah extends SpecialPage {
 			}
 			$error ??= $this->noSuchGroup( $doc, $mergeId );
 		}
-		$membersId = (string)$request->getRawVal( 'bm-members' );
+		// A move that failed goes back to the list it was sent from.
+		$membersId = $error && in_array( $request->getRawVal( 'bm-op' ), [ 'move', 'split' ], true )
+			? (string)$request->getRawVal( 'bm-group' )
+			: (string)$request->getRawVal( 'bm-members' );
+		if ( $membersId === ClustersDocument::UNIQUE ) {
+			$this->showMembers( $result, null, $error, $canCurate );
+			return;
+		}
 		if ( $membersId !== '' ) {
 			$group = $doc->getGroup( $membersId );
 			if ( $group ) {
-				$this->showMembers( $result, $group );
+				$this->showMembers( $result, $group, $error, $canCurate );
 				return;
 			}
 			$error ??= $this->noSuchGroup( $doc, $membersId );
@@ -527,6 +563,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$html .= $renderer->heading( 'h2', 'benangmerah-heading-unique', [ 'id' => 'ext-benangmerah-unique' ] ) .
 			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
 				$this->msg( 'benangmerah-unique-intro' )->text() ) .
+			( $forms && $unique ? $forms->voicesLink() : '' ) .
 			$uniquePager . $renderer->renderUnique( $doc, $uniqueSlice ) . $uniquePager;
 		$flagsPager = $renderer->pager( $flagSlice, 'flags', $page,
 			array_diff_key( $keep, [ 'bm-flags' => true ] ), 'bm-flags', 'ext-benangmerah-flags' );
@@ -576,34 +613,126 @@ class SpecialBenangMerah extends SpecialPage {
 	}
 
 	/**
-	 * Every proposal of one group, and of the groups merged into it, a page at a time.
+	 * Every proposal of one group, and of the groups merged into it, or every
+	 * unique voice, a page at a time. A curator can choose some of them, to move
+	 * them or make a new group of them, and sees how close each one is.
 	 *
 	 * @param LoadedResult $result
-	 * @param stdClass $group
+	 * @param stdClass|null $group The group, or null for the unique voices
+	 * @param StatusValue|null $error A move that failed, to report
+	 * @param bool $canCurate Whether to show the curator controls
 	 */
-	private function showMembers( LoadedResult $result, stdClass $group ): void {
+	private function showMembers(
+		LoadedResult $result, ?stdClass $group, ?StatusValue $error, bool $canCurate
+	): void {
 		$out = $this->getOutput();
+		$request = $this->getRequest();
 		$doc = $result->document;
-		$id = (string)$group->id;
+		$id = $group ? (string)$group->id : ClustersDocument::UNIQUE;
 		$wikithonId = $this->pages->getWikithonId( $result->title );
-		$out->setPageTitleMsg(
-			$this->msg( 'benangmerah-members-title' )->plaintextParams( $id, self::wikithonName( $wikithonId ) )
-		);
-		$this->addResultBacklink( $wikithonId, $id );
-		$members = $doc->getCombinedMembers( $group );
-		$slice = new Slice( count( $members ), $this->getRequest()->getInt( 'bm-offset' ), self::MEMBERS_PER_PAGE );
+		if ( $group ) {
+			$out->setPageTitleMsg(
+				$this->msg( 'benangmerah-members-title' )->plaintextParams( $id, self::wikithonName( $wikithonId ) )
+			);
+			$this->addResultBacklink( $wikithonId, $id );
+			$members = $doc->getCombinedMembers( $group );
+		} else {
+			$out->setPageTitleMsg(
+				$this->msg( 'benangmerah-voices-title' )->plaintextParams( self::wikithonName( $wikithonId ) )
+			);
+			$out->addBacklinkSubtitle(
+				SpecialPage::getTitleFor( 'BenangMerah', $wikithonId, 'ext-benangmerah-unique' )
+			);
+			$members = array_column( $doc->getUnique(), 'response_id' );
+		}
+		if ( $error ) {
+			$out->addHTML( Html::errorBox( $this->statusHtml( $error ) ) );
+		}
+		$slice = new Slice( count( $members ), $request->getInt( 'bm-offset' ), self::MEMBERS_PER_PAGE );
 		$shown = $slice->items( $members );
-		$renderer = $this->newRenderer( $this->proposalLookup->load( $this->getAuthority(), $shown, [] ) );
+		$proposals = $this->proposalLookup->load( $this->getAuthority(), $shown, [] );
+		$renderer = $this->newRenderer( $proposals );
 		$pager = $renderer->pager( $slice, 'members', $this->getPageTitle( $wikithonId ),
 			[ 'bm-members' => $id ], 'bm-offset' );
+		$chosen = null;
+		$notes = [];
+		if ( $canCurate ) {
+			// After a refused move, the proposals chosen stay chosen.
+			$sent = $error ? ( $request->getArray( 'bm-proposals' ) ?? [] ) : [];
+			$chosen = array_fill_keys( array_filter( $sent, 'is_string' ), true );
+			$notes = $this->closeness( $doc, $proposals, $shown, $wikithonId );
+		}
+		$list = $pager . $renderer->renderMemberList( $shown, $slice->first(), $notes, $chosen ) . $pager;
+		if ( $canCurate && $members ) {
+			$list = $this->newForms( $result, $renderer )->moveForm(
+				$doc, $group, $list, $error ? (string)$request->getRawVal( 'bm-into' ) : ''
+			);
+		}
+		$count = $this->msg( $group ? 'benangmerah-members' : 'benangmerah-voices' )
+			->numParams( count( $members ) )->text();
 		$out->addHTML( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ],
+			$this->savedNotice( $result ) .
 			$renderer->renderSourceNotice( $doc ) .
-			$renderer->renderLabel( $group, 'h2' ) .
-			Html::element( 'p', [], $this->msg( 'benangmerah-members' )->numParams( count( $members ) )->text() ) .
-			$renderer->renderBorderline( $group ) .
-			$pager . $renderer->renderMemberList( $shown, $slice->first() ) . $pager .
+			( $group ? $renderer->renderLabel( $group, 'h2' ) : '' ) .
+			Html::element( 'p', [], $count ) .
+			( $group ? $renderer->renderBorderline( $group ) : '' ) .
+			$list .
 			$this->optOutNote()
 		) );
+	}
+
+	/**
+	 * For a curator, how close each proposal shown is, as the engine measured
+	 * it: a member's similarity to the rest of the group it drew, and a unique
+	 * voice's closest group, said to be below the grouping threshold when it is.
+	 * A proposal a curator moved says so instead, and a withdrawn one gets no line.
+	 *
+	 * @param ClustersDocument $doc
+	 * @param ProposalSet $proposals
+	 * @param string[] $responseIds
+	 * @param string $wikithonId
+	 * @return array<string,string> HTML by response id
+	 */
+	private function closeness(
+		ClustersDocument $doc, ProposalSet $proposals, array $responseIds, string $wikithonId
+	): array {
+		$threshold = $doc->getThreshold();
+		$moved = $doc->getMoved();
+		$notes = [];
+		foreach ( $responseIds as $responseId ) {
+			if ( !$proposals->getPage( $responseId ) ) {
+				continue;
+			}
+			if ( isset( $moved[$responseId] ) ) {
+				$notes[$responseId] = $this->msg( 'benangmerah-member-moved' )->escaped();
+				continue;
+			}
+			$closest = $doc->getPlace( $responseId ) === ClustersDocument::UNIQUE
+				? $doc->getClosestGroup( $responseId )
+				: null;
+			if ( $closest ) {
+				[ $groupId, $similarity ] = $closest;
+				$below = $threshold !== null && $similarity < $threshold;
+				$message = $this->msg( $below ? 'benangmerah-voice-closest-below' : 'benangmerah-voice-closest' )
+					->rawParams( $this->getLinkRenderer()->makeKnownLink(
+						$this->getPageTitle( $wikithonId ), $groupId, [], [ 'bm-members' => $groupId ]
+					) )
+					->numParams( round( $similarity, 2 ) );
+				if ( $below ) {
+					$message->numParams( round( $threshold, 2 ) );
+				}
+				$notes[$responseId] = $message->escaped();
+				continue;
+			}
+			$similarity = $doc->getPlace( $responseId ) === ClustersDocument::UNIQUE
+				? null
+				: $doc->getSimilarity( $responseId );
+			if ( $similarity !== null ) {
+				$notes[$responseId] = $this->msg( 'benangmerah-member-similarity' )
+					->numParams( round( $similarity, 2 ) )->escaped();
+			}
+		}
+		return $notes;
 	}
 
 	/**

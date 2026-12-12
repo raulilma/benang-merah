@@ -328,6 +328,32 @@ div.ext-benangmerah-scroll > table {
 	margin: @spacing-25 0;
 }
 
+// On the page where a curator moves proposals: the list sits in a fieldset of
+// its own, each proposal with a box to choose it, as large as the 24 px target
+// WCAG 2.5.8 asks for, and a line under it on how close it is.
+.ext-benangmerah-choose {
+	margin: 0 0 @spacing-100;
+	padding: 0;
+	border: 0;
+
+	legend {
+		padding: 0;
+		font-weight: @font-weight-bold;
+	}
+}
+
+.ext-benangmerah-choose-box {
+	width: 24px;
+	height: 24px;
+	margin: 0 @spacing-50 0 0;
+	vertical-align: middle;
+}
+
+.ext-benangmerah-member-note {
+	color: @color-subtle;
+	font-size: @font-size-small;
+}
+
 .ext-benangmerah-merged {
 	margin-top: 0;
 }

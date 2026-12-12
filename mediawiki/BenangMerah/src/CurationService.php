@@ -114,7 +114,8 @@ class CurationService {
 	 * @param int $baseRevId The revision the curator was looking at, or 0 to act on the current one
 	 * @return StatusValue On success, the value is an array with 'revision' (the new
 	 *  RevisionRecord, or null when nothing changed), 'parent' (the revision acted on)
-	 *  and 'summary' (the edit summary)
+	 *  and 'summary' (the edit summary), and, when the result changed, 'data' (the
+	 *  changed result)
 	 */
 	public function apply(
 		Authority $performer, Title $title, string $op, string $groupId, array $args, int $baseRevId = 0
@@ -178,9 +179,13 @@ class CurationService {
 			$summary = $this->contentLanguageFormatter->format( MessageValue::new( 'benangmerah-editsummary-also' )
 				->plaintextParams( $summary, $this->format( $key, $params ) ) );
 		}
-		return $this->save(
+		$saved = $this->save(
 			$performer, $title, $change->data, $summary, self::TAG_CURATION, $current->revision
 		);
+		if ( $saved->isOK() ) {
+			$saved->setResult( true, $saved->getValue() + [ 'data' => $change->data ] );
+		}
+		return $saved;
 	}
 
 	/**
