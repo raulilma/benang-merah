@@ -420,7 +420,7 @@ Benang Merah keeps more on a wiki than its pages: three tables, a log that only 
    sudo rm /var/www/mediawiki/extensions/BenangMerah
    ```
 
-   The first command drops the three tables, with the wiki's table prefix if it has one, on MySQL, MariaDB, SQLite or PostgreSQL: `benangmerah_answer`, what each revision of a proposal page answered when it was saved, such as whether it said yes or no; `benangmerah_screening`, the reasons of the engine's flags and its notes, for curators; and `benangmerah_reading`, which results name which proposal. It drops each whole, whatever rows it still holds. It also deletes the note `update.php` keeps of when the extension began to record answers, so that installing it again starts afresh. The second takes everyone out of the curators' group.
+   The first command drops the three tables, with the wiki's table prefix if it has one, on MySQL, MariaDB, SQLite or PostgreSQL: `benangmerah_answer`, what each revision of a proposal page answered when it was saved, such as whether it said yes or no, and whether its age band was 18 or over; `benangmerah_screening`, the reasons of the engine's flags and its notes, for curators; and `benangmerah_reading`, which results name which proposal. It drops each whole, whatever rows it still holds. It also deletes the note `update.php` keeps of when the extension began to record answers, so that installing it again starts afresh. The second takes everyone out of the curators' group.
 
 6. **Delete the settings, the work folder and the code.** The work folder holds the log and the model.
 

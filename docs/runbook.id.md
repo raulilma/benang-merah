@@ -420,7 +420,7 @@ Benang Merah menyimpan lebih dari sekadar halamannya di wiki: tiga tabel, log ya
    sudo rm /var/www/mediawiki/extensions/BenangMerah
    ```
 
-   Perintah pertama menghapus ketiga tabelnya, dengan awalan tabel wiki kalau ada, di MySQL, MariaDB, SQLite, atau PostgreSQL: `benangmerah_answer`, jawaban setiap revisi halaman usulan saat disimpan, misalnya apakah revisi itu berkata ya atau tidak; `benangmerah_screening`, alasan tanda dari mesin beserta catatannya, untuk kurator; dan `benangmerah_reading`, hasil mana yang menyebut usulan mana. Setiap tabel dihapus utuh, apa pun isinya yang masih tersisa. Perintah itu juga menghapus catatan yang disimpan `update.php` tentang kapan ekstensi mulai mencatat jawaban, supaya pemasangan berikutnya mulai dari awal. Perintah kedua mengeluarkan semua orang dari kelompok kurator.
+   Perintah pertama menghapus ketiga tabelnya, dengan awalan tabel wiki kalau ada, di MySQL, MariaDB, SQLite, atau PostgreSQL: `benangmerah_answer`, jawaban setiap revisi halaman usulan saat disimpan, misalnya apakah revisi itu berkata ya atau tidak, dan apakah rentang usianya 18 tahun ke atas; `benangmerah_screening`, alasan tanda dari mesin beserta catatannya, untuk kurator; dan `benangmerah_reading`, hasil mana yang menyebut usulan mana. Setiap tabel dihapus utuh, apa pun isinya yang masih tersisa. Perintah itu juga menghapus catatan yang disimpan `update.php` tentang kapan ekstensi mulai mencatat jawaban, supaya pemasangan berikutnya mulai dari awal. Perintah kedua mengeluarkan semua orang dari kelompok kurator.
 
 6. **Hapus pengaturan, folder kerja, dan kodenya.** Folder kerja memuat log dan model.
 

@@ -76,6 +76,34 @@ class TablesTest extends TestCase {
 		}
 	}
 
+	public function testAWikiMadeBeforeAgeBandsGetsTheirColumn(): void {
+		$defined = [];
+		foreach ( self::json( self::sql() . '/tables.json' ) as $table ) {
+			$defined[$table['name']] = $table;
+		}
+		$patch = self::json( self::sql() . '/abstractSchemaChanges/patch-benangmerah_answer-bma_adult.json' );
+		$this->assertSame(
+			$defined[RevisionAnswers::TABLE],
+			$patch['after'],
+			'the column patch ends with benangmerah_answer as sql/tables.json defines it'
+		);
+		$this->assertSame(
+			[ 'bma_adult' ],
+			array_values( array_diff(
+				array_column( $patch['after']['columns'], 'name' ),
+				array_column( $patch['before']['columns'], 'name' )
+			) ),
+			'and adds only bma_adult'
+		);
+		foreach ( self::TYPES as $type ) {
+			$this->assertMatchesRegularExpression(
+				'/^ALTER TABLE (\/\*_\*\/)?benangmerah_answer\s+ADD (COLUMN )?bma_adult /m',
+				(string)file_get_contents( self::sql() . "/$type/patch-benangmerah_answer-bma_adult.sql" ),
+				"the $type patch adds the column"
+			);
+		}
+	}
+
 	public function testTheRemovalDropsEveryTableAndTheNote(): void {
 		$statements = [];
 		foreach ( file( self::sql() . '/drop-tables.sql', FILE_IGNORE_NEW_LINES ) as $line ) {
