@@ -3,7 +3,7 @@
   "generated_at": "2026-12-03T15:00:00Z",
   "generator": {
     "name": "benang-merah",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "embedding": "hash",
     "settings": {
       "threshold": "auto"

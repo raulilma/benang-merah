@@ -19,8 +19,8 @@ license:
   - Apache-2.0
   - GPL-2.0-or-later
   - CC-BY-SA-4.0
-version: 0.1.0
-date-released: 2026-12-03
+version: 0.2.0
+date-released: 2026-12-12
 keywords:
   - MediaWiki
   - multilingual

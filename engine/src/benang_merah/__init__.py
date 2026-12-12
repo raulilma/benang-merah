@@ -9,4 +9,4 @@ import os
 # engine can import the runtime. A value someone has set already is kept (#87).
 os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

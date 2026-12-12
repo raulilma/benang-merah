@@ -1,6 +1,6 @@
 [project]
 name = "benang-merah-eval"
-version = "0.1.0"
+version = "0.2.0"
 description = "Cross-language evaluation of the Benang Merah engine on the NusaX parallel corpus, on CPU."
 readme = "README.md"
 license = "Apache-2.0"
