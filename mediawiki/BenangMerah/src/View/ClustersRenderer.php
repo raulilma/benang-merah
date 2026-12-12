@@ -136,7 +136,8 @@ class ClustersRenderer {
 				}
 				$items .= Html::rawElement( 'li', [],
 					Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
-						$this->msg( 'benangmerah-in-language', $this->languageName( $lang ) )->text() ) . ' ' .
+						$this->msg( 'benangmerah-in-language' )
+							->plaintextParams( $this->languageName( $lang ) )->text() ) . ' ' .
 					Html::element( 'q', [ 'lang' => $lang, 'dir' => 'auto' ], $text )
 				);
 			}
@@ -160,7 +161,8 @@ class ClustersRenderer {
 			)
 		)->escaped();
 		$generator = $doc->getGenerator();
-		$facts[] = $this->msg( 'benangmerah-generated' )->params(
+		// The engine's version and model come from the result: plain text, never wikitext.
+		$facts[] = $this->msg( 'benangmerah-generated' )->plaintextParams(
 			$this->formatDate( $doc->getGeneratedAt() ),
 			DirectionControls::strip( (string)( $generator->version ?? '' ) ),
 			DirectionControls::strip( (string)( $generator->embedding ?? '' ) )
@@ -226,7 +228,7 @@ class ClustersRenderer {
 						'aria-hidden' => 'true',
 					] ) .
 					Html::element( 'span', [ 'class' => 'ext-benangmerah-percent' ],
-						$this->msg( 'percent', $this->language->formatNum( $percent ) )->text() )
+						$this->msg( 'percent' )->plaintextParams( $this->language->formatNum( $percent ) )->text() )
 				)
 			);
 		}
@@ -266,13 +268,13 @@ class ClustersRenderer {
 		$size = $doc->getCombinedSize( $group );
 		$facts = [
 			$this->msg( 'benangmerah-group-size' )->numParams( $size )->escaped(),
-			$this->msg( 'benangmerah-group-id', $id )->escaped(),
+			$this->msg( 'benangmerah-group-id' )->plaintextParams( $id )->escaped(),
 			$this->msg( ClustersDocument::isCuratorLabel( $group )
 				? 'benangmerah-label-curator' : 'benangmerah-label-auto' )->escaped(),
 		];
 		if ( isset( $group->cohesion ) && is_numeric( $group->cohesion ) ) {
 			$facts[] = $this->msg( 'benangmerah-group-cohesion' )
-				->params( $this->language->formatNum( round( (float)$group->cohesion, 2 ) ) )->escaped();
+				->plaintextParams( $this->language->formatNum( round( (float)$group->cohesion, 2 ) ) )->escaped();
 		}
 		$body = $this->factList( $facts );
 		$body .= $this->languageChips( $doc->getCombinedLanguages( $group ) );
@@ -301,7 +303,7 @@ class ClustersRenderer {
 			foreach ( $merged as $child ) {
 				$size = (int)( $child->size ?? 0 );
 				$text = $this->labelOrNull( $child ) === null
-					? $this->msg( 'benangmerah-merged-item-unlabelled', (string)$child->id )
+					? $this->msg( 'benangmerah-merged-item-unlabelled' )->plaintextParams( (string)$child->id )
 						->numParams( $size )->escaped()
 					: $this->msg( 'benangmerah-merged-item' )->rawParams(
 						htmlspecialchars( (string)$child->id ),
@@ -569,7 +571,7 @@ class ClustersRenderer {
 			[ 'aria-label' => $this->msg( 'benangmerah-heading-groups' )->text() ]
 		) . ( $borderline ? Html::element( 'p', [ 'class' => 'ext-benangmerah-borderline-legend' ],
 			$this->msg( 'benangmerah-borderline-legend' )
-				->params( $this->msg( 'benangmerah-status-borderline' )->text() )->text()
+				->plaintextParams( $this->msg( 'benangmerah-status-borderline' )->text() )->text()
 		) : '' ) . $pager;
 	}
 
@@ -601,7 +603,7 @@ class ClustersRenderer {
 					[ 'lang' => $title[0], 'dir' => 'auto' ] );
 			$items .= Html::rawElement( 'li', [],
 				$this->msg( 'benangmerah-reading-item' )->rawParams( $link )
-					->params( $this->languageName( $lang ) )->escaped()
+					->plaintextParams( $this->languageName( $lang ) )->escaped()
 			);
 		}
 		if ( $items === '' ) {
@@ -646,8 +648,9 @@ class ClustersRenderer {
 		foreach ( $doc->getPriorityGroups() as $group ) {
 			$languages = [];
 			foreach ( $doc->getCombinedLanguages( $group ) as $lang => $count ) {
-				$languages[] = $this->msg( 'benangmerah-language-count',
-					$this->language->ucfirst( $this->languageName( $lang ) ) )->numParams( $count )->escaped();
+				$languages[] = $this->msg( 'benangmerah-language-count' )
+					->plaintextParams( $this->language->ucfirst( $this->languageName( $lang ) ) )
+					->numParams( $count )->escaped();
 			}
 			$item = $this->renderLabel( $group, 'span', [ 'class' => 'ext-benangmerah-embed-label' ] ) . ' ' .
 				Html::rawElement( 'span', [ 'class' => 'ext-benangmerah-embed-facts' ],
@@ -770,7 +773,7 @@ class ClustersRenderer {
 		$picked = $this->pickText( ClustersDocument::getLabels( $group ) );
 		if ( !$picked ) {
 			return Html::element( $element, $attribs,
-				$this->msg( 'benangmerah-label-missing', (string)$group->id )->text() );
+				$this->msg( 'benangmerah-label-missing' )->plaintextParams( (string)$group->id )->text() );
 		}
 		return Html::rawElement( $element, $attribs,
 			Html::element( 'span', [ 'lang' => $picked[0], 'dir' => 'auto' ], $picked[1] ) );
@@ -782,7 +785,7 @@ class ClustersRenderer {
 	 */
 	public function labelText( stdClass $group ): string {
 		return $this->labelOrNull( $group )
-			?? $this->msg( 'benangmerah-label-missing', (string)$group->id )->text();
+			?? $this->msg( 'benangmerah-label-missing' )->plaintextParams( (string)$group->id )->text();
 	}
 
 	/**
@@ -896,8 +899,8 @@ class ClustersRenderer {
 		if ( $words->gloss !== null ) {
 			$html .= Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-gloss ext-benangmerah-gloss--author' ],
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-gloss-label' ],
-					$this->msg( 'benangmerah-gloss-author', $this->languageName( LiveExcerpt::GLOSS_LANGUAGE ) )
-						->text() ) .
+					$this->msg( 'benangmerah-gloss-author' )
+						->plaintextParams( $this->languageName( LiveExcerpt::GLOSS_LANGUAGE ) )->text() ) .
 				Html::element( 'p', [
 					'class' => 'ext-benangmerah-gloss-text',
 					'lang' => LiveExcerpt::GLOSS_LANGUAGE,
@@ -927,7 +930,7 @@ class ClustersRenderer {
 	 */
 	private function excerptSource( string $lang, Title $page ): string {
 		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-excerpt-source' ],
-			$this->msg( 'benangmerah-written-in', $this->languageName( $lang ) )->escaped() . ' ' .
+			$this->msg( 'benangmerah-written-in' )->plaintextParams( $this->languageName( $lang ) )->escaped() . ' ' .
 			$this->link( $page )
 		);
 	}
@@ -960,7 +963,8 @@ class ClustersRenderer {
 			Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-more' ],
 				$this->linkRenderer->makeKnownLink(
 					SpecialPage::getTitleFor( 'BenangMerah', $doc->getWikithonId() ),
-					$this->msg( 'benangmerah-members-all' )->numParams( count( $members ) )->params( $id )->text(),
+					$this->msg( 'benangmerah-members-all' )
+						->numParams( count( $members ) )->plaintextParams( $id )->text(),
 					[],
 					[ 'bm-members' => $id ]
 				)
@@ -1025,7 +1029,8 @@ class ClustersRenderer {
 		$chips = '';
 		foreach ( $counts as $lang => $count ) {
 			$chips .= $this->chip(
-				$this->msg( 'benangmerah-language-count', $this->language->ucfirst( $this->languageName( $lang ) ) )
+				$this->msg( 'benangmerah-language-count' )
+					->plaintextParams( $this->language->ucfirst( $this->languageName( $lang ) ) )
 					->numParams( $count )->text(),
 				'ext-benangmerah-chip--language'
 			);
@@ -1079,7 +1084,8 @@ class ClustersRenderer {
 			return $iso;
 		}
 		$utc = $date->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'YmdHis' );
-		return $this->msg( 'benangmerah-date-utc', $this->language->timeanddate( $utc, false ) )->text();
+		return $this->msg( 'benangmerah-date-utc' )
+			->plaintextParams( $this->language->timeanddate( $utc, false ) )->text();
 	}
 
 	/**

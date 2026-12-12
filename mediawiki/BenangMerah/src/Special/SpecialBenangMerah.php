@@ -358,6 +358,8 @@ class SpecialBenangMerah extends SpecialPage {
 			$this->historyLink( $title )
 		);
 		// The user name too, for languages whose words change with the editor's gender.
+		// GENDER needs it as an ordinary parameter; a user name cannot hold the braces
+		// or brackets of wikitext.
 		return $message->params( $user ? $user->getName() : '' )->escaped();
 	}
 
@@ -603,7 +605,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$size = $doc->getCombinedSize( $group );
 		$label = $renderer->labelOrNull( $group );
 		$described = $label === null
-			? $this->msg( 'benangmerah-merged-item-unlabelled', $id )->numParams( $size )->escaped()
+			? $this->msg( 'benangmerah-merged-item-unlabelled' )->plaintextParams( $id )->numParams( $size )->escaped()
 			: $this->msg( 'benangmerah-merged-item' )->rawParams(
 				htmlspecialchars( $id ), $renderer->renderLabel( $group, 'span' )
 			)->numParams( $size )->escaped();

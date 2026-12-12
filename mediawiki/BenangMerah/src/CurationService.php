@@ -159,7 +159,7 @@ class CurationService {
 		if ( $op === 'move' || $op === 'split' ) {
 			$withdrawn = $this->countWithdrawn( $performer, $current->document, $args['proposals'] ?? [] );
 			if ( $withdrawn ) {
-				return StatusValue::newFatal( 'benangmerah-error-move-withdrawn', $withdrawn );
+				return StatusValue::newFatal( 'benangmerah-error-move-withdrawn', Message::numParam( $withdrawn ) );
 			}
 		}
 		try {
@@ -301,25 +301,28 @@ class CurationService {
 	/**
 	 * An edit summary, whose parameters, such as a label or the engine's
 	 * version from a result, are given without direction controls, so that
-	 * the page history shows them in the order they are stored. A number is
-	 * written the way the wiki's language writes numbers, and a list is joined
-	 * the way it joins lists.
+	 * the page history shows them in the order they are stored, and as plain
+	 * text, so that a template or a link in a curator's label is shown as the
+	 * text it is and never expanded. A number is written the way the wiki's
+	 * language writes numbers, and a list is joined the way it joins lists.
 	 *
 	 * @param string $key
 	 * @param array<int,string|int|TextList> $params
 	 * @return string Message text in the wiki's language
 	 */
 	public function format( string $key, array $params ): string {
-		$params = array_map( static function ( $param ) {
+		$text = static fn ( string $value ) =>
+			new ScalarParam( ParamType::PLAINTEXT, DirectionControls::strip( $value ) );
+		$params = array_map( static function ( $param ) use ( $text ) {
 			if ( $param instanceof TextList ) {
 				// ListType's constants, which MediaWiki 1.45 made the cases of an enum.
 				return new ListParam( $param->type === TextList::SEMICOLON ? ListType::SEMICOLON : ListType::COMMA,
-					array_map( [ DirectionControls::class, 'strip' ], $param->items ) );
+					array_map( $text, $param->items ) );
 			}
 			if ( is_int( $param ) ) {
 				return new ScalarParam( ParamType::NUM, $param );
 			}
-			return is_string( $param ) ? DirectionControls::strip( $param ) : $param;
+			return is_string( $param ) ? $text( $param ) : $param;
 		}, $params );
 		return $this->contentLanguageFormatter->format( MessageValue::new( $key, $params ) );
 	}
