@@ -146,6 +146,11 @@ class ClustersValidator {
 				$errors[] = [ 'benangmerah-validation-closest-unknown', [ $excerpt->response_id, $closest ] ];
 			}
 		}
+		foreach ( $doc->getMoved() as $responseId => $place ) {
+			if ( $doc->getPlace( (string)$responseId ) !== $place ) {
+				$errors[] = [ 'benangmerah-validation-moved', [ (string)$responseId, $place ] ];
+			}
+		}
 		foreach ( $doc->getGroups() as $group ) {
 			foreach ( $group->representatives as $excerpt ) {
 				if ( isset( $excerpt->closest_group ) ) {

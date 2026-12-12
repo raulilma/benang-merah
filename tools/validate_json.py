@@ -9,8 +9,9 @@ point only to responses placed in a group or among the unique voices, never to
 the response itself, and to each one once. Dictionary glosses are only for
 responses placed that way that no screening flag keeps from being quoted. A
 group that gives its keywords' languages gives one per keyword. A group's
-member details name exactly its members, and a unique voice's closest group
-is a group of the result.
+member details name exactly its members, a unique voice's closest group is a
+group of the result, and the record of proposals curators moved says where
+each one is.
 
 Usage: uv run --with jsonschema --with rfc3339-validator python tools/validate_json.py
 """
@@ -79,6 +80,10 @@ def accounting_errors(doc: dict) -> list[str]:
         for excerpt in group["representatives"]:
             if "closest_group" in excerpt:
                 errors.append(f"group {group['id']}: a representative has a closest group")
+    for rid, place in doc.get("curation", {}).get("moved", {}).items():
+        where = "unique" if place == "unique" else f"group {place}"
+        if seen.get(rid) != where:
+            errors.append(f"curators moved {rid} to {place}, but it is not there")
     empty = {f["response_id"] for f in doc["flags"] if "empty" in f["reasons"]}
     for rid in empty & set(seen):
         errors.append(f"response {rid} is flagged empty but also appears in {seen[rid]}")

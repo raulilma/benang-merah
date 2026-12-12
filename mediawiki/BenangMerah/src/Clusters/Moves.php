@@ -18,7 +18,9 @@ use stdClass;
  * into. A group whose proposals changed loses its cohesion and its borderline
  * mark, which describe the group as the engine drew it. Each proposal keeps
  * the similarity the engine measured, against the group the engine put it
- * in; a proposal a curator moved has none.
+ * in; a proposal a curator moved has none. The result records where a curator
+ * moved each proposal they moved (curation.moved), so that an import can keep
+ * it there.
  *
  * This class has no MediaWiki dependencies, so it can be unit tested on its own.
  */
@@ -84,6 +86,7 @@ final class Moves {
 		foreach ( $chosen as $responseId => [ $place, $lang ] ) {
 			$moves->takeOut( (string)$responseId, $place, $lang );
 			$moves->putIn( (string)$responseId, $lang, $into );
+			$moves->recordMove( (string)$responseId, $into );
 		}
 		$moves->tidy();
 		$count = count( $chosen );
@@ -120,6 +123,7 @@ final class Moves {
 		foreach ( $chosen as $responseId => [ $place, $lang ] ) {
 			$moves->takeOut( (string)$responseId, $place, $lang );
 			$moves->putIn( (string)$responseId, $lang, $newId );
+			$moves->recordMove( (string)$responseId, $newId );
 		}
 		$added = $moves->added;
 		$added->representatives = $moves->quotes ?: [ $moves->representative( $added->members ) ];
@@ -361,9 +365,38 @@ final class Moves {
 			? (string)$group->curation->merged_into
 			: ClustersDocument::UNIQUE;
 		$this->putIn( $last, $lang, $target );
+		// No curator chose where it went, so the record of moves leaves it out.
+		$this->recordMove( $last, null );
 		$this->more[] = $target === ClustersDocument::UNIQUE
 			? [ 'benangmerah-editsummary-removed', [ $id ] ]
 			: [ 'benangmerah-editsummary-removed-merged', [ $id, $target ] ];
+	}
+
+	/**
+	 * Keep the record of where curators moved proposals, which leaves out the
+	 * fields it does not need.
+	 *
+	 * @param string $responseId
+	 * @param string|null $place Where a curator moved it, or null when no curator chose
+	 */
+	private function recordMove( string $responseId, ?string $place ): void {
+		$curation = $this->data->curation ?? new stdClass();
+		$moved = $curation->moved ?? new stdClass();
+		if ( $place === null ) {
+			unset( $moved->$responseId );
+		} else {
+			$moved->$responseId = $place;
+		}
+		if ( get_object_vars( $moved ) ) {
+			$curation->moved = $moved;
+		} else {
+			unset( $curation->moved );
+		}
+		if ( get_object_vars( $curation ) ) {
+			$this->data->curation = $curation;
+		} else {
+			unset( $this->data->curation );
+		}
 	}
 
 	/**

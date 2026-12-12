@@ -85,6 +85,7 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 | `flags` | Proposals that need a human look, with reasons. |
 | `neighbours` | For each proposal the engine compared, up to three proposals in other languages that are closest to it, as pointers (see below). Left out when none are recorded. |
 | `glosses` | With a dictionary, its word glosses for every proposal that may be quoted, quoted in the file or not (see [Glosses for every proposal](#glosses-for-every-proposal)). Words, not pointers, so a wiki leaves the field out. |
+| `curation` | What curators decided about single proposals, written by the wiki and never by the engine: `moved`, where a curator moved each proposal they moved, by response id, as a group id or `unique`. A proposal moved again has its latest place; one left alone in a group that a move removed has none, since no curator chose where it went. Left out until a curator moves a proposal. Since schema 1.1. |
 
 ### Accounting
 
@@ -93,7 +94,7 @@ Every response is accounted for exactly once:
 - a response with text is either a member of one group or listed in `unique`;
 - a response with no text in any language appears only in `flags`, with the reason `empty`.
 
-So `responses_total` equals `responses_grouped + responses_unique` plus the number of responses flagged `empty`. A flagged response that has text is still grouped or listed as unique. Every proposal in `neighbours`, as a key or as a neighbour, is grouped or listed as unique too, and none is its own neighbour or named twice in one list. Every proposal in `glosses` is grouped or listed as unique as well, and none is flagged `personal_data`, `link`, `needs_care` or `unscreened_script`. A group's `member_details` name exactly its members, and a unique voice's `closest_group` is a group of the result.
+So `responses_total` equals `responses_grouped + responses_unique` plus the number of responses flagged `empty`. A flagged response that has text is still grouped or listed as unique. Every proposal in `neighbours`, as a key or as a neighbour, is grouped or listed as unique too, and none is its own neighbour or named twice in one list. Every proposal in `glosses` is grouped or listed as unique as well, and none is flagged `personal_data`, `link`, `needs_care` or `unscreened_script`. A group's `member_details` name exactly its members, a unique voice's `closest_group` is a group of the result, and each proposal in `curation.moved` is where it says.
 
 ### Groups
 

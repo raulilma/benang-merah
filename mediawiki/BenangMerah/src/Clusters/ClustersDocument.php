@@ -458,6 +458,23 @@ class ClustersDocument {
 	}
 
 	/**
+	 * @return array<string,string> Where a curator moved each proposal they moved,
+	 *  by response id: a group id, or UNIQUE (curation.moved, since schema 1.1)
+	 */
+	public function getMoved(): array {
+		$moved = $this->data->curation->moved ?? null;
+		$out = [];
+		if ( $moved instanceof stdClass ) {
+			foreach ( get_object_vars( $moved ) as $responseId => $place ) {
+				if ( is_string( $place ) ) {
+					$out[(string)$responseId] = $place;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * @return float|null The similarity threshold the engine grouped at, from
 	 *  generator.settings, or null when the result does not say
 	 */

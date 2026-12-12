@@ -121,6 +121,9 @@ class MovesTest extends TestCase {
 		$this->assertSame( 7, $change->data->summary->responses_grouped );
 		$this->assertSame( 1, $change->data->summary->responses_unique );
 		$this->assertEquals( self::fixture()->groups[2], $change->data->groups[2], 'other groups stay as they were' );
+		$this->assertEquals( (object)[ 'moved' => (object)[ self::P . '02' => 'g2' ] ], $change->data->curation,
+			'the result records where a curator moved it' );
+		$this->assertSame( [ self::P . '02' => 'g2' ], ( new ClustersDocument( $change->data ) )->getMoved() );
 	}
 
 	public function testMoveOutOfEveryGroupAndBackIn() {
@@ -140,6 +143,8 @@ class MovesTest extends TestCase {
 		], $out->data->unique, 'its last proposal joins the unique voices, and no closest group points at it' );
 		$this->assertSame( 5, $out->data->summary->responses_grouped );
 		$this->assertSame( 3, $out->data->summary->responses_unique );
+		$this->assertEquals( (object)[ self::P . '04' => 'unique' ], $out->data->curation->moved,
+			'no curator chose where the proposal left alone went' );
 
 		$in = self::move( $out->data, 'unique', [ '08', '05' ], 'g1' );
 		$this->assertSame( 'benangmerah-editsummary-move-in', $in->summaryKey );
@@ -148,6 +153,8 @@ class MovesTest extends TestCase {
 		$this->assertSame( self::ids( '01', '02', '03', '08', '05' ), $in->data->groups[0]->members );
 		$this->assertSame( [ 'id' => 2, 'en' => 2, 'jv' => 1 ], (array)$in->data->groups[0]->languages );
 		$this->assertSame( self::ids( '04' ), array_column( $in->data->unique, 'response_id' ) );
+		$this->assertEquals( (object)[ self::P . '04' => 'unique', self::P . '08' => 'g1', self::P . '05' => 'g1' ],
+			$in->data->curation->moved );
 	}
 
 	public function testMoveSeveralAtOnce() {
@@ -200,6 +207,8 @@ class MovesTest extends TestCase {
 		$this->assertEquals( [ (object)[ 'response_id' => self::P . '08', 'lang' => 'en' ] ], $new->representatives );
 		$this->assertEquals( (object)[ 'lang' => 'id' ], $new->member_details->{self::P . '02'} );
 		$this->assertSame( self::ids( '01', '03' ), $change->data->groups[0]->members );
+		$this->assertEquals( (object)[ self::P . '08' => 'g4', self::P . '02' => 'g4' ], $change->data->curation->moved,
+			'a proposal moved again has its latest place' );
 
 		$quoted = Curation::apply( $four, 'split', 'g1', [ 'proposals' => self::ids( '01', '02' ) ] );
 		$this->assertSame( [ self::P . '01' ], array_column( $quoted->data->groups[1]->representatives, 'response_id' ),
@@ -254,6 +263,20 @@ class MovesTest extends TestCase {
 			static fn () => self::move( $rejected, 'g1', [ '01' ], 'g2' ) );
 		$this->assertTrue( self::move( $rejected, 'g2', [ '04' ], 'g1' )->changed,
 			'proposals can leave a rejected group' );
+	}
+
+	public function testTheRecordOfMovesKeepsTheLatestPlace() {
+		$out = self::move( self::fixture(), 'g1', [ '02' ], 'unique' );
+		$back = self::move( $out->data, 'unique', [ '02' ], 'g1' );
+		$this->assertEquals( (object)[ self::P . '02' => 'g1' ], $back->data->curation->moved,
+			'a move back is a curator\'s decision too' );
+		$this->assertFalse( isset( self::fixture()->curation ), 'the engine records no moves' );
+		$pair = self::move( self::fixture(), 'g1', [ '02' ], 'g2' );
+		$gone = self::move( $pair->data, 'g2', [ '04', '05' ], 'g3' );
+		$this->assertSame( [ self::P . '04' => 'g3', self::P . '05' => 'g3' ],
+			( new ClustersDocument( $gone->data ) )->getMoved(),
+			'the proposal left alone in g2 loses its record, as no curator chose where it went' );
+		self::assertStillValid( $gone );
 	}
 
 	public function testAMoveNeedsTheProposalsLanguage() {

@@ -10,7 +10,7 @@
   "properties": {
     "schema_version": {
       "enum": ["1.0", "1.1"],
-      "description": "1.1 adds borderline, keyword_langs and member_details to groups, the flag reasons personal_data, link, needs_care, unscreened_script and unreadable_script, masked, truncated and closest_group to excerpts, neighbours, and glosses. A reader of 1.1 also reads 1.0, where none of them appear."
+      "description": "1.1 adds borderline, keyword_langs and member_details to groups, the flag reasons personal_data, link, needs_care, unscreened_script and unreadable_script, masked, truncated and closest_group to excerpts, neighbours, glosses, and the curation of single proposals. A reader of 1.1 also reads 1.0, where none of them appear."
     },
     "generated_at": {
       "type": "string",
@@ -132,6 +132,21 @@
           },
           "source": {
             "const": "dictionary"
+          }
+        }
+      }
+    },
+    "curation": {
+      "type": "object",
+      "description": "Decisions curators made about single proposals, which a curator action on the wiki records; the engine writes none. Since 1.1.",
+      "additionalProperties": false,
+      "properties": {
+        "moved": {
+          "type": "object",
+          "description": "Where a curator moved each proposal they moved, keyed by its response id: the id of the group it is in, or unique for the unique voices. A proposal moved again has its latest place, and one left alone in a group that was removed has none.",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^(g[0-9]+|unique)$(?![\\s\\S])"
           }
         }
       }

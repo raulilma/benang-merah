@@ -327,6 +327,14 @@ class ClustersValidatorTest extends TestCase {
 				},
 				[ 'benangmerah-validation-closest-unknown', [ 'WikithonResponse:Uji_08', 'g7' ] ],
 			],
+			'a record of moves that names the wrong place' => [
+				static function ( stdClass $d ) {
+					$d->curation = (object)[ 'moved' => (object)[
+						'WikithonResponse:Uji_04' => 'g2', 'WikithonResponse:Uji_08' => 'g1',
+					] ];
+				},
+				[ 'benangmerah-validation-moved', [ 'WikithonResponse:Uji_08', 'g1' ] ],
+			],
 			'a closest group on a quoted member' => [
 				static function ( stdClass $d ) {
 					$d->groups[0]->representatives[0]->closest_group = (object)[ 'id' => 'g2', 'similarity' => 0.2 ];
