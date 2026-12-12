@@ -11,3 +11,17 @@ updates:
       actions:
         patterns:
           - "*"
+  # The extension's development tools are locked in composer.lock, resolved
+  # for PHP 8.1, the oldest PHP in CI (#181), so their own dependencies do not
+  # float either; Dependabot proposes updates once a month. json-schema stays
+  # out: CI installs the version that each MediaWiki release ships.
+  - package-ecosystem: composer
+    directory: /mediawiki/BenangMerah
+    schedule:
+      interval: monthly
+    groups:
+      development-tools:
+        patterns:
+          - "*"
+    ignore:
+      - dependency-name: justinrainbow/json-schema
