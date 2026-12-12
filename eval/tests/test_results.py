@@ -101,7 +101,7 @@ def test_the_rule_comparison_starts_from_the_engines_own_results() -> None:
     # for every model it was run for.
     measured = read_json(RESULTS_DIR / "rules.json")["models"]
     default = engine.default_model()
-    assert default in measured
+    assert set(measured) == {name for name, spec in registry.MODELS.items() if spec.onnx}
     for model, entry in measured.items():
         assert entry["model"] == engine.model_card(model)
         assert entry["environment"]["code_changed_since_commit"] is False
@@ -109,6 +109,14 @@ def test_the_rule_comparison_starts_from_the_engines_own_results() -> None:
         spec = registry.get_model(model)
         assert found["calibration"]["centred"]["floors"]["floor"] == spec.group_floor
         assert found["calibration"]["raw"]["floors"]["floor"] == spec.raw_group_floor
+        # The registry keeps, next to each floor, how often different NusaX
+        # sentences reach it, as this step measured it (#119).
+        for variant, shares in (("centred", spec.chance_shares), ("raw", spec.raw_chance_shares)):
+            calibrated = found["calibration"][variant]
+            assert shares == registry.ChanceShares(
+                same_language=round(calibrated["same_language_at_or_above_floor"], 4),
+                cross_language=round(calibrated["cross_language_at_or_above_floor"], 4),
+            ), (model, variant)
         focus = read_json(RESULTS_DIR / "grouping.json")["models"][model]["result"]
         auto = focus["settings"]["focus"]["centred"]["auto"]
         shipped = found["nusax"]["rules"]["floor"]

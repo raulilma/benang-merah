@@ -29,6 +29,11 @@ machine; the 32-bit file gave the same groups on every CPU measured, for
 about three and a half times the download, about 365 MB more memory and
 about twice the time (#69, engine README).
 
+Next to each floor, a model can carry the shares of pairs of different NusaX
+sentences that reach it, in one language and in two (``ChanceShares``), for
+a check that says when a Wikithon's proposals look no more alike than chance
+(#119).
+
 The ``hash`` entry is not a language model. It is a deterministic character
 n-gram embedding that needs no download, used by the tests and by CI.
 """
@@ -65,6 +70,21 @@ class RemoteFile:
     path: str
     size: int
     sha256: str
+
+
+@dataclass(frozen=True)
+class ChanceShares:
+    """How often pairs of different NusaX sentences reach a model's floor.
+
+    Measured on the validation split, focus languages, as the floor was, by
+    the evaluation's choice of grouping rule (docs/evaluation.md#the-candidates),
+    and rounded to 0.0001. A check of whether a Wikithon's proposals look no more
+    alike than chance counts each pair of proposals with one of the two (#119)."""
+
+    same_language: float
+    """Share of the pairs of different sentences in one language that reach the floor."""
+    cross_language: float
+    """Share of the pairs of different sentences in two languages that reach it."""
 
 
 @dataclass(frozen=True)
@@ -120,6 +140,12 @@ class ModelSpec:
     """The same floor for vectors that are not centred (fewer than
     ``MIN_CENTRE_RESPONSES`` proposals, or centring switched off), measured
     the same way on them."""
+    chance_shares: ChanceShares | None = None
+    """How often pairs of different NusaX sentences reach ``group_floor``, on
+    centred vectors, for the check that says when a Wikithon's proposals look
+    no more alike than chance (#119). None means they are not measured yet."""
+    raw_chance_shares: ChanceShares | None = None
+    """The same for ``raw_group_floor``, on vectors that are not centred."""
     neighbour_floor: float | None = None
     """Least cosine similarity, on vectors centred by language, at which another
     proposal is recorded as one of a proposal's closest in other languages (see
@@ -194,6 +220,8 @@ MODELS: dict[str, ModelSpec] = {
             max_tokens=512,
             group_floor=0.28,
             raw_group_floor=0.90,
+            chance_shares=ChanceShares(same_language=0.0198, cross_language=0.0101),
+            raw_chance_shares=ChanceShares(same_language=0.0623, cross_language=0.0100),
             neighbour_floor=0.28,
         ),
         ModelSpec(
@@ -221,6 +249,8 @@ MODELS: dict[str, ModelSpec] = {
             # 0.2771 centred and 0.8965 raw, round to the same floors.
             group_floor=0.28,
             raw_group_floor=0.90,
+            chance_shares=ChanceShares(same_language=0.0194, cross_language=0.0093),
+            raw_chance_shares=ChanceShares(same_language=0.0518, cross_language=0.0061),
             neighbour_floor=0.28,
         ),
         ModelSpec(
@@ -248,6 +278,8 @@ MODELS: dict[str, ModelSpec] = {
             max_tokens=128,
             group_floor=0.41,
             raw_group_floor=0.69,
+            chance_shares=ChanceShares(same_language=0.0177, cross_language=0.0096),
+            raw_chance_shares=ChanceShares(same_language=0.0324, cross_language=0.0093),
             neighbour_floor=0.41,
         ),
         ModelSpec(
@@ -282,6 +314,8 @@ MODELS: dict[str, ModelSpec] = {
             graph_optimization="basic",
             group_floor=0.28,
             raw_group_floor=0.48,
+            chance_shares=ChanceShares(same_language=0.0177, cross_language=0.0100),
+            raw_chance_shares=ChanceShares(same_language=0.0393, cross_language=0.0102),
             neighbour_floor=0.28,
         ),
         ModelSpec(
@@ -307,6 +341,8 @@ MODELS: dict[str, ModelSpec] = {
             max_tokens=512,
             group_floor=0.25,
             raw_group_floor=0.89,
+            chance_shares=ChanceShares(same_language=0.0283, cross_language=0.0101),
+            raw_chance_shares=ChanceShares(same_language=0.0779, cross_language=0.0125),
             neighbour_floor=0.25,
         ),
         ModelSpec(
@@ -333,6 +369,8 @@ MODELS: dict[str, ModelSpec] = {
             max_tokens=512,
             group_floor=0.23,
             raw_group_floor=0.64,
+            chance_shares=ChanceShares(same_language=0.0203, cross_language=0.0109),
+            raw_chance_shares=ChanceShares(same_language=0.0438, cross_language=0.0115),
             neighbour_floor=0.23,
         ),
         ModelSpec(
@@ -359,6 +397,8 @@ MODELS: dict[str, ModelSpec] = {
             max_tokens=512,
             group_floor=0.26,
             raw_group_floor=0.90,
+            chance_shares=ChanceShares(same_language=0.0227, cross_language=0.0091),
+            raw_chance_shares=ChanceShares(same_language=0.0405, cross_language=0.0050),
             neighbour_floor=0.26,
         ),
         ModelSpec(

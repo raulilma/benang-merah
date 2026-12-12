@@ -553,6 +553,83 @@
           }
         }
       }
+    },
+    "e5-large": {
+      "model": {
+        "name": "e5-large",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Multilingual E5 large: 24 layers, 1024 dimensions, mean pooling.",
+        "licence": "MIT",
+        "upstream": "intfloat/multilingual-e5-large",
+        "upstream_revision": "3d7cfbdacd47fdda877c5cd8a79fbcc4f2a574f3",
+        "dim": 1024,
+        "pooling": "mean",
+        "prefix": "query: ",
+        "max_tokens": 512,
+        "download_bytes": 578928401,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "intfloat/multilingual-e5-large",
+          "revision": "3d7cfbdacd47fdda877c5cd8a79fbcc4f2a574f3",
+          "path": "onnx/model_qint8_avx512_vnni.onnx",
+          "bytes": 561845741,
+          "sha256": "46f5d13dba7ade0160c67d346087d870162950882be17ff9319f873cf6fedff1"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-12T01:36:14+00:00",
+        "repository_commit": "06edcfd8b7abe061761450015ab3579bd1aea3d6",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 9V45 96-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759431168,
+          "system": "Linux 7.0.0-1020-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.26,
+            "prior": 0.2033,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 13,
+            "grouped_responses": 40,
+            "unique": 30,
+            "ari": 0.2363,
+            "nmi": 0.7404,
+            "pair_recall": 0.1611,
+            "pair_precision": 0.7073
+          },
+          "translation_threshold": {
+            "threshold": 0.39,
+            "prior": 0.37,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 11,
+            "grouped_responses": 24,
+            "unique": 46,
+            "ari": 0.0646,
+            "nmi": 0.729,
+            "pair_recall": 0.0389,
+            "pair_precision": 0.7
+          }
+        }
+      }
     }
   }
 }
