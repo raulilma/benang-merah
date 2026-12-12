@@ -19,7 +19,7 @@ Tidak seorang pun, termasuk pengelola, boleh melonggarkan [batas aman](docs/prin
 
 ## Pengelola
 
-Raul Ilma Rajasa ([@raulilma](https://github.com/raulilma)) mengelola kodenya. Pengelola meninjau dan menggabungkan pull request, menjaga pemeriksaan otomatis tetap berjalan, menanggapi [laporan keamanan](SECURITY.md) dan [laporan pelanggaran kode etik](CODE_OF_CONDUCT.md) (keduanya dalam bahasa Inggris), dan menuliskan keputusan.
+Raul Ilma Rajasa ([@raulilma](https://github.com/raulilma)) mengelola kodenya. Pengelola meninjau dan menggabungkan pull request, menjaga pemeriksaan otomatis tetap berjalan, menanggapi [laporan keamanan](SECURITY.id.md) dan [laporan pelanggaran kode etik](CODE_OF_CONDUCT.id.md), dan menuliskan keputusan.
 
 Karena pengelolanya hanya satu, tidak ada orang lain yang meninjau perubahan buatan pengelola sendiri. Sampai ada pengelola kedua, pemeriksaan otomatis di setiap pull request, riwayat yang terbuka, dan tinjauan panel yang harus menggantikan peninjau kedua itu. Pada kuartal terakhir [peta jalan](docs/roadmap.id.md#kuartal-4-maret-sampai-mei-2028-serah-terima), dua pengelola dari komunitas dilatih. Di mana repositori ini disimpan sesudahnya, misalnya di bawah akun yang dipegang komunitas, disepakati bersama wiki tuan rumah pada kuartal itu.
 
@@ -90,7 +90,7 @@ Sebagian anggota panel kemungkinan besar belum berusia 18 tahun. Aturan berikut 
 - **Perjalanan.** Setiap perjalanan anggota yang belum 18 tahun, misalnya untuk mempresentasikan uji coba di sebuah acara, perlu persetujuan tertulis orang tua atau wali khusus untuk perjalanan itu, dan anggota itu didampingi orang dewasa yang disetujui orang tua atau walinya.
 - **Ada yang bisa dihubungi.** Sebelum pertemuan pertama, wiki tuan rumah menunjuk narahubung perlindungan yang bukan pengelola. Anggota dan orang tua atau wali bisa menyampaikan kekhawatiran apa pun kepadanya, termasuk kekhawatiran tentang pengelola. Laporan tentang perilaku orang dewasa terhadap anggota muda disampaikan kepada narahubung itu dan kepada orang tua atau wali, dan orang dewasa tersebut mundur dari kegiatan panel selama laporan itu ditangani.
 
-[Kode etik](CODE_OF_CONDUCT.md) (bahasa Inggris) berlaku di setiap ruang yang dipakai panel.
+[Kode etik](CODE_OF_CONDUCT.id.md) berlaku di setiap ruang yang dipakai panel.
 
 ## Cara keputusan dicatat
 
