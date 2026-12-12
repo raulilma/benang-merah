@@ -70,6 +70,47 @@ def test_the_poisson_tail():
     assert poisson_tail(2, 1344.4121) == pytest.approx(1.0)
 
 
+def summed_tail(observed, expected):
+    """The tail as the check summed it before #210, one term for each count
+    below ``observed``."""
+    if observed <= 0:
+        return 1.0
+    if expected <= 0:
+        return 0.0
+    log_mean = math.log(expected)
+    below = math.fsum(
+        math.exp(k * log_mean - expected - math.lgamma(k + 1)) for k in range(observed)
+    )
+    return max(0.0, 1.0 - below)
+
+
+def test_the_tail_in_closed_form_is_the_sum_it_replaces():
+    rng = np.random.default_rng(210)
+    cases = [(observed, expected) for observed in range(0, 60) for expected in (0.05, 0.5, 3, 31)]
+    cases += [(int(rng.integers(1, 400)), float(rng.uniform(0.01, 300))) for _ in range(2000)]
+    for observed, expected in cases:
+        assert poisson_tail(observed, expected) == pytest.approx(
+            summed_tail(observed, expected), rel=1e-9, abs=1e-12
+        )
+        # The result keeps four decimals, and they are the same.
+        assert round(poisson_tail(observed, expected), 4) == round(
+            summed_tail(observed, expected), 4
+        )
+
+
+def test_the_synthetic_p_is_the_one_the_docs_give():
+    # 33 pairs at the floor where chance gives 31.0312 (docs/data-format.md).
+    assert round(poisson_tail(33, 31.0312), 4) == 0.3854
+    assert poisson_tail(33, 31.0312) == pytest.approx(summed_tail(33, 31.0312), rel=1e-12)
+
+
+def test_the_tail_takes_no_longer_for_many_pairs():
+    # The sum took one step for each count below the observed one: seconds at
+    # millions of pairs. The closed form answers at once.
+    assert 0 < poisson_tail(5_000_000, 4_990_000.0) < 1
+    assert poisson_tail(5_000_000, 1_000.0) == 0.0
+
+
 def test_pairs_of_copies_do_not_count_and_a_pair_at_the_floor_does():
     langs = ["id", "id", "jv", "en"]
     copies = [[0, 1]]

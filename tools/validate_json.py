@@ -20,7 +20,8 @@ import could not carry over names no group of the result, no group twice and
 only placed proposals. The chance check gives its counts exactly when it ran,
 and its reason exactly when it did not; it counts no more pairs than the
 proposals the result places make, and no more of them at the floor than it
-counts.
+counts. The duplicate check leaves no more proposals unchecked than the
+result places.
 
 Usage: uv run --with jsonschema --with rfc3339-validator python tools/validate_json.py
 """
@@ -134,6 +135,9 @@ def accounting_errors(doc: dict) -> list[str]:
     flagged = len({f["response_id"] for f in doc["flags"]})
     if summary["responses_flagged"] != flagged:
         errors.append(f"summary.responses_flagged is {summary['responses_flagged']}, flags name {flagged} responses")
+    unchecked = summary.get("responses_unchecked_for_duplicates", 0)
+    if unchecked > len(seen):
+        errors.append(f"the duplicate check left {unchecked} proposals unchecked, but the result places {len(seen)}")
     for rid, found in doc.get("neighbours", {}).items():
         if rid not in seen:
             errors.append(f"neighbours of {rid}, which is neither in a group nor a unique voice")

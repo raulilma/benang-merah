@@ -13,7 +13,9 @@ The rules are deliberately simple, so a curator can predict them:
 ``duplicate``
     The original text is nearly identical, word for word, to an earlier
     response in the same language. ``duplicate_of`` names the earliest one.
-    Texts are compared on their first ``DUPLICATE_WORDS`` words.
+    Texts are compared on their first ``DUPLICATE_WORDS`` words, and only
+    pairs that could be that alike (``duplicates.py``). The check stops at a
+    limit on its work, and then says how many proposals it did not check.
 ``field_mismatch``
     An Indonesian, Javanese or English field reads as one of the other two,
     judged by counting short function words. Other languages are not checked.
@@ -42,9 +44,10 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from difflib import SequenceMatcher
 
+from . import duplicates
 from .aksara import SCRIPTS
+from .duplicates import Duplicates
 from .responses import TEXT_LIMIT, Response
 from .screen import (
     OPEN_SYLLABLES,
@@ -221,29 +224,17 @@ def _mismatch(lang: str, text: str, rules: FlagRules) -> str | None:
     return best
 
 
+def check_duplicates(
+    responses: Sequence[Response], rules: FlagRules, *, work: int | None = None
+) -> Duplicates:
+    """The duplicates among ``responses``, and how many proposals the check did
+    not get to before its limit on work (``duplicates.WORK`` unless given)."""
+    return duplicates.find(responses, rules.duplicate_similarity, words=DUPLICATE_WORDS, work=work)
+
+
 def find_duplicates(responses: Sequence[Response], rules: FlagRules) -> dict[str, str]:
     """Map each duplicate response id to the earliest response it repeats."""
-    ordered = sorted((r for r in responses if not r.is_empty), key=lambda r: r.order)
-    tokens = {r.id: words(r.original_text) for r in ordered}
-    ratio = rules.duplicate_similarity
-    found: dict[str, str] = {}
-    for position, response in enumerate(ordered):
-        mine = tokens[response.id]
-        # The matcher indexes its second text once, for every earlier text.
-        matcher = SequenceMatcher(None, autojunk=False)
-        matcher.set_seq2(mine[:DUPLICATE_WORDS])
-        for earlier in ordered[:position]:
-            theirs = tokens[earlier.id]
-            if earlier.original_lang != response.original_lang or not mine or not theirs:
-                continue
-            shorter, longer = sorted((len(mine), len(theirs)))
-            if 2 * shorter / (shorter + longer) < ratio:
-                continue  # the lengths alone rule out a match
-            matcher.set_seq1(theirs[:DUPLICATE_WORDS])
-            if matcher.quick_ratio() >= ratio and matcher.ratio() >= ratio:
-                found[response.id] = earlier.id
-                break
-    return found
+    return check_duplicates(responses, rules).of
 
 
 def copy_sets(ids: Sequence[str], flags: Mapping[str, Flag]) -> list[list[int]]:
@@ -270,10 +261,14 @@ def copy_sets(ids: Sequence[str], flags: Mapping[str, Flag]) -> list[list[int]]:
     return [positions for positions in sets.values() if len(positions) > 1]
 
 
-def flag_responses(responses: Sequence[Response], rules: FlagRules) -> dict[str, Flag]:
-    """Flags by response id, only for responses with at least one reason."""
+def flag_responses(
+    responses: Sequence[Response], rules: FlagRules, *, copies: Duplicates | None = None
+) -> dict[str, Flag]:
+    """Flags by response id, only for responses with at least one reason.
+
+    ``copies`` is what :func:`check_duplicates` found, when it already ran."""
     flags: dict[str, Flag] = {}
-    duplicates = find_duplicates(responses, rules)
+    repeats = (copies if copies is not None else check_duplicates(responses, rules)).of
     for response in responses:
         flag = Flag(response.id)
         texts = response.texts
@@ -290,9 +285,9 @@ def flag_responses(responses: Sequence[Response], rules: FlagRules) -> dict[str,
             flag.add("placeholder", "The title matches a form default or filler.")
         if any(is_filler(text, rules) for text in texts.values()):
             flag.add("placeholder", "The text is a form default or filler.")
-        if response.id in duplicates:
+        if response.id in repeats:
             flag.add("duplicate", "Nearly identical to an earlier response.")
-            flag.duplicate_of = duplicates[response.id]
+            flag.duplicate_of = repeats[response.id]
         for lang, text in texts.items():
             other = _mismatch(lang, text, rules)
             if other is not None:

@@ -625,6 +625,7 @@ class SpecialBenangMerah extends SpecialPage {
 			$html .= $renderer->heading( 'h2', 'benangmerah-heading-flags', [ 'id' => 'ext-benangmerah-flags' ] ) .
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
 					$this->msg( 'benangmerah-flags-intro' )->text() ) .
+				$renderer->renderUnchecked( $doc ) .
 				$flagsPager .
 				$renderer->renderFlags( $doc, $flagSlice, $this->screening->get( $result->title->getArticleID() ) ) .
 				$flagsPager;

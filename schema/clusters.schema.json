@@ -81,6 +81,11 @@
           "minimum": 0,
           "description": "Responses with at least one flag. Flagged responses are still grouped when they have content."
         },
+        "responses_unchecked_for_duplicates": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Proposals with words that the duplicate check did not compare with every earlier proposal in their language, because it reached its limit on work: none of them is flagged duplicate, though some may repeat an earlier proposal. Left out when the check compared them all. Since schema 1.1."
+        },
         "languages": {
           "$ref": "#/$defs/langcounts"
         }
