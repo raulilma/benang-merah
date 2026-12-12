@@ -10,7 +10,7 @@
   "properties": {
     "schema_version": {
       "enum": ["1.0", "1.1"],
-      "description": "1.1 adds borderline, keyword_langs and member_details to groups, the flag reasons personal_data, link, needs_care, unscreened_script and unreadable_script, masked, truncated and closest_group to excerpts, neighbours, glosses, and the curation of single proposals. A reader of 1.1 also reads 1.0, where none of them appear."
+      "description": "1.1 adds borderline, keyword_langs and member_details to groups, the flag reasons personal_data, link, needs_care, unscreened_script and unreadable_script, masked, truncated and closest_group to excerpts, neighbours, glosses, the curation of the result as a whole, and the suggested proposals of a group. A reader of 1.1 also reads 1.0, where none of them appear."
     },
     "generated_at": {
       "type": "string",
@@ -138,7 +138,7 @@
     },
     "curation": {
       "type": "object",
-      "description": "Decisions curators made about single proposals, which a curator action on the wiki records; the engine writes none. Since 1.1.",
+      "description": "What curators decided beyond single groups, which the wiki records and the engine never writes: where they moved proposals, the proposals new since the last import that carried their work over, and the decisions that import could not carry. Since 1.1.",
       "additionalProperties": false,
       "properties": {
         "moved": {
@@ -147,6 +147,46 @@
           "additionalProperties": {
             "type": "string",
             "pattern": "^(g[0-9]+|unique)$(?![\\s\\S])"
+          }
+        },
+        "new": {
+          "type": "array",
+          "description": "Proposals that the latest import carrying the curation over placed for the first time.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "uncarried": {
+          "type": "array",
+          "description": "Decisions about groups that an import could not give to a group of the new result without guessing, kept for curators until they act on them: the group's id, which no group of the result has, its status when curators confirmed or rejected it, its label, note and priority, and its proposals that are still in the result.",
+          "items": {
+            "type": "object",
+            "required": ["group", "proposals"],
+            "additionalProperties": false,
+            "properties": {
+              "group": {
+                "type": "string",
+                "pattern": "^g[0-9]+$(?![\\s\\S])"
+              },
+              "status": {
+                "enum": ["confirmed", "rejected"]
+              },
+              "label": {
+                "$ref": "#/$defs/multitext"
+              },
+              "note": {
+                "type": "string"
+              },
+              "priority": {
+                "type": "boolean"
+              },
+              "proposals": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -354,6 +394,13 @@
             "merged_into": {
               "type": "string",
               "pattern": "^g[0-9]+$(?![\\s\\S])"
+            },
+            "suggested": {
+              "type": "array",
+              "description": "Proposals placed elsewhere that the engine put together with this group's proposals, at the latest import that kept the group as curators left it, for curators to move in or leave where they are. Since 1.1.",
+              "items": {
+                "type": "string"
+              }
             }
           }
         }

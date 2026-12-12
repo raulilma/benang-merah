@@ -57,7 +57,7 @@ final class Moves {
 	private function __construct( stdClass $data ) {
 		$this->data = $data;
 		$this->doc = new ClustersDocument( $data );
-		$this->indexLanguages();
+		$this->langs = $this->doc->getLanguages();
 	}
 
 	/**
@@ -400,34 +400,16 @@ final class Moves {
 	}
 
 	/**
-	 * An excerpt to quote for a group that has none left: its first proposal
-	 * that the engine did not flag, or else the first one it did not flag for
-	 * words a person should read first, or else its first proposal; each of
-	 * them one whose language the result gives.
-	 *
 	 * @param string[] $members
-	 * @return stdClass
+	 * @return stdClass An excerpt to quote for a group that has none left
 	 * @throws CurationException When the result gives the language of none of them
 	 */
 	private function representative( array $members ): stdClass {
-		$flagged = [];
-		foreach ( $this->doc->getFlags() as $flag ) {
-			$flagged[(string)( $flag->response_id ?? '' )] = true;
-		}
-		$known = array_values( array_filter( $members, fn ( string $member ) => isset( $this->langs[$member] ) ) );
-		if ( !$known ) {
+		$excerpt = $this->doc->pickRepresentative( $members, $this->langs );
+		if ( !$excerpt ) {
 			throw new CurationException( 'benangmerah-error-move-nolang', [ $members[0] ] );
 		}
-		foreach ( [ $flagged, $this->doc->getScreened(), [] ] as $avoid ) {
-			foreach ( $known as $member ) {
-				if ( !isset( $avoid[$member] ) ) {
-					return (object)[ 'response_id' => $member, 'lang' => $this->langs[$member] ];
-				}
-			}
-		}
-		// @codeCoverageIgnoreStart
-		return (object)[ 'response_id' => $known[0], 'lang' => $this->langs[$known[0]] ];
-		// @codeCoverageIgnoreEnd
+		return $excerpt;
 	}
 
 	/**
@@ -470,35 +452,5 @@ final class Moves {
 		return $group && ClustersDocument::getStatus( $group ) === 'merged'
 			? (string)( $group->curation->merged_into ?? '' )
 			: null;
-	}
-
-	/**
-	 * Where the result gives a proposal's language: in its group's member
-	 * details (since schema 1.1), in an excerpt that quotes it, or in a pointer
-	 * to it among the closest proposals of another.
-	 */
-	private function indexLanguages(): void {
-		foreach ( $this->doc->getNeighbours() as $pointers ) {
-			foreach ( $pointers as $pointer ) {
-				if ( is_string( $pointer->response_id ?? null ) && is_string( $pointer->lang ?? null ) ) {
-					$this->langs[$pointer->response_id] = $pointer->lang;
-				}
-			}
-		}
-		foreach ( $this->doc->getGroups() as $group ) {
-			foreach ( $group->representatives ?? [] as $excerpt ) {
-				$this->langs[(string)$excerpt->response_id] = (string)$excerpt->lang;
-			}
-		}
-		foreach ( $this->doc->getUnique() as $excerpt ) {
-			$this->langs[(string)$excerpt->response_id] = (string)$excerpt->lang;
-		}
-		foreach ( $this->doc->getGroups() as $group ) {
-			foreach ( ClustersDocument::getMemberDetails( $group ) as $responseId => $detail ) {
-				if ( is_string( $detail->lang ?? null ) ) {
-					$this->langs[$responseId] = $detail->lang;
-				}
-			}
-		}
 	}
 }
