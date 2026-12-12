@@ -1,11 +1,11 @@
 """Smoke check on the synthetic Wikithon: where should the engine's threshold search start?
 
-``data/synthetic`` holds 72 invented answers to one question, written for this
-repository: none is a real Wikithon answer. 63 of them carry one of 14
+``data/synthetic`` holds 72 invented proposals for one question, written for this
+repository: none is a real Wikithon proposal. 63 of them carry one of 14
 intended ideas in ``meta.intended_idea``, which only this check and the
 engine's own centring check read; the others are deliberate noise (empty,
 placeholder, duplicate, too short, a field that does not match), which the
-engine should flag. Unlike the NusaX translations, answers that share an idea
+engine should flag. Unlike the NusaX translations, proposals that share an idea
 here say it in their own words.
 
 The engine's whole pipeline (flags, centring, grouping) runs twice, with its
@@ -13,19 +13,19 @@ default options:
 
 * ``data_driven``: as the engine ships. No registry model has a threshold, so
   the auto search starts from the similarity that 5% of the pairs of
-  responses reach;
+  proposals reach;
 * ``translation_threshold``: as it would run if the registry held the model's
   translation threshold for centred vectors, from experiment b.
 
-Each grouping is scored against the intended ideas of the 63 responses that
-are not noise; a response outside every group counts as a group of one. The
+Each grouping is scored against the intended ideas of the 63 proposals that
+are not noise; a proposal outside every group counts as a group of one. The
 set is small and was written for this repository, so this is a smoke check,
 not a benchmark.
 
 The check runs the engine's pipeline on the model itself, as a wiki would,
-rather than on the cached NusaX vectors, which do not hold these answers. The
+rather than on the cached NusaX vectors, which do not hold these proposals. The
 engine encodes each text on its own (issue #28), so a text's vector does not
-depend on the other answers; in batches, as the engine used to run, the 8-bit
+depend on the other proposals; in batches, as the engine used to run, the 8-bit
 models gave it a vector that depended slightly on its batch mates.
 """
 
@@ -64,7 +64,7 @@ def load(
 
 
 def score(document: Mapping[str, Any], ideas: Mapping[str, str]) -> dict[str, Any]:
-    """Score a clusters document against the intended ideas of the answers that are not noise."""
+    """Score a clusters document against the intended ideas of the proposals that are not noise."""
     label: dict[str, str] = {}
     for found in document["groups"]:
         for member in found["members"]:

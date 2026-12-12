@@ -6,7 +6,7 @@ peak memory and the size of the model files. Texts are encoded one at a time,
 as the engine ships. Each measurement runs in a fresh Python process, so the
 peak memory belongs to one model and one setting.
 
-Wikithon answers can be much longer than a NusaX sentence, and memory grows
+Wikithon proposals can be much longer than a NusaX sentence, and memory grows
 with the number of tokens encoded at once, so a second, smaller measurement
 encodes 100 paragraphs of eight consecutive test sentences with 2 threads,
 one at a time (the engine's default) and in batches of 32 (its default before

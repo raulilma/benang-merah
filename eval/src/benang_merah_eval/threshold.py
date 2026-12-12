@@ -25,7 +25,7 @@ merge hides what someone said while a wrong split only leaves a curator one
 more merge to make.
 
 It is the threshold that best puts translations of one sentence together. A
-translation keeps the content of its sentence, while answers that share an
+translation keeps the content of its sentence, while proposals that share an
 idea usually say it in other words and are less alike, so for grouping by
 idea this is a ceiling, not a starting point: the engine's registry holds no
 threshold, and the synthetic step shows what starting from this one would do.
