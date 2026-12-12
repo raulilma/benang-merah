@@ -12,7 +12,7 @@
 
 **Try it.** The [demo site](https://raulilma.github.io/benang-merah/en/) weaves a synthetic Wikithon, 72 invented proposals in Indonesian, Javanese and English, into a loom: each proposal is a thread, the red thread ties the groups the engine suggests, and every other proposal stays visible as a unique voice. It also shows how often those groups are right and how many shared ideas they miss, and lets you read a proposal next to the closest ones in other languages. How well the engine matches the same sentence across twelve languages, and in Sasak, and what that costs on an ordinary CPU, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the same result in the wiki, where curators confirm, rename and merge groups as ordinary edits. Whether a given wiki can run it, and what it would need, is a [checklist](docs/compatibility.md) to fill in with the host.
 
-![The demo site: what Benang Merah does, the sections of the page, and the synthetic Wikithon's question above the loom, where each proposal is a thread dyed by its language, red knots tie the groups the engine suggests and unique voices stay single threads](docs/img/site-en.png)
+![The demo site: what Benang Merah does, the sections of the page, the synthetic Wikithon's question, the engine's note that its proposals look no more alike than chance, and the loom, where each proposal is a thread dyed by its language, red knots tie the groups the engine suggests and unique voices stay single threads](docs/img/site-en.png)
 
 ## Why
 

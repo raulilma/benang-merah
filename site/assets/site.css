@@ -314,6 +314,29 @@ a:hover {
   color: var(--ink-soft);
 }
 
+/* The engine's note that the proposals look no more alike than chance: a note, not an alarm. */
+.loom__chance {
+  max-width: 46rem;
+  margin-top: var(--space-s);
+  padding: var(--space-xs) var(--space-s);
+  border-left: 3px solid var(--rule-strong);
+  background: var(--paper-raised);
+}
+
+.loom__chance details {
+  margin-top: var(--space-2xs);
+  font: var(--step--1)/1.5 var(--font-sans);
+}
+
+.loom__chance summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.loom__chance details p {
+  margin-top: var(--space-2xs);
+}
+
 .loom {
   margin-top: var(--space-s);
   container: loom / inline-size;
