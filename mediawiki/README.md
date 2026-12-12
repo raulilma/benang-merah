@@ -216,9 +216,9 @@ The page keeps a pointer to each proposal the result quotes, not its words: the 
 | `--dry-run` | Check the file and say whether the page would be created or updated, without saving |
 | `--user` | Save as this user (default: the `Maintenance script` user) |
 | `--summary` | Use this edit summary |
-| `--force` | Replace a result that curators have already worked on (a label, status, priority, note, merge or move), a page that holds no result this wiki can read (see [Reading a result](#reading-a-result)), or a result with proposals by one without any. The page history keeps what was there |
+| `--force` | Start again from the engine's result instead of carrying the curators' work over (see [When the engine runs again](#when-the-engine-runs-again)), and replace a page that holds no result this wiki can read (see [Reading a result](#reading-a-result)), or a result with proposals by one without any. The page history keeps what was there |
 
-Importing the same file twice changes nothing. A result without proposals, whose views say that it holds none, does not replace one with proposals unless `--force` is given, since an export that found nothing, under a misspelt Wikithon id for one, is the likely cause. While the wiki is read-only, nothing is saved, and the script gives the reason the administrator set.
+A result that curators have worked on is not replaced: the import carries their work over to the new result, as [When the engine runs again](#when-the-engine-runs-again) describes. Importing the same file twice changes nothing. A result without proposals, whose views say that it holds none, does not replace one with proposals unless `--force` is given, since an export that found nothing, under a misspelt Wikithon id for one, is the likely cause. While the wiki is read-only, nothing is saved, and the script gives the reason the administrator set.
 
 ### 4. Review the groups
 
@@ -258,6 +258,34 @@ On those pages a curator also sees how close each proposal is, as the engine mea
 A group keeps at least two proposals. A group that a move leaves with one is removed, and that proposal joins the unique voices, or the group it was merged into; the edit summary says so, as in `Benang Merah: moved 1 proposal from group g4 to group g2; group g4 had one proposal left, which joined the unique voices, so the group was removed`. A move that would leave a group with fewer than two proposals of its own while another group is merged into it is refused: undo that merge first. A new group gets the next free id, an empty label for curators to fill in, and the proposals' languages; it quotes the proposals that were quoted in their old group, or else its first proposal the engine did not flag. As many as 500 proposals move at once, as many as the page lists. A withdrawn proposal, or one the curator may not read, is not moved, and the message does not name it. Each move is one edit, which undo takes back. The result records where a curator moved each proposal (`curation.moved`, see the [data format](../docs/data-format.md)), so `importClusters.php` counts a move as curator work and replaces it only with `--force`.
 
 Each form names the group it acts on, for a screen reader too, and after an action the page opens at that group and says there what was saved, as a status that a screen reader announces. Each form carries the curator's edit token and the revision it was made from. When another curator saved a change in between, the action is saved on top of it, unless that change was to the same group (for a merge, to either group, or to a group merged into the one being merged since; for a move or a new group, to the group the proposals come from or a group merged into it, the group they go to, or a group that held one of them). Then nothing is saved: the page shows the result as it is now, names the groups that changed, and keeps what the curator typed in the form. While the wiki is read-only, curators see the reason the administrator gave, and nothing is saved.
+
+### When the engine runs again
+
+During a Wikithon the engine can run every night ([`round/round.sh`](round/round.sh)), while curators work on the result. So an import keeps their work: it carries the curation of the result on the wiki over to the engine's new result, proposal by proposal, by these rules.
+
+- **Kept groups.** A group that curators confirmed, rejected or merged into another, a group that another is merged into, and a group that a curator moved a proposal into or made keep their id, their proposals and every decision about them, whatever the engine's new result says about those proposals. A rejected group stays rejected.
+- **Moves.** A proposal a curator moved stays where they put it: in its kept group, or among the unique voices.
+- **Suggestions.** Where the engine now puts other proposals together with proposals of a kept group, those others do not join it: they stay where the engine puts them, and the kept group lists them as suggested, marked as new, for curators to move in or leave where they are. A rejected group gets no suggestions.
+- **The engine's groups.** Every other proposal goes where the engine puts it. A group of the new result keeps its proposals that are not kept elsewhere; left with one, it is no group, and that proposal joins the unique voices.
+- **Labels, notes and priority** of a group that is not kept follow the group of the new result that holds more than half of its proposals, and that group takes its id as well. Where no group does, or where one group holds more than half of the proposals of two groups with such decisions, the decisions go on a list for curators, with where the group's proposals are now, instead of being guessed. A group of the new result that holds more than half of the proposals of a group without decisions takes its id too, so a group that did not change keeps its id; every other group gets a new id, above every id the result has used.
+- **New proposals**, which the result on the wiki did not place, go where the engine puts them, marked as new until the next import.
+- **Withdrawn proposals.** A proposal the new result does not place, because its consent was withdrawn, its page was deleted or its text was emptied, leaves every group and the record of moves. A kept group left with one proposal is removed: that proposal goes where the engine puts it, or joins the group its group was merged into, and the group's decisions go on the list.
+
+The list stays until a curator acts on it, across imports. The edit summary says what was carried over and what needs a look, as in `Benang Merah: imported a grouping result (…), made on … by Benang Merah … with …; carried over the curators' work: 2 groups kept with their proposals, 1 move, and the decisions of 1 group; to look at: 2 new proposals and 1 suggestion for kept groups; the decisions of group g5, which no group took over, are on the list for curators; 1 proposal no longer in the result left its place`. Importing the same file again changes nothing, and `--force` starts again from the engine's result, with no curation; the page history keeps what was there.
+
+For example, curators worked on this result: they confirmed `g1` and moved the unique voice K into it, named `g2` and wrote a note on it, rejected `g4`, and marked `g5` as priority. Then the consent of B was withdrawn, and two new proposals, M and N, came in.
+
+| Group | On the wiki | In the engine's new result | After the import |
+|---|---|---|---|
+| `g1` | A, B, C, K: confirmed | A, C, M | A, C, K: confirmed and kept, without B; M suggested |
+| `g2` | D, E, F: named, with a note | D, E | D, E: the name and the note, since it holds two of the three |
+| `g3` | G, H | F, G, H | F, G, H: holds both proposals of `g3`, so it keeps the id |
+| `g4` | I, J: rejected | I, J, L | I, J: rejected and kept |
+| `g5` | O, P, Q, R: priority | O, P | `g6`, O, P: holds two of four, not more than half |
+| | | `g6`: Q, R | `g7`, Q, R |
+| Unique voices | L | K, N | L, M and N, the last two marked as new |
+
+The priority of `g5` goes on the list, with its proposals now in `g6` and `g7`. M is a unique voice, as its group in the new result keeps no proposal but M once A and C stay in `g1`, and L likewise once I and J stay in `g4`.
 
 ### When a Wikithon is renamed
 
