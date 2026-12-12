@@ -97,7 +97,8 @@
 			"class": "MediaWiki\\Extension\\BenangMerah\\Hooks",
 			"services": [
 				"BenangMerah.WikithonPages",
-				"LanguageNameUtils"
+				"LanguageNameUtils",
+				"UserFactory"
 			]
 		},
 		"readingbox": {

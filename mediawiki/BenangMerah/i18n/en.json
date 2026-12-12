@@ -360,6 +360,7 @@
 	"benangmerah-embed-error-missing-id": "Benang Merah needs a Wikithon id here, such as Wikithon:Example.",
 	"benangmerah-embed-error-expensive": "This page uses too many expensive parser functions to show another Benang Merah result.",
 	"benangmerah-embed-noresult": "There is no grouping result for $1 yet.",
+	"benangmerah-embed-restricted": "The priority groups for $1 are not shown here, since not every reader of this page may read the result. $2",
 	"benangmerah-embed-error-unreadable": "The grouping result for $1 cannot be read, so it is not shown here ($2).",
 	"benangmerah-embed-error-unreadable-link": "see why",
 	"benangmerah-lang-ace": "Acehnese",

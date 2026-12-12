@@ -360,6 +360,7 @@
 	"benangmerah-embed-error-missing-id": "Benang Merah butuh id Wikithon di sini, misalnya Wikithon:Contoh.",
 	"benangmerah-embed-error-expensive": "Halaman ini sudah memakai terlalu banyak fungsi parser yang berat, jadi hasil Benang Merah lain tidak bisa ditampilkan.",
 	"benangmerah-embed-noresult": "Belum ada hasil pengelompokan untuk $1.",
+	"benangmerah-embed-restricted": "Kelompok prioritas untuk $1 tidak ditampilkan di sini, karena tidak semua pembaca halaman ini boleh membaca hasilnya. $2",
 	"benangmerah-embed-error-unreadable": "Hasil pengelompokan untuk $1 tidak dapat dibaca, jadi tidak ditampilkan di sini ($2).",
 	"benangmerah-embed-error-unreadable-link": "lihat sebabnya",
 	"benangmerah-lang-ace": "bahasa Aceh",
