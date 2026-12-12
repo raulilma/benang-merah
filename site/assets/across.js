@@ -232,23 +232,23 @@ function build(root, data) {
   /*
     Labels where they fit: outward first, then round the dot, clear of the
     dots, the centre, the ring values, the threads and each other. Each spot is judged where
-    the label would really sit, pushed inside the picture. Covering a dot or a
-    ring value counts far worse than crossing a thread, and that worse than
-    covering another label. Each is measured bold, as it is when chosen, so
-    choosing one never makes it cover anything.
+    the label would really sit, pushed inside the picture. Covering a dot, a
+    ring value or another label counts far worse than crossing a thread, which
+    the label's paper edge keeps readable, and a label keeps 1.5 px clear of
+    the others, so no two ever touch. Each is measured bold, as it is when
+    chosen, so choosing one never makes it cover anything.
   */
   function label() {
-    const marks = [[geo.c - 10, geo.c - 10, geo.c + 10, geo.c + 10]];
+    const marks = [[geo.c - 10.5, geo.c - 10.5, geo.c + 10.5, geo.c + 10.5]];
     const values = [];
-    const texts = [];
     for (const text of art.querySelectorAll(".across-ring__label")) {
       const b = text.getBBox();
-      values.push([b.x - 2, b.y - 1, b.x + b.width + 2, b.y + b.height + 1]);
+      values.push([b.x - 2, b.y - 2, b.x + b.width + 2, b.y + b.height + 2]);
     }
     const shown = present();
     for (const r of shown) {
       const [x, y] = geo.at(codes.indexOf(r.code), radii.get(r.code));
-      marks.push([x - DOT - 3, y - DOT - 3, x + DOT + 3, y + DOT + 3]);
+      marks.push([x - DOT - 3.5, y - DOT - 3.5, x + DOT + 3.5, y + DOT + 3.5]);
     }
     /* The threads too, as small boxes along each line from the centre to its dot. */
     const threads = [];
@@ -261,9 +261,49 @@ function build(root, data) {
     }
     const overlap = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
     const cover = (box, boxes) => boxes.reduce((sum, t) => sum + overlap(box, t), 0);
-    const clashOf = (box) => (cover(box, marks) + cover(box, values)) * 100 + cover(box, threads) * 20 + cover(box, texts) * 10;
-    const order = [...shown].sort((a, b) => radii.get(a.code) - radii.get(b.code));
-    for (const r of order) {
+    const clear = (box) => [box[0] - 1.5, box[1] - 1.5, box[2] + 1.5, box[3] + 1.5];
+    const clashOf = (box, texts) => (cover(box, marks) + cover(box, values) + cover(clear(box), texts)) * 100 + cover(box, threads) * 20;
+    /* The best place for one label among the others' places. */
+    const spot = ({ x, y, out, w, h }, texts) => {
+      const gap = DOT + 5;
+      const judge = ([x0, y0]) => {
+        const left = Math.min(Math.max(x0, 0), geo.size - w);
+        const top = Math.min(Math.max(y0, 0), geo.size - h);
+        const box = [left, top, left + w, top + h];
+        const outward = (left + w / 2 - x) * out[0] + (top + h / 2 - y) * out[1];
+        /* How far the label ends up from its own dot: the nearer, the plainer whose name it is. */
+        const far = Math.hypot(Math.max(left - x, 0, x - left - w), Math.max(top - y, 0, y - top - h));
+        return { box, clash: clashOf(box, texts), outward, far };
+      };
+      const byFit = (a, b) => a.clash - b.clash || b.outward - a.outward;
+      const best = [
+        [x + gap, y - h / 2], [x - gap - w, y - h / 2], [x - w / 2, y - gap - h], [x - w / 2, y + gap],
+        [x + DOT, y - DOT - h], [x + DOT, y + DOT], [x - DOT - w, y - DOT - h], [x - DOT - w, y + DOT],
+      ].map(judge).sort(byFit)[0];
+      if (best.clash === 0) return best;
+      /*
+        Nothing fits close by: the same eight places a step further from the
+        dot each time; beside the dot, above it and below it, sliding a
+        little further each time; and further out along its own spoke, where
+        the rings leave room when the dots crowd the centre. The nearest
+        place that covers least wins.
+      */
+      const more = [];
+      for (const k of [0.5, 1, 1.5, 2, 2.5, 3, 4]) {
+        const e = k * h;
+        more.push([x + gap + e, y - h / 2], [x - gap - w - e, y - h / 2], [x - w / 2, y - gap - h - e], [x - w / 2, y + gap + e]);
+        more.push([x + DOT + e, y - DOT - h - e], [x + DOT + e, y + DOT + e], [x - DOT - w - e, y - DOT - h - e], [x - DOT - w - e, y + DOT + e]);
+        more.push([x + gap, y - h / 2 - e], [x + gap, y - h / 2 + e], [x - gap - w, y - h / 2 - e], [x - gap - w, y - h / 2 + e]);
+        more.push([x - w / 2 - e, y - gap - h], [x - w / 2 + e, y - gap - h], [x - w / 2 - e, y + gap], [x - w / 2 + e, y + gap]);
+        more.push([x - w / 2 - (k * w) / 2, y - gap - h], [x - w / 2 + (k * w) / 2, y - gap - h], [x - w / 2 - (k * w) / 2, y + gap], [x - w / 2 + (k * w) / 2, y + gap]);
+        const cx = x + out[0] * (gap + w / 2 + e);
+        const cy = y + out[1] * (gap + h / 2 + e);
+        more.push([cx - w / 2, cy - h / 2]);
+      }
+      const next = more.map(judge).sort((a, b) => a.clash - b.clash || a.far - b.far)[0];
+      return next.clash < best.clash ? next : best;
+    };
+    const items = [...shown].sort((a, b) => radii.get(a.code) - radii.get(b.code)).map((r) => {
       const i = codes.indexOf(r.code);
       const text = nodes.get(r.code).querySelector(".across-label");
       text.setAttribute("x", 0);
@@ -272,45 +312,19 @@ function build(root, data) {
       const b = text.getBBox();
       text.style.fontWeight = "";
       const [x, y] = geo.at(i, radii.get(r.code));
-      const out = [Math.cos(geo.angle(i)), Math.sin(geo.angle(i))];
-      const w = Math.min(b.width, geo.size);
-      const h = b.height;
-      const gap = DOT + 5;
-      const judge = ([x0, y0]) => {
-        const left = Math.min(Math.max(x0, 0), geo.size - w);
-        const top = Math.min(Math.max(y0, 0), geo.size - h);
-        const box = [left, top, left + w, top + h];
-        const outward = (left + w / 2 - x) * out[0] + (top + h / 2 - y) * out[1];
-        return { box, clash: clashOf(box), outward, moved: Math.hypot(left - x0, top - y0) };
-      };
-      const byFit = (a, b) => a.clash - b.clash || b.outward - a.outward;
-      let best = [
-        [x + gap, y - h / 2], [x - gap - w, y - h / 2], [x - w / 2, y - gap - h], [x - w / 2, y + gap],
-        [x + DOT, y - DOT - h], [x + DOT, y + DOT], [x - DOT - w, y - DOT - h], [x - DOT - w, y + DOT],
-      ].map(judge).sort(byFit)[0];
-      if (best.clash > 0) {
-        /*
-          Nothing fits close by: slide beside the dot, above it and below it, a
-          little further each time, or further out along its own spoke, where
-          the rings leave room when the dots crowd the centre.
-        */
-        const more = [];
-        for (const k of [0.5, 1, 1.5, 2]) {
-          more.push([x + gap, y - h / 2 - k * h], [x + gap, y - h / 2 + k * h], [x - gap - w, y - h / 2 - k * h], [x - gap - w, y - h / 2 + k * h]);
-          more.push([x - w / 2 - (k * w) / 2, y - gap - h], [x - w / 2 + (k * w) / 2, y - gap - h], [x - w / 2 - (k * w) / 2, y + gap], [x - w / 2 + (k * w) / 2, y + gap]);
-        }
-        for (const d of [0.5, 1, 1.5]) {
-          const cx = x + out[0] * (gap + w / 2 + d * h);
-          const cy = y + out[1] * (gap + h / 2 + d * h);
-          more.push([cx - w / 2, cy - h / 2]);
-        }
-        const next = more.map(judge).sort((a, b) => a.clash - b.clash || a.moved - b.moved)[0];
-        if (next.clash < best.clash) best = next;
-      }
-      const [x0, y0] = best.box;
-      text.setAttribute("x", round(x0 - b.x));
-      text.setAttribute("y", round(y0 - b.y));
-      texts.push(best.box);
+      return { text, b, x, y, out: [Math.cos(geo.angle(i)), Math.sin(geo.angle(i))], w: Math.min(b.width, geo.size), h: b.height };
+    });
+    /*
+      Each label in turn, from the dot nearest the centre outwards. A label
+      goes further from its dot before it crosses a thread, since the gap in
+      a broken thread is part of what the picture shows.
+    */
+    const placed = [];
+    for (const { text, b, ...item } of items) {
+      const { box } = spot(item, placed);
+      text.setAttribute("x", round(box[0] - b.x));
+      text.setAttribute("y", round(box[1] - b.y));
+      placed.push(box);
     }
   }
 
