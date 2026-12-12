@@ -503,6 +503,19 @@ class ClustersDocument {
 	}
 
 	/**
+	 * @param stdClass $group
+	 * @return string[] The proposals suggested for the group that the result
+	 *  still places, elsewhere than in the group or a group merged into it
+	 */
+	public function getOpenSuggestions( stdClass $group ): array {
+		$own = array_flip( $this->getCombinedMembers( $group ) );
+		return array_values( array_filter(
+			self::getSuggested( $group ),
+			fn ( string $responseId ) => $this->getPlace( $responseId ) !== null && !isset( $own[$responseId] )
+		) );
+	}
+
+	/**
 	 * Where the result gives a proposal's language: in its group's member
 	 * details (since schema 1.1), in an excerpt that quotes it, or in a pointer
 	 * to it among the closest proposals of another.

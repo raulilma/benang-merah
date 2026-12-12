@@ -534,6 +534,9 @@ class SpecialBenangMerah extends SpecialPage {
 
 		$html = $renderer->renderSourceNotice( $doc ) . $renderer->renderIntro( $doc, $result->title );
 		$html .= $renderer->heading( 'h2', 'benangmerah-heading-summary' ) . $renderer->renderSummary( $doc );
+		if ( $canCurate ) {
+			$html .= $this->uncarried( $doc, $renderer, $wikithonId );
+		}
 
 		$page = $this->getPageTitle( $wikithonId );
 		// Each pager keeps where the other lists stand.
@@ -662,7 +665,8 @@ class SpecialBenangMerah extends SpecialPage {
 			$chosen = array_fill_keys( array_filter( $sent, 'is_string' ), true );
 			$notes = $this->closeness( $doc, $proposals, $shown, $wikithonId );
 		}
-		$list = $pager . $renderer->renderMemberList( $shown, $slice->first(), $notes, $chosen ) . $pager;
+		$new = $canCurate ? array_fill_keys( $doc->getNew(), true ) : [];
+		$list = $pager . $renderer->renderMemberList( $shown, $slice->first(), $notes, $chosen, $new ) . $pager;
 		if ( $canCurate && $members ) {
 			$list = $this->newForms( $result, $renderer )->moveForm(
 				$doc, $group, $list, $error ? (string)$request->getRawVal( 'bm-into' ) : ''
@@ -677,8 +681,127 @@ class SpecialBenangMerah extends SpecialPage {
 			Html::element( 'p', [], $count ) .
 			( $group ? $renderer->renderBorderline( $group ) : '' ) .
 			$list .
+			( $canCurate && $group ? $this->suggestions( $doc, $group, $wikithonId, $new ) : '' ) .
 			$this->optOutNote()
 		) );
+	}
+
+	/**
+	 * For a curator, the proposals the last import suggested for a group, as
+	 * the engine put them with its proposals, each with a link to the list it
+	 * is in now, where it can be moved here.
+	 *
+	 * @param ClustersDocument $doc
+	 * @param stdClass $group
+	 * @param string $wikithonId
+	 * @param array<string,true> $new The proposals new since the last import
+	 * @return string HTML, empty when there are none to show
+	 */
+	private function suggestions( ClustersDocument $doc, stdClass $group, string $wikithonId, array $new ): string {
+		$suggested = $doc->getOpenSuggestions( $group );
+		if ( !$suggested ) {
+			return '';
+		}
+		$proposals = $this->proposalLookup->load( $this->getAuthority(), $suggested, [] );
+		$shown = array_values( array_filter(
+			$suggested, static fn ( string $responseId ) => (bool)$proposals->getPage( $responseId )
+		) );
+		if ( !$shown ) {
+			return '';
+		}
+		$renderer = $this->newRenderer( $proposals );
+		$notes = [];
+		foreach ( $shown as $responseId ) {
+			$place = (string)$doc->getPlace( $responseId );
+			$unique = $place === ClustersDocument::UNIQUE;
+			$key = $unique ? 'benangmerah-suggested-unique' : 'benangmerah-suggested-in-group';
+			$notes[$responseId] = $this->msg( $key )
+				->rawParams( $this->getLinkRenderer()->makeKnownLink(
+					$this->getPageTitle( $wikithonId ),
+					$unique ? $this->msg( 'benangmerah-suggested-unique-text' )->text() : $place,
+					[], [ 'bm-members' => $place ]
+				) )->escaped();
+		}
+		return $renderer->heading( 'h2', 'benangmerah-suggested-heading', [ 'id' => 'ext-benangmerah-suggested' ] ) .
+			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
+				$this->msg( 'benangmerah-suggested-intro' )->text() ) .
+			$renderer->renderMemberList( $shown, 1, $notes, null, $new );
+	}
+
+	/**
+	 * For a curator, the decisions an import could not carry over to a group
+	 * of the new result without guessing, each with where the proposals of its
+	 * group are now.
+	 *
+	 * @param ClustersDocument $doc
+	 * @param ClustersRenderer $renderer
+	 * @param string $wikithonId
+	 * @return string HTML, empty when the list is
+	 */
+	private function uncarried( ClustersDocument $doc, ClustersRenderer $renderer, string $wikithonId ): string {
+		$entries = $doc->getUncarried();
+		if ( !$entries ) {
+			return '';
+		}
+		$language = $this->getLanguage();
+		$items = '';
+		foreach ( $entries as $entry ) {
+			$parts = [];
+			$status = $entry->status ?? null;
+			if ( $status === 'confirmed' || $status === 'rejected' ) {
+				$parts[] = $this->msg( "benangmerah-status-$status" )->escaped();
+			}
+			$label = $entry->label ?? null;
+			$picked = $label instanceof stdClass
+				? $renderer->pickText( array_filter( get_object_vars( $label ), 'is_string' ) )
+				: null;
+			if ( $picked ) {
+				$parts[] = $this->msg( 'benangmerah-uncarried-label' )->rawParams(
+					Html::element( 'span', [ 'lang' => $picked[0], 'dir' => 'auto' ], $picked[1] )
+				)->escaped();
+			}
+			$note = is_string( $entry->note ?? null ) ? DirectionControls::strip( $entry->note ) : '';
+			if ( $note !== '' ) {
+				$parts[] = $this->msg( 'benangmerah-uncarried-note' )->rawParams(
+					Html::element( 'span', [ 'dir' => 'auto' ], $note )
+				)->escaped();
+			}
+			if ( ( $entry->priority ?? false ) === true ) {
+				$parts[] = $this->msg( 'benangmerah-uncarried-priority' )->escaped();
+			}
+			$counts = [];
+			foreach ( is_array( $entry->proposals ?? null ) ? $entry->proposals : [] as $responseId ) {
+				$place = is_string( $responseId ) ? $doc->getPlace( $responseId ) : null;
+				if ( $place !== null ) {
+					$counts[$place] = ( $counts[$place] ?? 0 ) + 1;
+				}
+			}
+			$places = [];
+			foreach ( $counts as $place => $count ) {
+				$place = (string)$place;
+				$unique = $place === ClustersDocument::UNIQUE;
+				$key = $unique ? 'benangmerah-uncarried-place-unique' : 'benangmerah-uncarried-place-group';
+				$places[] = $this->msg( $key )
+					->rawParams( $this->getLinkRenderer()->makeKnownLink(
+						$this->getPageTitle( $wikithonId ),
+						$unique ? $this->msg( 'benangmerah-uncarried-unique-text' )->text() : $place,
+						[], [ 'bm-members' => $place ]
+					) )->numParams( $count )->escaped();
+			}
+			$where = $places
+				? $this->msg( 'benangmerah-uncarried-places' )->rawParams( $language->commaList( $places ) )->escaped()
+				: $this->msg( 'benangmerah-uncarried-gone' )->escaped();
+			$items .= Html::rawElement( 'li', [],
+				Html::element( 'strong', [],
+					$this->msg( 'benangmerah-uncarried-group' )->plaintextParams( (string)$entry->group )->text() ) .
+				( $parts ? $this->msg( 'colon-separator' )->escaped() . $language->semicolonList( $parts ) : '' ) .
+				Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-member-note' ], $where )
+			);
+		}
+		return $renderer->heading( 'h2', 'benangmerah-uncarried-heading', [ 'id' => 'ext-benangmerah-uncarried' ] ) .
+			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
+				$this->msg( 'benangmerah-uncarried-intro' )->text() ) .
+			Html::rawElement( 'ul', [ 'class' => 'ext-benangmerah-uncarried' ], $items );
 	}
 
 	/**

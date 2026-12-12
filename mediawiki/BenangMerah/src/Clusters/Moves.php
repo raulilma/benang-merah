@@ -281,6 +281,16 @@ final class Moves {
 		$group = $this->group( $into );
 		$group->members[] = $responseId;
 		$group->size = count( $group->members );
+		// A proposal suggested for the group is suggested no longer, once it is in.
+		$suggested = ClustersDocument::getSuggested( $group );
+		if ( in_array( $responseId, $suggested, true ) ) {
+			$suggested = array_values( array_diff( $suggested, [ $responseId ] ) );
+			if ( $suggested ) {
+				$group->curation->suggested = $suggested;
+			} else {
+				unset( $group->curation->suggested );
+			}
+		}
 		// A result that gives no details for the group's members gets none for this one either.
 		if ( isset( $group->member_details ) && $group->member_details instanceof stdClass ) {
 			$group->member_details->$responseId = (object)[ 'lang' => $lang ];

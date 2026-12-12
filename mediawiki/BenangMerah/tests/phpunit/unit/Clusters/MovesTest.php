@@ -279,6 +279,17 @@ class MovesTest extends TestCase {
 		self::assertStillValid( $gone );
 	}
 
+	public function testAProposalMovedInIsSuggestedNoLonger() {
+		$data = self::fixture();
+		$data->groups[0]->curation->suggested = self::ids( '08', '04' );
+		$in = self::move( $data, 'unique', [ '08' ], 'g1' );
+		$this->assertSame( self::ids( '04' ), $in->data->groups[0]->curation->suggested );
+		self::assertStillValid( $in );
+		$both = self::move( $in->data, 'g2', [ '04', '05' ], 'g1' );
+		$this->assertFalse( isset( $both->data->groups[0]->curation->suggested ) );
+		self::assertStillValid( $both );
+	}
+
 	public function testAMoveNeedsTheProposalsLanguage() {
 		$old = json_decode(
 			file_get_contents( __DIR__ . '/../../data/clusters-curation.json' ), false, 512, JSON_THROW_ON_ERROR
