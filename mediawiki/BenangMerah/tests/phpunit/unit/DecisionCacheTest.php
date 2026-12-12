@@ -55,6 +55,32 @@ class DecisionCacheTest extends TestCase {
 		$this->assertSame( [ 4, 7 ], $touched, 'each result once, and no page below 1' );
 	}
 
+	public static function provideKept(): array {
+		return [
+			'kept, with most of its hour left' => [ [ 'WikithonResponse:A' ], 3599.5, true ],
+			'kept, and no proposal is used' => [ [], 3600.0, true ],
+			'kept with no end' => [ [ 'WikithonResponse:A' ], INF, true ],
+			// WANObjectCache::get() gives a negative time to live for a value that a
+			// purge holds off, however new the value is: here it was kept 40 ms ago, and
+			// a purge came after it in the same second, which began 0.44 s ago.
+			'kept just before a purge in the same second' => [ [ 'WikithonResponse:A' ], -0.44, false ],
+			'just purged' => [ [ 'WikithonResponse:A' ], -0.000001, false ],
+			'at its end' => [ [ 'WikithonResponse:A' ], 0.0, false ],
+			'nothing kept' => [ false, null, false ],
+			'something else under the key' => [ 'WikithonResponse:A', 60.0, false ],
+		];
+	}
+
+	/**
+	 * A view uses what is kept only while no purge holds it off, so that a view a
+	 * moment after another never counts with what that one kept before a change.
+	 *
+	 * @dataProvider provideKept
+	 */
+	public function testAViewUsesOnlyWhatNoPurgeHoldsOff( $value, ?float $curTTL, bool $fresh ) {
+		$this->assertSame( $fresh, DecisionCache::isFresh( $value, $curTTL ) );
+	}
+
 	public static function provideProcesses(): array {
 		return [
 			'a page view' => [ 'index', false, 'fpm-fcgi', true ],
