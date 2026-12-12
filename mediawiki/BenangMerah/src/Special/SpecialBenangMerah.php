@@ -716,8 +716,10 @@ class SpecialBenangMerah extends SpecialPage {
 		$suggested = $canCurate && $group ? $doc->getOpenSuggestions( $group ) : [];
 		$declined = $canCurate && $group && ClustersDocument::getStatus( $group ) !== 'merged'
 			? $doc->getOpenDeclined( $group ) : [];
+		// Every proposal of the result, as the menu of where to move them gives the
+		// size of each group.
 		$proposals = $this->proposalLookup->load(
-			$this->getAuthority(), $doc, array_merge( $members, $suggested, $declined ), []
+			$this->getAuthority(), $doc, array_merge( $doc->getResponseIds(), $suggested, $declined ), []
 		);
 		$counts = new ShownCounts( $doc, $proposals->getShownIds() );
 		$members = $counts->filter( $members );

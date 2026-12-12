@@ -4603,6 +4603,26 @@ def check_regrouping_forms(base: str, curator: Session, one: str, other: str, se
         f"the list of {one}'s proposals gives a curator a box for each, how close each is, "
         "and a menu that starts empty",
     )
+
+    def combined(revision: dict, group_id: str) -> int:
+        """How many proposals a group holds, with those of the groups merged into it."""
+        return sum(
+            len(entry["members"])
+            for entry in revision["data"]["groups"]
+            if entry["id"] == group_id or entry.get("curation", {}).get("merged_into") == group_id
+        )
+
+    sizes = {
+        group_id: int(found.group(1))
+        for group_id, text in re.findall(r'<option value="(g\d+)">(.*?)</option>', html)
+        if (found := re.search(r"\((\d+) proposals?\)", text))
+    }
+    check(
+        other in sizes
+        and all(size == combined(seen, group_id) for group_id, size in sizes.items()),
+        "the menu gives each group its size, every proposal of which may be shown",
+        json.dumps(sizes),
+    )
     if form is None:
         return
     first, second, third = group(seen, one)["members"][:3]
