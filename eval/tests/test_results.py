@@ -195,11 +195,12 @@ def test_nusax_retrieval_intervals_are_drawn_as_for_loraxbench() -> None:
     assert found["seed"] == lorax["seed"] == SEED
     bootstrap = {"resamples": RESAMPLES, "confidence": CONFIDENCE}
     assert found["bootstrap"] == lorax["bootstrap"] == bootstrap
-    # The default model and the spelling baseline, the two the site draws, have
-    # an interval next to every score by language; the summary passes them on.
+    # Every model in the registry has an interval next to every score by language
+    # (#91); the summary passes them on for the models it lists.
     rows = {row["name"]: row for row in read_json(RESULTS_DIR / "summary.json")["models"]}
-    for name in (engine.default_model(), "hash"):
-        entry = found["models"][name]
+    assert set(found["models"]) == set(registry.MODELS)
+    assert {engine.default_model(), "hash"} <= set(rows)
+    for name, entry in found["models"].items():
         assert entry["environment"]["code_changed_since_commit"] is False
         for variant in ("raw", "centred"):
             for lang, ways in entry["result"][variant]["languages"].items():
@@ -207,8 +208,9 @@ def test_nusax_retrieval_intervals_are_drawn_as_for_loraxbench() -> None:
                     for metric in ("top1", "top5", "mrr"):
                         low, high = scores[f"{metric}_interval"]
                         assert low <= scores[metric] <= high
-                    shown = rows[name]["retrieval_by_language"][lang][variant][way]
-                    assert shown["top1_interval"] == scores["top1_interval"]
+                    if name in rows:
+                        shown = rows[name]["retrieval_by_language"][lang][variant][way]
+                        assert shown["top1_interval"] == scores["top1_interval"]
     assert read_json(RESULTS_DIR / "summary.json")["bootstrap"] == bootstrap
 
 

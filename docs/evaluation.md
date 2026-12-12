@@ -63,7 +63,7 @@ Every result below is given twice, for **raw** vectors and for **centred** ones,
 
 For every test sentence in a language, the 400 Indonesian test sentences are ranked by cosine similarity. Top 1 is the share of sentences whose own translation comes first, top 5 the share where it is among the first five. The same is done from Indonesian to the language, and the two directions are averaged. "Focus" is the mean over the five focus languages, "all local" the mean over the ten local languages.
 
-Each score by language has a **95% interval**, drawn as for [LoraxBench](#method): a percentile bootstrap over the 400 sentences, with 10,000 resamples drawn once with the fixed seed and shared by every language, direction and model, raw and centred; the candidates stay fixed. A sentence missed in one direction costs 0.0025 there, and 0.00125 in the mean of both. So far only `e5-small`, the engine's default, and the `hash` baseline have intervals; the other four models will get theirs later from the [eval workflow](../.github/workflows/eval.yml) on GitHub's runner, where their LoraxBench numbers come from ([#91](https://github.com/raulilma/benang-merah/issues/91)).
+Each score by language has a **95% interval**, drawn as for [LoraxBench](#method): a percentile bootstrap over the 400 sentences, with 10,000 resamples drawn once with the fixed seed and shared by every language, direction and model, raw and centred; the candidates stay fixed. A sentence missed in one direction costs 0.0025 there, and 0.00125 in the mean of both. `e5-small` and the `hash` baseline were measured on the Mac, and the other four models on GitHub's runner, in the [eval workflow](../.github/workflows/eval.yml), where their grouping and LoraxBench numbers come from too ([#91](https://github.com/raulilma/benang-merah/issues/91)). Their 8-bit files round a little differently there, so their top 1 in a language is up to 0.016 away from what the Mac measured ([earlier results](https://github.com/raulilma/benang-merah/blob/89c77d75a9b0281a7d109088b449b8f276544ac5/eval/results/retrieval.json)); `labse`'s 16-bit file gave the same top 1 in every language.
 
 ### b. Translation threshold
 
@@ -88,7 +88,7 @@ Sentence id is a strict ground truth. Two different reviews can share an idea ("
 
 ### d. Dictionary ablation
 
-The engine can use a community word list as an extra signal: a local language proposal with no Indonesian version from its author also contributes its word by word rendering into Indonesian, as one more text of the proposal, centred as a language of its own. NusaX-Lexicon is loaded into the engine's own dictionary for this test. Retrieval and grouping (focus languages, fixed threshold) are compared with the signal off and on. Grouping with the signal on is scored at the translation threshold found without it (what happens when a curator switches it on), and at one found with it in the same way as in b.
+The engine can use a community word list as an extra signal: a local language proposal with no Indonesian version from its author also contributes its word by word rendering into Indonesian, as one more text of the proposal, centred as a language of its own. NusaX-Lexicon is loaded into the engine's own dictionary for this test. Retrieval and grouping (focus languages, fixed threshold) are compared with the signal off and on. Grouping with the signal on is scored at the translation threshold found without it (what happens when a curator switches it on), and at one found with it in the same way as in b. `minilm-l12`, `e5-base` and `bge-m3` ran it on GitHub's runner, in the job that measured their retrieval, and the other models on the Mac.
 
 ### Stress test for centring
 
@@ -145,7 +145,7 @@ The engine's default, `e5-small`, is kept unless another model meets all three c
 | `e5-small` | 0.71 | 0.89 | 0.81 | 0.95 | 0.72 | 0.90 |
 | `minilm-l12` | 0.46 | 0.55 | 0.60 | 0.69 | 0.46 | 0.55 |
 | `labse` | 0.88 | 0.92 | 0.93 | 0.96 | 0.89 | 0.93 |
-| `e5-base` | 0.61 | 0.88 | 0.76 | 0.94 | 0.61 | 0.88 |
+| `e5-base` | 0.61 | 0.88 | 0.75 | 0.94 | 0.62 | 0.88 |
 | `bge-m3` | 0.89 | 0.92 | 0.94 | 0.96 | 0.90 | 0.92 |
 | `hash` (baseline) | 0.84 | 0.87 | 0.91 | 0.92 | 0.84 | 0.87 |
 
@@ -154,40 +154,42 @@ Top 1 per language, both directions averaged, centred with raw in brackets. Focu
 <!-- table: retrieval_by_language -->
 | Language | `e5-small` | `minilm-l12` | `labse` | `e5-base` | `bge-m3` | `hash` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Balinese** | 0.94 (0.79) | 0.62 (0.55) | 0.98 (0.96) | 0.94 (0.64) | 0.97 (0.96) | 0.94 (0.93) |
-| **Banjar** | 0.96 (0.88) | 0.76 (0.69) | 0.99 (0.97) | 0.95 (0.74) | 0.99 (0.98) | 0.99 (0.97) |
-| **Buginese** | 0.73 (0.41) | 0.31 (0.21) | 0.74 (0.63) | 0.74 (0.33) | 0.75 (0.69) | 0.59 (0.54) |
-| **Javanese** | 0.99 (0.88) | 0.59 (0.48) | 1.00 (1.00) | 0.99 (0.78) | 0.99 (0.99) | 0.95 (0.93) |
-| **Madurese** | 0.84 (0.59) | 0.47 (0.36) | 0.89 (0.82) | 0.78 (0.55) | 0.88 (0.81) | 0.86 (0.81) |
-| Acehnese | 0.90 (0.63) | 0.43 (0.32) | 0.91 (0.85) | 0.90 (0.58) | 0.92 (0.91) | 0.85 (0.80) |
-| Toba Batak | 0.78 (0.54) | 0.38 (0.31) | 0.82 (0.74) | 0.72 (0.46) | 0.81 (0.76) | 0.70 (0.65) |
-| Minangkabau | 0.98 (0.91) | 0.74 (0.66) | 0.99 (0.98) | 0.93 (0.74) | 0.99 (0.98) | 0.99 (0.98) |
-| Ngaju | 0.89 (0.71) | 0.65 (0.57) | 0.94 (0.90) | 0.86 (0.63) | 0.93 (0.91) | 0.88 (0.84) |
-| Sundanese | 0.98 (0.83) | 0.52 (0.44) | 1.00 (1.00) | 0.97 (0.69) | 0.99 (0.98) | 0.94 (0.91) |
-| English | 0.97 (0.95) | 0.94 (0.93) | 0.99 (0.99) | 0.98 (0.84) | 0.99 (0.99) | 0.36 (0.31) |
+| **Balinese** | 0.94 (0.79) | 0.62 (0.54) | 0.98 (0.96) | 0.93 (0.65) | 0.97 (0.96) | 0.94 (0.93) |
+| **Banjar** | 0.96 (0.88) | 0.77 (0.69) | 0.99 (0.97) | 0.96 (0.74) | 0.99 (0.98) | 0.99 (0.97) |
+| **Buginese** | 0.73 (0.41) | 0.31 (0.21) | 0.74 (0.63) | 0.73 (0.33) | 0.75 (0.69) | 0.59 (0.54) |
+| **Javanese** | 0.99 (0.88) | 0.59 (0.48) | 1.00 (1.00) | 0.99 (0.79) | 0.99 (0.99) | 0.95 (0.93) |
+| **Madurese** | 0.84 (0.59) | 0.47 (0.35) | 0.89 (0.82) | 0.78 (0.55) | 0.88 (0.82) | 0.86 (0.81) |
+| Acehnese | 0.90 (0.63) | 0.43 (0.32) | 0.91 (0.85) | 0.90 (0.58) | 0.93 (0.91) | 0.85 (0.80) |
+| Toba Batak | 0.78 (0.54) | 0.38 (0.30) | 0.82 (0.74) | 0.73 (0.46) | 0.81 (0.77) | 0.70 (0.65) |
+| Minangkabau | 0.98 (0.91) | 0.74 (0.66) | 0.99 (0.98) | 0.93 (0.74) | 0.99 (0.99) | 0.99 (0.98) |
+| Ngaju | 0.89 (0.71) | 0.64 (0.57) | 0.94 (0.90) | 0.86 (0.62) | 0.93 (0.90) | 0.88 (0.84) |
+| Sundanese | 0.98 (0.83) | 0.53 (0.44) | 1.00 (1.00) | 0.97 (0.69) | 0.99 (0.98) | 0.94 (0.91) |
+| English | 0.97 (0.95) | 0.94 (0.93) | 0.99 (0.99) | 0.98 (0.85) | 0.99 (0.99) | 0.36 (0.31) |
 
-Centring lifts retrieval for every model in every language, even though every candidate is an Indonesian sentence. The only exceptions are three languages where `labse` scores the same either way (Javanese and Sundanese at 1.00, English at 0.99). It matters most for the two E5 models: with raw vectors `e5-small` puts the right translation first for 71% of the focus language sentences and `e5-base` for 61%, both fewer than the spelling baseline (84%); centred, they reach 89% and 88%.
+Centring lifts retrieval for every model in every language, even though every candidate is an Indonesian sentence. The only exceptions are three languages where `labse` scores the same either way (Javanese and Sundanese at 1.00, English at 0.99), and English for `bge-m3` (0.99 either way). It matters most for the two E5 models: with raw vectors `e5-small` puts the right translation first for 71% of the focus language sentences and `e5-base` for 61%, both fewer than the spelling baseline (84%); centred, they reach 89% and 88%.
 
 Buginese and Toba Batak are the hardest languages for every language model (centred top 1 at most 0.75 and 0.82), and among the focus languages Madurese comes next. Javanese and Sundanese are close to solved (0.97 or more for `e5-small`, `e5-base`, `labse` and `bge-m3`). `labse` and `bge-m3` retrieve best (focus mean 0.92); `e5-base`, though larger, retrieves a little worse than `e5-small` (0.88 against 0.89). The spelling baseline is strong wherever the spelling is close to Indonesian (Banjar and Minangkabau, 0.99) and weak on English (0.36), which shows how much of NusaX can be matched on shared words alone.
 
-Centred top 1 per language, both directions averaged, with the 95% interval in brackets, for the models that have intervals so far ([a. Retrieval](#a-retrieval)). Focus languages are in bold.
+Centred top 1 per language, both directions averaged, with the 95% interval in brackets ([a. Retrieval](#a-retrieval)). Focus languages are in bold.
 
 <!-- table: retrieval_intervals -->
-| Language | `e5-small` | `hash` |
-| --- | ---: | ---: |
-| **Balinese** | 0.939 (0.916 to 0.959) | 0.944 (0.922 to 0.964) |
-| **Banjar** | 0.965 (0.949 to 0.980) | 0.988 (0.976 to 0.996) |
-| **Buginese** | 0.734 (0.694 to 0.772) | 0.590 (0.544 to 0.636) |
-| **Javanese** | 0.995 (0.990 to 0.999) | 0.948 (0.926 to 0.966) |
-| **Madurese** | 0.840 (0.807 to 0.871) | 0.863 (0.830 to 0.894) |
-| Acehnese | 0.897 (0.870 to 0.924) | 0.846 (0.812 to 0.879) |
-| Toba Batak | 0.784 (0.746 to 0.820) | 0.699 (0.655 to 0.741) |
-| Minangkabau | 0.984 (0.973 to 0.993) | 0.990 (0.980 to 0.998) |
-| Ngaju | 0.892 (0.864 to 0.919) | 0.875 (0.844 to 0.904) |
-| Sundanese | 0.976 (0.964 to 0.988) | 0.944 (0.922 to 0.963) |
-| English | 0.970 (0.954 to 0.984) | 0.356 (0.311 to 0.403) |
+| Language | `e5-small` | `minilm-l12` | `labse` | `e5-base` | `bge-m3` | `hash` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Balinese** | 0.939 (0.916 to 0.959) | 0.618 (0.573 to 0.661) | 0.979 (0.966 to 0.990) | 0.934 (0.912 to 0.954) | 0.975 (0.961 to 0.988) | 0.944 (0.922 to 0.964) |
+| **Banjar** | 0.965 (0.949 to 0.980) | 0.769 (0.731 to 0.804) | 0.989 (0.978 to 0.998) | 0.958 (0.940 to 0.974) | 0.990 (0.981 to 0.998) | 0.988 (0.976 to 0.996) |
+| **Buginese** | 0.734 (0.694 to 0.772) | 0.310 (0.268 to 0.354) | 0.745 (0.705 to 0.785) | 0.728 (0.686 to 0.767) | 0.754 (0.715 to 0.791) | 0.590 (0.544 to 0.636) |
+| **Javanese** | 0.995 (0.990 to 0.999) | 0.595 (0.550 to 0.640) | 1.000 (1.000 to 1.000) | 0.993 (0.985 to 0.999) | 0.994 (0.985 to 1.000) | 0.948 (0.926 to 0.966) |
+| **Madurese** | 0.840 (0.807 to 0.871) | 0.466 (0.420 to 0.511) | 0.894 (0.865 to 0.920) | 0.782 (0.746 to 0.818) | 0.879 (0.850 to 0.906) | 0.863 (0.830 to 0.894) |
+| Acehnese | 0.897 (0.870 to 0.924) | 0.431 (0.388 to 0.476) | 0.906 (0.879 to 0.932) | 0.904 (0.877 to 0.929) | 0.925 (0.901 to 0.946) | 0.846 (0.812 to 0.879) |
+| Toba Batak | 0.784 (0.746 to 0.820) | 0.380 (0.336 to 0.425) | 0.821 (0.785 to 0.856) | 0.734 (0.694 to 0.774) | 0.811 (0.774 to 0.846) | 0.699 (0.655 to 0.741) |
+| Minangkabau | 0.984 (0.973 to 0.993) | 0.736 (0.696 to 0.776) | 0.994 (0.986 to 0.999) | 0.925 (0.904 to 0.945) | 0.990 (0.980 to 0.998) | 0.990 (0.980 to 0.998) |
+| Ngaju | 0.892 (0.864 to 0.919) | 0.644 (0.600 to 0.686) | 0.943 (0.920 to 0.964) | 0.864 (0.833 to 0.894) | 0.929 (0.902 to 0.951) | 0.875 (0.844 to 0.904) |
+| Sundanese | 0.976 (0.964 to 0.988) | 0.525 (0.479 to 0.570) | 1.000 (1.000 to 1.000) | 0.971 (0.956 to 0.984) | 0.986 (0.976 to 0.994) | 0.944 (0.922 to 0.963) |
+| English | 0.970 (0.954 to 0.984) | 0.943 (0.921 to 0.963) | 0.990 (0.980 to 0.998) | 0.979 (0.965 to 0.990) | 0.988 (0.976 to 0.996) | 0.356 (0.311 to 0.403) |
 
-On 400 sentences an interval is 0.009 wide where `e5-small` almost never misses (Javanese), and 0.08 to 0.09 wide in Buginese, where `e5-small` misses about a quarter of the sentences and the baseline two fifths. In Buginese, Javanese, Toba Batak, Sundanese and English, the interval of `e5-small` lies wholly above the baseline's. In Balinese, Banjar, Madurese, Acehnese, Minangkabau and Ngaju the two intervals overlap, so they do not show which of the two is ahead; in Balinese, Banjar, Madurese and Minangkabau the baseline's score is the higher one. Overlap is a cautious test, though: both are scored on the same sentences, and a gap can be real even where the intervals overlap.
+On 400 sentences an interval is 0.009 wide where `e5-small` almost never misses (Javanese), and 0.08 to 0.09 wide in Buginese, where `e5-small` misses about a quarter of the sentences and the baseline two fifths. `labse` misses no Javanese or Sundanese sentence, so its interval there reads 1.000 to 1.000: no miss in these 400 sentences, not a model that never misses. In Buginese, Javanese, Toba Batak, Sundanese and English, the interval of `e5-small` lies wholly above the baseline's. In Balinese, Banjar, Madurese, Acehnese, Minangkabau and Ngaju the two intervals overlap, so they do not show which of the two is ahead; in Balinese, Banjar, Madurese and Minangkabau the baseline's score is the higher one.
+
+Of the other language models, `labse` lies wholly above `e5-small` in Balinese and Javanese, and `bge-m3` in Balinese and Banjar; in Buginese and Madurese, the two hardest focus languages, `labse`, `bge-m3` and `e5-base` all overlap with `e5-small`. `labse` and `bge-m3` overlap with each other in every language but Sundanese, `e5-base` overlaps with `e5-small` in every language but Minangkabau, where it is lower, and `minilm-l12` lies wholly below `e5-small` in every language but English. Overlap is a cautious test, though: every model is scored on the same sentences, and a gap can be real even where the intervals overlap.
 
 ### Translation thresholds
 
@@ -281,14 +283,14 @@ Grouped with Indonesian alone, the focus languages range from 0.82 (Balinese) to
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | `e5-small` | raw | 0.71 | 0.71 | 0.64 | 0.55 | 0.64 at 0.92 |
 | `e5-small` | centred | 0.89 | 0.92 | 0.86 | 0.85 | 0.87 at 0.33 |
-| `minilm-l12` | raw | 0.46 | 0.51 | 0.24 | 0.29 | 0.29 at 0.71 |
-| `minilm-l12` | centred | 0.55 | 0.60 | 0.49 | 0.54 | 0.53 at 0.44 |
+| `minilm-l12` | raw | 0.46 | 0.51 | 0.25 | 0.30 | 0.31 at 0.73 |
+| `minilm-l12` | centred | 0.55 | 0.61 | 0.48 | 0.53 | 0.53 at 0.44 |
 | `labse` | raw | 0.88 | 0.91 | 0.77 | 0.80 | 0.81 at 0.56 |
 | `labse` | centred | 0.92 | 0.95 | 0.88 | 0.90 | 0.89 at 0.37 |
-| `e5-base` | raw | 0.61 | 0.59 | 0.50 | 0.44 | 0.54 at 0.92 |
-| `e5-base` | centred | 0.88 | 0.90 | 0.81 | 0.79 | 0.85 at 0.32 |
-| `bge-m3` | raw | 0.89 | 0.92 | 0.77 | 0.82 | 0.82 at 0.68 |
-| `bge-m3` | centred | 0.92 | 0.94 | 0.88 | 0.89 | 0.89 at 0.35 |
+| `e5-base` | raw | 0.61 | 0.60 | 0.49 | 0.46 | 0.56 at 0.92 |
+| `e5-base` | centred | 0.88 | 0.90 | 0.82 | 0.79 | 0.86 at 0.33 |
+| `bge-m3` | raw | 0.89 | 0.92 | 0.77 | 0.81 | 0.82 at 0.68 |
+| `bge-m3` | centred | 0.92 | 0.94 | 0.88 | 0.88 | 0.89 at 0.34 |
 | `hash` (baseline) | raw | 0.84 | 0.87 | 0.54 | 0.64 | 0.64 at 0.31 |
 | `hash` (baseline) | centred | 0.87 | 0.89 | 0.79 | 0.78 | 0.78 at 0.19 |
 
@@ -310,9 +312,9 @@ How much of each language NusaX-Lexicon covers: the share of word tokens that ar
 
 NusaX-Lexicon is small: 708 to 1,134 headwords for each focus language, which cover 14 to 23% of the words in its sentences. Most sentences still get a rendering, as one known word is enough.
 
-With centred vectors the signal lifts retrieval a little for every model (focus top 1: `e5-small` 0.89 to 0.92, `labse` 0.92 to 0.95, `minilm-l12` 0.55 to 0.60). Of the focus languages, Buginese, the hardest, gains the most with `e5-small` (+0.046), `labse` (+0.084) and `bge-m3` (+0.075). Grouping barely moves: `e5-small` goes from 0.86 to 0.85 at its translation threshold, and to 0.87 with a translation threshold found with the signal on (0.33). The weakest model, `minilm-l12`, gains clearly (0.49 to 0.54), and `e5-base` loses a little at its own threshold (0.81 to 0.79) but gains with one found with the signal on (0.85 at 0.32).
+With centred vectors the signal lifts retrieval a little for every model (focus top 1: `e5-small` 0.89 to 0.92, `labse` 0.92 to 0.95, `minilm-l12` 0.55 to 0.61). Of the focus languages, Buginese, the hardest, gains the most with `e5-small` (+0.046), `labse` (+0.084) and `bge-m3` (+0.068). Grouping barely moves: `e5-small` goes from 0.86 to 0.85 at its translation threshold, and to 0.87 with a translation threshold found with the signal on (0.33). The weakest model, `minilm-l12`, gains clearly (0.48 to 0.53), and `e5-base` loses a little at its own threshold (0.82 to 0.79) but gains with one found with the signal on (0.86 at 0.33).
 
-With raw vectors the signal moves the similarities enough that the old threshold no longer fits: raw `e5-small` falls from 0.64 to 0.55, and gets back to 0.64 only with a new threshold. Raw `e5-base` even retrieves a little worse with the signal (0.61 to 0.59).
+With raw vectors the signal moves the similarities enough that the old threshold no longer fits: raw `e5-small` falls from 0.64 to 0.55, and gets back to 0.64 only with a new threshold. Raw `e5-base` even retrieves a little worse with the signal (0.61 to 0.60).
 
 ### Stress test
 
@@ -429,9 +431,9 @@ The three conditions of [Choosing the default model](#choosing-the-default-model
 
 No model meets all three conditions, so `e5-small` stays the default.
 
-- `minilm-l12` and `e5-base` fit the budget, but retrieve worse (focus top 1 0.55 and 0.88, against 0.89; `e5-base` is lower in four of the five focus languages).
+- `minilm-l12` and `e5-base` fit the budget, but retrieve worse (focus top 1 0.55 and 0.88, against 0.89; `e5-base` is lower in every focus language, though its intervals overlap with `e5-small`'s in each).
 - `labse` retrieves better in every focus language (0.92), but needs 2,639 MB and 73.5 s.
-- `bge-m3` retrieves better on average (0.92) but is lower in Javanese, by four lookups in 800 (0.9900 against 0.9950), and needs 1,489 MB and 56.7 s.
+- `bge-m3` retrieves better on average (0.92) but is lower in Javanese, by one lookup in 800 (0.9938 against 0.9950), and needs 1,489 MB and 56.7 s.
 - With floors of their own ([#118](https://github.com/raulilma/benang-merah/issues/118)), `bge-m3` groups the synthetic Wikithon better than `e5-small` (ARI 0.27 against 0.16) and `labse` about as well (0.17), while `e5-base` (0.15) and `minilm-l12` (0.09) fall below it, so they fail the third condition too. By the criteria that chose the grouping rule, no model meets 1 to 3, though `bge-m3` finds more of the shared ideas than `e5-small`, outside the interval ([the other models](#the-other-models-each-with-its-own-floor)).
 
 A bigger model would be worth another look on a server with more memory, if proposals labelled by idea showed it grouping better than `e5-small`.
