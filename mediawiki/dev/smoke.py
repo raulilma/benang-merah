@@ -49,7 +49,12 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   a rejected group, a move and a name, suggests what the engine now puts with
   a kept group, marks a new proposal, lists a note it cannot place and lets go
   of a withdrawn proposal, says so in its edit summary, changes nothing when
-  run again, and starts again from the engine with --force; that while
+  run again, and starts again from the engine with --force; that curators then
+  turn the suggestion down through the form, which the next import keeps, and
+  undo that, move it in through the API, give the note on the list to a group
+  through the form and take it off the list through the API, each an edit with
+  its own summary that undo takes back, refused as a conflict only when what it
+  acts on changed, and never for a withdrawn proposal; that while
   the wiki is read-only, the form, the API, importClusters.php and the
   consent page say so, with the reason, and save nothing; that with Semantic MediaWiki, an
   export for a misspelt Wikithon id stops and writes nothing; and that a
@@ -192,6 +197,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from datetime import UTC, datetime
 from html import unescape
 from html.parser import HTMLParser
@@ -3545,8 +3551,11 @@ def check_carry_over(base: str, mw: Path, work: Path, credentials: dict[str, str
     proposal the engine now puts with them as a suggestion; a rejected group
     stays rejected; a name follows its group; a note whose group the engine
     broke up goes on the list; a proposal new since the first round is marked
-    as new. Importing the same file again changes nothing, and --force starts
-    again from the engine."""
+    as new. Importing the same file again changes nothing. Then curators act
+    on what the import left them: they turn the suggestion down, which the
+    next import keeps, and undo that, move it in, give the note on the list to
+    a group and take it off the list. Last, --force starts again from the
+    engine."""
     curator = Session(base)
     curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
     admin = Session(base)
@@ -3690,6 +3699,9 @@ def check_carry_over(base: str, mw: Path, work: Path, credentials: dict[str, str
             "importing the same file again changes nothing",
             (again.stderr + again.stdout)[-300:],
         )
+        check_carried_actions(
+            base, curator, reader, act, mw, work, second, carried["revid"], (kept, named, noted)
+        )
         forced = import_data(mw, work, second, "--force")
         fresh_start = latest_revision(curator, CARRY_RESULT_PAGE)
         check(
@@ -3702,6 +3714,226 @@ def check_carry_over(base: str, mw: Path, work: Path, credentials: dict[str, str
         )
     finally:
         delete_pages(admin, CARRY_RESULT_PAGE)
+
+
+def check_carried_actions(
+    base: str,
+    curator: Session,
+    reader: Session,
+    act: Callable[..., dict],
+    mw: Path,
+    work: Path,
+    second: dict,
+    carried: int,
+    ids: tuple[str, str, str],
+) -> None:
+    """What curators do with what the second import left them, by the rules of
+    the README: a suggestion turned down through the form stays turned down at
+    the next import, until an undo; one moved in through the API stays moved;
+    the decisions on the list go to a group through the form, or off the list
+    through the API. Each is an edit with its own summary, refused as a
+    conflict only when what it acts on changed, and never for a withdrawn
+    proposal."""
+    kept, named, noted = ids
+    special = f"Special:BenangMerah/{CARRY_WIKITHON}"
+    start = latest_revision(curator, CARRY_RESULT_PAGE)
+    wanderer = group(start, kept)["curation"]["suggested"][0]
+    listed = start["data"]["curation"]["uncarried"]
+
+    def post(form: dict, pairs: list[tuple[str, str]]) -> tuple[int, str, str]:
+        """Post a form with the chosen boxes, which share one name."""
+        fields = [
+            (name, value) for name, value in form["fields"].items() if name != "bm-proposals[]"
+        ]
+        action = urllib.parse.urljoin(base + "/", form["attrs"]["action"])
+        body = urllib.parse.urlencode(fields + pairs).encode("utf-8")
+        return curator._open(urllib.request.Request(action, data=body))
+
+    def latest() -> dict:
+        return latest_revision(curator, CARRY_RESULT_PAGE)
+
+    def undo(revid: int) -> dict:
+        return curator.api(
+            action="edit", title=CARRY_RESULT_PAGE, undo=str(revid), token=curator.token()
+        )
+
+    _, _, members = curator.get("index.php", title=special, uselang="en", **{"bm-members": kept})
+    _, _, public = reader.get("index.php", title=special, uselang="en", **{"bm-members": kept})
+    form = form_for(members, "suggested", kept)
+    check(
+        start["revid"] == carried
+        and form is not None
+        and form["fields"].get("bm-proposals[]") == wanderer
+        and 'id="bm-suggested-1"' in members
+        and {("bm-op", "take"), ("bm-op", "decline")} <= set(form["buttons"])
+        and "ext-benangmerah-form--suggested" not in public,
+        f"the proposal suggested for {kept} has a box, and buttons that move it in or turn it "
+        "down, for curators only",
+    )
+    if form is None:
+        return
+    status, url, html = post(form, [("bm-op", "decline")])
+    check(
+        status == 200
+        and "bm-saved=" not in url
+        and "Choose the suggested proposals." in html
+        and latest()["revid"] == carried,
+        "turning down a suggestion without choosing one saves nothing, and says why",
+        content_of(html)[:300],
+    )
+    status, url, html = post(form, [("bm-proposals[]", wanderer), ("bm-op", "decline")])
+    declined = latest()
+    summary = f"Benang Merah: turned down 1 suggested proposal for group {kept}"
+    check(
+        status == 200
+        and "bm-saved=" in url
+        and f"bm-members={kept}" in url
+        and summary in html
+        and declined["comment"] == summary
+        and "benangmerah-curation" in declined["tags"]
+        and "suggested" not in group(declined, kept)["curation"]
+        and group(declined, kept)["curation"].get("declined") == [wanderer]
+        and places(declined).get(wanderer) == "unique"
+        and 'id="ext-benangmerah-suggested"' not in html,
+        "a curator turns the suggestion down through the form, as an edit with its summary, "
+        "and the proposal stays where it is",
+        declined["comment"],
+    )
+    repeat = import_data(mw, work, second)
+    check(
+        repeat.returncode == 0
+        and "nothing to do" in repeat.stdout
+        and latest()["revid"] == declined["revid"],
+        "the next import does not suggest the proposal turned down again",
+        (repeat.stderr + repeat.stdout)[-300:],
+    )
+    answer = undo(declined["revid"])
+    undone = latest()
+    check(
+        answer.get("edit", {}).get("result") == "Success"
+        and group(undone, kept)["curation"].get("suggested") == [wanderer]
+        and "declined" not in group(undone, kept)["curation"],
+        "undo brings the suggestion back",
+        json.dumps(answer)[:300],
+    )
+
+    # A suggested proposal without a page is withdrawn: no view lists it, and no
+    # action moves it in or turns it down.
+    missing = "WikithonResponse:Smoke_test_carry_withdrawn"
+    data = json.loads(json.dumps(undone["data"]))
+    data["unique"].append({"response_id": missing, "lang": "id"})
+    data["summary"]["responses_total"] += 1
+    data["summary"]["responses_unique"] += 1
+    data["summary"]["languages"]["id"] = data["summary"]["languages"].get("id", 0) + 1
+    group({"data": data}, kept)["curation"]["suggested"].append(missing)
+    edit = curator.api(
+        action="edit",
+        title=CARRY_RESULT_PAGE,
+        text=json.dumps(data, ensure_ascii=False),
+        summary="Smoke test: suggest a proposal without a page",
+        token=curator.token(),
+    )
+    edited = edit.get("edit", {}).get("newrevid")
+    answers = [act("take", kept, proposals=missing), act("decline", kept, proposals=missing)]
+    _, _, members = curator.get("index.php", title=special, uselang="en", **{"bm-members": kept})
+    check(
+        edit.get("edit", {}).get("result") == "Success"
+        and "benangmerah-error-move-withdrawn" in error_codes(answers[0])
+        and "benangmerah-error-decline-withdrawn" in error_codes(answers[1])
+        and missing not in json.dumps(answers)
+        and missing not in members
+        and latest()["revid"] == edited,
+        "a withdrawn proposal is neither listed as suggested, moved in nor turned down, and "
+        "the errors do not name it",
+        json.dumps([edit, *answers])[:300],
+    )
+    undo(int(edited or 0))
+
+    taken = act("take", kept, proposals=wanderer)
+    took = latest()
+    summary = f"Benang Merah: moved 1 suggested proposal into group {kept}"
+    check(
+        taken.get("benangmerah", {}).get("result") == "Success"
+        and took["comment"] == summary
+        and places(took).get(wanderer) == kept
+        and took["data"]["curation"]["moved"].get(wanderer) == kept
+        and "suggested" not in group(took, kept)["curation"],
+        "through the API, a curator moves the suggestion in, and the record of moves keeps it "
+        "there for the next import",
+        json.dumps(taken)[:300],
+    )
+
+    _, _, view = curator.get("index.php", title=special, uselang="en")
+    form = form_for(view, "give", noted)
+    menu = form["menus"].get("bm-into", []) if form else []
+    check(
+        form is not None
+        and menu[:1] == [""]
+        and {kept, named} <= set(menu)
+        and {("bm-op", "give"), ("bm-op", "dismiss")} <= set(form["buttons"]),
+        f"the decisions listed for {noted} have a menu of groups that starts empty, and "
+        "buttons that give them to the group chosen or take them off the list",
+    )
+    if form is None:
+        return
+    status, url, html = submit(curator, base, form, **{"bm-into": "", "bm-op": "give"})
+    check(
+        status == 200
+        and "bm-saved=" not in url
+        and f"Choose the group to give the decisions of group {noted} to." in html
+        and latest()["revid"] == took["revid"],
+        "giving the decisions without choosing a group saves nothing, and says why",
+        content_of(html)[:300],
+    )
+    status, url, html = submit(curator, base, form, **{"bm-into": named, "bm-op": "give"})
+    given = latest()
+    summary = f"Benang Merah: gave the decisions listed for group {noted} to group {named}"
+    check(
+        status == 200
+        and "bm-saved=" in url
+        and f"bm-group={named}" in url
+        and summary in html
+        and given["comment"] == summary
+        and "benangmerah-curation" in given["tags"]
+        and group(given, named)["curation"].get("note") == CARRY_NOTE
+        and group(given, named)["label"] == group(took, named)["label"]
+        and "uncarried" not in given["data"].get("curation", {}),
+        f"a curator gives the note on the list to {named} through the form, which keeps its "
+        "own name, and the list is empty",
+        given["comment"],
+    )
+    status, url, html = submit(curator, base, form, **{"bm-into": kept, "bm-op": "give"})
+    answer = act("dismiss", noted)
+    check(
+        status == 200
+        and "bm-saved=" not in url
+        and "Someone else changed" in html
+        and "benangmerah-error-noentry" in error_codes(answer)
+        and latest()["revid"] == given["revid"],
+        "giving the same decisions again from the revision seen before is refused as a "
+        "conflict, and taking them off a list that no longer has them is refused",
+        content_of(html)[:300],
+    )
+    answer = undo(given["revid"])
+    back = latest()
+    check(
+        answer.get("edit", {}).get("result") == "Success"
+        and back["data"]["curation"].get("uncarried") == listed
+        and "note" not in group(back, named)["curation"],
+        "undo puts the decisions back on the list, and takes the note off the group",
+        json.dumps(answer)[:300],
+    )
+    dismissed = act("dismiss", noted)
+    off = latest()
+    summary = f"Benang Merah: took the decisions listed for group {noted} off the list"
+    check(
+        dismissed.get("benangmerah", {}).get("result") == "Success"
+        and off["comment"] == summary
+        and "uncarried" not in off["data"].get("curation", {})
+        and off["data"]["groups"] == back["data"]["groups"],
+        "through the API, a curator takes the decisions off the list, and no group changes",
+        json.dumps(dismissed)[:300],
+    )
 
 
 def check_regrouping_forms(base: str, curator: Session, one: str, other: str, seen: dict) -> None:
