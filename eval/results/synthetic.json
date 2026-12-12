@@ -789,6 +789,88 @@
           }
         }
       }
+    },
+    "qwen3-600m": {
+      "model": {
+        "name": "qwen3-600m",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Qwen3 Embedding 0.6B: a 28 layer decoder, 1024 dimensions, last token pooling, with a task instruction.",
+        "licence": "Apache-2.0",
+        "upstream": "Qwen/Qwen3-Embedding-0.6B",
+        "upstream_revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+        "dim": 1024,
+        "pooling": "last",
+        "prefix": "Instruct: Given a proposal that a young person wrote for their region, find other proposals that put forward the same idea\nQuery:",
+        "max_tokens": 512,
+        "download_bytes": 1211934523,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "onnx-community/Qwen3-Embedding-0.6B-ONNX",
+          "revision": "c25a394dd583836952667c12f008335071b3f43d",
+          "path": "onnx/model_fp16.onnx",
+          "bytes": 583522,
+          "sha256": "f376cf065d912675dd559270e19361367ebc28c938b9811dd61d5834c78d0834",
+          "data": {
+            "path": "onnx/model_fp16.onnx_data",
+            "bytes": 1199927296,
+            "sha256": "06fbfded30166e3a33fe5252d7002ed1c370a4ec1bf45aba778cdf6cf7d31439"
+          }
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-12T06:18:22+00:00",
+        "repository_commit": "a7f87f3fe0916b62c4a658126275bce202e46365",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759431168,
+          "system": "Linux 7.0.0-1020-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.28,
+            "prior": 0.2448,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 20,
+            "grouped_responses": 52,
+            "unique": 18,
+            "ari": 0.2093,
+            "nmi": 0.7297,
+            "pair_recall": 0.15,
+            "pair_precision": 0.587
+          },
+          "translation_threshold": {
+            "threshold": 0.28,
+            "prior": 0.33,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 20,
+            "grouped_responses": 52,
+            "unique": 18,
+            "ari": 0.2093,
+            "nmi": 0.7297,
+            "pair_recall": 0.15,
+            "pair_precision": 0.587
+          }
+        }
+      }
     }
   }
 }

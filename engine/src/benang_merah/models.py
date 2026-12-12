@@ -511,6 +511,8 @@ MODELS: dict[str, ModelSpec] = {
             group_floor=0.27,
             raw_group_floor=0.59,
             neighbour_floor=0.27,
+            chance_shares=ChanceShares(same_language=0.0168, cross_language=0.0101),
+            raw_chance_shares=ChanceShares(same_language=0.0397, cross_language=0.0111),
         ),
         ModelSpec(
             name="hash",
