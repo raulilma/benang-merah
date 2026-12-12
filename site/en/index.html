@@ -3402,6 +3402,10 @@
           <p>On the synthetic Wikithon the engine puts together only a small share of the proposals that share an idea, and unrelated proposals sometimes pair up too, as <a href="#ev-synthetic">the evaluation</a> measures. That is why curators decide, and proposals that join no group stay visible as unique voices.</p>
         </li>
         <li>
+          <h3>One proposal, one group</h3>
+          <p>A proposal joins at most one group, and a curator cannot add it to a second. One that asks for several things counts toward only one of them, so a group's count can miss proposals that raise its idea among other asks.</p>
+        </li>
+        <li>
           <h3>Almost the same on every processor</h3>
           <p>The 8-bit model rounds a little differently on different processors, so a few proposals near the threshold can pair up differently from one machine to another. That is why every result records the processor it was made on. A wiki that needs the very same result on any machine can use the full precision file of the same model, <code>e5-small-fp32</code>: it gave the same groups on all four kinds of processor measured, for a 487 MB download instead of 135 MB, a memory peak near 1 GB, and 1.5 to 2.4 times the time.</p>
         </li>

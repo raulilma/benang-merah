@@ -12,6 +12,12 @@ Useful details: what you found, where (file, page or endpoint), how to reproduce
 
 You can expect a first reply within seven days. Once a fix is ready, the advisory is published with credit to you, unless you prefer not to be named.
 
+## Dependencies and releases
+
+- Every lock file is checked against public advisories when it changes and every Monday ([`audit.yml`](.github/workflows/audit.yml)).
+- Every GitHub Action is pinned by its commit SHA and kept current by Dependabot.
+- From 0.2.0 on, release files are built from the tag on GitHub's runner, each with a signed build provenance attestation. [`CHANGELOG.md`](CHANGELOG.md) says how to check a file you downloaded.
+
 ## Scope
 
 - The engine in `engine/`.
