@@ -461,6 +461,41 @@
   color: var(--ink);
 }
 
+/*
+  While the live explorer loads, assets/evidence.js keeps its room: the row of
+  buttons, and the picture (a square up to 30rem), the card, the key and the
+  hint below or beside it, as tall as they are for the first sentence.
+*/
+.across__room--controls {
+  height: 2.5rem;
+}
+
+.across__room--body {
+  height: calc(min(100cqi, 30rem) + 34rem);
+}
+
+@container across (max-width: 20rem) {
+  .across__room--controls {
+    height: 4.1rem;
+  }
+
+  .across__room--body {
+    height: calc(min(100cqi, 30rem) + 41rem);
+  }
+}
+
+@container across (min-width: 30rem) {
+  .across__room--body {
+    height: calc(min(100cqi, 30rem) + 23rem);
+  }
+}
+
+@container across (min-width: 46rem) {
+  .across__room--body {
+    height: 33.5rem;
+  }
+}
+
 /* The live explorer, once assets/across.js has drawn it */
 
 .across__controls {
@@ -532,10 +567,15 @@
   stroke-width: 1;
 }
 
+/* The scale's values sit on their rings in a slot of their own, masked from the ring line by the paper. */
 .across-ring__label {
   fill: var(--ink-soft);
   font: var(--step--2)/1 var(--font-sans);
   font-variant-numeric: tabular-nums;
+  stroke: var(--paper);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
 .across-thread {
