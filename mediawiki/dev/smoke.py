@@ -130,6 +130,7 @@ Needs the jsonschema package: uv run --no-project --with jsonschema
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import http.cookiejar
 import json
@@ -149,8 +150,9 @@ from html.parser import HTMLParser
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-import make_scale
 from jsonschema import Draft202012Validator, FormatChecker
+
+import make_scale
 
 EXAMPLE = "Wikithon:Contoh_Kesehatan_Mental_di_Sekolah"
 SYNTHETIC = "Wikithon:Sintetis_Berani_Bercerita_di_Sekolah"
@@ -526,7 +528,8 @@ def result_dump(pages: list[tuple[str, dict]], comment: str) -> str:
             f"      <comment>{escape(comment)}</comment>\n"
             "      <model>BenangMerahClusters</model>\n"
             "      <format>application/json</format>\n"
-            f'      <text xml:space="preserve">{escape(json.dumps(data, ensure_ascii=False))}</text>\n'
+            '      <text xml:space="preserve">'
+            f"{escape(json.dumps(data, ensure_ascii=False))}</text>\n"
             "    </revision>\n"
             "  </page>\n"
             for title, data in pages
@@ -910,7 +913,9 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
     check(
         imported["comment"].startswith("Benang Merah: imported a grouping result (")
         and f" {unique} unique voice{'' if unique == 1 else 's'}, " in imported["comment"]
-        and re.search(r"made on \d\d:\d\d, \d+ \w+ \d{4} \(UTC\) by Benang Merah ", imported["comment"])
+        and re.search(
+            r"made on \d\d:\d\d, \d+ \w+ \d{4} \(UTC\) by Benang Merah ", imported["comment"]
+        )
         is not None,
         "the import's edit summary counts in words and gives the date the result was made, in UTC",
         imported["comment"],
@@ -1504,8 +1509,14 @@ def check_consent(
 
     def export(*args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["php", "maintenance/run.php", "BenangMerah:exportResponses"]
-            + ["--wikithon", CONSENT_WIKITHON, *args],
+            [
+                "php",
+                "maintenance/run.php",
+                "BenangMerah:exportResponses",
+                "--wikithon",
+                CONSENT_WIKITHON,
+                *args,
+            ],
             cwd=mw,
             capture_output=True,
             text=True,
@@ -1696,10 +1707,9 @@ def check_consent(
             "both records are in the log, under the page however it moved",
         )
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def other_settings(work: Path, values: dict | None) -> None:
@@ -1749,8 +1759,14 @@ def import_result(
 def export_wikithon(mw: Path, wikithon: str, *args: str) -> subprocess.CompletedProcess:
     """exportResponses.php for one Wikithon, which may fail."""
     return subprocess.run(
-        ["php", "maintenance/run.php", "BenangMerah:exportResponses", "--wikithon", wikithon]
-        + list(args),
+        [
+            "php",
+            "maintenance/run.php",
+            "BenangMerah:exportResponses",
+            "--wikithon",
+            wikithon,
+            *args,
+        ],
         cwd=mw,
         capture_output=True,
         text=True,
@@ -1923,10 +1939,9 @@ def check_proposal_pages(
                     answer.stderr.strip()[-300:],
                 )
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def check_reviewed(
@@ -2063,10 +2078,9 @@ def check_reviewed(
         if smw:
             exported(SECOND_WORDS, "after the rebuild")
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def with_controls(text: str, first: str, last: str = "") -> str:
@@ -2293,10 +2307,9 @@ def check_direction_controls(
             json.dumps(group(noted, "g1").get("curation"), ensure_ascii=False),
         )
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def marks(entry: dict) -> set[str]:
@@ -2476,10 +2489,9 @@ def check_borderline(
             "a schema 1.0 result, which has no borderline field, shows its groups without a mark",
         )
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def import_data(mw: Path, work: Path, data: dict, *args: str) -> subprocess.CompletedProcess:
@@ -3173,10 +3185,9 @@ def check_reading_box(
                 ", ".join(listed),
             )
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def check_extensions(anon: Session, smw: bool) -> None:
@@ -3290,8 +3301,15 @@ class BenchServer:
         base = f"http://127.0.0.1:{port}"
         with self.log.open("a") as log:
             self.process = subprocess.Popen(
-                ["php", "-d", f"max_execution_time={BENCH_TIME_LIMIT}"]
-                + ["-S", f"127.0.0.1:{port}", "-t", str(self.mw)],
+                [
+                    "php",
+                    "-d",
+                    f"max_execution_time={BENCH_TIME_LIMIT}",
+                    "-S",
+                    f"127.0.0.1:{port}",
+                    "-t",
+                    str(self.mw),
+                ],
                 stdout=log,
                 stderr=subprocess.STDOUT,
             )

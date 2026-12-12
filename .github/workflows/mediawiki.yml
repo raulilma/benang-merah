@@ -85,6 +85,26 @@ jobs:
       - name: Tests under bash
         run: ROUND_SHELL="bash --posix" python3 mediawiki/round/test_round.py
 
+  scripts:
+    # The development wiki's Python scripts, linted and formatted as the
+    # engine is: with the ruff in the engine's lock file and the engine's
+    # settings, which mediawiki/dev/ruff.toml extends.
+    name: Development wiki scripts lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: engine/uv.lock
+      - name: Install the engine's development tools from its lock file
+        run: uv sync --project engine --locked --only-group dev
+      - name: Lint
+        run: uv run --project engine --no-sync ruff check mediawiki/dev
+      - name: Format
+        run: uv run --project engine --no-sync ruff format --check mediawiki/dev
+
   wiki:
     # Each MediaWiki release on the oldest PHP it supports; the development
     # Mac runs a newer one. The 1.47 wiki goes without Semantic MediaWiki,
