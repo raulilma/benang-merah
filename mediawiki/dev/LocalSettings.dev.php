@@ -117,12 +117,14 @@ $wgBenangMerahAgeBandProperty = 'Response age band';
 
 // The smoke test tries other settings, such as opt-out mode, a category that
 // has no page or the reading box, by writing them to this file, and removes it
-// again. Only those eight settings are read from it, and three more: TemporaryAccounts,
+// again. Only those eight settings are read from it, and four more: TemporaryAccounts,
 // which lets a logged-out visitor edit with a temporary account, as on a wiki that
 // turns them on; BenangMerahDevHidden, the pages that only curators may read,
 // as a wiki can keep pages from some readers with an extension such as Lockdown;
-// and BenangMerahDevLocked, the pages that only administrators may read, not
-// even curators.
+// BenangMerahDevLocked, the pages that only administrators may read, not
+// even curators; and BenangMerahDevConsentLimit, how many pages an account may
+// record on Special:BenangMerahConsent in how many seconds, in place of the
+// extension's 1,000 an hour.
 $benangMerahDevConsent = "$benangMerahDevWork/consent-settings.json";
 if ( is_file( $benangMerahDevConsent ) ) {
 	$benangMerahDevSettings = json_decode( (string)file_get_contents( $benangMerahDevConsent ), true );
@@ -145,6 +147,12 @@ if ( is_file( $benangMerahDevConsent ) ) {
 		$wgAutoCreateTempUser['enabled'] = true;
 		$wgGroupPermissions['*']['edit'] = true;
 		$wgGroupPermissions['*']['createaccount'] = true;
+	}
+	// The limit of every logged-in account, curators included: MediaWiki takes a
+	// limit set for a group, such as the curators', only where it allows more.
+	$benangMerahDevConsentLimit = $benangMerahDevSettings['BenangMerahDevConsentLimit'] ?? null;
+	if ( is_array( $benangMerahDevConsentLimit ) ) {
+		$wgRateLimits['benangmerah-consent']['user'] = $benangMerahDevConsentLimit;
 	}
 	$benangMerahDevHidden = $benangMerahDevSettings['BenangMerahDevHidden'] ?? [];
 	$benangMerahDevLocked = $benangMerahDevSettings['BenangMerahDevLocked'] ?? [];
