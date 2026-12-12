@@ -31,10 +31,10 @@ require_once "$IP/maintenance/Maintenance.php";
  * ProposalPolicy lets the export use are written: proposal pages
  * ($wgBenangMerahProposalNamespaces) whose authors said yes, by default
  * ($wgBenangMerahConsentMode), and, where FlaggedRevs or Approved Revs reviews
- * them, whose current text a reviewer accepted. The others are only counted,
- * by why they were left out, and so are the other pages that carry the
- * Wikithon property. A setting that is not usable stops the export before it
- * reads any page.
+ * them, that a reviewer accepted, read from the accepted revision even while a
+ * later edit waits for review. The others are only counted, by why they were
+ * left out, and so are the other pages that carry the Wikithon property. A
+ * setting that is not usable stops the export before it reads any page.
  *
  * A --wikithon that no page names, most often a misspelt one, stops the export
  * with an error before it writes anything, so that an empty file never stands
@@ -94,6 +94,7 @@ class ExportResponses extends Maintenance {
 			$fieldMap,
 			$policy,
 			StoreFactory::getStore(),
+			$this->getServiceContainer()->get( 'BenangMerah.RevisionData' ),
 			(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 )
 		);
 		$wikithon = $this->getOption( 'wikithon' );
@@ -165,8 +166,9 @@ class ExportResponses extends Maintenance {
 
 	/**
 	 * Which pages are proposal pages, the consent mode, the review extension
-	 * if one runs, how many proposals were left out for each reason, and how
-	 * many other pages carry the Wikithon property. Only with --verbose are their
+	 * if one runs and how many proposals were read from an older accepted
+	 * revision, how many proposals were left out for each reason, and how many
+	 * other pages carry the Wikithon property. Only with --verbose are their
 	 * titles listed, here and never in the file.
 	 *
 	 * @param ProposalPolicy $policy
@@ -203,6 +205,7 @@ class ExportResponses extends Maintenance {
 		if ( $reviewers ) {
 			$this->report( wfMessage( 'benangmerah-export-review' )
 				->plaintextParams( $language->listToText( $reviewers ) )->text() );
+			$this->report( wfMessage( 'benangmerah-export-pending' )->numParams( $result->pending )->text() );
 		}
 
 		$elsewhere = $result->leftOut[ProposalRule::LEFT_ELSEWHERE] ?? [];
@@ -219,7 +222,7 @@ class ExportResponses extends Maintenance {
 		foreach ( $reasons as $reason ) {
 			// Messages: benangmerah-left-out-opted-out, benangmerah-left-out-withdrawn,
 			// benangmerah-left-out-no-consent, benangmerah-left-out-not-author,
-			// benangmerah-left-out-unreviewed, benangmerah-left-out-changed,
+			// benangmerah-left-out-unreviewed, benangmerah-left-out-hidden,
 			// benangmerah-left-out-missing, benangmerah-left-out-settings
 			$labels[$reason] = wfMessage( "benangmerah-left-out-$reason" )->text();
 			$count = count( $result->leftOut[$reason] ?? [] );

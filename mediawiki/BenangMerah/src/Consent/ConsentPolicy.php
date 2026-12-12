@@ -13,9 +13,14 @@ use Wikimedia\Message\MessageValue;
  * records and, only where the answer depends on it, a page's history, then
  * applies ConsentRule.
  *
+ * Consent is decided on the revision whose words are used: the latest, as the
+ * page's category links hold it, or, where a later edit waits for review, the
+ * revision a reviewer accepted, whose categories are read from the revision
+ * itself. A no in the edit that waits counts at once all the same.
+ *
  * Everything is keyed by page id, so a proposal keeps its answer when its page
- * is moved. Nothing is remembered between requests except whether an older
- * revision carried a yes, which never changes (see ConsentHistory), so a new
+ * is moved. Nothing is remembered between requests except whether a revision
+ * carried a category, which never changes (see ConsentHistory), so a new
  * answer counts from the next view and the next export.
  *
  * While a setting is not usable, no proposal is used, the export stops, and
@@ -115,14 +120,19 @@ class ConsentPolicy {
 
 	/**
 	 * @param Title[] $pages Proposal pages, by any keys
+	 * @param array<int,int> $accepted For each page whose latest revision waits for
+	 *  review, by page id, the revision a reviewer accepted, which consent is decided
+	 *  on instead. Every other page is decided on its latest revision.
 	 * @return array<int,ConsentDecision> A decision for each page that exists, by page id
 	 */
-	public function decide( array $pages ): array {
+	public function decide( array $pages, array $accepted = [] ): array {
 		$ids = [];
+		$latest = [];
 		foreach ( $pages as $page ) {
 			$id = $page->getArticleID();
 			if ( $id > 0 ) {
 				$ids[$id] = $id;
+				$latest[$id] = $page->getLatestRevID();
 			}
 		}
 		if ( !$ids ) {
@@ -136,16 +146,38 @@ class ConsentPolicy {
 			return $decisions;
 		}
 		$mode = (string)$this->mode;
-		$optedOut = $this->optOutCategory->getMembersAmong( $ids );
-		$saysYes = $mode === ConsentRule::OPT_IN ? $this->consentCategory->getMembersAmong( $ids ) : [];
+		$accepted = array_intersect_key( $accepted, $ids );
+		$current = array_diff_key( $ids, $accepted );
+		$optedOut = $this->optOutCategory->getMembersAmong( $current );
+		$saysYes = $mode === ConsentRule::OPT_IN ? $this->consentCategory->getMembersAmong( $current ) : [];
+		$category = $this->getConsentCategory();
+		$categoryKey = $category ? $category->getDBkey() : '';
+		$optOut = $this->getOptOutCategory();
+		$optOutKey = $optOut ? $optOut->getDBkey() : '';
+		foreach ( $accepted as $id => $revId ) {
+			if ( ConsentRule::saysNo(
+				$this->history->isInCategory( $revId, $optOutKey ),
+				$this->history->isInCategory( $latest[$id], $optOutKey )
+			) ) {
+				$optedOut[$id] = true;
+			} elseif ( $mode === ConsentRule::OPT_IN && ConsentRule::saysYes(
+				$this->history->isInCategory( $revId, $categoryKey ),
+				$this->history->isInCategory( $latest[$id], $categoryKey )
+			) ) {
+				$saysYes[$id] = true;
+			}
+		}
 		$records = $this->log->getLatest( $ids );
 
 		// A page's history matters only when its own yes decides.
 		$traced = array_filter( $ids, static fn ( int $id ) => isset( $saysYes[$id] )
 			&& !isset( $optedOut[$id] ) && !isset( $records[$id] ) );
 		$histories = $traced ? $this->history->getRevisions( $traced ) : [];
-		$category = $this->getConsentCategory();
-		$categoryKey = $category ? $category->getDBkey() : '';
+		foreach ( $accepted as $id => $revId ) {
+			if ( isset( $histories[$id] ) ) {
+				$histories[$id] = ConsentRule::historyUntil( $histories[$id], $revId );
+			}
+		}
 
 		foreach ( $ids as $id ) {
 			$decisions[$id] = ConsentRule::decide(

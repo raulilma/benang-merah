@@ -18,6 +18,12 @@ namespace MediaWiki\Extension\BenangMerah\Consent;
  *
  * A no always wins, in both modes: the opt-out category, or a curator's
  * record that consent was withdrawn.
+ *
+ * Consent is decided on the revision whose words are used (see ProposalRule).
+ * Where a later edit waits for review, that is the revision a reviewer
+ * accepted, and the yes has to be there, but a no in the edit that waits, or
+ * a yes taken back there, counts at once all the same (see saysNo() and
+ * saysYes()).
  */
 class ConsentRule {
 
@@ -112,13 +118,68 @@ class ConsentRule {
 	}
 
 	/**
+	 * Whether a page whose latest revision waits for review is in a category
+	 * that says no, the opt-out category: when the revision a reviewer accepted
+	 * is in it, and also when only the edit that waits is, since a no wins at
+	 * once, reviewed or not. A revision whose categories cannot be read counts
+	 * as saying no.
+	 *
+	 * @param bool|null $accepted Whether the accepted revision is in the category,
+	 *  or null when that cannot be told
+	 * @param bool|null $latest The same for the latest revision
+	 * @return bool
+	 */
+	public static function saysNo( ?bool $accepted, ?bool $latest ): bool {
+		return $accepted !== false || $latest !== false;
+	}
+
+	/**
+	 * Whether a page whose latest revision waits for review is in the consent
+	 * category: only when the accepted revision and the latest one both are. So
+	 * a yes added in an edit that waits does not count before a reviewer accepts
+	 * it, and a yes taken back there counts at once.
+	 *
+	 * @param bool|null $accepted Whether the accepted revision is in the category,
+	 *  or null when that cannot be told
+	 * @param bool|null $latest The same for the latest revision
+	 * @return bool
+	 */
+	public static function saysYes( ?bool $accepted, ?bool $latest ): bool {
+		return $accepted === true && $latest === true;
+	}
+
+	/**
+	 * A page's history up to the revision its consent is decided on, for
+	 * recordedByAuthor(): the edits after it wait for review, so they neither
+	 * give the yes nor take it from its author.
+	 *
+	 * @param array<int,array{id:int,actor:int,named:bool}> $revisions The page's
+	 *  revisions, oldest first
+	 * @param int $revId The revision consent is decided on
+	 * @return array<int,array{id:int,actor:int,named:bool}> The revisions up to and
+	 *  including that one, oldest first; none when it is not among them
+	 */
+	public static function historyUntil( array $revisions, int $revId ): array {
+		$until = [];
+		foreach ( $revisions as $revision ) {
+			$until[] = $revision;
+			if ( $revision['id'] === $revId ) {
+				return $until;
+			}
+		}
+		return [];
+	}
+
+	/**
 	 * Whether the revision that recorded a page's yes was made by its author.
 	 * That revision is the first of the latest unbroken run of revisions that
 	 * carry the yes; the latest revision carries it, which the caller checked.
 	 *
 	 * The author is whoever made the first revision, and only a named user
 	 * counts: an IP address can be shared, by a whole school for example, so
-	 * a yes recorded from one is never taken as the author's.
+	 * a yes recorded from one is never taken as the author's. A revision whose
+	 * text is hidden, or that was suppressed, is never read, so where the answer
+	 * depends on one, the yes is not confirmed.
 	 *
 	 * @param array<int,array{id:int,actor:int,named:bool}> $revisions The page's
 	 *  revisions, oldest first
