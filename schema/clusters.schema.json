@@ -3,6 +3,7 @@
   "$id": "https://github.com/raulilma/benang-merah/blob/main/schema/clusters.schema.json",
   "title": "Benang Merah grouping result for one Wikithon",
   "description": "Produced by the engine, stored on the wiki as a JSON page without the proposals' words, read by Special:BenangMerah and by the demo site. Curators change it through ordinary wiki edits, so every change has history.",
+  "$comment": "Patterns end in $(?![\\s\\S]), not a bare $: Python's re and PHP's PCRE let a bare $ match before a final line feed, so \"id\\n\" would pass as a language key. The lookahead lets nothing follow the end, in every regex engine.",
   "type": "object",
   "required": ["schema_version", "generated_at", "generator", "wikithon", "summary", "groups", "unique", "flags"],
   "additionalProperties": false,
@@ -139,12 +140,12 @@
   "$defs": {
     "lang": {
       "type": "string",
-      "pattern": "^[a-z]{2,3}$"
+      "pattern": "^[a-z]{2,3}$(?![\\s\\S])"
     },
     "multitext": {
       "type": "object",
       "propertyNames": {
-        "pattern": "^[a-z]{2,3}$"
+        "pattern": "^[a-z]{2,3}$(?![\\s\\S])"
       },
       "additionalProperties": {
         "type": "string"
@@ -153,7 +154,7 @@
     "langcounts": {
       "type": "object",
       "propertyNames": {
-        "pattern": "^[a-z]{2,3}$"
+        "pattern": "^[a-z]{2,3}$(?![\\s\\S])"
       },
       "additionalProperties": {
         "type": "integer",
@@ -213,7 +214,7 @@
       "properties": {
         "id": {
           "type": "string",
-          "pattern": "^g[0-9]+$"
+          "pattern": "^g[0-9]+$(?![\\s\\S])"
         },
         "label": {
           "type": "object",
@@ -301,7 +302,7 @@
             },
             "merged_into": {
               "type": "string",
-              "pattern": "^g[0-9]+$"
+              "pattern": "^g[0-9]+$(?![\\s\\S])"
             }
           }
         }

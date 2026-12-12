@@ -3,6 +3,11 @@
 Original words come first. A reading aid is printed after them with a label
 that says where it comes from, so it is never mistaken for the author's words.
 
+A result kept on a wiki holds pointers to the proposals, not their words. The
+report then says so once and lists each proposal by its id and language,
+linked to its page when the pointer gives its address. It never prints an
+empty quote.
+
 Every string taken from the document is escaped, so a proposal, an id or a
 label edited by hand can never become a link, a heading or HTML in the
 report. Only ``http`` and ``https`` addresses become links. A direction
@@ -82,6 +87,11 @@ TEXT: dict[str, dict[str, Any]] = {
             "di halamannya."
         ),
         "truncated": "Dipendekkan di sini; usulan lengkapnya ada di halamannya.",
+        "pointers": (
+            "Hasil ini memuat penunjuk ke usulan, bukan kata-katanya, seperti hasil yang "
+            "disimpan di wiki. Setiap usulan dicantumkan dengan id dan bahasa aslinya; "
+            "kata-katanya ada di halaman usulan itu."
+        ),
         "unique_note": (
             "Usulan yang tidak masuk kelompok mana pun. "
             "Tetap dicatat, karena satu suara pun bisa penting."
@@ -132,6 +142,11 @@ TEXT: dict[str, dict[str, Any]] = {
         "dictionary": "Word glosses from a dictionary, not a translation",
         "masked": "Some words are hidden here until a person has read this proposal on its page.",
         "truncated": "Shortened here; the whole proposal is on its page.",
+        "pointers": (
+            "This result holds pointers to the proposals, not their words, as results kept on "
+            "a wiki do. Each proposal is listed by its id and the language it was written in; "
+            "its words are on its page."
+        ),
         "unique_note": (
             "Proposals that joined no group. They are kept on purpose: a single voice can matter."
         ),
@@ -217,6 +232,38 @@ def _quote(text: str) -> str:
     return "\n".join(f"> {line}" if line else ">" for line in text.splitlines())
 
 
+def _has_words(item: dict[str, Any]) -> bool:
+    """Whether an excerpt holds the proposal's words, not only a pointer to it."""
+    text = item.get("text")
+    return text is not None and str(text).strip() != ""
+
+
+def _pointer(item: dict[str, Any], ui: str) -> str:
+    """A proposal without its words: its id, linked to its page when the pointer
+    gives the address, and its language."""
+    rid = item.get("response_id", "?")
+    source = _link(rid, item.get("url")) or _code(rid)
+    return f"- {source} ({_lang(item.get('lang'), ui)})"
+
+
+def _excerpts(items: list[dict[str, Any]], ui: str) -> list[str]:
+    """Each excerpt as a quote, or as a line of a list when it holds no words."""
+    lines: list[str] = []
+    listing = False
+    for item in items:
+        if _has_words(item):
+            if listing:
+                lines.append("")
+            lines += _excerpt(item, ui)
+            listing = False
+        else:
+            lines.append(_pointer(item, ui))
+            listing = True
+    if listing:
+        lines.append("")
+    return lines
+
+
 def _excerpt(item: dict[str, Any], ui: str) -> list[str]:
     t = TEXT[ui]
     text = _md(item.get("text", ""), inline=False)
@@ -281,6 +328,12 @@ def render(doc: dict[str, Any], ui: str = "id") -> str:
         )
     )
     out.append("")
+    excerpts = [
+        *(rep for item in doc["groups"] for rep in item.get("representatives") or []),
+        *doc["unique"],
+    ]
+    if excerpts and not any(_has_words(item) for item in excerpts):
+        out += [t["pointers"], ""]
 
     out += [f"## {t['groups']}", ""]
     if not doc["groups"]:
@@ -309,16 +362,14 @@ def render(doc: dict[str, Any], ui: str = "id") -> str:
         if keywords:
             out += [f"{t['keywords']}: {', '.join(_md(word) for word in keywords)}", ""]
         out += [f"**{t['examples']}**", ""]
-        for rep in item.get("representatives") or []:
-            out += _excerpt(rep, ui)
+        out += _excerpts(item.get("representatives") or [], ui)
         members = ", ".join(_code(m) for m in item.get("members") or [])
         out += [f"{t['all_members']}: {members}", ""]
 
     out += [f"## {t['unique']}", "", t["unique_note"], ""]
     if not doc["unique"]:
         out += [t["none"], ""]
-    for item in doc["unique"]:
-        out += _excerpt(item, ui)
+    out += _excerpts(doc["unique"], ui)
 
     out += [f"## {t['flagged']}", "", t["flags_note"], ""]
     if not doc["flags"]:
