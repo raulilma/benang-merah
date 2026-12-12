@@ -87,7 +87,7 @@ jobs:
       - name: ShellCheck
         run: |
           shellcheck -s sh mediawiki/round/round.sh
-          (cd mediawiki/dev && shellcheck -x smoke_round.sh)
+          (cd mediawiki/dev && shellcheck -x smoke_round.sh smoke_removal.sh)
       - name: The example systemd units load
         run: systemd-analyze verify mediawiki/round/benang-merah-round.service mediawiki/round/benang-merah-round.timer
       - name: Tests under dash
@@ -156,6 +156,9 @@ jobs:
         run: bash mediawiki/dev/smoke.sh
       - name: One command for a grouping round (round.sh)
         run: bash mediawiki/dev/smoke_round.sh
+      # Last, since it removes what the steps before leave on the wiki.
+      - name: Removing everything, as the runbook says
+        run: bash mediawiki/dev/smoke_removal.sh
       - name: Logs
         if: failure()
         run: tail -n 40 mediawiki/dev/.work*/logs/*.log
@@ -163,7 +166,8 @@ jobs:
   a11y:
     # The extension's views in a headless Chromium, with the axe-core and
     # Playwright that the site check uses, on a development wiki of their
-    # own: a11y.sh adds a Wikithon that the smoke test does not expect.
+    # own: a11y.sh adds a Wikithon that the smoke test does not expect. On
+    # 1.43 the same Chromium first takes the screenshots in docs/img.
     name: Accessibility of the views in Vector 2022 and MinervaNeue (MediaWiki ${{ matrix.mediawiki }}, PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -206,6 +210,27 @@ jobs:
           sh install-chromium.sh
       - name: Build the dev wiki
         run: bash mediawiki/dev/setup.sh
+      # The screenshots in docs/img, from the wiki as setup.sh built it, which
+      # screenshots.sh leaves as it found it. With them go the engine's result
+      # they show and the machine that made it, which the README names.
+      - name: Screenshots of the views
+        if: matrix.mediawiki == '1.43'
+        run: |
+          bash mediawiki/dev/screenshots.sh "$RUNNER_TEMP/screenshots"
+          cp mediawiki/dev/.work/synthetic.clusters.json "$RUNNER_TEMP/screenshots/"
+          {
+            echo "Taken $(date -u '+%Y-%m-%d %H:%M UTC') from $GITHUB_SHA"
+            echo "CPU: $(lscpu | sed -n 's/^Model name: *//p')"
+            tail -n 1 mediawiki/dev/.work/logs/clusters-synthetic.log
+          } >"$RUNNER_TEMP/screenshots/machine.txt"
+          cat "$RUNNER_TEMP/screenshots/machine.txt"
+      - name: Keep the screenshots
+        if: matrix.mediawiki == '1.43'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mediawiki-screenshots
+          path: ${{ runner.temp }}/screenshots/
+          if-no-files-found: error
       - name: axe-core, contrast and width at 320 and 1280 px
         run: bash mediawiki/dev/a11y.sh
       - name: Logs

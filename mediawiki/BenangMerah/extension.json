@@ -49,7 +49,8 @@
 			"services": [
 				"BenangMerah.WikithonPages",
 				"BenangMerah.ReadingIndex",
-				"BenangMerah.ScreeningReasons"
+				"BenangMerah.ScreeningReasons",
+				"BenangMerah.DecisionCache"
 			]
 		}
 	},
@@ -80,6 +81,14 @@
 	"LogRestrictions": {
 		"benangmerah": "benangmerah-curate"
 	},
+	"RateLimits": {
+		"benangmerah-consent": {
+			"user": [
+				1000,
+				3600
+			]
+		}
+	},
 	"LogActionsHandlers": {
 		"benangmerah/*": "LogFormatter"
 	},
@@ -98,7 +107,8 @@
 			"services": [
 				"BenangMerah.WikithonPages",
 				"LanguageNameUtils",
-				"UserFactory"
+				"UserFactory",
+				"BenangMerah.ProposalLookup"
 			]
 		},
 		"answers": {
@@ -106,7 +116,8 @@
 			"services": [
 				"BenangMerah.ProposalPolicy",
 				"BenangMerah.RevisionAnswers",
-				"BenangMerah.ConsentHistory"
+				"BenangMerah.ConsentHistory",
+				"BenangMerah.AgeBands"
 			]
 		},
 		"readingbox": {
@@ -124,6 +135,12 @@
 		},
 		"schema": {
 			"class": "MediaWiki\\Extension\\BenangMerah\\SchemaHooks"
+		},
+		"decisions": {
+			"class": "MediaWiki\\Extension\\BenangMerah\\DecisionPurges",
+			"services": [
+				"BenangMerah.DecisionCache"
+			]
 		}
 	},
 	"Hooks": {
@@ -132,10 +149,24 @@
 		"MovePageIsValidMove": "main",
 		"ListDefinedTags": "main",
 		"ChangeTagsListActive": "main",
+		"OutputPageParserOutput": "main",
 		"ArticleViewFooter": "readingbox",
 		"RevisionDataUpdates": "answers",
 		"RevisionRecordInserted": "answers",
-		"LoadExtensionSchemaUpdates": "schema"
+		"LoadExtensionSchemaUpdates": "schema",
+		"RevisionFromEditComplete": "decisions",
+		"LinksUpdateComplete": "decisions",
+		"ArticleRevisionVisibilitySet": "decisions",
+		"AfterImportPage": "decisions",
+		"PageMoveComplete": "decisions",
+		"ArticleMergeComplete": "decisions",
+		"PageDeleteComplete": "decisions",
+		"PageUndeleteComplete": "decisions",
+		"FlaggedRevsRevisionReviewFormAfterDoSubmit": "decisions",
+		"ApprovedRevsRevisionApproved": "decisions",
+		"ApprovedRevsRevisionUnapproved": "decisions",
+		"BlockIpComplete": "decisions",
+		"UnblockUserComplete": "decisions"
 	},
 	"MessagesDirs": {
 		"BenangMerah": [
@@ -232,11 +263,11 @@
 		},
 		"BenangMerahGuardianRecord": {
 			"value": "under18",
-			"description": "Which proposals need a curator's record, on Special:BenangMerahConsent, that a parent or guardian agreed, in addition to the consent the mode asks for. \"under18\", the default: each proposal whose age band is under 18 or that gives none. \"all\": every proposal, as for a Wikithon that asks no age. \"none\": none, as for a Wikithon of adults only. Any other value keeps every proposal out until it is fixed."
+			"description": "Which proposals need a curator's record, on Special:BenangMerahConsent, that a parent or guardian agreed, or that the writer is 18 or over, in addition to the consent the mode asks for. \"under18\", the default: each proposal whose page ever gave an age band under 18, or none, which is every proposal where $wgBenangMerahAgeBandProperty is not set. \"all\": every proposal, as for a Wikithon that asks no age. \"none\": none, as for a Wikithon of adults only. Any other value keeps every proposal out until it is fixed."
 		},
 		"BenangMerahAgeBandProperty": {
-			"value": "Response age band",
-			"description": "The Semantic MediaWiki property that holds the age band a writer gave, read only to decide whether a proposal needs a guardian's record. An age band counts as 18 or over only when it is a number, or a range whose lowest age is, such as 18, 18+, 18-19 or 20 to 21. Without Semantic MediaWiki, or with null, no proposal has an age band."
+			"value": null,
+			"description": "The Semantic MediaWiki property that holds the age band a writer gave, read as each revision is saved, only to decide whether a proposal needs a guardian's record; only whether it is 18 or over is kept. A band on the page is public, so null, the default, reads none: every proposal then needs a curator's record that a guardian agreed or that the writer is 18 or over, taken from the host's own registration. Where a band stays on the page, the form asks only \"under 18\" or \"18 or over\". A band counts as 18 or over only when it is a number, or a range whose lowest age is, such as 18, 18+, 18-19, 20 to 21 or 18 or over. Without Semantic MediaWiki no proposal has an age band."
 		},
 		"BenangMerahSubobjects": {
 			"value": false,

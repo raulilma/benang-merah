@@ -93,6 +93,47 @@ class SliceTest extends TestCase {
 		$this->assertSame( 100, Slice::containing( 120, 400, 50 )->offset, 'an index past the end: the last page' );
 	}
 
+	public function testBySize() {
+		// Ten items of 3, then two of 9 and five of 1, in pages of 4 items at most and 10 in size:
+		// 1 to 3, 4 to 6, 7 to 9, 10, 11, 12 and 13, then 14 to 17.
+		$sizes = [ ...array_fill( 0, 10, 3 ), 9, 9, ...array_fill( 0, 5, 1 ) ];
+		$this->assertSame( [
+			'first' => 1, 'last' => 3, 'count' => 3, 'paged' => true,
+			'previous' => null, 'previousCount' => 0, 'next' => 3, 'nextCount' => 3,
+		], self::shown( Slice::bySize( $sizes, 0, 4, 10 ) ), 'three of 3 fit in 10, a fourth does not' );
+		$this->assertSame( [
+			'first' => 10, 'last' => 10, 'count' => 1, 'paged' => true,
+			'previous' => 6, 'previousCount' => 3, 'next' => 10, 'nextCount' => 1,
+		], self::shown( Slice::bySize( $sizes, 9, 4, 10 ) ), 'the last item of 3 alone, as one of 9 does not fit' );
+		$this->assertSame( [
+			'first' => 11, 'last' => 11, 'count' => 1, 'paged' => true,
+			'previous' => 9, 'previousCount' => 1, 'next' => 11, 'nextCount' => 2,
+		], self::shown( Slice::bySize( $sizes, 10, 4, 10 ) ), 'an item of 9 alone, as the next one of 9 does not fit' );
+		$last = [
+			'first' => 14, 'last' => 17, 'count' => 4, 'paged' => true,
+			'previous' => 11, 'previousCount' => 2, 'next' => null, 'nextCount' => 0,
+		];
+		$this->assertSame( $last, self::shown( Slice::bySize( $sizes, 15, 4, 10 ) ), 'the page that holds an item' );
+		$this->assertSame( $last, self::shown( Slice::bySize( $sizes, 999, 4, 10 ) ), 'past the end: the last page' );
+		$this->assertSame( [ 3, 3, 3 ], Slice::bySize( $sizes, 4, 4, 10 )->items( $sizes ) );
+		$this->assertSame( [ 9 ], Slice::bySize( [ 9 ], 0, 4, 1 )->items( [ 9 ] ), 'an item larger than the budget' );
+	}
+
+	public function testBySizeMatchesFixedPagesForSmallItems() {
+		$sizes = array_fill( 0, 120, 1 );
+		foreach ( [ 0, 50, 73, 119, 999 ] as $offset ) {
+			$this->assertSame(
+				self::shown( Slice::containing( 120, $offset, 50 ) ),
+				self::shown( Slice::bySize( $sizes, $offset, 50, 1000 ) ),
+				"offset $offset"
+			);
+		}
+		$this->assertSame( [
+			'first' => 0, 'last' => 0, 'count' => 0, 'paged' => false,
+			'previous' => null, 'previousCount' => 0, 'next' => null, 'nextCount' => 0,
+		], self::shown( Slice::bySize( [], 0, 50, 1000 ) ), 'an empty list' );
+	}
+
 	public function testLimitIsAtLeastOne() {
 		$slice = new Slice( 3, 1, 0 );
 		$this->assertSame( 1, $slice->limit );

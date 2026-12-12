@@ -11,6 +11,9 @@ use MediaWiki\Deferred\MWCallableUpdate;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
 use MediaWiki\Extension\BenangMerah\CurationService;
+use MediaWiki\Extension\BenangMerah\DecisionCache;
+use MediaWiki\Extension\BenangMerah\Hooks;
+use MediaWiki\Extension\BenangMerah\ProposalLookup;
 use MediaWiki\Extension\BenangMerah\ReadingIndex;
 use MediaWiki\Extension\BenangMerah\ScreeningReasons;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
@@ -45,9 +48,16 @@ use Wikimedia\Rdbms\IDBAccessObject;
  * reads a result with the checks of a save, and shows a page that fails them
  * as JSON, under a message that says what is wrong.
  *
+ * The page view counts only the proposals its reader may see, as
+ * Special:BenangMerah does, so it is made again at each view and kept in no
+ * parser cache: a proposal withdrawn since leaves its counts at once. Which
+ * proposals the policy uses may come from DecisionCache, which drops them as
+ * soon as anything they were decided from changes.
+ *
  * Each save of a result page brings the reading index up to date (see
  * ReadingIndex), and deleting the page takes its rows and the screening
- * reasons kept for it away.
+ * reasons kept for it away. When the index changes, what DecisionCache keeps
+ * of the result goes too.
  */
 class ClustersContentHandler extends JsonContentHandler {
 
@@ -57,19 +67,27 @@ class ClustersContentHandler extends JsonContentHandler {
 
 	private ScreeningReasons $screening;
 
+	private DecisionCache $decisions;
+
 	/**
 	 * @param string $modelId
 	 * @param WikithonPages $pages
 	 * @param ReadingIndex $readingIndex
 	 * @param ScreeningReasons $screening
+	 * @param DecisionCache $decisions
 	 */
 	public function __construct(
-		string $modelId, WikithonPages $pages, ReadingIndex $readingIndex, ScreeningReasons $screening
+		string $modelId,
+		WikithonPages $pages,
+		ReadingIndex $readingIndex,
+		ScreeningReasons $screening,
+		DecisionCache $decisions
 	) {
 		parent::__construct( $modelId );
 		$this->pages = $pages;
 		$this->readingIndex = $readingIndex;
 		$this->screening = $screening;
+		$this->decisions = $decisions;
 	}
 
 	/** @inheritDoc */
@@ -145,8 +163,8 @@ class ClustersContentHandler extends JsonContentHandler {
 
 	/**
 	 * After each save of a result page, the reading index learns which proposals
-	 * it lists close proposals for. A page that holds no result this wiki can
-	 * read lists none.
+	 * it lists close proposals for, and which pages it pins its proposals to. A
+	 * page that holds no result this wiki can read lists none.
 	 *
 	 * @inheritDoc
 	 */
@@ -160,7 +178,10 @@ class ClustersContentHandler extends JsonContentHandler {
 		$read = $this->pages->readContent( $content, $title );
 		$document = $read->isOK() ? $read->getValue() : null;
 		$updates[] = new MWCallableUpdate( function () use ( $title, $document ) {
-			$this->readingIndex->update( $title->getArticleID( IDBAccessObject::READ_LATEST ), $document );
+			$pageId = $title->getArticleID( IDBAccessObject::READ_LATEST );
+			if ( $this->readingIndex->update( $pageId, $document ) ) {
+				$this->decisions->purgeResults( [ $pageId ] );
+			}
 		}, __METHOD__ );
 		return $updates;
 	}
@@ -178,7 +199,9 @@ class ClustersContentHandler extends JsonContentHandler {
 			return $updates;
 		}
 		$updates[] = new MWCallableUpdate( function () use ( $pageId ) {
-			$this->readingIndex->update( $pageId, null );
+			if ( $this->readingIndex->update( $pageId, null ) ) {
+				$this->decisions->purgeResults( [ $pageId ] );
+			}
 			$this->screening->forget( $pageId );
 		}, __METHOD__ );
 		return $updates;
@@ -212,14 +235,25 @@ class ClustersContentHandler extends JsonContentHandler {
 			return;
 		}
 		$services = MediaWikiServices::getInstance();
+		/** @var ClustersDocument $doc */
+		$doc = $read->getValue();
+		/** @var ProposalLookup $lookup */
+		$lookup = $services->get( 'BenangMerah.ProposalLookup' );
+		$reader = $services->getUserFactory()->newFromUserIdentity(
+			$cpoParams->getParserOptions()->getUserIdentity()
+		);
+		$title = Title::newFromPageReference( $cpoParams->getPage() );
 		$renderer = new ClustersRenderer(
 			new LanguageLocalizer( $language ),
 			$language,
 			$services->getLinkRenderer(),
-			$services->getLanguageNameUtils()
+			$services->getLanguageNameUtils(),
+			null,
+			$lookup->count( $reader, $doc, $doc->getResponseIds(), $title->getArticleID() )
 		);
+		Hooks::markLive( $parserOutput );
 		$parserOutput->setContentHolderText( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ],
-			$renderer->renderPageView( $read->getValue(), Title::newFromPageReference( $cpoParams->getPage() ) )
+			$renderer->renderPageView( $doc, $title )
 		) );
 		foreach ( $renderer->getLinkedTitles() as $linked ) {
 			$parserOutput->addLink( $linked );

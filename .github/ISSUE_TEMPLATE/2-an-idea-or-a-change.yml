@@ -1,0 +1,31 @@
+name: An idea or a change
+description: Something missing, or a change to how Benang Merah works.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste a real policy proposal written by a young person**, not even paraphrased, and no personal data. Use the synthetic data in [`data/synthetic/`](https://github.com/raulilma/benang-merah/tree/main/data/synthetic) or write a new example marked as synthetic.
+
+        Read the [principles](https://github.com/raulilma/benang-merah/blob/main/docs/principles.md) first: their safety floor stays fixed. Once the youth panel exists, a change to the principles or to what contributors see waits for its review ([how](https://github.com/raulilma/benang-merah/blob/main/GOVERNANCE.md#how-it-can-block-a-change)).
+
+        Boleh menulis dalam bahasa Indonesia.
+  - type: textarea
+    id: why
+    attributes:
+      label: What is missing or wrong, and why it matters
+      description: Say who it affects, for example young contributors, curators, juries or the people who run the wiki.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What you suggest
+      description: Optional. A rough idea is enough.
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Before you send it
+      options:
+        - label: This issue holds no real proposal by a young person and no personal data.
+          required: true

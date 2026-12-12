@@ -44,6 +44,13 @@ h3 {
   text-wrap: balance;
 }
 
+/* Smaller headings, the summaries of disclosures and the captions of tables never end on a single word either. */
+h4,
+summary,
+caption {
+  text-wrap: balance;
+}
+
 p,
 ul,
 ol,

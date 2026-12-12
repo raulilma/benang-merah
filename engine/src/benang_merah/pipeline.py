@@ -32,7 +32,8 @@ curator can see which proposals may belong elsewhere.
 
 The result also says whether the proposals the engine compared look no more
 alike than chance (``chance.py``): a note on how far to trust the groups,
-which changes none of them.
+which changes none of them. And when the duplicate check stops at its limit on
+work (``duplicates.py``), the summary says how many proposals it did not check.
 
 For each proposal it compared, the result also points to its closest
 proposals in other languages (``neighbours.py``), by id, language and
@@ -61,7 +62,15 @@ import numpy as np
 from . import __version__, chance
 from .dictionary import Dictionary
 from .embed import DEFAULT_BATCH_SIZE, Embedder
-from .flags import SCREENING, Flag, FlagRules, copy_sets, flag_responses, is_filler
+from .flags import (
+    SCREENING,
+    Flag,
+    FlagRules,
+    check_duplicates,
+    copy_sets,
+    flag_responses,
+    is_filler,
+)
 from .grouping import CENTRE_PRIOR, MIN_CENTRE_RESPONSES, group, response_vectors
 from .keywords import class_keywords_with_languages, name_like
 from .machine import cpu_features, cpu_name
@@ -302,7 +311,8 @@ def build_document(
         raise InputError(
             f"responses belong to {', '.join(wrong)}, but the question is {wikithon['id']}"
         )
-    flags: dict[str, Flag] = flag_responses(responses, options.rules)
+    found_copies = check_duplicates(responses, options.rules)
+    flags: dict[str, Flag] = flag_responses(responses, options.rules, copies=found_copies)
     texted = sorted((r for r in responses if not r.is_empty), key=lambda r: r.order)
     # A field the model cannot read would look like any other text of its
     # length, so it is not used. With no field left, a person reads it.
@@ -514,6 +524,12 @@ def build_document(
             "responses_grouped": grouped,
             "responses_unique": len(unique),
             "responses_flagged": len(flags),
+            # Only when the duplicate check stopped at its limit on work.
+            **(
+                {"responses_unchecked_for_duplicates": found_copies.unchecked}
+                if found_copies.unchecked
+                else {}
+            ),
             "languages": _counts([r.original_lang or "" for r in texted]),
         },
         "chance": compared,

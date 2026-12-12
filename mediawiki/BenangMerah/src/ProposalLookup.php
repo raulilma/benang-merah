@@ -6,6 +6,8 @@ namespace MediaWiki\Extension\BenangMerah;
 use MediaWiki\Cache\LinkBatchFactory;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\LiveExcerpt;
+use MediaWiki\Extension\BenangMerah\Clusters\ShownCounts;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentDecision;
 use MediaWiki\Extension\BenangMerah\Export\ExportException;
 use MediaWiki\Extension\BenangMerah\Export\ResponseExporter;
 use MediaWiki\Page\PageStore;
@@ -15,6 +17,7 @@ use MediaWiki\Title\Title;
 use MediaWiki\Title\TitleFactory;
 use Psr\Log\LoggerInterface;
 use Throwable;
+use WeakMap;
 
 /**
  * Decides, each time a view is made, what a reader may see of the proposals a
@@ -48,6 +51,12 @@ use Throwable;
  * them: from that revision, through Semantic MediaWiki. A wiki without
  * Semantic MediaWiki has no such source: views then link to each proposal that
  * is shown instead of quoting it.
+ *
+ * A view decides once for each proposal: what it decided to count is used
+ * again for the proposals it then names or quotes. To count, it may take
+ * which proposals the policy uses from DecisionCache, and then asks only
+ * whether its reader may read each of their pages; the proposals it names,
+ * links or quotes are always decided at the view.
  */
 class ProposalLookup {
 
@@ -69,6 +78,18 @@ class ProposalLookup {
 
 	private bool $subobjects;
 
+	private ?DecisionCache $cache;
+
+	/**
+	 * What each view decided so far, by the result it shows: the page found for
+	 * each proposal, or null for one with none, by response id, and the policy's
+	 * decision for each page, by page id. A view holds its result while it is
+	 * made, and nothing else does, so this goes with it.
+	 *
+	 * @var WeakMap<ClustersDocument,array{0:array<string,?Title>,1:array<int,ConsentDecision>}>
+	 */
+	private WeakMap $decided;
+
 	/**
 	 * @param ProposalPolicy $policy
 	 * @param MovedPages $movedPages
@@ -80,6 +101,8 @@ class ProposalLookup {
 	 * @param LoggerInterface $logger
 	 * @param bool $subobjects Whether a subobject of a page may be a proposal
 	 *  ($wgBenangMerahSubobjects). When not, a result's "Page#name" is withdrawn.
+	 * @param DecisionCache|null $cache Where the views keep which proposals of a
+	 *  result the policy uses, or null to decide at each view
 	 */
 	public function __construct(
 		ProposalPolicy $policy,
@@ -90,7 +113,8 @@ class ProposalLookup {
 		RevisionLookup $revisionLookup,
 		?ResponseExporter $source,
 		LoggerInterface $logger,
-		bool $subobjects = false
+		bool $subobjects = false,
+		?DecisionCache $cache = null
 	) {
 		$this->policy = $policy;
 		$this->movedPages = $movedPages;
@@ -101,6 +125,8 @@ class ProposalLookup {
 		$this->source = $source;
 		$this->logger = $logger;
 		$this->subobjects = $subobjects;
+		$this->cache = $cache;
+		$this->decided = new WeakMap();
 	}
 
 	/**
@@ -116,30 +142,10 @@ class ProposalLookup {
 	): ProposalSet {
 		$pinned = $result->getRevisions();
 		$madeAt = $result->getGeneratedAt();
-		$ids = array_map( 'strval', array_unique( array_merge( $responseIds, $quotedIds, $titledIds ) ) );
-		if ( !$this->subobjects ) {
-			// A subobject shares its page's consent, author and review, so each
-			// proposal needs a page of its own; no title holds a "#".
-			$ids = array_filter( $ids, static fn ( string $id ) => !str_contains( $id, '#' ) );
-		}
-		$pages = $this->pagesById( array_intersect_key( $pinned, array_flip( $ids ) ) );
-		$titles = [];
-		foreach ( $ids as $id ) {
-			if ( isset( $pinned[$id] ) ) {
-				continue;
-			}
-			$title = $this->titleFactory->newFromText( $id );
-			// Only a page of this wiki can be checked; anything else counts as withdrawn.
-			if ( $title && $title->canExist() ) {
-				$titles[$id] = $title;
-			}
-		}
-		if ( $titles ) {
-			// One query for every page instead of one per page.
-			$this->linkBatchFactory->newLinkBatch( array_values( $titles ) )->setCaller( __METHOD__ )->execute();
-			$pages += $this->movedPages->resolve( $titles, $madeAt );
-		}
-		$decisions = $this->policy->decide( $pages );
+		$asked = array_values( array_map( 'strval',
+			array_unique( array_merge( $responseIds, $quotedIds, $titledIds ) )
+		) );
+		[ $pages, $decisions ] = $this->decide( $result, $this->proposalIds( $asked ) );
 
 		$shown = [];
 		// The revision each proposal that is shown would be read from now.
@@ -189,7 +195,145 @@ class ProposalLookup {
 				$canQuote = false;
 			}
 		}
-		return new ProposalSet( $shown, $texts, $canQuote, $named, $changed );
+		return new ProposalSet( $shown, $texts, $canQuote, $named, $changed, $asked );
+	}
+
+	/**
+	 * What the views count: which of the given proposals the reader may see, as
+	 * load() decides it, without reading any words. For a result whose decisions
+	 * DecisionCache may keep, which proposals the policy uses comes from there,
+	 * and only whether the reader may read each of their pages is asked now.
+	 *
+	 * @param Authority $reader Who the view is for
+	 * @param ClustersDocument $result The result that names the proposals
+	 * @param string[] $responseIds The proposals to count
+	 * @param int $resultPageId The page that holds the result, or 0 when there is none
+	 * @param bool $keep Whether to decide for every proposal of the result, to keep it,
+	 *  when nothing is kept yet; when not, as for an embed that counts a few of them,
+	 *  only the given proposals are decided then
+	 * @return ShownCounts
+	 */
+	public function count(
+		Authority $reader, ClustersDocument $result, array $responseIds, int $resultPageId = 0, bool $keep = true
+	): ShownCounts {
+		$used = $this->cachedUse( $result, $resultPageId, $keep );
+		if ( $used === null ) {
+			return new ShownCounts( $result, $this->load( $reader, $result, $responseIds, [] )->getShownIds() );
+		}
+		$wanted = array_intersect_key( $used, array_flip( array_map( 'strval', $responseIds ) ) );
+		$shown = [];
+		foreach ( $this->pagesById( array_intersect_key( $result->getRevisions(), $wanted ) ) as $id => $page ) {
+			if ( $reader->definitelyCan( 'read', $page ) ) {
+				$shown[] = (string)$id;
+			}
+		}
+		return new ShownCounts( $result, $shown );
+	}
+
+	/**
+	 * @param ClustersDocument $result
+	 * @param int $resultPageId
+	 * @param bool $keep Whether to decide for every proposal to keep it, when nothing is kept
+	 * @return array<string,true>|null Which proposals of the result the policy uses, by
+	 *  response id, as DecisionCache keeps them or as decided now, or null when it
+	 *  keeps nothing for this result
+	 */
+	private function cachedUse( ClustersDocument $result, int $resultPageId, bool $keep ): ?array {
+		// While the settings are not usable, no proposal is used, which costs nothing to decide.
+		if ( !$this->cache || $resultPageId <= 0 || $this->policy->getProblems() ) {
+			return null;
+		}
+		if ( !$keep ) {
+			$used = $this->cache->peekUsed( $resultPageId, $result );
+			return $used === null ? null : array_fill_keys( $used, true );
+		}
+		$used = $this->cache->getUsed( $resultPageId, $result, function () use ( $result ): array {
+			[ $pages, $decisions ] = $this->decide(
+				$result, $this->proposalIds( array_keys( $result->getRevisions() ) )
+			);
+			$used = [];
+			foreach ( $pages as $id => $page ) {
+				$decision = $decisions[$page->getArticleID()] ?? null;
+				if ( $decision && $decision->used ) {
+					$used[] = (string)$id;
+				}
+			}
+			return $used;
+		} );
+		return $used === null ? null : array_fill_keys( $used, true );
+	}
+
+	/**
+	 * @param array<int|string> $ids
+	 * @return string[] Those that may be proposals: without a "#" unless subobjects may be
+	 */
+	private function proposalIds( array $ids ): array {
+		$ids = array_map( 'strval', $ids );
+		if ( !$this->subobjects ) {
+			// A subobject shares its page's consent, author and review, so each
+			// proposal needs a page of its own; no title holds a "#".
+			$ids = array_filter( $ids, static fn ( string $id ) => !str_contains( $id, '#' ) );
+		}
+		return array_values( $ids );
+	}
+
+	/**
+	 * Find the pages of these proposals and decide for them, once in a view: what
+	 * was decided for the same result before is used again.
+	 *
+	 * @param ClustersDocument $result
+	 * @param string[] $ids
+	 * @return array{0:array<string,Title>,1:array<int,ConsentDecision>} The page of
+	 *  each of them that has one, by response id, and the policy's decision for each
+	 *  page, by page id
+	 */
+	private function decide( ClustersDocument $result, array $ids ): array {
+		[ $found, $decisions ] = $this->decided[$result] ?? [ [], [] ];
+		$todo = array_values( array_filter( $ids, static fn ( string $id ) => !array_key_exists( $id, $found ) ) );
+		if ( $todo ) {
+			$pages = $this->findPages( $result, $todo );
+			$decisions = $this->policy->decide( $pages ) + $decisions;
+			foreach ( $todo as $id ) {
+				$found[$id] = $pages[$id] ?? null;
+			}
+			$this->decided[$result] = [ $found, $decisions ];
+		}
+		$pages = [];
+		foreach ( $ids as $id ) {
+			if ( $found[$id] ?? null ) {
+				$pages[$id] = $found[$id];
+			}
+		}
+		return [ $pages, $decisions ];
+	}
+
+	/**
+	 * @param ClustersDocument $result
+	 * @param string[] $ids
+	 * @return array<string,Title> The page of each of the proposals that has one, by
+	 *  response id: by the page id the result pins it to, or else by its id, which
+	 *  was its title, followed through moves
+	 */
+	private function findPages( ClustersDocument $result, array $ids ): array {
+		$pinned = $result->getRevisions();
+		$pages = $this->pagesById( array_intersect_key( $pinned, array_flip( $ids ) ) );
+		$titles = [];
+		foreach ( $ids as $id ) {
+			if ( isset( $pinned[$id] ) ) {
+				continue;
+			}
+			$title = $this->titleFactory->newFromText( $id );
+			// Only a page of this wiki can be checked; anything else counts as withdrawn.
+			if ( $title && $title->canExist() ) {
+				$titles[$id] = $title;
+			}
+		}
+		if ( $titles ) {
+			// One query for every page instead of one per page.
+			$this->linkBatchFactory->newLinkBatch( array_values( $titles ) )->setCaller( __METHOD__ )->execute();
+			$pages += $this->movedPages->resolve( $titles, $result->getGeneratedAt() );
+		}
+		return $pages;
 	}
 
 	/**

@@ -92,7 +92,12 @@ if ( is_dir( "$IP/extensions/ApprovedRevs" ) ) {
 	};
 }
 
-wfLoadExtension( 'BenangMerah' );
+// smoke_removal.sh runs some scripts with BENANG_MERAH_DEV_REMOVED=1, to see
+// the wiki as it is once Benang Merah is out of LocalSettings.php, as the
+// runbook's removal says. The settings below do nothing without it.
+if ( getenv( 'BENANG_MERAH_DEV_REMOVED' ) !== '1' ) {
+	wfLoadExtension( 'BenangMerah' );
+}
 // Proposals are the pages in the WikithonResponse namespace.
 $wgBenangMerahProposalNamespaces = [ NS_WIKITHONRESPONSE ];
 // The synthetic answers, and the question of the synthetic Wikithon, include
@@ -106,13 +111,18 @@ $wgBenangMerahFieldMap = [
 // parent's or guardian's agreement. The smoke test turns the default on for
 // its own check.
 $wgBenangMerahGuardianRecord = 'none';
+// The form here asks for an age band, and the smoke test reads it. A band on a
+// page is public, so the extension reads none unless a wiki names its property.
+$wgBenangMerahAgeBandProperty = 'Response age band';
 
 // The smoke test tries other settings, such as opt-out mode, a category that
 // has no page or the reading box, by writing them to this file, and removes it
-// again. Only those seven settings are read from it, and two more: TemporaryAccounts,
+// again. Only those eight settings are read from it, and three more: TemporaryAccounts,
 // which lets a logged-out visitor edit with a temporary account, as on a wiki that
-// turns them on, and BenangMerahDevHidden, the pages that only curators may read,
-// as a wiki can keep pages from some readers with an extension such as Lockdown.
+// turns them on; BenangMerahDevHidden, the pages that only curators may read,
+// as a wiki can keep pages from some readers with an extension such as Lockdown;
+// and BenangMerahDevLocked, the pages that only administrators may read, not
+// even curators.
 $benangMerahDevConsent = "$benangMerahDevWork/consent-settings.json";
 if ( is_file( $benangMerahDevConsent ) ) {
 	$benangMerahDevSettings = json_decode( (string)file_get_contents( $benangMerahDevConsent ), true );
@@ -124,6 +134,7 @@ if ( is_file( $benangMerahDevConsent ) ) {
 		'BenangMerahOptOutCategory',
 		'BenangMerahReadingBox',
 		'BenangMerahGuardianRecord',
+		'BenangMerahAgeBandProperty',
 	] as $name ) {
 		if ( is_array( $benangMerahDevSettings ) && array_key_exists( $name, $benangMerahDevSettings ) ) {
 			$GLOBALS["wg$name"] = $benangMerahDevSettings[$name];
@@ -136,13 +147,18 @@ if ( is_file( $benangMerahDevConsent ) ) {
 		$wgGroupPermissions['*']['createaccount'] = true;
 	}
 	$benangMerahDevHidden = $benangMerahDevSettings['BenangMerahDevHidden'] ?? [];
-	if ( is_array( $benangMerahDevHidden ) && $benangMerahDevHidden ) {
+	$benangMerahDevLocked = $benangMerahDevSettings['BenangMerahDevLocked'] ?? [];
+	if ( is_array( $benangMerahDevHidden ) && is_array( $benangMerahDevLocked )
+		&& ( $benangMerahDevHidden || $benangMerahDevLocked )
+	) {
 		$wgHooks['getUserPermissionsErrors'][] = static function (
 			$title, $user, $action, &$result
-		) use ( $benangMerahDevHidden ) {
-			if ( $action !== 'read' || $user->isAllowed( 'benangmerah-curate' )
-				|| !in_array( $title->getPrefixedDBkey(), $benangMerahDevHidden, true )
-			) {
+		) use ( $benangMerahDevHidden, $benangMerahDevLocked ) {
+			$page = $title->getPrefixedDBkey();
+			if ( $action !== 'read' || $user->isAllowed( 'editinterface' ) || !(
+				in_array( $page, $benangMerahDevLocked, true )
+				|| ( in_array( $page, $benangMerahDevHidden, true ) && !$user->isAllowed( 'benangmerah-curate' ) )
+			) ) {
 				return true;
 			}
 			$result = [ 'badaccess-group0' ];

@@ -4,7 +4,9 @@ Original words come first. A reading aid is printed after them with a label
 that says where it comes from, so it is never mistaken for the author's words.
 
 Before the groups, the report says in plain words whether the proposals look
-more alike than chance, when the result records it (``chance.py``).
+more alike than chance, when the result records it (``chance.py``). Above the
+flags, it says when the duplicate check stopped at its limit on work, and how
+many proposals it did not check (``duplicates.py``).
 
 A result kept on a wiki holds pointers to the proposals, not their words. The
 report then says so once and lists each proposal by its id and language,
@@ -71,6 +73,11 @@ TEXT: dict[str, dict[str, Any]] = {
         "grouped": "Masuk kelompok",
         "unique": "Suara unik",
         "flagged": "Perlu dilihat",
+        "unchecked": (
+            "Pemeriksaan duplikat berhenti di batas kerjanya sebelum membandingkan setiap usulan "
+            "dengan semua usulan sebelumnya. Usulan yang belum diperiksa: {count}. Sebagian di "
+            "antaranya mungkin duplikat yang belum ditandai."
+        ),
         "languages": "Bahasa asli",
         "run": "Dibuat {when} dengan model {model}, ambang kemiripan {threshold}.",
         "auto": "otomatis",
@@ -154,6 +161,11 @@ TEXT: dict[str, dict[str, Any]] = {
         "grouped": "In a group",
         "unique": "Unique voices",
         "flagged": "Need a look",
+        "unchecked": (
+            "The duplicate check stopped at its limit on work before it compared every proposal "
+            "with all the earlier ones. Proposals it did not check: {count}. Some of them may be "
+            "duplicates that are not flagged."
+        ),
         "languages": "Original languages",
         "run": "Made {when} with model {model}, similarity threshold {threshold}.",
         "auto": "automatic",
@@ -469,6 +481,9 @@ def render(doc: dict[str, Any], ui: str = "id") -> str:
     out += _excerpts(doc["unique"], ui)
 
     out += [f"## {t['flagged']}", "", t["flags_note"], ""]
+    unchecked = summary.get("responses_unchecked_for_duplicates")
+    if unchecked:
+        out += [t["unchecked"].format(count=_count(unchecked)), ""]
     if not doc["flags"]:
         out += [t["none"], ""]
     for flag in doc["flags"]:

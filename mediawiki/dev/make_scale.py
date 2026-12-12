@@ -177,8 +177,11 @@ def group_sizes(grouped: int) -> list[int]:
     return sizes
 
 
-def result(proposals: int) -> dict:
-    """The grouping result for the first `proposals` proposal pages."""
+def result(proposals: int, revisions: dict[str, dict[str, int]] | None = None) -> dict:
+    """The grouping result for the first `proposals` proposal pages. With
+    `revisions`, the page and revision of each proposal page by title, it names
+    the page and revision each proposal was read from, as the engine does for
+    proposals exported from a wiki."""
     pool = sources()
     wikithon = json.loads((ROOT / "data/synthetic/wikithon.json").read_text(encoding="utf-8"))
     language = {
@@ -241,7 +244,7 @@ def result(proposals: int) -> dict:
         flags.append(flag)
     flags.sort(key=lambda flag: flag["response_id"])
 
-    return {
+    data = {
         "schema_version": "1.1",
         "generated_at": GENERATED_AT,
         "generator": {"name": "benang-merah", "version": "scale test", "embedding": "none"},
@@ -261,6 +264,10 @@ def result(proposals: int) -> dict:
         "unique": [excerpt(n) for n in range(grouped + 1, grouped + unique + 1)],
         "flags": flags,
     }
+    if revisions:
+        named = [page_title(number) for number in range(1, proposals + 1)]
+        data["revisions"] = {title: revisions[title] for title in named if title in revisions}
+    return data
 
 
 def one_group(proposals: int) -> dict:

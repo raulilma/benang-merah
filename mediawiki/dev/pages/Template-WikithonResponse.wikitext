@@ -12,7 +12,7 @@ Responses are written with [[Form:WikithonResponse]]. Its consent question is a 
 |-
 | text_id, text_jv, text_ban, text_en || [[Property:Response text id]] and the others like it
 |-
-| age_band || [[Property:Response age band]] (kept on the wiki, not exported unless a wiki maps it)
+| age_band || [[Property:Response age band]]: under 18, or 18 or over. Public, like everything on the page: anyone can read it here, in the page's history and in queries. Not exported unless a wiki maps it. A Wikithon open to school pupils leaves it out and takes the age from the host's own registration
 |-
 | consent || yes (or ya) puts the page in [[:Category:Benang Merah consent]]; no (or tidak) puts it in [[:Category:Benang Merah opt-out]]
 |-

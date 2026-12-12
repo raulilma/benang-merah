@@ -12,13 +12,17 @@ use MediaWiki\Installer\Hook\LoadExtensionSchemaUpdatesHook;
  * recorded (see RevisionAnswers), with the SQL generated for the wiki's
  * database from sql/tables.json, and notes the newest revision the wiki has
  * then. Every revision saved after it is recorded as it is saved; the ones up
- * to it were saved before, and recordConsentAnswers.php records those.
+ * to it were saved before, and recordConsentAnswers.php records those. A
+ * table made before Benang Merah recorded each revision's age band gets the
+ * column for it from a file of its own, made from sql/abstractSchemaChanges;
+ * recordConsentAnswers.php fills it in for the rows already there.
  *
  * It makes the reading index (see ReadingIndex) and the table of screening
- * reasons kept for curators (see ScreeningReasons) too. They are in
- * sql/tables.json as well, so a new wiki gets all three from
- * tables-generated.sql; a wiki that has the first already gets each of them
- * from a file of its own, made from sql/abstractSchemaChanges.
+ * reasons kept for curators (see ScreeningReasons) too: every table in
+ * Tables::ALL, which a unit test checks against sql/tables.json. A new wiki
+ * gets them all from tables-generated.sql; a wiki that has the first already
+ * gets each later one from a file of its own, made from
+ * sql/abstractSchemaChanges.
  *
  * MediaWiki runs this hook without services, so it is a handler of its own.
  */
@@ -27,12 +31,16 @@ class SchemaHooks implements LoadExtensionSchemaUpdatesHook {
 	/** @inheritDoc */
 	public function onLoadExtensionSchemaUpdates( $updater ) {
 		$type = $updater->getDB()->getType();
-		$updater->addExtensionTable(
+		$sql = dirname( __DIR__ ) . '/sql';
+		$first = Tables::ALL[0];
+		$updater->addExtensionTable( $first, "$sql/$type/tables-generated.sql" );
+		$updater->addExtensionField(
 			RevisionAnswers::TABLE,
-			dirname( __DIR__ ) . "/sql/$type/tables-generated.sql"
+			'bma_adult',
+			"$sql/$type/patch-benangmerah_answer-bma_adult.sql"
 		);
-		foreach ( [ ReadingIndex::TABLE, ScreeningReasons::TABLE ] as $table ) {
-			$updater->addExtensionTable( $table, dirname( __DIR__ ) . "/sql/$type/patch-$table.sql" );
+		foreach ( array_slice( Tables::ALL, 1 ) as $table ) {
+			$updater->addExtensionTable( $table, "$sql/$type/patch-$table.sql" );
 		}
 		$updater->addExtensionUpdate( [ [ self::class, 'noteStart' ] ] );
 	}

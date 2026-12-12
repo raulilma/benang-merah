@@ -45,11 +45,15 @@ Each part has its own workflow, which runs when a pull request touches that part
 - `mediawiki/`: the extension's checks on PHP 8.1 and 8.3, lint of the development wiki's scripts, and on the development wiki the smoke test and a check of the extension's views in Vector 2022 and MinervaNeue at 320 px and 1280 px, with axe-core for WCAG 2.2 A and AA and a contrast measurement of their text;
 - `site/`: both pages in a headless browser, with axe-core for WCAG 2.2 A and AA, a contrast measurement of all text, and no console errors, requests outside the site or sideways scrolling; [`site/README.md`](site/README.md#check-it) says how to run it yourself.
 
-Every pull request also runs these two checks, so run them locally before you push:
+A separate workflow, [`audit.yml`](.github/workflows/audit.yml), checks every lock file against public advisories (pip-audit for `engine/uv.lock` and `eval/uv.lock`, `composer audit` for the extension's development tools, `npm audit` for the site check) when a lock file changes and every Monday.
+
+Every pull request also runs these four checks, so run them locally before you push:
 
 ```sh
 python3 tools/check_text.py
+python3 tools/check_links.py
 uv run --no-project --with jsonschema --with rfc3339-validator python tools/validate_json.py
+python3 tools/check_versions.py
 ```
 
 Each part of the project has its own tests and instructions:
@@ -66,6 +70,14 @@ Each part of the project has its own tests and instructions:
 - Once the youth panel exists, a pull request that changes the principles or what contributors see waits for its review ([how](GOVERNANCE.md#how-it-can-block-a-change)).
 - Keep commits small and meaningful.
 - Numbers in documentation must come from a run whose script and output are in the repository.
+
+## Releases
+
+A release takes one pull request and one tag:
+
+1. In a pull request, set the new version in `engine/src/benang_merah/__init__.py`, `eval/pyproject.toml`, `mediawiki/BenangMerah/extension.json` and `CITATION.cff` (with `date-released`), and add its notes to [`CHANGELOG.md`](CHANGELOG.md) under `## 1.2.3 (2026-12-31)`. `python3 tools/check_versions.py` checks that the four agree, and `python3 tools/build_release.py dist` builds what the release would hold.
+2. Once it is merged, tag the merge commit `v1.2.3` and push the tag. The [release workflow](.github/workflows/release.yml) checks that the versions match the tag, builds the files on GitHub's runner, attests them and makes a draft release with the notes.
+3. Read the draft, then publish it.
 
 ## Licences
 

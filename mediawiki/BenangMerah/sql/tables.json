@@ -1,7 +1,7 @@
 [
 	{
 		"name": "benangmerah_answer",
-		"comment": "What a revision of a proposal page answered when it was saved: whether it put its page in the consent category and in the opt-out category, one row for each. Benang Merah decides consent from these rows, so that a later change to a template cannot change what an old revision said.",
+		"comment": "What a revision of a proposal page answered when it was saved: whether it put its page in the consent category and in the opt-out category, one row for each, and whether the age band it gave was 18 or over. Benang Merah decides consent and who needs a guardian's record from these rows, so that a later change to a template, or another editor, cannot change what an old revision said.",
 		"columns": [
 			{
 				"name": "bma_rev",
@@ -20,6 +20,12 @@
 				"comment": "1 when the revision put its page in the category, 0 when it did not",
 				"type": "mwtinyint",
 				"options": { "unsigned": true, "notnull": true, "default": 0 }
+			},
+			{
+				"name": "bma_adult",
+				"comment": "1 when the revision gave an age band of 18 or over, 0 when it gave one under 18 or none, the same on each row of the revision; NULL on a row recorded before Benang Merah recorded age bands. Only this is kept, never the age band itself",
+				"type": "mwtinyint",
+				"options": { "unsigned": true, "notnull": false }
 			}
 		],
 		"indexes": [],
@@ -27,11 +33,11 @@
 	},
 	{
 		"name": "benangmerah_reading",
-		"comment": "Which results list close proposals in other languages for which proposal, so that the reading box on a proposal's page reads only the results that name it. Made again from a result page each time a revision of it is saved.",
+		"comment": "Which results list close proposals in other languages for which proposal, so that the reading box on a proposal's page reads only the results that name it, and which results pin a proposal to which page, so that a change to the page purges what the views keep of those results. Made again from a result page each time a revision of it is saved.",
 		"columns": [
 			{
 				"name": "bmrd_key",
-				"comment": "The proposal: p and the id of its page, for a proposal the result pins to its page, or t and the SHA-1 of its id in hexadecimal, for one it does not",
+				"comment": "For the reading box, the proposal: p and the id of its page, for a proposal the result pins to its page, or t and the SHA-1 of its id in hexadecimal, for one it does not. For a result that pins every proposal it names, also n and the id of each page it pins one to, and m and a SHA-1 that says the index holds all of them",
 				"type": "binary",
 				"options": { "length": 41, "notnull": true }
 			},

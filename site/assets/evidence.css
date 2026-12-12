@@ -111,7 +111,11 @@
   color: var(--ink-soft);
 }
 
-/* A phone: the name and the figures on one line, the scale under them across the whole width. */
+/*
+  A phone: the name and the figures on one line, the scale under them across
+  the whole width. The narrow gaps leave a 320 px window room for the longest
+  name, Minangkabau, without breaking it.
+*/
 .ev-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 4.4rem 4.4rem;
@@ -119,7 +123,7 @@
     "name model base"
     "track track track"
     "note note note";
-  column-gap: var(--space-xs);
+  column-gap: var(--space-2xs);
   align-items: center;
   padding-top: 0.35rem;
 }

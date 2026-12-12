@@ -6,6 +6,7 @@ CREATE TABLE benangmerah_answer (
   bma_rev INT NOT NULL,
   bma_category TEXT NOT NULL,
   bma_member SMALLINT DEFAULT 0 NOT NULL,
+  bma_adult SMALLINT DEFAULT NULL,
   PRIMARY KEY(bma_rev, bma_category)
 );
 
