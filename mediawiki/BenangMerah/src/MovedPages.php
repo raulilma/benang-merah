@@ -28,6 +28,9 @@ use Wikimedia\Timestamp\ConvertibleTimestamp;
  */
 class MovedPages {
 
+	/** How many titles one query of the move log looks for */
+	private const BATCH = 500;
+
 	private IConnectionProvider $dbProvider;
 
 	private TitleFactory $titleFactory;
@@ -65,25 +68,34 @@ class MovedPages {
 			return $this->madeBefore( $current, $madeAt );
 		}
 
-		$dbr = $this->dbProvider->getReplicaDatabase();
-		$conds = [];
+		// The titles of each namespace in lists of at most BATCH: a condition for
+		// each title, joined by OR, makes a query that SQLite refuses from about a
+		// thousand titles on, and a view may look up every proposal of a result.
+		$byNamespace = [];
 		foreach ( $moved as $title ) {
-			$conds[] = $dbr->andExpr( [
-				'log_namespace' => $title->getNamespace(),
-				'log_title' => $title->getDBkey(),
-			] );
+			$byNamespace[$title->getNamespace()][$title->getDBkey()] = true;
 		}
-		$rows = $dbr->newSelectQueryBuilder()
-			->select( [ 'log_namespace', 'log_title', 'log_page' ] )
-			->from( 'logging' )
-			->where( [ 'log_type' => 'move', 'log_deleted' => 0, $dbr->orExpr( $conds ) ] )
-			->orderBy( [ 'log_timestamp', 'log_id' ] )
-			->caller( __METHOD__ )
-			->fetchResultSet();
+		$dbr = $this->dbProvider->getReplicaDatabase();
 		$pageIds = [];
-		foreach ( $rows as $row ) {
-			// A move log entry names the old title and keeps the id of the moved page.
-			$pageIds[$row->log_namespace . ':' . $row->log_title] = (int)$row->log_page;
+		foreach ( $byNamespace as $namespace => $keys ) {
+			foreach ( array_chunk( array_map( 'strval', array_keys( $keys ) ), self::BATCH ) as $batch ) {
+				$rows = $dbr->newSelectQueryBuilder()
+					->select( [ 'log_namespace', 'log_title', 'log_page' ] )
+					->from( 'logging' )
+					->where( [
+						'log_type' => 'move',
+						'log_deleted' => 0,
+						'log_namespace' => $namespace,
+						'log_title' => $batch,
+					] )
+					->orderBy( [ 'log_timestamp', 'log_id' ] )
+					->caller( __METHOD__ )
+					->fetchResultSet();
+				foreach ( $rows as $row ) {
+					// A move log entry names the old title and keeps the id of the moved page.
+					$pageIds[$row->log_namespace . ':' . $row->log_title] = (int)$row->log_page;
+				}
+			}
 		}
 
 		foreach ( $moved as $key => $title ) {

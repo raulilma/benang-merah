@@ -59,6 +59,13 @@ class ProposalSet {
 	}
 
 	/**
+	 * @return string[] The proposals the reader may see, which the views count
+	 */
+	public function getShownIds(): array {
+		return array_map( 'strval', array_keys( $this->shown ) );
+	}
+
+	/**
 	 * @param string $responseId
 	 * @return bool Whether the proposal is shown, but its page no longer says what
 	 *  the engine screened: the revision a view would read is another one now

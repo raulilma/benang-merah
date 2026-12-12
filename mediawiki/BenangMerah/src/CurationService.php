@@ -161,13 +161,14 @@ class CurationService {
 				);
 			}
 		}
-		if ( in_array( $op, [ 'move', 'split', 'take', 'decline' ], true ) ) {
+		if ( in_array( $op, [ 'move', 'split', 'take', 'decline', 'undecline' ], true ) ) {
 			$withdrawn = $this->countWithdrawn( $performer, $current->document, $args['proposals'] ?? [] );
 			if ( $withdrawn ) {
-				return StatusValue::newFatal(
-					$op === 'decline' ? 'benangmerah-error-decline-withdrawn' : 'benangmerah-error-move-withdrawn',
-					Message::numParam( $withdrawn )
-				);
+				$key = [
+					'decline' => 'benangmerah-error-decline-withdrawn',
+					'undecline' => 'benangmerah-error-undecline-withdrawn',
+				][$op] ?? 'benangmerah-error-move-withdrawn';
+				return StatusValue::newFatal( $key, Message::numParam( $withdrawn ) );
 			}
 		}
 		try {

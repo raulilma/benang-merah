@@ -11,6 +11,8 @@ use MediaWiki\Deferred\MWCallableUpdate;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
 use MediaWiki\Extension\BenangMerah\CurationService;
+use MediaWiki\Extension\BenangMerah\Hooks;
+use MediaWiki\Extension\BenangMerah\ProposalLookup;
 use MediaWiki\Extension\BenangMerah\ReadingIndex;
 use MediaWiki\Extension\BenangMerah\ScreeningReasons;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
@@ -44,6 +46,10 @@ use Wikimedia\Rdbms\IDBAccessObject;
  * see (see ScreeningReasons). An import checks nothing else, so the page view
  * reads a result with the checks of a save, and shows a page that fails them
  * as JSON, under a message that says what is wrong.
+ *
+ * The page view counts only the proposals its reader may see, as
+ * Special:BenangMerah does, so it is made again at each view and kept in no
+ * cache: a proposal withdrawn since leaves its counts at once.
  *
  * Each save of a result page brings the reading index up to date (see
  * ReadingIndex), and deleting the page takes its rows and the screening
@@ -212,14 +218,24 @@ class ClustersContentHandler extends JsonContentHandler {
 			return;
 		}
 		$services = MediaWikiServices::getInstance();
+		/** @var ClustersDocument $doc */
+		$doc = $read->getValue();
+		/** @var ProposalLookup $lookup */
+		$lookup = $services->get( 'BenangMerah.ProposalLookup' );
+		$reader = $services->getUserFactory()->newFromUserIdentity(
+			$cpoParams->getParserOptions()->getUserIdentity()
+		);
 		$renderer = new ClustersRenderer(
 			new LanguageLocalizer( $language ),
 			$language,
 			$services->getLinkRenderer(),
-			$services->getLanguageNameUtils()
+			$services->getLanguageNameUtils(),
+			null,
+			$lookup->count( $reader, $doc, $doc->getResponseIds() )
 		);
+		Hooks::markLive( $parserOutput );
 		$parserOutput->setContentHolderText( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ],
-			$renderer->renderPageView( $read->getValue(), Title::newFromPageReference( $cpoParams->getPage() ) )
+			$renderer->renderPageView( $doc, Title::newFromPageReference( $cpoParams->getPage() ) )
 		) );
 		foreach ( $renderer->getLinkedTitles() as $linked ) {
 			$parserOutput->addLink( $linked );
