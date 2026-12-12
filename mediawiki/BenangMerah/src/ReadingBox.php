@@ -4,6 +4,7 @@
 namespace MediaWiki\Extension\BenangMerah;
 
 use MediaWiki\Config\Config;
+use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Languages\LanguageNameUtils;
 use MediaWiki\Linker\LinkRenderer;
@@ -95,10 +96,12 @@ class ReadingBox implements ArticleViewFooterHook {
 		if ( !$found ) {
 			return;
 		}
-		[ $ownId, $pointers ] = $found;
+		[ $result, $ownId, $pointers ] = $found;
 		$context = $article->getContext();
 		$ids = array_map( static fn ( stdClass $pointer ): string => (string)$pointer->response_id, $pointers );
-		$proposals = $this->lookup->load( $context->getAuthority(), array_merge( [ $ownId ], $ids ), [], $ids );
+		$proposals = $this->lookup->load(
+			$context->getAuthority(), $result, array_merge( [ $ownId ], $ids ), [], $ids
+		);
 		// A proposal that the views do not show, because its author took back the
 		// yes or it waits for a review, lists nothing either.
 		$own = $proposals->getPage( $ownId );
@@ -125,22 +128,33 @@ class ReadingBox implements ArticleViewFooterHook {
 	}
 
 	/**
-	 * Find the proposal in a result: under the title its page has now, or under
-	 * one it had when the result was made, if it was moved since.
+	 * Find the proposal in a result: by the id of its page, or in a result made
+	 * before results named pages by id, under the title its page has now, or
+	 * under one it had when the result was made, if it was moved since.
+	 * ProposalLookup then checks that the id leads to this very page.
 	 *
 	 * @param Title $page
-	 * @return array{0:string,1:stdClass[]}|null The id the result knows the proposal
-	 *  by, and the close proposals the box may list; null when no result has any
+	 * @return array{0:ClustersDocument,1:string,2:stdClass[]}|null The result, the id
+	 *  it knows the proposal by, and the close proposals the box may list; null when
+	 *  no result has any
 	 */
 	private function findReadingList( Title $page ): ?array {
-		$ids = array_merge( [ $page->getPrefixedDBkey() ], $this->movedPages->formerTitles( $page ) );
+		$titles = array_merge( [ $page->getPrefixedDBkey() ], $this->movedPages->formerTitles( $page ) );
 		$total = $this->pages->countResults();
 		for ( $offset = 0; $offset < $total; $offset += WikithonPages::LIST_LIMIT ) {
 			foreach ( $this->pages->listResults( $offset ) as $result ) {
+				$pinned = $result->document->getRevisions();
+				$ids = array_keys( array_filter( $pinned,
+					static fn ( array $read ) => $read[0] === $page->getArticleID() ) );
+				foreach ( $titles as $title ) {
+					if ( !isset( $pinned[$title] ) ) {
+						$ids[] = $title;
+					}
+				}
 				foreach ( $ids as $id ) {
-					$pointers = $result->document->getReadingList( $id );
+					$pointers = $result->document->getReadingList( (string)$id );
 					if ( $pointers ) {
-						return [ $id, $pointers ];
+						return [ $result->document, (string)$id, $pointers ];
 					}
 				}
 			}

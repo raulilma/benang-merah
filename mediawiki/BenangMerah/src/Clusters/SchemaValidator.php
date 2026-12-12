@@ -12,13 +12,15 @@ use stdClass;
  * Validate data against one of the project's JSON Schemas (draft 2020-12) with
  * the justinrainbow/json-schema library that MediaWiki core already ships.
  *
- * That library implements draft 4. The project's schemas use two later
- * keywords, and both have exact draft 4 equivalents, so the schema is rewritten
+ * That library implements draft 4. The project's schemas use three later
+ * keywords, and all have exact draft 4 equivalents, so the schema is rewritten
  * once when it is loaded:
  *
  * - "const": X becomes "enum": [X];
  * - "propertyNames": {"pattern": P} next to "additionalProperties": S becomes
  *   "patternProperties": {P: S} with "additionalProperties": false.
+ * - "dependentRequired": {A: [B]} becomes "dependencies": {A: [B]}, which draft 4
+ *   reads the same way when the value is a list of names.
  *
  * Any other keyword the library would silently ignore makes loading fail, so a
  * future change to the schema cannot quietly weaken validation.
@@ -32,6 +34,7 @@ class SchemaValidator {
 		'$schema', '$id', '$defs', '$ref', '$comment', 'title', 'description', 'default', 'examples',
 		'type', 'enum', 'const', 'format', 'pattern', 'minLength', 'maxLength', 'minimum', 'maximum',
 		'properties', 'required', 'additionalProperties', 'propertyNames', 'items', 'minItems', 'maxItems',
+		'dependentRequired',
 	];
 
 	/** Keywords allowed next to "$ref", which draft 4 ignores there. */
@@ -148,6 +151,10 @@ class SchemaValidator {
 		if ( property_exists( $out, 'const' ) ) {
 			$out->enum = [ $out->const ];
 			unset( $out->const );
+		}
+		if ( property_exists( $out, 'dependentRequired' ) ) {
+			$out->dependencies = $out->dependentRequired;
+			unset( $out->dependentRequired );
 		}
 		if ( property_exists( $out, 'propertyNames' ) ) {
 			$names = $out->propertyNames;

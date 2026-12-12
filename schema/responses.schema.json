@@ -6,6 +6,10 @@
   "$comment": "Patterns end in $(?![\\s\\S]), not a bare $: Python's re and PHP's PCRE let a bare $ match before a final line feed, so \"id\\n\" would pass as a language key. The lookahead lets nothing follow the end, in every regex engine.",
   "type": "object",
   "required": ["id", "wikithon", "text"],
+  "dependentRequired": {
+    "page_id": ["revision_id"],
+    "revision_id": ["page_id"]
+  },
   "additionalProperties": false,
   "properties": {
     "id": {
@@ -33,6 +37,16 @@
     "url": {
       "type": "string",
       "description": "Link back to the response on its wiki."
+    },
+    "page_id": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The id of the wiki page the response was read from. A move keeps it; a page deleted and created again gets a new one. Comes with revision_id. Since 1.1."
+    },
+    "revision_id": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The revision of that page whose words were read: the one a reviewer accepted where the wiki reviews proposals, the latest one otherwise. Comes with page_id. Since 1.1."
     },
     "meta": {
       "type": "object",

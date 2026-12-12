@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 LANG_KEY = re.compile(r"^[a-z]{2,3}\Z")
 NATIONAL = ("id", "en")
 SOURCES = ("synthetic", "nusax", "wiki")
-FIELDS = ("id", "wikithon", "title", "text", "created", "url", "meta")
+FIELDS = ("id", "wikithon", "title", "text", "created", "url", "page_id", "revision_id", "meta")
 # Field names as someone might type them in Indonesian, for a hint.
 _INDONESIAN_FIELDS = {"teks": "text", "jawaban": "text", "isi": "text", "judul": "title"}
 
@@ -86,6 +86,10 @@ class Response:
     title: dict[str, str] = field(default_factory=dict)
     created: datetime | None = None
     url: str | None = None
+    page_id: int | None = None
+    """The wiki page it was read from, which a move keeps."""
+    revision_id: int | None = None
+    """The revision of that page whose words were read."""
     index: int = 0
     """Position in the input file, used to break ties."""
 
@@ -337,6 +341,21 @@ def _identifier(value: Any, where: str, name: str) -> str:
     return text
 
 
+def _wiki_ids(record: dict[str, Any], where: str) -> tuple[int | None, int | None]:
+    """page_id and revision_id, which come together or not at all."""
+    ids: list[int | None] = []
+    for name in ("page_id", "revision_id"):
+        value = record.get(name)
+        if value is not None and (
+            isinstance(value, bool) or not isinstance(value, int) or value < 1
+        ):
+            raise InputError(f"{where}: {name} must be a whole number from 1 up")
+        ids.append(value)
+    if (ids[0] is None) != (ids[1] is None):
+        raise InputError(f"{where}: page_id and revision_id come together; give both or neither")
+    return ids[0], ids[1]
+
+
 def _timestamp(value: Any, where: str) -> datetime | None:
     if value is None:
         return None
@@ -380,6 +399,7 @@ def parse_response(record: Any, where: str, index: int, notes: _Notes | None = N
         raise InputError(f"{where}: text is required{hint}")
     for key in unknown:
         notes.add(f"unknown field {key!r} was left out{_did_you_mean(key, FIELDS)}")
+    page_id, revision_id = _wiki_ids(record, where)
     response = Response(
         id=rid,
         wikithon=wikithon,
@@ -387,6 +407,8 @@ def parse_response(record: Any, where: str, index: int, notes: _Notes | None = N
         title=_multitext(record.get("title"), where, "title", notes),
         created=_timestamp(record.get("created"), where),
         url=_url(record.get("url"), where, notes),
+        page_id=page_id,
+        revision_id=revision_id,
         index=index,
     )
     if own:

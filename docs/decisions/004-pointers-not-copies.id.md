@@ -7,7 +7,7 @@
 - **Tanggal:** 2026-12
 - **Tinjauan panel:** belum
 
-Sejak [006](006-consent-by-default.id.md), secara bawaan usulan hanya dipakai dengan persetujuan penulisnya, dan usulan yang halamannya dipindahkan diikuti ke judul barunya.
+Sejak [006](006-consent-by-default.id.md), secara bawaan usulan hanya dipakai dengan persetujuan penulisnya, dan usulan yang halamannya dipindahkan diikuti ke judul barunya. Sejak [#167](https://github.com/raulilma/benang-merah/issues/167), hasil menyebut halaman setiap usulan lewat id-nya dan revisi yang diperiksa mesin, dan usulan hanya dikutip selama isinya masih sama dengan yang diperiksa.
 
 ## Latar belakang
 
@@ -22,7 +22,7 @@ Keputusan ini sekarang bagian dari [batas aman](../principles.id.md#batas-aman-y
 ## Akibatnya
 
 - Usulan yang memilih keluar, atau yang halamannya dihapus atau disembunyikan, langsung hilang dari semua tampilan, dan tidak ada revisi hasil yang menyimpan kata-katanya.
-- Riwayat menunjukkan usulan mana yang menjadi pokok sebuah keputusan, tetapi tidak menunjukkan isinya saat itu. Kutipan menampilkan usulan seperti bunyi halamannya sekarang, walaupun sudah berubah setelah dikelompokkan.
+- Riwayat menunjukkan usulan mana yang menjadi pokok sebuah keputusan, tetapi tidak menunjukkan isinya saat itu. Kutipan menampilkan usulan seperti bunyi halamannya sekarang, yaitu yang sudah diperiksa mesin: begitu halamannya berubah setelah putaran, tampilan menautkannya dengan catatan bahwa usulan itu berubah, tanpa kata-katanya, sampai putaran berikutnya.
 - Di wiki tanpa Semantic MediaWiki, tampilan itu menautkan ke setiap usulan, bukan mengutipnya. Usulan yang halamannya dipindahkan dihitung sebagai sudah ditarik.
 - Hasil yang disimpan oleh versi sebelumnya masih memuat kata-kata di riwayatnya sampai pengurus menyembunyikan revisi-revisi itu ([caranya](../../mediawiki/README.md#results-saved-by-earlier-versions), bahasa Inggris).
 
