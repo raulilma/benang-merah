@@ -227,6 +227,16 @@ class MovesTest extends TestCase {
 		$this->assertSame( 7, $change->data->summary->responses_grouped );
 	}
 
+	public function testANewGroupTakesNoIdOnTheListOfDecisions() {
+		$data = self::fixture();
+		$data->curation = (object)[ 'uncarried' => [
+			(object)[ 'group' => 'g7', 'note' => 'Catatan', 'proposals' => self::ids( '01' ) ],
+		] ];
+		$change = Curation::apply( $data, 'split', 'g1', [ 'proposals' => self::ids( '01', '02' ) ] );
+		$this->assertSame( [ 2, 'g1', 'g8' ], $change->summaryParams );
+		self::assertStillValid( $change );
+	}
+
 	public function testMoveRules() {
 		$data = self::fixture();
 		self::assertFails( 'benangmerah-error-move-choose', [], static fn () => self::move( $data, 'g1', [], 'g2' ) );
@@ -277,6 +287,17 @@ class MovesTest extends TestCase {
 			( new ClustersDocument( $gone->data ) )->getMoved(),
 			'the proposal left alone in g2 loses its record, as no curator chose where it went' );
 		self::assertStillValid( $gone );
+	}
+
+	public function testAProposalMovedInIsSuggestedNoLonger() {
+		$data = self::fixture();
+		$data->groups[0]->curation->suggested = self::ids( '08', '04' );
+		$in = self::move( $data, 'unique', [ '08' ], 'g1' );
+		$this->assertSame( self::ids( '04' ), $in->data->groups[0]->curation->suggested );
+		self::assertStillValid( $in );
+		$both = self::move( $in->data, 'g2', [ '04', '05' ], 'g1' );
+		$this->assertFalse( isset( $both->data->groups[0]->curation->suggested ) );
+		self::assertStillValid( $both );
 	}
 
 	public function testAMoveNeedsTheProposalsLanguage() {

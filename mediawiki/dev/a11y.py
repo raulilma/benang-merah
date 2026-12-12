@@ -7,9 +7,10 @@ a11y.clusters.json, which holds what is hardest to show: a curator's label
 with a long unbroken word, a note with a long address, keywords in two
 languages, a merged group, a rejected one, borderline marks, unique voices
 with their closest groups, members with their similarities and one a curator
-moved, an empty proposal and a duplicate with the engine's English notes, and
-close proposals in other languages. It turns the reading box on, then runs
-tools/site-check/wiki.mjs on
+moved, proposals new since the last import, suggestions for a group, decisions
+an import could not carry over, an empty proposal and a duplicate with the
+engine's English notes, and close proposals in other languages. It turns the
+reading box on, then runs tools/site-check/wiki.mjs on
 
 - Special:BenangMerah, the list of results;
 - the result view on Special:BenangMerah, for a reader, and for a curator with
