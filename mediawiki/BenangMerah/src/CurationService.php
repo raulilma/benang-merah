@@ -23,6 +23,7 @@ use StatusValue;
 use stdClass;
 use Wikimedia\Message\ITextFormatter;
 use Wikimedia\Message\ListParam;
+use Wikimedia\Message\ListType;
 use Wikimedia\Message\MessageParam;
 use Wikimedia\Message\MessageValue;
 use Wikimedia\Message\ParamType;
@@ -264,7 +265,8 @@ class CurationService {
 	public function format( string $key, array $params ): string {
 		$params = array_map( static function ( $param ) {
 			if ( $param instanceof TextList ) {
-				return new ListParam( $param->type,
+				// ListType's constants, which MediaWiki 1.45 made the cases of an enum.
+				return new ListParam( $param->type === TextList::SEMICOLON ? ListType::SEMICOLON : ListType::COMMA,
 					array_map( [ DirectionControls::class, 'strip' ], $param->items ) );
 			}
 			if ( is_int( $param ) ) {
