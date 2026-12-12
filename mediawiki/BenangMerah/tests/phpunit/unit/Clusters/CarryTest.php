@@ -1,0 +1,374 @@
+<?php
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+namespace MediaWiki\Extension\BenangMerah\Tests\Unit\Clusters;
+
+use MediaWiki\Extension\BenangMerah\Clusters\Carried;
+use MediaWiki\Extension\BenangMerah\Clusters\Carry;
+use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
+use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
+use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
+use PHPUnit\Framework\TestCase;
+use stdClass;
+
+/**
+ * Each rule of mediawiki/README.md, "When the engine runs again". Proposals are
+ * letters here: A stands for WikithonResponse:Uji_A.
+ *
+ * @covers \MediaWiki\Extension\BenangMerah\Clusters\Carry
+ * @covers \MediaWiki\Extension\BenangMerah\Clusters\Carried
+ * @covers \MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument
+ */
+class CarryTest extends TestCase {
+
+	private const P = 'WikithonResponse:Uji_';
+
+	/**
+	 * A result without words, as the wiki keeps it.
+	 *
+	 * @param array<string,array> $groups By id: the members as letters, then
+	 *  the group's curation, then a curator's label in Indonesian
+	 * @param string $unique The unique voices as letters
+	 * @param array $curation The curation of the result as a whole
+	 * @return stdClass
+	 */
+	private static function result( array $groups, string $unique, array $curation = [] ): stdClass {
+		$data = (object)[
+			'schema_version' => '1.1',
+			'generated_at' => '2026-12-01T00:00:00Z',
+			'generator' => (object)[
+				'name' => 'benang-merah',
+				'version' => '0.1.0',
+				'embedding' => 'hash',
+				'settings' => (object)[ 'threshold' => (object)[ 'mode' => 'auto', 'value' => 0.28 ] ],
+			],
+			'wikithon' => (object)[
+				'id' => 'Wikithon:Uji_Kurasi',
+				'question' => (object)[ 'id' => 'Pertanyaan sintetis untuk tes unit.' ],
+				'source' => 'synthetic',
+			],
+			'summary' => null,
+			'groups' => [],
+			'unique' => [],
+			'flags' => [],
+		];
+		$grouped = 0;
+		foreach ( $groups as $id => $spec ) {
+			$members = self::ids( $spec[0] );
+			$details = new stdClass();
+			foreach ( $members as $member ) {
+				$details->$member = (object)[ 'lang' => 'id', 'similarity' => 0.5 ];
+			}
+			$data->groups[] = (object)[
+				'id' => $id,
+				'label' => (object)[
+					'text' => isset( $spec[2] ) ? (object)[ 'id' => $spec[2] ] : new stdClass(),
+					'source' => isset( $spec[2] ) ? 'curator' : 'auto',
+				],
+				'keywords' => [],
+				'size' => count( $members ),
+				'languages' => (object)[ 'id' => count( $members ) ],
+				'cohesion' => 0.5,
+				'representatives' => [ (object)[ 'response_id' => $members[0], 'lang' => 'id' ] ],
+				'members' => $members,
+				'member_details' => $details,
+				'curation' => (object)( ( $spec[1] ?? [] ) + [ 'status' => 'auto' ] ),
+			];
+			$grouped += count( $members );
+		}
+		foreach ( self::ids( $unique ) as $member ) {
+			$data->unique[] = (object)[ 'response_id' => $member, 'lang' => 'id' ];
+		}
+		$total = $grouped + count( $data->unique );
+		$data->summary = (object)[
+			'responses_total' => $total,
+			'responses_grouped' => $grouped,
+			'responses_unique' => count( $data->unique ),
+			'responses_flagged' => 0,
+			'languages' => (object)[ 'id' => $total ],
+		];
+		if ( $curation ) {
+			$data->curation = json_decode( json_encode( $curation ) );
+		}
+		return $data;
+	}
+
+	/**
+	 * @param string $letters
+	 * @return string[] Response ids
+	 */
+	private static function ids( string $letters ): array {
+		$split = $letters === '' ? [] : str_split( $letters );
+		return array_map( static fn ( string $letter ) => self::P . $letter, $split );
+	}
+
+	private static function letters( array $responseIds ): string {
+		return implode( '', array_map( static fn ( string $id ) => substr( $id, strlen( self::P ) ), $responseIds ) );
+	}
+
+	/**
+	 * @param Carried $carried
+	 * @return array<string,string> The members of each group as letters, by id, in order
+	 */
+	private static function groups( Carried $carried ): array {
+		$out = [];
+		foreach ( $carried->data->groups as $group ) {
+			$out[$group->id] = self::letters( $group->members );
+		}
+		return $out;
+	}
+
+	private static function group( Carried $carried, string $id ): stdClass {
+		return ( new ClustersDocument( $carried->data ) )->getGroup( $id );
+	}
+
+	private static function unique( Carried $carried ): string {
+		return self::letters( array_column( $carried->data->unique, 'response_id' ) );
+	}
+
+	private static function assertValid( Carried $carried ): void {
+		$validator = new ClustersValidator(
+			new SchemaValidator( dirname( __DIR__, 4 ) . '/schema/clusters.schema.json' )
+		);
+		self::assertSame( [], $validator->validate( $carried->data ), 'the carried result is valid' );
+	}
+
+	/** The result curators worked on in the README's example. */
+	private static function worked(): stdClass {
+		return self::result( [
+			'g1' => [ 'ABCK', [ 'status' => 'confirmed' ] ],
+			'g2' => [ 'DEF', [ 'note' => 'Lihat juga usulan soal sumur.' ], 'Air bersih' ],
+			'g3' => [ 'GH' ],
+			'g4' => [ 'IJ', [ 'status' => 'rejected' ] ],
+			'g5' => [ 'OPQR', [ 'priority' => true ] ],
+		], 'L', [ 'moved' => [ self::P . 'K' => 'g1' ] ] );
+	}
+
+	/** The engine's new result in the README's example: B withdrawn, M and N new. */
+	private static function next(): stdClass {
+		return self::result( [
+			'g1' => [ 'ACM' ],
+			'g2' => [ 'DE' ],
+			'g3' => [ 'FGH' ],
+			'g4' => [ 'IJL' ],
+			'g5' => [ 'OP' ],
+			'g6' => [ 'QR' ],
+		], 'KN' );
+	}
+
+	public function testTheReadmeExample() {
+		$carried = Carry::carry( self::worked(), self::next() );
+		$this->assertSame(
+			[ 'g1' => 'ACK', 'g2' => 'DE', 'g3' => 'FGH', 'g4' => 'IJ', 'g6' => 'OP', 'g7' => 'QR' ],
+			self::groups( $carried )
+		);
+		$this->assertSame( 'NML', self::unique( $carried ) );
+
+		$g1 = self::group( $carried, 'g1' );
+		$this->assertSame( 'confirmed', ClustersDocument::getStatus( $g1 ) );
+		$this->assertSame( self::ids( 'M' ), ClustersDocument::getSuggested( $g1 ) );
+		$this->assertFalse( isset( $g1->cohesion ), 'B left, so g1 is no longer the group the engine measured' );
+		$g2 = self::group( $carried, 'g2' );
+		$this->assertSame( [ 'id' => 'Air bersih' ], ClustersDocument::getLabels( $g2 ) );
+		$this->assertTrue( ClustersDocument::isCuratorLabel( $g2 ) );
+		$this->assertSame( 'Lihat juga usulan soal sumur.', ClustersDocument::getNote( $g2 ) );
+		$this->assertSame( 'rejected', ClustersDocument::getStatus( self::group( $carried, 'g4' ) ) );
+		$this->assertSame( [], ClustersDocument::getSuggested( self::group( $carried, 'g4' ) ),
+			'a rejected group gets no suggestions' );
+		$this->assertFalse( ClustersDocument::isPriority( self::group( $carried, 'g6' ) ) );
+
+		$doc = new ClustersDocument( $carried->data );
+		$this->assertSame( [ self::P . 'K' => 'g1' ], $doc->getMoved() );
+		$this->assertEqualsCanonicalizing( self::ids( 'MN' ), $doc->getNew() );
+		$this->assertEquals( [ (object)[ 'group' => 'g5', 'priority' => true, 'proposals' => self::ids( 'OPQR' ) ] ],
+			$doc->getUncarried() );
+
+		$this->assertSame( [ 'g1', 'g4' ], $carried->kept );
+		$this->assertSame( 1, $carried->moves );
+		$this->assertSame( [ 'g2' ], $carried->carried );
+		$this->assertSame( [ 'g5' ], $carried->listed );
+		$this->assertSame( 1, $carried->suggestions );
+		$this->assertSame( 2, $carried->new );
+		$this->assertSame( 1, $carried->withdrawn );
+		$this->assertSame( 14, $carried->data->summary->responses_grouped );
+		$this->assertSame( 3, $carried->data->summary->responses_unique );
+		self::assertValid( $carried );
+	}
+
+	public function testMovedProposalsStayWhereCuratorsPutThem() {
+		$worked = self::result( [ 'g1' => [ 'ABC' ], 'g2' => [ 'DE' ] ], 'F', [ 'moved' => [
+			self::P . 'C' => 'g1', self::P . 'F' => 'unique',
+		] ] );
+		// The engine now puts C with D and E, and F with A and B.
+		$carried = Carry::carry( $worked, self::result( [ 'g1' => [ 'ABF' ], 'g2' => [ 'CDE' ] ], '' ) );
+		$this->assertSame( [ 'g1' => 'ABC', 'g2' => 'DE' ], self::groups( $carried ),
+			'a group a curator moved a proposal into keeps its proposals' );
+		$this->assertSame( 'F', self::unique( $carried ) );
+		$this->assertSame( [ self::P . 'C' => 'g1', self::P . 'F' => 'unique' ],
+			( new ClustersDocument( $carried->data ) )->getMoved() );
+		$this->assertSame( [ 'g1' ], $carried->kept );
+		$this->assertSame( 2, $carried->moves );
+		$this->assertSame( self::ids( 'DE' ), ClustersDocument::getSuggested( self::group( $carried, 'g1' ) ),
+			'the engine put D and E with C, and F stays where a curator put it, so it is no suggestion' );
+		self::assertValid( $carried );
+	}
+
+	public function testMergedGroupsKeepTheirProposalsAndGetSuggestions() {
+		$worked = self::result( [
+			'g1' => [ 'ABC', [ 'status' => 'confirmed' ] ],
+			'g2' => [ 'DE', [ 'status' => 'merged', 'merged_into' => 'g1' ] ],
+			'g3' => [ 'FG' ],
+		], 'H' );
+		// The engine now puts H with D and E, which are merged into g1, and F with A.
+		$carried = Carry::carry( $worked, self::result( [
+			'g1' => [ 'ABG' ], 'g2' => [ 'DEH' ], 'g3' => [ 'CF' ],
+		], '' ) );
+		$this->assertSame( [ 'g1' => 'ABC', 'g2' => 'DE' ], array_slice( self::groups( $carried ), 0, 2 ) );
+		$this->assertSame( 'g1', self::group( $carried, 'g2' )->curation->merged_into );
+		$this->assertSame( self::ids( 'GHF' ), ClustersDocument::getSuggested( self::group( $carried, 'g1' ) ),
+			'suggestions go to the group a group is merged into' );
+		$this->assertSame( [], ClustersDocument::getSuggested( self::group( $carried, 'g2' ) ) );
+		$this->assertSame( 'GHF', self::unique( $carried ),
+			'what is left of the engine groups once kept proposals stay is no group' );
+		$this->assertSame( 3, $carried->suggestions );
+		self::assertValid( $carried );
+	}
+
+	public function testRejectedGroupsStayRejected() {
+		$worked = self::result( [ 'g1' => [ 'ABC', [ 'status' => 'rejected' ] ] ], 'D' );
+		$carried = Carry::carry( $worked, self::result( [ 'g1' => [ 'ABCD' ] ], '' ) );
+		$this->assertSame( [ 'g1' => 'ABC' ], self::groups( $carried ) );
+		$this->assertSame( 'rejected', ClustersDocument::getStatus( self::group( $carried, 'g1' ) ) );
+		$this->assertSame( [], ClustersDocument::getSuggested( self::group( $carried, 'g1' ) ) );
+		$this->assertSame( 'D', self::unique( $carried ) );
+		self::assertValid( $carried );
+	}
+
+	public function testDecisionsFollowTheGroupThatHoldsMoreThanHalf() {
+		$worked = self::result( [
+			'g1' => [ 'ABC', [ 'priority' => true, 'note' => 'Catatan' ], 'Sampah' ],
+			'g2' => [ 'DE' ],
+		], 'F' );
+		$carried = Carry::carry( $worked, self::result( [ 'g1' => [ 'DEF' ], 'g2' => [ 'AB' ] ], 'C' ) );
+		$this->assertSame( [ 'g1' => 'AB', 'g2' => 'DEF' ], self::groups( $carried ),
+			'the engine\'s g2 holds two of the three proposals of g1, so it takes the id, and g2 its own' );
+		$g1 = self::group( $carried, 'g1' );
+		$this->assertTrue( ClustersDocument::isPriority( $g1 ) );
+		$this->assertSame( 'Catatan', ClustersDocument::getNote( $g1 ) );
+		$this->assertSame( [ 'id' => 'Sampah' ], ClustersDocument::getLabels( $g1 ) );
+		$this->assertSame( [ 'g1' ], $carried->carried );
+		$this->assertSame( [], $carried->kept );
+		$this->assertSame( 0.5, self::group( $carried, 'g2' )->cohesion,
+			'a group of the new result that keeps all its proposals keeps what the engine measured' );
+		self::assertValid( $carried );
+	}
+
+	public function testDecisionsWithoutAClearGroupGoOnTheList() {
+		$worked = self::result( [
+			'g1' => [ 'ABCD', [ 'note' => 'Dua ide' ] ],
+			'g2' => [ 'EF', [], 'Jalan' ],
+			'g3' => [ 'GH', [ 'priority' => true ] ],
+			'g4' => [ 'IJ' ],
+		], '' );
+		// g1 splits in halves; the engine puts g2 and g3 together, with g4.
+		$carried = Carry::carry( $worked, self::result( [
+			'g1' => [ 'AB' ], 'g2' => [ 'CD' ], 'g3' => [ 'EFGHIJ' ],
+		], '' ) );
+		$this->assertSame( [ 'g4' => 'EFGHIJ', 'g5' => 'AB', 'g6' => 'CD' ], self::groups( $carried ),
+			'the group that holds g2, g3 and g4 takes the id of the one without decisions; the others get new ids' );
+		$listed = ( new ClustersDocument( $carried->data ) )->getUncarried();
+		$this->assertEquals( [
+			(object)[ 'group' => 'g1', 'note' => 'Dua ide', 'proposals' => self::ids( 'ABCD' ) ],
+			(object)[ 'group' => 'g2', 'label' => (object)[ 'id' => 'Jalan' ], 'proposals' => self::ids( 'EF' ) ],
+			(object)[ 'group' => 'g3', 'priority' => true, 'proposals' => self::ids( 'GH' ) ],
+		], $listed );
+		$this->assertSame( [ 'g1', 'g2', 'g3' ], $carried->listed );
+		$this->assertFalse( ClustersDocument::isPriority( self::group( $carried, 'g4' ) ), 'nothing is guessed' );
+		self::assertValid( $carried );
+	}
+
+	public function testNewProposalsAreMarkedUntilTheNextImport() {
+		$worked = self::result( [ 'g1' => [ 'AB', [ 'status' => 'confirmed' ] ] ], 'C' );
+		$first = Carry::carry( $worked, self::result( [ 'g1' => [ 'AB' ], 'g2' => [ 'CD' ] ], 'E' ) );
+		$this->assertSame( self::ids( 'DE' ), ( new ClustersDocument( $first->data ) )->getNew() );
+		$this->assertSame( 2, $first->new );
+		$second = Carry::carry( $first->data, self::result( [ 'g1' => [ 'AB' ], 'g2' => [ 'CD' ] ], 'EF' ) );
+		$this->assertSame( self::ids( 'F' ), ( new ClustersDocument( $second->data ) )->getNew() );
+		self::assertValid( $second );
+	}
+
+	public function testWithdrawnProposalsLeaveEveryGroup() {
+		$worked = self::result( [
+			'g1' => [ 'ABC', [ 'status' => 'confirmed', 'note' => 'Bagus' ] ],
+			'g2' => [ 'DE', [ 'status' => 'rejected' ] ],
+			'g3' => [ 'FG', [ 'status' => 'merged', 'merged_into' => 'g4' ] ],
+			'g4' => [ 'HI', [ 'status' => 'confirmed' ] ],
+		], 'J', [ 'moved' => [ self::P . 'J' => 'unique' ] ] );
+		// B, C, D, F, H and J are gone: consent withdrawn, pages deleted, text emptied.
+		$carried = Carry::carry( $worked, self::result( [ 'g1' => [ 'AG' ] ], 'EI' ) );
+		$this->assertSame( [ 'g4' => 'IG' ], self::groups( $carried ),
+			'the last proposal of g3 joins the group it was merged into' );
+		$this->assertSame( 'confirmed', ClustersDocument::getStatus( self::group( $carried, 'g4' ) ) );
+		$this->assertSame( 'EA', self::unique( $carried ),
+			'the last proposals of g1 and g2 go where the engine puts them, which is no group once G stays' );
+		$this->assertSame( self::ids( 'A' ), ClustersDocument::getSuggested( self::group( $carried, 'g4' ) ) );
+		$doc = new ClustersDocument( $carried->data );
+		$this->assertSame( [], $doc->getMoved() );
+		$this->assertEquals( [
+			(object)[ 'group' => 'g1', 'status' => 'confirmed', 'note' => 'Bagus', 'proposals' => self::ids( 'A' ) ],
+			(object)[ 'group' => 'g2', 'status' => 'rejected', 'proposals' => self::ids( 'E' ) ],
+		], $doc->getUncarried() );
+		$this->assertSame( [ 'g3', 'g1', 'g2' ], $carried->removed );
+		$this->assertSame( 6, $carried->withdrawn );
+		self::assertValid( $carried );
+	}
+
+	public function testGroupsMergedIntoARemovedGroupBecomeGroupsOfTheirOwn() {
+		$worked = self::result( [
+			'g1' => [ 'AB', [ 'status' => 'confirmed' ] ],
+			'g2' => [ 'CD', [ 'status' => 'merged', 'merged_into' => 'g1' ] ],
+		], '' );
+		$carried = Carry::carry( $worked, self::result( [ 'g1' => [ 'ACD' ] ], '' ) );
+		$this->assertSame( [ 'g2' => 'CD' ], self::groups( $carried ) );
+		$this->assertSame( 'auto', ClustersDocument::getStatus( self::group( $carried, 'g2' ) ) );
+		$this->assertSame( 'A', self::unique( $carried ) );
+		$this->assertSame( [ 'g2' ], $carried->kept );
+		self::assertValid( $carried );
+	}
+
+	public function testTheListStaysAcrossImports() {
+		$worked = self::result( [ 'g2' => [ 'AB', [ 'status' => 'confirmed' ] ] ], 'C', [ 'uncarried' => [
+			[ 'group' => 'g1', 'note' => 'Lama', 'proposals' => self::ids( 'AC' ) ],
+		] ] );
+		$carried = Carry::carry( $worked, self::result( [ 'g1' => [ 'AB' ] ], '' ) );
+		$this->assertEquals( [ (object)[ 'group' => 'g1', 'note' => 'Lama', 'proposals' => self::ids( 'A' ) ] ],
+			( new ClustersDocument( $carried->data ) )->getUncarried(), 'C is no longer in the result' );
+		$this->assertSame( [], $carried->listed );
+		self::assertValid( $carried );
+	}
+
+	public function testImportingTheSameResultAgainChangesOnlyTheNewMarks() {
+		$first = Carry::carry( self::worked(), self::next() );
+		$again = Carry::carry( $first->data, self::next() );
+		$expected = json_decode( json_encode( $first->data ) );
+		unset( $expected->curation->new );
+		$this->assertEquals( $expected, $again->data );
+		$this->assertSame( [ 'g1', 'g4' ], $again->kept );
+		$this->assertSame( [ 'g2' ], $again->carried );
+		$this->assertSame( [], $again->listed );
+	}
+
+	public function testClosestGroupsFollowTheNewIds() {
+		$worked = self::result( [ 'g1' => [ 'AB', [ 'status' => 'confirmed' ] ], 'g2' => [ 'CD' ] ], 'E' );
+		$next = self::result( [ 'g1' => [ 'CD' ], 'g2' => [ 'AFG' ] ], 'EHB' );
+		$next->unique[0]->closest_group = (object)[ 'id' => 'g1', 'similarity' => 0.2 ];
+		$next->unique[1]->closest_group = (object)[ 'id' => 'g2', 'similarity' => 0.1 ];
+		$carried = Carry::carry( $worked, $next );
+		$this->assertSame( [ 'g1' => 'AB', 'g2' => 'CD', 'g3' => 'FG' ], self::groups( $carried ) );
+		$this->assertSame( 'g2', $carried->data->unique[0]->closest_group->id,
+			'the engine\'s g1 holds the proposals of g2, so it takes that id' );
+		$this->assertSame( 'g3', $carried->data->unique[1]->closest_group->id );
+		$this->assertSame( self::ids( 'FG' ), ClustersDocument::getSuggested( self::group( $carried, 'g1' ) ) );
+		self::assertValid( $carried );
+	}
+}
