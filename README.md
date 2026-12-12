@@ -30,7 +30,7 @@ uv run benang-merah report synthetic.clusters.json --lang en > report.md
 
 Whether a given wiki can run it, and what it would need, is a [checklist](docs/compatibility.md) to fill in with the host.
 
-![The demo site: what Benang Merah does, the sections of the page, and the synthetic Wikithon's question above the loom, where each proposal is a thread dyed by its language, red knots tie the groups the engine suggests and unique voices stay single threads](docs/img/site-en.png)
+![The demo site: what Benang Merah does, the sections of the page, the synthetic Wikithon's question, the engine's note that its proposals look no more alike than chance, and the loom, where each proposal is a thread dyed by its language, red knots tie the groups the engine suggests and unique voices stay single threads](docs/img/site-en.png)
 
 ## Why
 

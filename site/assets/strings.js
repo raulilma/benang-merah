@@ -68,6 +68,15 @@ const id = {
       `Namun mesin hanya menyatukan ${percentOf(this.locale, q.recall)} dari semua pasangan seperti itu, jadi sebagian besar pengelompokan diserahkan kepada kurator.`;
   },
   qualityMore: "Cara mengukurnya ada di bagian evaluasi.",
+  /* The engine's note when the proposals look no more alike than chance, above the loom. */
+  chance: "Usulan-usulan ini tidak lebih mirip daripada teks yang tidak berkaitan, yang hanya mirip secara kebetulan; anggap kelompok yang disarankan sebagai petunjuk lemah.",
+  chanceMore: "Cara mesin membandingkannya dengan kebetulan",
+  chanceNumbers(k) {
+    return `${this.num(k.close)} dari ${this.num(k.pairs)} pasangan usulan yang dibandingkan mesin punya kemiripan paling sedikit ${this.num(k.floor)}, ` +
+      `sementara kalimat yang berbeda sudah memberi sekitar ${this.num(k.about)} pasangan seperti itu secara kebetulan. ` +
+      `Peluang kebetulan saja memberi sebanyak itu atau lebih adalah ${percentOf(this.locale, k.p)}; mesin baru menganggap usulan lebih mirip daripada kebetulan bila peluang itu di bawah ${percentOf(this.locale, k.alpha)}.`;
+  },
+  chanceLink: "Cara pemeriksaan ini diukur ada di bagian evaluasi.",
   groupsTitle: (c) => `${c.groups} kelompok yang disarankan mesin, dari yang terbesar`,
   groupSize(g) {
     return `${this.num(g.threads.length)} usulan (${this.mix(g.mix)})`;
@@ -164,6 +173,14 @@ const en = {
       `But it puts together only ${percentOf(this.locale, q.recall)} of all such pairs, so most of the grouping is left to curators.`;
   },
   qualityMore: "How this was measured is in the evaluation.",
+  chance: "These proposals are not more alike than unrelated texts would be by chance; read the suggested groups as weak hints.",
+  chanceMore: "How the engine compared them with chance",
+  chanceNumbers(k) {
+    return `${this.num(k.close)} of the ${this.num(k.pairs)} pairs of proposals the engine compared have a similarity of at least ${this.num(k.floor)}, ` +
+      `where different sentences would give about ${this.num(k.about)} such pairs by chance. ` +
+      `Chance alone gives as many or more ${percentOf(this.locale, k.p)} of the time; the engine counts proposals as more alike than chance only below ${percentOf(this.locale, k.alpha)}.`;
+  },
+  chanceLink: "How this check was measured is in the evaluation.",
   groupsTitle: (c) => `The ${c.groups} groups the engine suggests, largest first`,
   groupSize(g) {
     return `${this.num(g.threads.length)} proposals (${this.mix(g.mix)})`;

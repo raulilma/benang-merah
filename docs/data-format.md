@@ -79,10 +79,11 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 
 | Field | Meaning |
 |---|---|
-| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline`, `keyword_langs` and `member_details` to groups, six flag reasons (`personal_data`, `link`, `needs_care`, `unscreened_script`, `too_long`, `unreadable_script`) and `read_first`, which only a wiki writes (see [Flags](#flags)), the `masked` and `truncated` marks on excerpts, `closest_group` on unique voices, `neighbours`, `glosses` and `revisions`. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
-| `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. `settings.threshold` records how the threshold was chosen and the model's `floor`, below which no two proposals share a group (`null` when the model has none). With an ONNX model, `settings.machine` records the CPU, the vector instructions it offers and the ONNX Runtime version: the 8-bit models round a little differently on different CPUs, so two results can only be compared knowing where each was made. |
+| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline`, `keyword_langs` and `member_details` to groups, six flag reasons (`personal_data`, `link`, `needs_care`, `unscreened_script`, `too_long`, `unreadable_script`) and `read_first`, which only a wiki writes (see [Flags](#flags)), the `masked` and `truncated` marks on excerpts, `closest_group` on unique voices, `chance`, `neighbours`, `glosses` and `revisions`. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
+| `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. `settings.threshold` records how the threshold was chosen and the model's `floor`, below which no two proposals share a group (`null` when the model has none). With an ONNX model, `settings.machine` records the CPU, the vector instructions it offers and the ONNX Runtime version: the 8-bit models round a little differently on different CPUs, so two results can only be compared knowing where each was made. `settings.chance` records the shares the [chance check](#compared-with-chance) counted with, or `null` when the model has none. |
 | `wikithon` | The question, in the languages it was asked in, and `source`: `synthetic`, `nusax` or `wiki`. |
 | `summary` | Counts: total, grouped, unique, flagged, and proposals per original language. |
+| `chance` | Whether the proposals look no more alike than unrelated texts would be by chance, so that the groups are weak hints (see [Compared with chance](#compared-with-chance)). A note: it changes no group. Since schema 1.1. |
 | `groups` | Proposals that share an idea (see below). |
 | `unique` | One excerpt for each proposal that joined no group. These are kept on purpose: a single voice can matter. Each one the engine compared also names its `closest_group` (see below). |
 | `flags` | Proposals that need a human look, with reasons. |
@@ -98,7 +99,29 @@ Every response is accounted for exactly once:
 - a response with text is either a member of one group or listed in `unique`;
 - a response with no text in any language appears only in `flags`, with the reason `empty`.
 
-So `responses_total` equals `responses_grouped + responses_unique` plus the number of responses flagged `empty`. A flagged response that has text is still grouped or listed as unique. Every proposal in `neighbours`, as a key or as a neighbour, is grouped or listed as unique too, and none is its own neighbour or named twice in one list. Every proposal in `glosses` is grouped or listed as unique as well, and none is flagged `personal_data`, `link`, `needs_care`, `unscreened_script` or `too_long`. A group's `member_details` name exactly its members, a unique voice's `closest_group` is a group of the result, each proposal in `curation.moved` is where it says, the proposals in `curation.new` and in a group's `suggested` are grouped or listed as unique (a suggested one in another group than the one that suggests it), and an entry of `curation.uncarried` names no group of the result and only proposals that are grouped or listed as unique.
+So `responses_total` equals `responses_grouped + responses_unique` plus the number of responses flagged `empty`. A flagged response that has text is still grouped or listed as unique. Every proposal in `neighbours`, as a key or as a neighbour, is grouped or listed as unique too, and none is its own neighbour or named twice in one list. Every proposal in `glosses` is grouped or listed as unique as well, and none is flagged `personal_data`, `link`, `needs_care`, `unscreened_script` or `too_long`. A group's `member_details` name exactly its members, a unique voice's `closest_group` is a group of the result, each proposal in `curation.moved` is where it says, the proposals in `curation.new` and in a group's `suggested` are grouped or listed as unique (a suggested one in another group than the one that suggests it), and an entry of `curation.uncarried` names no group of the result and only proposals that are grouped or listed as unique. The `chance` check counts no more pairs than the proposals placed make, and no more of them at the floor than it counts.
+
+### Compared with chance
+
+`chance` says whether the proposals the engine compared look no more alike than unrelated texts would be by chance ([#119](https://github.com/raulilma/benang-merah/issues/119)):
+
+```json
+"chance": {
+  "available": true,
+  "pairs": 2209,
+  "at_or_above_floor": 33,
+  "by_chance": 31.0312,
+  "p": 0.3854,
+  "alpha": 0.05,
+  "unrelated": true
+}
+```
+
+- `pairs` counts the pairs of proposals the engine compared, leaving out pairs of copies of one proposal (a proposal flagged `duplicate` and the one it repeats), and `at_or_above_floor` those at least as similar as the floor in `generator.settings.threshold`.
+- `by_chance` is how many pairs at the floor or above different NusaX sentences would give: each pair in one language counts with the share of pairs of different sentences in one language that reach the floor, and each pair in two languages with the share of those in two. `generator.settings.chance` records the two shares, from the model's registry entry: `{"same_language": 0.0198, "cross_language": 0.0101}` for `e5-small` on centred vectors.
+- `p` is the probability that a Poisson count with mean `by_chance` is at least `at_or_above_floor`, rounded to 0.0001. When it is at least `alpha` (0.05), `unrelated` is true: the proposals look no more alike than chance, and the groups are weak hints. The [evaluation](evaluation.md#choosing-the-grouping-rule) measured this check before the engine made it: it finds structure in every NusaX sample, and none in 40 proposals on unrelated topics or in the synthetic Wikithon.
+- It is a note: whatever it says, the groups stay as the engine drew them. The wiki shows a sentence above the groups when `unrelated` is true, and curators get the numbers.
+- When the check cannot run, `available` is false, the counts are left out and `reason` says why: `no_shares` when the model has no measured shares for its floor, as for every model but `e5-small` and `e5-small-fp32` today, and `no_pairs` when no two proposals that are not copies of each other were compared. A result made before the check has no `chance` at all, and shows no note.
 
 ### Groups
 

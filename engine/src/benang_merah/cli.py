@@ -254,6 +254,14 @@ def cmd_group(args: argparse.Namespace) -> int:
         summary["responses_flagged"],
         doc["generator"]["settings"]["threshold"].get("value"),
     )
+    found = doc["chance"]
+    if found.get("unrelated") is True:
+        log.info(
+            "these proposals look no more alike than chance (%d pairs at the floor, about %.0f "
+            "by chance): read the groups as weak hints",
+            found["at_or_above_floor"],
+            found["by_chance"],
+        )
     return 0
 
 

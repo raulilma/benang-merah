@@ -16,7 +16,9 @@ group of the result, the record of proposals curators moved says where
 each one is, the proposals marked as new and those a group suggests are
 placed (and a suggested one not in that group), and the list of decisions an
 import could not carry over names no group of the result and only placed
-proposals.
+proposals. The chance check gives its counts exactly when it ran, and its
+reason exactly when it did not; it counts no more pairs than the proposals the
+result places make, and no more of them at the floor than it counts.
 
 Usage: uv run --with jsonschema --with rfc3339-validator python tools/validate_json.py
 """
@@ -35,6 +37,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SCREENING = {"personal_data", "link", "needs_care", "unscreened_script", "too_long"}
 # What a wiki's copy of a result gives in their place.
 READ_FIRST = "read_first"
+# What the chance check records when it ran (docs/data-format.md#compared-with-chance).
+CHANCE_COUNTS = ("pairs", "at_or_above_floor", "by_chance", "p", "alpha", "unrelated")
 
 
 def load_validator(name: str) -> Draft202012Validator:
@@ -138,6 +142,25 @@ def accounting_errors(doc: dict) -> list[str]:
             errors.append(f"glosses for {rid}, which is neither in a group nor a unique voice")
         elif rid in screened:
             errors.append(f"glosses for {rid}, which is flagged so that no word of it is quoted")
+    return errors + chance_errors(doc.get("chance"), len(seen))
+
+
+def chance_errors(chance: dict | None, placed: int) -> list[str]:
+    """The chance check of a result that places ``placed`` proposals."""
+    if chance is None:
+        return []
+    given = [key for key in CHANCE_COUNTS if key in chance]
+    if not chance["available"]:
+        if given or "reason" not in chance:
+            return ["chance: a check that did not run gives its reason and no counts"]
+        return []
+    if len(given) != len(CHANCE_COUNTS) or "reason" in chance:
+        return ["chance: a check that ran gives every count and no reason"]
+    errors = []
+    if chance["pairs"] > placed * (placed - 1) // 2:
+        errors.append(f"chance: {chance['pairs']} pairs, but the result places {placed} proposals")
+    if chance["at_or_above_floor"] > chance["pairs"]:
+        errors.append(f"chance: {chance['at_or_above_floor']} pairs at the floor of {chance['pairs']}")
     return errors
 
 
