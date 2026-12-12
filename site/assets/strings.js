@@ -83,7 +83,7 @@ const id = {
   chance: "Usulan-usulan ini tidak lebih mirip daripada teks yang tidak berkaitan, yang hanya mirip secara kebetulan; anggap kelompok yang disarankan sebagai petunjuk lemah.",
   /* Right after it: how the groups can be mostly right, as the opening says, and still weak hints. */
   chanceAndQuality(k, q) {
-    return `Kelompok itu bisa kebanyakan tepat sekaligus tetap menjadi petunjuk lemah: ${percentOf(this.locale, q.precision)} pasangan yang disatukan mesin memang berbagi gagasan, ` +
+    return `Kelompok yang kebanyakan tepat tetap bisa menjadi petunjuk lemah: ${percentOf(this.locale, q.precision)} pasangan yang disatukan mesin memang berbagi gagasan, ` +
       `tetapi mesin hanya menemukan ${percentOf(this.locale, q.recall)} dari pasangan seperti itu, dan kumpulan sekecil ini memuat pasangan yang mirip hampir sebanyak yang muncul secara kebetulan (${this.num(k.close)} berbanding sekitar ${this.num(k.about)}).`;
   },
   chanceMore: "Cara mesin membandingkannya dengan kebetulan",
