@@ -30,6 +30,12 @@
   leads most, whether there are intervals), the tool decides it from the data.
   When the data no longer fits a sentence, it stops and says which.
 
+  The sources end with a link to the evaluation write-up, the details URL in
+  evaluation.json. On a page whose strings give a summaryLink, the Indonesian
+  one, they also link the summary next to it in the repository
+  (docs/evaluation.id.md beside docs/evaluation.md), and the tool stops when
+  that file is not there.
+
   Intervals: NusaX's are top1_interval (or interval) next to top1 in each
   model's retrieval_by_language.<language>.centred.mean, with their
   confidence in bootstrap.confidence at the top of evaluation.json;
@@ -44,7 +50,7 @@
   date, which is what CI runs.
 */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { EVIDENCE } from "../site/assets/evidence-strings.js";
@@ -285,6 +291,13 @@ function chart(page, data, c, lorax) {
 const english = (page, text) => (page.lang === "en" ? text : ["span", { lang: "en" }, text]);
 const link = (href, text, page) => ["a", { href, hreflang: page && page.lang !== "en" ? "en" : null }, text];
 
+/* The Indonesian summary next to a write-up on this repository's main branch, which must be there. */
+function summaryOf(details) {
+  const path = details.match(/\/blob\/main\/(.+)\.md$/);
+  if (!path || !existsSync(at(`${path[1]}.id.md`))) fail(`${details} has no Indonesian summary next to it in the repository`);
+  return details.replace(/\.md$/, ".id.md");
+}
+
 function sources(page, data) {
   const R = EVIDENCE[page.lang].results;
   const parts = [];
@@ -300,7 +313,10 @@ function sources(page, data) {
       a.paper ? [" ", link(a.paper, R.paper, page), "."] : null]);
   }
   const shared = data.attribution && data.attribution.licence_url ? link(data.attribution.licence_url, data.attribution.licence) : null;
-  parts.push(["p", {}, shared ? [R.shared(shared), " "] : null, data.details ? R.report(link(data.details, R.reportLink)) : null]);
+  const report = data.details
+    ? R.report(link(data.details, R.reportLink, page), R.summaryLink ? link(summaryOf(data.details), R.summaryLink) : null)
+    : null;
+  parts.push(["p", {}, shared ? [R.shared(shared), " "] : null, report]);
   return ["div", { class: "ev-sources" }, parts];
 }
 

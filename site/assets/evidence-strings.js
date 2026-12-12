@@ -149,8 +149,10 @@ const id = {
     indonesian: "Kalimat bahasa Indonesianya berasal dari IndoNLI:",
     paper: "Makalah",
     shared: (licence) => ["Semua angka ini dibagikan dengan lisensi ", licence, "."],
-    report: (link) => ["Cara mengukur dan semua batasannya ada di ", link, "."],
+    /* The write-up is in English; its Indonesian summary sits next to it. */
+    report: (link, summary) => ["Cara mengukur dan semua batasannya ada di ", link, " (bahasa Inggris). Temuan utamanya juga ada dalam ", summary, "."],
     reportLink: "laporan evaluasi",
+    summaryLink: "ringkasan berbahasa Indonesia",
   },
 };
 
