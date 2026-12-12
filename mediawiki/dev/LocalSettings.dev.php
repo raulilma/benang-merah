@@ -30,6 +30,12 @@ $wgDebugLogGroups['error'] = "$benangMerahDevWork/logs/error.log";
 // Exceptions, with their traces, go to a log of their own, which CI prints
 // when a check fails.
 $wgDebugLogGroups['exception'] = "$benangMerahDevWork/logs/exception.log";
+// The extension's warnings, such as a purge of what the views keep that the
+// object cache refused, go to a log of their own, where smoke.py looks for it.
+$wgDebugLogGroups['BenangMerah'] = [
+	'destination' => "$benangMerahDevWork/logs/benangmerah.log",
+	'level' => 'warning',
+];
 
 // Jobs run only when smoke.sh or a person runs runJobs.php, so every check
 // sees a known state.

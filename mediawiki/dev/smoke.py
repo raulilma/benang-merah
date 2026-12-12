@@ -73,7 +73,10 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   name, and counts it nowhere: neither its summary, its group, the result page
   nor the embed, at once; that no new revision, raw view, diff or API answer
   carries the words; then that the words and the counts come back when it is
-  restored, and that no revision of either result page ever held them;
+  restored, and that no revision of either result page ever held them; that
+  the views keep which proposals of a result are used, a maintenance script
+  keeps nothing it decides, and a purge of what they keep that the object
+  cache refuses is logged and made again by a job;
 
 and on the command line, that exportResponses.php writes one valid record per
 synthetic response, leaves out the response that says no and only counts it,
@@ -210,9 +213,9 @@ GitHub Actions run. With those results it checks that the
 groups, the unique voices and the flagged proposals of a result (which only
 curators see), the table of
 groups on its result page, the proposals of a long group and the list of
-results come a page at a time, each page saying what it shows, and that a
-result larger than a page of the wiki may be is refused, by importClusters.php
-and by a curator action.
+results come a page at a time, each page saying what it shows, the list by the
+results its reader may read only, and that a result larger than a page of the
+wiki may be is refused, by importClusters.php and by a curator action.
 
 Last, that neither these checks nor setup.sh made the extension raise a PHP
 warning or a deprecation notice, since what one release deprecates, a later
@@ -247,7 +250,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from html import unescape
 from html.parser import HTMLParser
@@ -290,6 +293,11 @@ EXAMPLE_PROPOSALS = (
     "WikithonResponse:Contoh_konselor_teman",
     "WikithonResponse:Contoh_ruang_curhat",
 )
+# The job that purges again what the views keep, when the object cache refused
+# a purge (see DecisionPurgeJob), and the log of the extension's warnings, in
+# the work folder (see LocalSettings.dev.php).
+PURGE_JOB = "benangMerahPurgeDecisions"
+EXTENSION_LOG = Path("logs") / "benangmerah.log"
 # A result brought in by an XML import, and taken out again afterwards.
 IMPORTED_WIKITHON = "Wikithon:Smoke_test_import"
 IMPORTED_PAGE = f"BenangMerah:{IMPORTED_WIKITHON}"
@@ -1595,6 +1603,19 @@ def check_withdrawal(
         " are used, in the object cache",
         ", ".join(kept_decisions(work)),
     )
+    # A maintenance script, as a job runner, keeps nothing it decides, since what
+    # Approved Revs and FlaggedRevs read of a page's review lasts as long as their
+    # process does; a web request keeps it again.
+    forget_decisions(work)
+    run_maintenance(mw, "refreshLinks", str(cached_page), "-e", str(cached_page))
+    kept_by_script = kept_decisions(work, cached_page)
+    anon.get("index.php", title=f"Special:BenangMerah/{CACHED_WIKITHON}", uselang="en")
+    check(
+        not kept_by_script and kept_decisions(work, cached_page),
+        "refreshLinks.php makes the result page again and keeps nothing it decides,"
+        " and the next view keeps it again",
+        ", ".join(kept_by_script),
+    )
 
     def view(lang: str = "en") -> str:
         status, _, html = anon.get("index.php", title=path, uselang=lang)
@@ -1701,14 +1722,36 @@ def check_withdrawal(
         if undone.get("edit", {}).get("result") != "Success":
             raise SystemExit(f"FAILED: could not take the note back: {undone}")
 
-    # The author opts out.
-    edit = admin.api(
-        action="edit",
-        title=QUOTED_RESPONSE,
-        appendtext="\n[[Category:Benang Merah opt-out]]",
-        summary="Smoke test: opt out",
-        token=admin.token(),
-    )["edit"]
+    # The author opts out, while the object cache refuses each purge of what the
+    # views keep, as when its database is busy: the extension logs that, and a
+    # job purges again once the object cache takes it.
+    size = log_size(work)
+    with purges_refused(work):
+        edit = admin.api(
+            action="edit",
+            title=QUOTED_RESPONSE,
+            appendtext="\n[[Category:Benang Merah opt-out]]",
+            summary="Smoke test: opt out",
+            token=admin.token(),
+        )["edit"]
+        # The development server answers one request at a time, so once it answers
+        # this one, the edit's request has done all it does after its answer.
+        admin.api(action="query", meta="siteinfo")
+    logged = logged_since(work, size)
+    ran = json.loads(run_maintenance(mw, "runJobs", f"--type={PURGE_JOB}", "--result=json").stdout)
+    check(
+        re.search(
+            rf"did not take the purge of what the views keep of the results? on pages?"
+            rf" [\d, ]*\b{cached_page}\b",
+            logged,
+        )
+        is not None
+        and bool(ran.get("jobs"))
+        and all(job.get("status") == "ok" for job in ran["jobs"]),
+        "when the object cache refuses a purge of what the views keep, the extension logs a"
+        " warning, and a job purges it again",
+        logged[-300:] + json.dumps(ran)[:300],
+    )
     run_maintenance(mw, "runJobs")
     withdrawn("once its author opts out")
     html = view("id")
@@ -1803,6 +1846,44 @@ def kept_decisions(work: Path, page_id: int | None = None) -> list[str]:
             )
         ]
     return [key for key in keys if page_id is None or f":benangmerah-used:1:{page_id}:" in key]
+
+
+@contextlib.contextmanager
+def purges_refused(work: Path) -> Iterator[None]:
+    """For a while, the development wiki's object cache refuses each purge of what
+    the views keep, as a busy database might: a trigger fails every write of a key
+    that, touched, drops what is kept of a result or of every result."""
+    path = work / "data" / "wikicache.sqlite"
+    triggers = {"smoke_refuse_purge_insert": "INSERT", "smoke_refuse_purge_update": "UPDATE"}
+    with contextlib.closing(sqlite3.connect(path, timeout=30)) as db, db:
+        for name, event in triggers.items():
+            db.execute(
+                f"CREATE TRIGGER {name} BEFORE {event} ON objectcache"
+                " WHEN NEW.keyname LIKE '%:benangmerah-used-result:%'"
+                " OR NEW.keyname LIKE '%:benangmerah-used-all%'"
+                " BEGIN SELECT RAISE(ABORT, 'Smoke test: the purge is refused'); END"
+            )
+    try:
+        yield
+    finally:
+        with contextlib.closing(sqlite3.connect(path, timeout=30)) as db, db:
+            for name in triggers:
+                db.execute(f"DROP TRIGGER IF EXISTS {name}")
+
+
+def logged_since(work: Path, size: int) -> str:
+    """What the extension logged after its log reached this size, in bytes."""
+    path = work / EXTENSION_LOG
+    if not path.exists():
+        return ""
+    with path.open("rb") as log:
+        log.seek(size)
+        return log.read().decode("utf-8", errors="replace")
+
+
+def log_size(work: Path) -> int:
+    path = work / EXTENSION_LOG
+    return path.stat().st_size if path.exists() else 0
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -6294,7 +6375,7 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
             " a page of the wiki may be, says why, and saves nothing",
             answer.stderr.strip()[:300],
         )
-        check_paging(mw, scale, base, anon, curator)
+        check_paging(mw, work, scale, base, anon, curator)
         check_action_size_limit(mw, curator, over)
 
 
@@ -6469,11 +6550,13 @@ def report(
             out.write(table + "\n")
 
 
-def check_paging(mw: Path, scale: Path, base: str, anon: Session, curator: Session) -> None:
+def check_paging(
+    mw: Path, work: Path, scale: Path, base: str, anon: Session, curator: Session
+) -> None:
     """Long lists come a page at a time, and each page says what it shows: the
     groups, the unique voices and the flagged proposals of a result (which only
     curators see), the table of groups on the result page, the proposals of a
-    group, and the list of results."""
+    group, and the list of results, by the results its reader may read."""
     data = make_scale.result(1000)
     groups, unique, flags = len(data["groups"]), len(data["unique"]), len(data["flags"])
     view = f"Special:BenangMerah/{data['wikithon']['id']}"
@@ -6601,6 +6684,34 @@ def check_paging(mw: Path, scale: Path, base: str, anon: Session, curator: Sessi
         f"the list of {total} results shows 50 at a time at most, each page saying which,"
         " with links to the pages before and after",
         json.dumps(pages),
+    )
+
+    # A wiki can keep results from some readers, as an extension such as Lockdown
+    # does: three of the large results that fill the first page, and two small ones.
+    # A reader's list then pages through the others only, so its first page lists as
+    # many as fit in 2 MiB, as a curator's does, and every page says which it shows.
+    hidden = [f"BenangMerah:{LARGE_PREFIX}{number:02d}" for number in (1, 2, 3)] + [
+        f"BenangMerah:{make_scale.WIKITHON_PREFIX}daftar_{number:02d}" for number in (1, 2)
+    ]
+    other_settings(work, {"BenangMerahDevHidden": hidden})
+    try:
+        everyone = list_pages(curator, base)
+        readers = list_pages(anon, base)
+    finally:
+        other_settings(work, None)
+    check(
+        bool(everyone)
+        and bool(readers)
+        and everyone[0]["total"] == total
+        and all(page["total"] == total - len(hidden) for page in readers)
+        and [page["first"] for page in readers] == [1] + [page["last"] + 1 for page in readers[:-1]]
+        and readers[-1]["last"] == total - len(hidden)
+        and all(page["rows"] == page["last"] - page["first"] + 1 for page in readers)
+        and readers[0]["rows"] == everyone[0]["rows"],
+        f"with {len(hidden)} of the {total} results kept from readers, a reader's list pages"
+        f" through the other {total - len(hidden)} only, each page saying which, and its"
+        " first page lists as many as a curator's",
+        json.dumps({"curator": everyone, "reader": readers}),
     )
 
 
