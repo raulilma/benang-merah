@@ -36,6 +36,11 @@ require_once "$IP/maintenance/Maintenance.php";
  * Wikithon property. A setting that is not usable stops the export before it
  * reads any page.
  *
+ * A --wikithon that no page names, most often a misspelt one, stops the export
+ * with an error before it writes anything, so that an empty file never stands
+ * in for a Wikithon's proposals. A Wikithon whose pages are all left out
+ * exports no record, and the report says why.
+ *
  * The records go to standard output or --output; everything else goes to
  * standard error, so the two never mix. With --question-output, the export also
  * writes the question file that the engine reads with --wikithon, from the
@@ -99,6 +104,11 @@ class ExportResponses extends Maintenance {
 				: $exporter->describeWikithon( trim( $wikithon ) );
 		} catch ( ExportException $e ) {
 			$this->fatalError( $e->getMessage() );
+		}
+		if ( $wikithon !== null && $result->matchesNothing() ) {
+			$this->fatalError( wfMessage( 'benangmerah-export-error-nomatch' )->plaintextParams(
+				$exporter->normaliseWikithon( trim( $wikithon ) ), $fieldMap->getWikithonProperty()
+			)->text() );
 		}
 
 		// Never hand the engine a record it would reject.

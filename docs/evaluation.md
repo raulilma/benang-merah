@@ -1,6 +1,6 @@
 # Evaluation: does the same idea land in the same group?
 
-Benang Merah groups the policy proposals written for a Wikithon by meaning, so that the same idea written in Balinese, Banjar, Buginese, Javanese, Madurese and Indonesian can be read together. This document reports how well the engine does that on a CPU, how its grouping threshold is set, how its way of grouping compares with HDBSCAN and k-means, how often the closest proposals it records in other languages hold the same sentence, whether a community word list helps, and what it costs, and, on LoraxBench, how it handles Sasak and text written in traditional scripts. Every number comes from the code in [`eval/`](../eval/) and the JSON files in [`eval/results/`](../eval/results/), and one command reproduces them (see [Reproduce](#reproduce)).
+Benang Merah groups the policy proposals written for a Wikithon by meaning, so that the same idea written in Balinese, Banjar, Buginese, Javanese, Madurese and Indonesian can be read together. This document reports how well the engine does that on a CPU, how its grouping threshold is set, how its way of grouping compares with HDBSCAN and k-means, how its grouping rule was chosen, how often the closest proposals it records in other languages hold the same sentence, whether a community word list helps, and what it costs, and, on LoraxBench, how it handles Sasak and text written in traditional scripts. Every number comes from the code in [`eval/`](../eval/) and the JSON files in [`eval/results/`](../eval/results/), and one command reproduces them (see [Reproduce](#reproduce)).
 
 ## In short
 
@@ -9,6 +9,7 @@ Benang Merah groups the policy proposals written for a Wikithon by meaning, so t
 - **The NusaX translation threshold is a ceiling, not a start.** For `e5-small` it is 0.32, centred. Proposals that share an idea in different words are less alike than translations: on the synthetic Wikithon, starting the engine's search there lowers the ARI from 0.16 to 0.14 and leaves 44 proposals on their own instead of 34. So the registry holds no threshold, and the engine starts from the data.
 - **No group below the floor.** Since [#109](https://github.com/raulilma/benang-merah/issues/109) the engine never puts two proposals in a group while they are no closer than unrelated sentences: its threshold stays at or above a floor, for centred `e5-small` 0.28, the similarity that only one pair in a hundred of different NusaX sentences in different languages reaches. On NusaX that lifts grouping as shipped (ARI 0.79 to 0.87). On the synthetic Wikithon it makes fewer but safer links (pair precision 0.73 to 0.86, pair recall 0.20 to 0.10), so the ARI falls from 0.29 to 0.16 and 34 proposals stay on their own instead of 16.
 - **HDBSCAN groups NusaX translations about as well as the engine as it ships, and proposals in other words better.** On the same centred `e5-small` vectors, HDBSCAN with the setting of the highest silhouette, chosen without the answers, reaches an ARI of 0.87 on the focus languages, as the engine does since its floor (0.79 before), and both keep their groups about as well when a tenth of the texts is left out. On the synthetic Wikithon HDBSCAN scores 0.25 against 0.16; before the floor the engine scored 0.29, more than any of the 112 HDBSCAN settings tried. Whether to switch stays open ([grouping methods](#grouping-methods)).
+- **The grouping rule stays as shipped, by criteria fixed before the run.** Of nine candidate rules ([#136](https://github.com/raulilma/benang-merah/issues/136)), none both keeps unrelated proposals out of groups and beats the floor as shipped on the synthetic Wikithon. The floor itself lets 4 pairs form among 40 proposals on unrelated topics, where the criterion allows 2. The only rules that never invent a group, the two with a check for proposals that look no more alike than chance, also find no structure in the synthetic Wikithon and leave it without groups. That set was written by the maintainer, so the choice needs proposals that speakers have labelled by idea ([choosing the grouping rule](#choosing-the-grouping-rule)).
 - **The community word list helps retrieval a little.** NusaX-Lexicon lifts centred retrieval for every model (`e5-small` 0.89 to 0.92, most in Buginese), but barely changes grouping.
 - **It runs on an ordinary CPU.** `e5-small` encodes 1,000 sentences in 7.3 s with 2 threads and a peak of 638 MB, on an Apple M3 Pro with native arm64 Python; the engine's own runs on x86 server CPUs are in the [engine README](../engine/README.md#on-x86). Encoding one text at a time keeps long proposals cheap: 100 paragraphs peak at 681 MB, against 1,613 MB in batches of 32.
 - **`e5-small` stays the default.** `labse` and `bge-m3` retrieve a little better (0.92) but need 1.5 to 2.6 GB of memory and about eight to ten times as long; `minilm-l12` and `e5-base` fit a small server but retrieve worse. The other four group the synthetic Wikithon with a higher ARI (0.22 to 0.29, against 0.16), but only because they have no floor yet and link more pairs ([#118](https://github.com/raulilma/benang-merah/issues/118)); no model meets all three conditions for replacing `e5-small`.
@@ -26,7 +27,7 @@ The evaluation uses **NusaX** (Winata et al., 2023): 1,000 Indonesian sentences 
 
 | Part | Used for |
 |---|---|
-| Validation split, 100 sentences in 12 languages | Finding each model's translation threshold, and one HDBSCAN setting for the [grouping methods](#grouping-methods); nothing else |
+| Validation split, 100 sentences in 12 languages | Finding each model's translation threshold and floors, the share of pairs that reach the floor for the [chance check](#the-candidates), and one HDBSCAN setting for the [grouping methods](#grouping-methods); nothing else |
 | Test split, 400 sentences in 12 languages | Every reported score |
 | NusaX-Lexicon, 10 local languages | The dictionary ablation |
 | NusaX-Senti labels of the test sentences | The stress test for centring |
@@ -510,6 +511,103 @@ HDBSCAN needs small settings here. Every setting chosen by silhouette or on the 
 - HDBSCAN leaves more texts as unique voices on NusaX (39 of 480 against 22), each of them a translation it did not place, and the engine as it ships leaves more on the synthetic Wikithon (34 against 22). A unique voice is shown with the same care as a group, but a proposal left alone by mistake loses the company of those who said the same.
 - This is one model on one machine, NusaX translations of reviews, and 63 invented proposals. Whether the engine should switch to HDBSCAN is a question for proposals that speakers have labelled by idea, and [#120](https://github.com/raulilma/benang-merah/issues/120) keeps it open.
 
+## Choosing the grouping rule
+
+The floor of [#109](https://github.com/raulilma/benang-merah/issues/109) stopped unrelated proposals from forming groups, and it made the engine much more careful on the synthetic Wikithon: pair precision rose from 0.73 to 0.86 and pair recall fell from 0.20 to 0.10, and HDBSCAN now scores above it there ([grouping methods](#grouping-methods)). [#136](https://github.com/raulilma/benang-merah/issues/136) set out how to choose the rule before anything ran: four criteria, written in the issue, read as the `rules` step of the evaluation says in [code](../eval/src/benang_merah_eval/rules.py) that was committed before its first run.
+
+### The criteria, fixed before the run
+
+1. **No invented groups.** On every input with no structure, no group larger than 2, and at most 10% of the proposals in pairs. The inputs are 40 invented proposals, each on a topic of its own ([`responses.unrelated.jsonl`](../data/synthetic/README.md#files)), 10 versions of them with their words shuffled across them (each keeps its number of words), and 10 with the proposals in a shuffled order, each run through the engine's whole pipeline. The first 10 and 19 of them, too few to centre, are reported but not judged.
+2. **Copies stay together.** Every set of identical proposals forms one group: 2, 10 and 30 copies of one invented proposal, and the two near copies the engine flags in the synthetic Wikithon.
+3. **Translations still group.** The NusaX grouping score, the mean ARI of the five test samples of [c. Grouping](#c-grouping) (focus languages, centred), does not fall below that of the rule as shipped, 0.866.
+4. **Then, the synthetic Wikithon.** Among the rules that meet 1 to 3, the higher pair F1 wins: the harmonic mean of pair precision and pair recall, which are reported too. A difference inside the bootstrap interval is a tie, and a tie goes to the simpler rule and to the one already shipped. The interval is a percentile bootstrap over the 63 scored proposals, with 10,000 resamples drawn with the fixed seed and shared by every rule; each rule's groups stay as it drew them on the whole set, and a pair of two draws of one proposal does not count. A candidate beats the shipped rule only when the 95% interval of its pair F1 minus the shipped rule's, on the same resamples, lies wholly above zero.
+
+The engine changes only for a candidate that meets 1 to 3 and beats the shipped rule in that way.
+
+### The candidates
+
+Every rule keeps copies together, as the engine does since #109, and every rule runs on the vectors the engine groups on (`e5-small`, centred from 20 proposals up). Simplest first:
+
+- **The floor as shipped.** The search starts from the data and never goes below the 99th percentile of the similarity of different NusaX sentences in different languages (validation split, focus languages): 0.28 on centred vectors and 0.90 on raw ones.
+- **Floors at other percentiles** of the same pairs: the 95th (0.20), 97.5th (0.24), 99.5th (0.31) and 99.9th (0.38), and on raw vectors the same percentiles (0.89 to 0.91).
+- **The chance check** that [#119](https://github.com/raulilma/benang-merah/issues/119) asks for, with the floor as shipped and with no floor (the search as before #109). It counts the pairs of proposals, copies apart, that reach the model's floor, whichever search follows, and compares them with what different NusaX sentences would give: on the validation split, 1.98% of the pairs of different sentences in one language reach 0.28, and 1.01% of those in two languages (on raw vectors, below 20 proposals, 6.23% and 1.00% reach 0.90). When a Poisson count with that mean reaches as many with a probability of 5% or more, the proposals look no more alike than chance, and the rule forms no group at all, though copies still share one.
+- **A floor from each set's own words**, as #119 suggests. The words of its proposals are shuffled across them, within each language, five times; the shuffled proposals are embedded and centred as the engine does, and the floor is the 99th percentile of their similarities, rounded to 0.01.
+- **HDBSCAN** with the setting chosen on the NusaX validation split for the [grouping methods](#grouping-methods), (3, 1, eom), on the engine's distance with copies at distance 0. Noise is a unique voice.
+
+The search with no floor at all, as before #109, runs as a reference.
+
+### How each rule did
+
+Criteria 1 to 3. A version passes criterion 1 when it has no group larger than 2 and at most 4 of its 40 proposals in pairs; the worst version is the one with the largest group, then the most pairs.
+
+<!-- table: rules_criteria -->
+| Rule | Floor, centred | 40 unrelated proposals | Words shuffled: versions that pass | Order shuffled: versions that pass | Copies together | NusaX ARI | Meets 1 to 3 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **Floor as shipped** (99th percentile) | 0.28 | 4 pairs (8 of 40) | 4 of 10; worst: 1 pair (2 of 40), a group of 5 | 0 of 10; worst: 4 pairs (8 of 40) | yes | 0.866 | no |
+| Floor at the 95th percentile | 0.20 | 6 pairs (12 of 40), 2 larger groups, the largest of 7 | 0 of 10; worst: 3 pairs (6 of 40), a group of 6 | 0 of 10; worst: 6 pairs (12 of 40), 2 larger groups, the largest of 7 | yes | 0.791 | no |
+| Floor at the 97.5th percentile | 0.24 | 3 pairs (6 of 40), 2 larger groups, the largest of 4 | 1 of 10; worst: 2 pairs (4 of 40), 2 larger groups, the largest of 5 | 0 of 10; worst: 3 pairs (6 of 40), 2 larger groups, the largest of 4 | yes | 0.822 | no |
+| Floor at the 99.5th percentile | 0.31 | 4 pairs (8 of 40) | 7 of 10; worst: 2 pairs (4 of 40), a group of 3 | 0 of 10; worst: 4 pairs (8 of 40) | yes | 0.874 | no |
+| Floor at the 99.9th percentile | 0.38 | 2 pairs (4 of 40) | 9 of 10; worst: a group of 3 | 10 of 10; worst: 2 pairs (4 of 40) | yes | 0.868 | no |
+| Floor as shipped, and the chance check | 0.28 | none | 10 of 10; worst: none | 10 of 10; worst: none | yes | 0.866 | yes |
+| No floor, and the chance check | none | none | 10 of 10; worst: none | 10 of 10; worst: none | yes | 0.791 | no |
+| Floor from each set's shuffled words | each set's own | 5 pairs (10 of 40) | 2 of 10; worst: 3 pairs (6 of 40), a group of 5 | 0 of 10; worst: 3 pairs (6 of 40), 2 larger groups, the largest of 4 | yes | 0.865 | no |
+| HDBSCAN (3, 1, eom) | none | 4 larger groups, the largest of 15 | 0 of 10; worst: 2 larger groups, the largest of 20 | 0 of 10; worst: 4 larger groups, the largest of 15 | yes | 0.882 | no |
+| No floor, as before #109 (reference) | none | 9 pairs (18 of 40), 4 larger groups, the largest of 9 | 0 of 10; worst: 7 pairs (14 of 40), 5 larger groups, the largest of 9 | 0 of 10; worst: 9 pairs (18 of 40), 4 larger groups, the largest of 9 | yes | 0.791 | reference |
+
+The synthetic Wikithon: the 63 scored proposals, with 95% bootstrap intervals in brackets. Unique voices include the 3 proposals the engine lists without grouping them.
+
+<!-- table: rules_synthetic -->
+| Rule | Threshold | Groups | Unique voices | Pair precision | Pair recall | Pair F1 | F1 minus the shipped rule | ARI |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Floor as shipped** (99th percentile) | 0.28 | 15 | 34 | 0.86 (0.50 to 1.00) | 0.10 (0.04 to 0.18) | 0.18 (0.07 to 0.30) | n/a | 0.16 (0.06 to 0.28) |
+| Floor at the 95th percentile | 0.20 | 19 | 19 | 0.73 (0.46 to 0.95) | 0.17 (0.09 to 0.28) | 0.27 (0.15 to 0.42) | +0.092 (+0.008 to +0.214) | 0.25 (0.12 to 0.39) |
+| Floor at the 97.5th percentile | 0.25 | 17 | 29 | 0.85 (0.52 to 1.00) | 0.12 (0.05 to 0.22) | 0.21 (0.09 to 0.36) | +0.035 (-0.003 to +0.123) | 0.19 (0.08 to 0.33) |
+| Floor at the 99.5th percentile | 0.31 | 12 | 42 | 1.00 (1.00 to 1.00) | 0.08 (0.03 to 0.16) | 0.15 (0.05 to 0.28) | -0.025 (-0.095 to +0.006) | 0.14 (0.05 to 0.26) |
+| Floor at the 99.9th percentile | 0.39 | 8 | 52 | 1.00 (1.00 to 1.00) | 0.04 (0.01 to 0.10) | 0.09 (0.01 to 0.18) | -0.094 (-0.195 to -0.016) | 0.08 (0.01 to 0.17) |
+| Floor as shipped, and the chance check | n/a | 2 | 66 | n/a | 0.00 (0.00 to 0.00) | 0.00 (0.00 to 0.00) | -0.179 (-0.305 to -0.071) | 0.00 (0.00 to 0.00) |
+| No floor, and the chance check | n/a | 2 | 66 | n/a | 0.00 (0.00 to 0.00) | 0.00 (0.00 to 0.00) | -0.179 (-0.305 to -0.071) | 0.00 (0.00 to 0.00) |
+| Floor from each set's shuffled words | 0.22 | 18 | 25 | 0.81 (0.50 to 1.00) | 0.14 (0.06 to 0.24) | 0.24 (0.11 to 0.38) | +0.058 (-0.004 to +0.172) | 0.22 (0.10 to 0.36) |
+| HDBSCAN (3, 1, eom) | n/a | 7 | 26 | 0.38 (0.22 to 0.59) | 0.27 (0.13 to 0.44) | 0.31 (0.17 to 0.47) | +0.134 (+0.008 to +0.270) | 0.26 (0.11 to 0.42) |
+| No floor, as before #109 (reference) | 0.18 | 19 | 16 | 0.73 (0.47 to 0.94) | 0.20 (0.10 to 0.33) | 0.31 (0.17 to 0.47) | +0.135 (+0.030 to +0.260) | 0.29 (0.15 to 0.45) |
+
+The engine's groups of the synthetic Wikithon at fixed thresholds, and where each rule with a threshold lands. HDBSCAN draws no threshold, and the two rules with the chance check form no group here.
+
+<!-- table: rules_thresholds -->
+| Threshold | Rules that land here | Groups | Unique voices | ARI | Pair precision | Pair recall | Pair F1 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.05 |  | 12 | 3 | 0.38 | 0.47 | 0.40 | 0.43 |
+| 0.09 | best ARI, found with the answers | 14 | 4 | 0.42 | 0.56 | 0.40 | 0.47 |
+| 0.10 |  | 15 | 5 | 0.42 | 0.58 | 0.38 | 0.46 |
+| 0.15 |  | 21 | 10 | 0.31 | 0.73 | 0.22 | 0.34 |
+| 0.18 | No floor, as before #109 (reference) | 19 | 16 | 0.29 | 0.73 | 0.20 | 0.31 |
+| 0.20 | Floor at the 95th percentile | 19 | 19 | 0.25 | 0.73 | 0.17 | 0.27 |
+| 0.22 | Floor from each set's shuffled words | 18 | 25 | 0.22 | 0.81 | 0.14 | 0.24 |
+| 0.25 | Floor at the 97.5th percentile | 17 | 29 | 0.19 | 0.85 | 0.12 | 0.21 |
+| 0.28 | **Floor as shipped** (99th percentile) | 15 | 34 | 0.16 | 0.86 | 0.10 | 0.18 |
+| 0.30 |  | 13 | 39 | 0.15 | 0.94 | 0.09 | 0.16 |
+| 0.31 | Floor at the 99.5th percentile | 12 | 42 | 0.14 | 1.00 | 0.08 | 0.15 |
+| 0.35 |  | 9 | 49 | 0.11 | 1.00 | 0.06 | 0.12 |
+| 0.39 | Floor at the 99.9th percentile | 8 | 52 | 0.08 | 1.00 | 0.04 | 0.09 |
+| 0.40 |  | 8 | 52 | 0.08 | 1.00 | 0.04 | 0.09 |
+
+### The decision
+
+**No candidate meets the criteria and beats the rule as shipped, so the engine keeps the floor as shipped.**
+
+- **Only the chance check keeps every input with no structure free of groups, and it finds no structure in the synthetic Wikithon either.** In the synthetic Wikithon, 33 of the 2,209 pairs of proposals reach the floor of 0.28, where different NusaX sentences would bring 31 (among the 40 unrelated proposals, 9 against 15). So both rules with the check leave every synthetic proposal on its own, and their pair F1 is 0. On NusaX translations the check finds structure easily (2,794 to 3,307 pairs at the floor in each sample, against 1,344 by chance), so the floor with the check groups NusaX exactly as shipped (0.866). It is the only rule that meets 1 to 3, and its pair F1 lies 0.18 below the shipped rule's, outside the interval.
+- **The floor as shipped fails criterion 1 itself.** The 40 unrelated proposals form 4 pairs, 8 of the 40, where the criterion allows 4 proposals. In 6 of the 10 versions with shuffled words it forms a group larger than 2, up to 5, or too many pairs.
+- **Every other rule fails criterion 1 too.** The floor at the 99.9th percentile comes closest: 2 pairs among the 40, in every order, but a group of 3 in one version with shuffled words. HDBSCAN puts 15 of the 40 unrelated proposals in one group.
+- **Two candidates beat the shipped rule on pair F1, and both invent groups.** The floor at the 95th percentile (0.20) reaches 0.27 against 0.18, and HDBSCAN 0.31, both outside the interval. The lower floor also fails criterion 3 (NusaX 0.791); HDBSCAN groups NusaX best of all (0.882). The reference, with no floor, scores 0.31 as well, and fails criteria 1 and 3.
+- **The others tie with the shipped rule or score below it.** The floor at the 97.5th percentile (0.035 higher, interval from 0.003 lower to 0.123 higher) and the floor from each set's own words (0.058 higher, from 0.004 lower to 0.172 higher) tie, and both fail criteria 1 and 3 (NusaX 0.822 and 0.865, the second just below 0.866). The floors at the 99.5th and 99.9th percentiles group NusaX a little better (0.874 and 0.868) and the synthetic set worse (pair F1 0.15, a tie, and 0.09).
+- **How "shuffled versions" is read does not change this.** With the 40 unrelated proposals alone, criterion 1 holds for the floor at the 99.9th percentile as well, but its pair F1 is 0.09, below the shipped rule's outside the interval.
+
+### What this choice means, and what it does not
+
+- On these sets, no rule tried both keeps unrelated proposals apart and finds the shared ideas of the synthetic Wikithon. Its proposals that share an idea are mostly no closer than unrelated sentences, so at the floor it holds about as many close pairs as chance gives, and the rules here that stop the chance pairs among unrelated proposals stop most of its own as well. The threshold that suits it best, 0.09 (ARI 0.42, found with the answers), lies far below the floor.
+- The synthetic Wikithon was written by the maintainer of this repository to show how the tool works; it holds no real proposals. A rule tuned on it is weak evidence, and so is this choice: the criteria keep the floor as shipped because nothing beat it in a way they accept, not because it suits proposals that share an idea in other words. Deciding that needs proposals that speakers have labelled by idea, in the focus languages ([#120](https://github.com/raulilma/benang-merah/issues/120)).
+- As a gate, the chance check of #119 would hide every group of the synthetic Wikithon. As a note next to the groups, which is what #119 asks for, it would say of this set what is true of it: at the floor, about as many pairs are close as chance would make.
+- One model on one machine, 63 invented proposals, 40 invented unrelated ones and NusaX translations. The intervals show how much a score depends on which proposals happen to be in the set, not how a rule moves on another CPU ([Results on other CPUs](../engine/README.md#results-on-other-cpus)).
+
 ## LoraxBench: Sasak, and four languages again
 
 NusaX has no Sasak and no Makassarese. **LoraxBench** (Aji and Cohn, 2025), a benchmark for 20 languages of Indonesia, has both in its translation task: 251 Indonesian sentences, each translated by native speakers into 19 other languages of Indonesia, three of them (Javanese, Madurese and Sundanese) in two registers. According to the paper, another native speaker checked every translation. The Indonesian sentences are premises of IndoNLI (Mahendra et al., 2021), taken from Indonesian Wikipedia, news and web articles. This section measures Sasak on it, the sentences labelled Makassarese, and Balinese, Buginese, Banjar and Javanese again, to see how much the NusaX numbers depend on the kind of sentence. The other 13 languages, Madurese and Sundanese among them, are not measured here yet.
@@ -636,6 +734,7 @@ Share of the words of the Latin sentences that come back exactly, ignoring capit
 - **Keep `e5-small` as the default.** It fits a small server, retrieves best of the models that do, and keeps up with models that take about eight to ten times as long. That `labse` groups the synthetic Wikithon about as well says little on its own: that check moved more with [#28](https://github.com/raulilma/benang-merah/issues/28) and [#24](https://github.com/raulilma/benang-merah/issues/24) than the gaps between the models.
 - **Keep the registry without a threshold.** The NusaX translation thresholds are a ceiling for grouping by idea, and on the synthetic Wikithon the data-driven start groups proposals in other words better. A better start needs proposals that speakers have labelled by idea, in the focus languages. With consent, that is the most useful data this project can collect next.
 - **Keep average linkage until labelled proposals can decide.** HDBSCAN beat the engine as it ships on NusaX translations, but not on the synthetic proposals. At the best threshold for each set, found with the answers, the engine matched HDBSCAN's best on NusaX (0.88) and beat it on the synthetic set (0.42 against 0.27), so the gap lies more in where the threshold search settles than in the way of grouping. [#120](https://github.com/raulilma/benang-merah/issues/120) weighs switching to HDBSCAN against a better search, on proposals that speakers have labelled by idea.
+- **Keep the floor as shipped until labelled proposals can decide.** By the criteria fixed in [#136](https://github.com/raulilma/benang-merah/issues/136), no rule met them and beat it, and the floor does not meet them either: it still lets a few unrelated proposals pair up. Which rule suits proposals that share an idea in other words, HDBSCAN among them, is a question for proposals labelled by idea.
 - **Look harder at Buginese and Madurese.** Their sentences are matched least often, so more of their proposals may show up as unique voices when they in fact share an idea with others. The community word list already helps Buginese retrieval most (+0.046 for `e5-small`), and a larger one is cheap to try.
 - **Keep encoding one text at a time.** It is the engine's default since [#28](https://github.com/raulilma/benang-merah/issues/28): no proposal's vector depends on the others, so adding or removing a proposal, for example after an opt out, changes no other proposal's vector, and long proposals stay cheap (681 MB for 100 paragraphs with `e5-small`, against 1,613 MB in batches of 32). `--batch-size` can still encode several texts per call, which is faster for many short proposals, at the cost of that independence.
 - **Keep the dictionary signal off by default.** It lifts retrieval a little but barely changes grouping.
@@ -654,6 +753,7 @@ Share of the words of the Latin sentences that come back exactly, ignoring capit
 - **Cost was measured on one shared laptop**, not on the small server the engine is meant for. Memory on Linux is measured differently from macOS, and an x86 server runs different ONNX Runtime kernels; the engine README reports the engine's own [runs on x86](../engine/README.md#on-x86).
 - **The synthetic Wikithon is a smoke check.** Its 72 proposals were written for this repository. They show that the translation threshold is too strict a start for proposals in different words, but their scores say nothing about how well the engine groups real Wikithons, and a few of them can land differently on another CPU ([Results on other CPUs](../engine/README.md#results-on-other-cpus)).
 - **The grouping methods were compared narrowly.** One model, HDBSCAN from scikit-learn without BERTopic's UMAP step, and two sets: NusaX translations and 63 invented proposals. Settings found with the answers are upper bounds, and stability was measured with the vectors held as they were, so it shows how a grouping moves, not how centring does.
+- **The grouping rule was chosen on invented proposals.** The criteria of [#136](https://github.com/raulilma/benang-merah/issues/136) were fixed before the run, but the synthetic Wikithon they end on was written by the maintainer, and the inputs with no structure are 40 invented sentences and shuffled versions of them.
 - **There is no threshold calibrated for ideas.** The translation thresholds are a ceiling; the engine starts from the data until proposals labelled by idea exist.
 
 ## Reproduce
@@ -667,7 +767,7 @@ uv run benang-merah-eval all
 uv run benang-merah-eval report --write
 ```
 
-This downloads each registry model in turn, writes every file in `eval/results/`, LoraxBench included, deletes every model except the engine's default after its run, and refreshes the tables in this document. The synthetic check runs the engine on each model itself, so rerunning `synthetic` alone downloads a model that is no longer in the cache. Times and memory will differ on another machine. Everything else is deterministic for a given model file on a given machine; on another machine, results near a threshold can shift ([Results on other CPUs](../engine/README.md#results-on-other-cpus)). `uv run benang-merah-eval methods --models e5-small` compares the grouping methods in about half an hour; like the synthetic check, it runs the engine on the model itself. `uv run benang-merah-eval loraxbench` measures LoraxBench alone, and `uv run benang-merah-eval aksara --models e5-small` the scripts read back; the LoraxBench results here come from one run of the [eval workflow](../.github/workflows/eval.yml), started by hand, which runs that step for every model on GitHub's Linux runner. [`eval/README.md`](../eval/README.md) describes the steps and the files.
+This downloads each registry model in turn, writes every file in `eval/results/`, LoraxBench included, deletes every model except the engine's default after its run, and refreshes the tables in this document. The synthetic check runs the engine on each model itself, so rerunning `synthetic` alone downloads a model that is no longer in the cache. Times and memory will differ on another machine. Everything else is deterministic for a given model file on a given machine; on another machine, results near a threshold can shift ([Results on other CPUs](../engine/README.md#results-on-other-cpus)). `uv run benang-merah-eval methods --models e5-small` compares the grouping methods in about half an hour; like the synthetic check, it runs the engine on the model itself. `uv run benang-merah-eval rules --models e5-small` compares the grouping rules of [#136](https://github.com/raulilma/benang-merah/issues/136) in about three minutes once the NusaX vectors are cached. `uv run benang-merah-eval loraxbench` measures LoraxBench alone, and `uv run benang-merah-eval aksara --models e5-small` the scripts read back; the LoraxBench results here come from one run of the [eval workflow](../.github/workflows/eval.yml), started by hand, which runs that step for every model on GitHub's Linux runner. [`eval/README.md`](../eval/README.md) describes the steps and the files.
 
 ## References
 

@@ -43,6 +43,9 @@ class CurationForms {
 	/** @var string[] */
 	private array $labelLanguages;
 
+	/** @var array<string,array{labels?:array,note?:string}> What a curator typed, by group id */
+	private array $typed = [];
+
 	/**
 	 * @param MessageLocalizer $localizer
 	 * @param ClustersRenderer $renderer For language names and labels
@@ -64,6 +67,23 @@ class CurationForms {
 		$this->baseRevId = $baseRevId;
 		$this->labelLanguages = array_values( array_filter( $labelLanguages,
 			static fn ( string $lang ): bool => (bool)preg_match( ClustersDocument::LANGUAGE_CODE, $lang ) ) );
+	}
+
+	/**
+	 * After an action that was refused, show in the forms of one group what the
+	 * curator typed instead of what the result holds, so nothing they wrote is lost.
+	 *
+	 * @param string $groupId
+	 * @param array|null $labels Labels by language code, as the label form sent them
+	 * @param string|null $note The note, as the note form sent it
+	 */
+	public function keepTyped( string $groupId, ?array $labels, ?string $note ): void {
+		if ( $labels !== null ) {
+			$this->typed[$groupId]['labels'] = $labels;
+		}
+		if ( $note !== null ) {
+			$this->typed[$groupId]['note'] = $note;
+		}
 	}
 
 	/**
@@ -153,6 +173,11 @@ class CurationForms {
 		$id = (string)$group->id;
 		// Shown as the view shows them; Curation leaves direction controls out of a saved label too.
 		$labels = DirectionControls::stripAll( ClustersDocument::getLabels( $group ) );
+		foreach ( $this->typed[$id]['labels'] ?? [] as $lang => $text ) {
+			if ( preg_match( ClustersDocument::LANGUAGE_CODE, (string)$lang ) && is_string( $text ) ) {
+				$labels[(string)$lang] = $text;
+			}
+		}
 		$languages = array_values( array_unique( array_merge( $this->labelLanguages, array_keys( $labels ) ) ) );
 		$fields = '';
 		foreach ( $languages as $lang ) {
@@ -196,7 +221,8 @@ class CurationForms {
 				$inputId,
 				$this->msg( 'benangmerah-note-field', $id )->text(),
 				Html::rawElement( 'div', [ 'class' => 'cdx-text-area' ],
-					Html::textarea( 'bm-note', DirectionControls::strip( ClustersDocument::getNote( $group ) ), [
+					Html::textarea( 'bm-note', $this->typed[$id]['note']
+						?? DirectionControls::strip( ClustersDocument::getNote( $group ) ), [
 						'id' => $inputId,
 						'class' => 'cdx-text-area__textarea',
 						'dir' => 'auto',

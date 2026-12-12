@@ -47,7 +47,6 @@
 		"BenangMerahClusters": {
 			"class": "MediaWiki\\Extension\\BenangMerah\\Content\\ClustersContentHandler",
 			"services": [
-				"BenangMerah.ClustersValidator",
 				"BenangMerah.WikithonPages"
 			]
 		}
@@ -114,6 +113,7 @@
 	"Hooks": {
 		"ParserFirstCallInit": "main",
 		"ContentModelCanBeUsedOn": "main",
+		"MovePageIsValidMove": "main",
 		"ListDefinedTags": "main",
 		"ChangeTagsListActive": "main",
 		"ArticleViewFooter": "readingbox"

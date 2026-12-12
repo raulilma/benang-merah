@@ -35,6 +35,10 @@ $wgDebugLogGroups['exception'] = "$benangMerahDevWork/logs/exception.log";
 // sees a known state.
 $wgJobRunRate = 0;
 
+// The smoke test puts the wiki in read-only mode for a moment by writing a
+// reason to this file, and removes it again.
+$wgReadOnlyFile = "$benangMerahDevWork/read-only.txt";
+
 // Nobody but the test accounts writes to this wiki.
 $wgGroupPermissions['*']['createaccount'] = false;
 $wgGroupPermissions['*']['edit'] = false;

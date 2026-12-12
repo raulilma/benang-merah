@@ -19,12 +19,23 @@ use stdClass;
  * a result that readers cannot show. wordErrors() adds the rule for results kept
  * on the wiki: excerpts point to proposals without their words.
  *
+ * The format version comes before everything else: a result in a version that
+ * the schema does not list is refused with a message that says which versions
+ * this wiki reads, rather than with the schema's own words for a value that is
+ * not on a list.
+ *
  * This class has no MediaWiki dependencies, so it can be unit tested on its own.
  */
 class ClustersValidator {
 
 	/** Stop listing schema problems after this many; one is enough to refuse a save. */
 	public const MAX_SCHEMA_ERRORS = 10;
+
+	/**
+	 * Raise this with any change to the rules in this class, so that the answers
+	 * kept in an object cache (see getFingerprint()) are made again.
+	 */
+	private const RULES_VERSION = 1;
 
 	private SchemaValidator $schema;
 
@@ -41,6 +52,11 @@ class ClustersValidator {
 	 *  empty when the result is valid
 	 */
 	public function validate( $data ): array {
+		$version = $data instanceof stdClass ? ( $data->schema_version ?? null ) : null;
+		$versions = $this->getVersions();
+		if ( is_string( $version ) && !in_array( $version, $versions, true ) ) {
+			return [ [ 'benangmerah-validation-version', [ $version, implode( ', ', $versions ) ] ] ];
+		}
 		$errors = [];
 		foreach ( $this->schema->validate( $data ) as [ $path, $message ] ) {
 			$errors[] = [ 'benangmerah-validation-schema', [ $path, $message ] ];
@@ -53,6 +69,23 @@ class ClustersValidator {
 			return $errors;
 		}
 		return self::ruleErrors( new ClustersDocument( $data ) );
+	}
+
+	/**
+	 * @return string[] The format versions this wiki reads: the values of
+	 *  schema_version that the schema allows, such as 1.0 and 1.1
+	 */
+	public function getVersions(): array {
+		$enum = $this->schema->getSchema()->properties->schema_version->enum ?? [];
+		return array_values( array_filter( (array)$enum, 'is_string' ) );
+	}
+
+	/**
+	 * @return string Changes whenever validate() may answer differently for the
+	 *  same data: with the schema file, and with the rules of this class
+	 */
+	public function getFingerprint(): string {
+		return self::RULES_VERSION . '-' . $this->schema->getHash();
 	}
 
 	/**
