@@ -69,7 +69,8 @@ return [
 				$services->getContentLanguage()->getCode()
 			),
 			$services->getReadOnlyMode(),
-			(int)$services->getMainConfig()->get( MainConfigNames::MaxArticleSize )
+			(int)$services->getMainConfig()->get( MainConfigNames::MaxArticleSize ),
+			$services->get( 'BenangMerah.ProposalLookup' )
 		);
 	},
 

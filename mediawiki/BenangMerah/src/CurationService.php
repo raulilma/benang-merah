@@ -56,6 +56,8 @@ class CurationService {
 
 	private ReadOnlyMode $readOnlyMode;
 
+	private ProposalLookup $proposals;
+
 	/** The largest page this wiki takes, in bytes. */
 	private int $maxSize;
 
@@ -65,19 +67,22 @@ class CurationService {
 	 * @param ITextFormatter $contentLanguageFormatter Formats edit summaries in the wiki's language
 	 * @param ReadOnlyMode $readOnlyMode
 	 * @param int $maxArticleSize The largest page this wiki takes, in kibibytes ($wgMaxArticleSize)
+	 * @param ProposalLookup $proposals Says which proposals a curator may move
 	 */
 	public function __construct(
 		WikithonPages $pages,
 		WikiPageFactory $wikiPageFactory,
 		ITextFormatter $contentLanguageFormatter,
 		ReadOnlyMode $readOnlyMode,
-		int $maxArticleSize
+		int $maxArticleSize,
+		ProposalLookup $proposals
 	) {
 		$this->pages = $pages;
 		$this->wikiPageFactory = $wikiPageFactory;
 		$this->contentLanguageFormatter = $contentLanguageFormatter;
 		$this->readOnlyMode = $readOnlyMode;
 		$this->maxSize = $maxArticleSize * 1024;
+		$this->proposals = $proposals;
 	}
 
 	/**
@@ -91,6 +96,10 @@ class CurationService {
 	 * action is applied to the current one, unless a group it acts on changed in
 	 * between (see Curation::changedGroups()): a change to another group, by
 	 * another curator, is kept.
+	 *
+	 * A curator moves only proposals they may see in the views: a proposal that
+	 * is withdrawn (see ProposalLookup), or one they may not read, is not moved,
+	 * and the message does not name it.
 	 *
 	 * @param Authority $performer
 	 * @param Title $title Page in the BenangMerah namespace
@@ -141,6 +150,12 @@ class CurationService {
 				);
 			}
 		}
+		if ( $op === 'move' || $op === 'split' ) {
+			$withdrawn = $this->countWithdrawn( $performer, $args['proposals'] ?? [] );
+			if ( $withdrawn ) {
+				return StatusValue::newFatal( 'benangmerah-error-move-withdrawn', $withdrawn );
+			}
+		}
 		try {
 			$change = Curation::apply( $current->document->getData(), $op, $groupId, $args );
 		} catch ( CurationException $e ) {
@@ -154,9 +169,31 @@ class CurationService {
 			] );
 		}
 		$summary = $this->format( $change->summaryKey, $change->summaryParams );
+		foreach ( $change->more as [ $key, $params ] ) {
+			$summary = $this->contentLanguageFormatter->format( MessageValue::new( 'benangmerah-editsummary-also' )
+				->plaintextParams( $summary, $this->format( $key, $params ) ) );
+		}
 		return $this->save(
 			$performer, $title, $change->data, $summary, self::TAG_CURATION, $current->revision
 		);
+	}
+
+	/**
+	 * @param Authority $performer
+	 * @param mixed $proposals Response ids, as the curator sent them
+	 * @return int How many of them are withdrawn, or not for the curator to read
+	 */
+	private function countWithdrawn( Authority $performer, $proposals ): int {
+		$ids = array_values( array_unique( array_filter(
+			is_array( $proposals ) ? $proposals : [],
+			static fn ( $id ) => is_string( $id ) && $id !== ''
+		) ) );
+		if ( !$ids || count( $ids ) > Curation::MAX_PROPOSALS ) {
+			// Curation::apply() says what is wrong with the choice.
+			return 0;
+		}
+		$set = $this->proposals->load( $performer, $ids, [] );
+		return count( array_filter( $ids, static fn ( string $id ) => !$set->getPage( $id ) ) );
 	}
 
 	/**
