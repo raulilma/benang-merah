@@ -10,9 +10,9 @@
 
 > **Status: early prototype, started December 2026.** This is an independent open source project. It is not affiliated with or endorsed by any wiki, organisation or funder named here. The repository holds no real policy proposals from young people: tests and demos use a synthetic dataset written for this project, and the evaluation uses an openly licensed research corpus.
 
-**Try it.** The [demo site](https://raulilma.github.io/benang-merah/en/) shows what a curator would see for a synthetic Wikithon: 72 invented proposals in Indonesian, Javanese and English, grouped by idea. How well the engine matches the same sentence across twelve languages, and in Sasak, and what that costs on an ordinary CPU, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the same result in the wiki, where curators confirm, rename and merge groups as ordinary edits. Whether a given wiki can run it, and what it would need, is a [checklist](docs/compatibility.md) to fill in with the host.
+**Try it.** The [demo site](https://raulilma.github.io/benang-merah/en/) weaves a synthetic Wikithon, 72 invented proposals in Indonesian, Javanese and English, into a loom: each proposal is a thread, the red thread ties the groups the engine suggests, and every other proposal stays visible as a unique voice. It also shows how often those groups are right and how many shared ideas they miss, and lets you read a proposal next to the closest ones in other languages. How well the engine matches the same sentence across twelve languages, and in Sasak, and what that costs on an ordinary CPU, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the same result in the wiki, where curators confirm, rename and merge groups as ordinary edits. Whether a given wiki can run it, and what it would need, is a [checklist](docs/compatibility.md) to fill in with the host.
 
-![The demo site on the synthetic Wikithon: the question, how many proposals fell into groups or stood alone, and the largest group with its languages, keywords and the authors' own words](docs/img/site-en.png)
+![The demo site: what Benang Merah does, the sections of the page, and the synthetic Wikithon's question above the loom, where each proposal is a thread dyed by its language, red knots tie the groups the engine suggests and unique voices stay single threads](docs/img/site-en.png)
 
 ## Why
 
@@ -60,7 +60,7 @@ How this compares with nearby tools, from Pol.is and Decidim to U-Report and Wik
 - **Original words first.** Translations and glosses are reading aids, always labelled.
 - **People decide.** The tool suggests; curators decide. Every action can be undone.
 - **Ideas, not people.** The tool groups ideas. It does not score, rank or profile anyone. Age band and school never reach the results. Keywords and labels use only words that at least two people in a group wrote, and leave out words written like names.
-- **Small and cheap.** No GPU. Grouping 1,000 short proposals took 4.3 to 12.1 seconds on a two-thread x86 cloud runner, depending on the CPU it got, with a peak memory of about 600 MB ([measurements](engine/README.md#on-x86)).
+- **Small and cheap.** No GPU. Grouping 1,000 short proposals took 4.0 to 12.5 seconds on a two-thread x86 cloud runner, depending on the CPU it got, with a peak memory of about 600 MB ([measurements](engine/README.md#on-x86)).
 
 The full text is in [docs/principles.md](docs/principles.md). Only its short safety floor is fixed; the rest is a draft until the host wiki and a youth panel ratify it.
 

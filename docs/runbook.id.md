@@ -107,7 +107,7 @@ Satu pengaturan per baris, ditulis `NAMA=nilai`. Baris yang diawali `#` hanya ca
 | `QUESTION` | Tidak wajib. Berkas pertanyaan yang ditulis tangan, dipakai sebagai ganti yang ditulis ekspor (lihat [Pertanyaan Wikithon](#pertanyaan-wikithon)). |
 | `DICTIONARY`, `NEEDS_CARE` | Tidak wajib. Daftar kata komunitas untuk bantuan membaca dan kata kunci, dan daftar kata yang perlu perhatian ([README mesin](../engine/README.md#group-responses)). |
 | `SAVE_AS` | Tidak wajib. Pengguna wiki yang tercatat menyimpan hasil. Bawaannya `Maintenance script`. |
-| `PHP`, `MODEL`, `MODELS` | Tidak wajib. Program PHP (bawaan `php`), model mesin (bawaan `e5-small`), dan folder modelnya (bawaan `models` di dalam `WORK`). |
+| `PHP`, `MODEL`, `MODELS` | Tidak wajib. Program PHP (bawaan `php`), model mesin (bawaan `e5-small`; `e5-small-fp32` memberi kelompok yang sama di komputer mana pun, dengan unduhan lebih besar dan memori lebih banyak, lihat [tempat mesin berjalan](compatibility.id.md#6-tempat-mesin-berjalan)), dan folder modelnya (bawaan `models` di dalam `WORK`). |
 
 ### 5. Siapkan folder kerja
 
@@ -123,7 +123,7 @@ sudo chmod 700 /var/lib/benang-merah
 sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --fetch-model
 ```
 
-Model bawaan berukuran 135 MB dan dicocokkan dengan SHA-256-nya setelah diunduh. Server tanpa internet bisa memakai salinan dari komputer lain: unduh di sana dengan `benang-merah models --fetch e5-small`, lalu salin folder `e5-small` ke `/var/lib/benang-merah/models/` dan jadikan `www-data` pemiliknya ([internet sekali, atau salinan luring](compatibility.id.md#8-internet-sekali-atau-salinan-luring)).
+Model bawaan berukuran 135 MB dan dicocokkan dengan SHA-256-nya setelah diunduh. Server tanpa internet bisa memakai salinan dari komputer lain: unduh di sana dengan `BENANG_MERAH_CACHE=./models benang-merah models --fetch e5-small`, lalu salin folder yang terbentuk, `models/Xenova--multilingual-e5-small`, ke `/var/lib/benang-merah/models/` di server dan jadikan `www-data` pemiliknya (folder yang sama juga memuat `e5-small-fp32` kalau model itu ikut diunduh) ([internet sekali, atau salinan luring](compatibility.id.md#8-internet-sekali-atau-salinan-luring)).
 
 Setelah model ada, biarkan `OFFLINE=yes`. Dengan itu putaran tidak pernah memakai jaringan, bahkan kalau model rusak atau terhapus: putaran berhenti dan bilang begitu.
 

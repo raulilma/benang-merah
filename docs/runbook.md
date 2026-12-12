@@ -107,7 +107,7 @@ One setting per line, written `NAME=value`. Lines that start with `#` are notes.
 | `QUESTION` | Optional. A question file written by hand, used instead of the one the export writes (see [The Wikithon's question](#the-wikithons-question)). |
 | `DICTIONARY`, `NEEDS_CARE` | Optional. The community's word list for reading aids and keywords, and its list of words that need care ([the engine's README](../engine/README.md#group-responses)). |
 | `SAVE_AS` | Optional. The wiki user that saves the result. Default: `Maintenance script`. |
-| `PHP`, `MODEL`, `MODELS` | Optional. The PHP program (default `php`), the engine's model (default `e5-small`) and the folder of its files (default `models` in `WORK`). |
+| `PHP`, `MODEL`, `MODELS` | Optional. The PHP program (default `php`), the engine's model (default `e5-small`; `e5-small-fp32` gives the same groups on any machine, for a larger download and more memory, see [where the engine runs](compatibility.md#6-where-the-engine-runs)) and the folder of its files (default `models` in `WORK`). |
 
 ### 5. Make the work folder
 
@@ -123,7 +123,7 @@ sudo chmod 700 /var/lib/benang-merah
 sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --fetch-model
 ```
 
-The default model takes 135 MB and is checked against its SHA-256 once downloaded. A server without internet can use a copy from another machine: download it there with `benang-merah models --fetch e5-small`, copy the `e5-small` folder into `/var/lib/benang-merah/models/`, and make `www-data` its owner ([network once, or an offline copy](compatibility.md#8-network-once-or-an-offline-copy)).
+The default model takes 135 MB and is checked against its SHA-256 once downloaded. A server without internet can use a copy from another machine: download it there with `BENANG_MERAH_CACHE=./models benang-merah models --fetch e5-small`, copy the folder this makes, `models/Xenova--multilingual-e5-small`, into `/var/lib/benang-merah/models/` on the server, and make `www-data` its owner (the same folder also holds `e5-small-fp32` if you fetch it too) ([network once, or an offline copy](compatibility.md#8-network-once-or-an-offline-copy)).
 
 Once the model is there, keep `OFFLINE=yes`. Then a round never uses the network, even when the model is damaged or deleted: the round stops and says so.
 

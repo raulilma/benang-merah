@@ -1,6 +1,6 @@
 /*
-  Check, on a changed copy of the synthetic data, that the /next/ pages quote
-  no proposal that may not be quoted (site/next/assets/quoting.js), wherever
+  Check, on a changed copy of the synthetic data, that the site's pages quote
+  no proposal that may not be quoted (site/assets/quoting.js), wherever
   it would show: the loom's and the lens's cards, the proposal reader, the
   design sketches, and the loom's data file.
 
@@ -46,14 +46,14 @@ import { tmpdir } from "node:os";
 import { extname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
-import { STRINGS } from "../../site/next/assets/strings.js";
-import { READER } from "../../site/next/assets/reader-strings.js";
+import { STRINGS } from "../../site/assets/strings.js";
+import { READER } from "../../site/assets/reader-strings.js";
 
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
 const TOOLS = ["site_loom.mjs", "site_lens.mjs", "site_reader.mjs", "site_how.mjs"];
 const PAGES = [
-  { lang: "id", path: "/next/", file: "site/next/index.html" },
-  { lang: "en", path: "/next/en/", file: "site/next/en/index.html" },
+  { lang: "id", path: "/", file: "site/index.html" },
+  { lang: "en", path: "/en/", file: "site/en/index.html" },
 ];
 /* The copy is served from this made-up origin, from the temporary folder, so nothing listens on a port. */
 const ORIGIN = "http://quoting.test";
@@ -162,7 +162,7 @@ function readerView(html, R, id) {
 
 /* What the tools wrote from the changed copy: no words or glosses of the five kept back, a note and the id of each. */
 function checkWritten(root, picked, control, records, problems) {
-  const data = JSON.parse(readFileSync(join(root, "site/next/data/synthetic.proposals.json"), "utf8")).proposals;
+  const data = JSON.parse(readFileSync(join(root, "site/data/synthetic.proposals.json"), "utf8")).proposals;
   for (const [kind, id] of kept(picked)) {
     if (!data[id] || data[id].words !== "") problems.push(`${kind}: the loom's data has words of ${short(id)}`);
   }
@@ -213,7 +213,7 @@ async function card(page, part, id) {
 }
 
 async function checkCards(root, picked, control, records, problems) {
-  const book = JSON.parse(readFileSync(join(root, "site/next/data/synthetic.proposals.json"), "utf8")).proposals;
+  const book = JSON.parse(readFileSync(join(root, "site/data/synthetic.proposals.json"), "utf8")).proposals;
   const shown = plain(book[control].words).slice(0, 24);
   const executablePath = process.env.CHROMIUM_PATH || undefined;
   let browser;
@@ -292,7 +292,7 @@ async function main() {
     checkWritten(root, picked, control, records, problems);
 
     /* The opted out proposal leaves the proposals; the result still places it. Both tools refuse that pair. */
-    const loomData = join(root, "site/next/data/synthetic.proposals.json");
+    const loomData = join(root, "site/data/synthetic.proposals.json");
     const written = [loomData, ...PAGES.map((page) => join(root, page.file))];
     const before = written.map((file) => readFileSync(file, "utf8"));
     writeFileSync(responses, `${lines.filter((line) => JSON.parse(line).id !== picked.opted_out).join("\n")}\n`);
@@ -302,7 +302,7 @@ async function main() {
     if (written.some((file, i) => readFileSync(file, "utf8") !== before[i])) problems.push("opted_out: a tool changed what it writes although it refused the data");
 
     /* The loom's data from before the change: the words of every proposal picked, but the opted out one. */
-    const book = JSON.parse(readFileSync(join(REPO, "site/next/data/synthetic.proposals.json"), "utf8"));
+    const book = JSON.parse(readFileSync(join(REPO, "site/data/synthetic.proposals.json"), "utf8"));
     if (kept(picked).some(([, id]) => !(book.proposals[id] && book.proposals[id].words))) {
       throw new Error("the loom's data in the repository has no words for a proposal this check picked");
     }
