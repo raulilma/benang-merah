@@ -389,17 +389,19 @@ class ClustersRenderer {
 	/**
 	 * Proposals of a group as a numbered list of links, for the page that lists
 	 * them all. For a curator, each proposal that is not withdrawn has a box to
-	 * choose it, named by its link, and a line on how close it is.
+	 * choose it, named by its link, a line on how close it is, and a mark when
+	 * it is new since the last import.
 	 *
 	 * @param string[] $responseIds
 	 * @param int $start Position of the first, counted from 1
 	 * @param array<string,string> $notes A line of HTML under some of them, by response id
 	 * @param array<string,true>|null $chosen The proposals whose box is checked, or
 	 *  null for a list without boxes
+	 * @param array<string,true> $new The proposals to mark as new since the last import
 	 * @return string HTML
 	 */
 	public function renderMemberList(
-		array $responseIds, int $start = 1, array $notes = [], ?array $chosen = null
+		array $responseIds, int $start = 1, array $notes = [], ?array $chosen = null, array $new = []
 	): string {
 		$items = '';
 		$position = $start;
@@ -416,6 +418,10 @@ class ClustersRenderer {
 					'aria-labelledby' => "$boxId-name",
 				] + ( isset( $chosen[$responseId] ) ? [ 'checked' => '' ] : [] ) ) .
 					Html::rawElement( 'span', [ 'id' => "$boxId-name" ], $item );
+			}
+			if ( isset( $new[$responseId] ) ) {
+				$item .= ' ' . Html::element( 'strong', [ 'class' => 'ext-benangmerah-new' ],
+					$this->msg( 'benangmerah-new' )->text() );
 			}
 			if ( isset( $notes[$responseId] ) ) {
 				$item .= Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-member-note' ], $notes[$responseId] );
@@ -513,7 +519,7 @@ class ClustersRenderer {
 				// Messages: benangmerah-flag-empty, benangmerah-flag-too_short, benangmerah-flag-placeholder,
 				// benangmerah-flag-duplicate, benangmerah-flag-field_mismatch, benangmerah-flag-personal_data,
 				// benangmerah-flag-link, benangmerah-flag-needs_care, benangmerah-flag-unscreened_script,
-				// benangmerah-flag-unreadable_script
+				// benangmerah-flag-too_long, benangmerah-flag-unreadable_script
 				$reasons[] = Html::element( 'li', [], $this->msg( "benangmerah-flag-$reason" )->text() );
 			}
 			$details = '';

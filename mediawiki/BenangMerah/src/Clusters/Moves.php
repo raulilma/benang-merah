@@ -57,7 +57,7 @@ final class Moves {
 	private function __construct( stdClass $data ) {
 		$this->data = $data;
 		$this->doc = new ClustersDocument( $data );
-		$this->indexLanguages();
+		$this->langs = $this->doc->getLanguages();
 	}
 
 	/**
@@ -201,7 +201,8 @@ final class Moves {
 
 	/**
 	 * Add an empty group for a split, after the group split, or after the last
-	 * group for unique voices. Its id is the next free one.
+	 * group for unique voices. Its id is the next free one, above the groups
+	 * on the list of decisions an import could not carry over too.
 	 *
 	 * @param string $from
 	 * @return string The new group's id
@@ -215,6 +216,11 @@ final class Moves {
 			}
 			if ( $group->id === $from ) {
 				$position = $index + 1;
+			}
+		}
+		foreach ( $this->doc->getUncarried() as $entry ) {
+			if ( preg_match( '/^g([0-9]+)$/D', (string)( $entry->group ?? '' ), $m ) ) {
+				$last = max( $last, (int)$m[1] );
 			}
 		}
 		$id = 'g' . ( $last + 1 );
@@ -281,6 +287,16 @@ final class Moves {
 		$group = $this->group( $into );
 		$group->members[] = $responseId;
 		$group->size = count( $group->members );
+		// A proposal suggested for the group is suggested no longer, once it is in.
+		$suggested = ClustersDocument::getSuggested( $group );
+		if ( in_array( $responseId, $suggested, true ) ) {
+			$suggested = array_values( array_diff( $suggested, [ $responseId ] ) );
+			if ( $suggested ) {
+				$group->curation->suggested = $suggested;
+			} else {
+				unset( $group->curation->suggested );
+			}
+		}
 		// A result that gives no details for the group's members gets none for this one either.
 		if ( isset( $group->member_details ) && $group->member_details instanceof stdClass ) {
 			$group->member_details->$responseId = (object)[ 'lang' => $lang ];
@@ -400,34 +416,16 @@ final class Moves {
 	}
 
 	/**
-	 * An excerpt to quote for a group that has none left: its first proposal
-	 * that the engine did not flag, or else the first one it did not flag for
-	 * words a person should read first, or else its first proposal; each of
-	 * them one whose language the result gives.
-	 *
 	 * @param string[] $members
-	 * @return stdClass
+	 * @return stdClass An excerpt to quote for a group that has none left
 	 * @throws CurationException When the result gives the language of none of them
 	 */
 	private function representative( array $members ): stdClass {
-		$flagged = [];
-		foreach ( $this->doc->getFlags() as $flag ) {
-			$flagged[(string)( $flag->response_id ?? '' )] = true;
-		}
-		$known = array_values( array_filter( $members, fn ( string $member ) => isset( $this->langs[$member] ) ) );
-		if ( !$known ) {
+		$excerpt = $this->doc->pickRepresentative( $members, $this->langs );
+		if ( !$excerpt ) {
 			throw new CurationException( 'benangmerah-error-move-nolang', [ $members[0] ] );
 		}
-		foreach ( [ $flagged, $this->doc->getScreened(), [] ] as $avoid ) {
-			foreach ( $known as $member ) {
-				if ( !isset( $avoid[$member] ) ) {
-					return (object)[ 'response_id' => $member, 'lang' => $this->langs[$member] ];
-				}
-			}
-		}
-		// @codeCoverageIgnoreStart
-		return (object)[ 'response_id' => $known[0], 'lang' => $this->langs[$known[0]] ];
-		// @codeCoverageIgnoreEnd
+		return $excerpt;
 	}
 
 	/**
@@ -470,35 +468,5 @@ final class Moves {
 		return $group && ClustersDocument::getStatus( $group ) === 'merged'
 			? (string)( $group->curation->merged_into ?? '' )
 			: null;
-	}
-
-	/**
-	 * Where the result gives a proposal's language: in its group's member
-	 * details (since schema 1.1), in an excerpt that quotes it, or in a pointer
-	 * to it among the closest proposals of another.
-	 */
-	private function indexLanguages(): void {
-		foreach ( $this->doc->getNeighbours() as $pointers ) {
-			foreach ( $pointers as $pointer ) {
-				if ( is_string( $pointer->response_id ?? null ) && is_string( $pointer->lang ?? null ) ) {
-					$this->langs[$pointer->response_id] = $pointer->lang;
-				}
-			}
-		}
-		foreach ( $this->doc->getGroups() as $group ) {
-			foreach ( $group->representatives ?? [] as $excerpt ) {
-				$this->langs[(string)$excerpt->response_id] = (string)$excerpt->lang;
-			}
-		}
-		foreach ( $this->doc->getUnique() as $excerpt ) {
-			$this->langs[(string)$excerpt->response_id] = (string)$excerpt->lang;
-		}
-		foreach ( $this->doc->getGroups() as $group ) {
-			foreach ( ClustersDocument::getMemberDetails( $group ) as $responseId => $detail ) {
-				if ( is_string( $detail->lang ?? null ) ) {
-					$this->langs[$responseId] = $detail->lang;
-				}
-			}
-		}
 	}
 }

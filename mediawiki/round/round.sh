@@ -16,10 +16,12 @@
 # - It reads its settings from one file (round.conf.example lists them all)
 #   and checks that the wiki, PHP and the engine are in place before it
 #   starts anything.
-# - Only one round runs at a time. A round holds the folder round.lock in the
-#   work folder, with its process number inside; a second round that finds it
-#   stops at once. A lock left by a round that was killed is noticed and
-#   removed.
+# - Only one round runs at a time. A round holds a lock on the file round.lock
+#   in the work folder (with flock), with its process number inside; a second
+#   round that finds it held stops at once. The lock ends with the round and
+#   the programs it started, however they end, so nothing is left behind.
+# - Each step may run for TIME_LIMIT at most (1h unless the settings say
+#   otherwise). A step that takes longer is stopped, and the round with it.
 # - Every file a round writes holds proposals' words, so the files go in a
 #   folder of their own that only this user can read, and are deleted when the
 #   round ends, whether it succeeded or not. The wiki keeps none of the words
@@ -39,17 +41,18 @@
 # because a round spans two programs, PHP for the wiki and Python for the
 # engine, and a wiki admin can read it from top to bottom as the three
 # commands they would otherwise type. cron and systemd run it as it is, and it
-# needs nothing that a wiki server does not already have.
+# needs nothing that a wiki server does not already have: flock comes with
+# util-linux and timeout with GNU coreutils.
 #
 # Usage:
 #   sh round.sh [--config FILE] [--wikithon ID] [--dry-run] [--force] [--quiet]
 #   sh round.sh [--config FILE] --check
 #   sh round.sh [--config FILE] --fetch-model
 #
-# Exit codes: 0 when all went well; 1 when a step failed or the round was
-# interrupted (the wiki shows what it showed before); 2 when a setting,
-# a file or a program is missing or wrong (nothing ran); 3 when another round
-# is still running (nothing ran).
+# Exit codes: 0 when all went well; 1 when a step failed or took too long, or
+# the round was interrupted (the wiki shows what it showed before); 2 when a
+# setting, a file or a program is missing or wrong (nothing ran); 3 when
+# another round is still running (nothing ran).
 
 set -u
 # Files and folders that this script and the programs it runs create can be
@@ -68,8 +71,8 @@ from the wiki, groups them with the engine, and saves the result on the wiki.
   --config FILE   the settings (default: /etc/benang-merah/round.conf)
   --wikithon ID   group this Wikithon instead of the one in the settings
   --dry-run       check the new result without saving it on the wiki
-  --force         save it even over a result that curators have worked on;
-                  their decisions stay in the page history
+  --force         start again from the engine's result instead of carrying
+                  the curators' work over; it stays in the page history
   --quiet         print nothing unless something goes wrong (for cron)
   --check         only check the settings, PHP, the wiki and the engine
   --fetch-model   download the engine's model, once, ahead of the first round
@@ -152,7 +155,8 @@ QUESTION=
 DICTIONARY=
 NEEDS_CARE=
 SAVE_AS=
-SETTINGS='WIKI, WIKITHON, WORK, PHP, ENGINE, MODEL, MODELS, OFFLINE, QUESTION, DICTIONARY, NEEDS_CARE, SAVE_AS'
+TIME_LIMIT=1h
+SETTINGS='WIKI, WIKITHON, WORK, PHP, ENGINE, MODEL, MODELS, OFFLINE, QUESTION, DICTIONARY, NEEDS_CARE, SAVE_AS, TIME_LIMIT'
 
 settings_problem() {
 	complain "Settings: $*"
@@ -187,7 +191,7 @@ read_settings() {
 		\'*\') value=${value#\'}; value=${value%\'} ;;
 		esac
 		case $name in
-		WIKI | WIKITHON | WORK | PHP | ENGINE | MODEL | MODELS | OFFLINE | QUESTION | DICTIONARY | NEEDS_CARE | SAVE_AS)
+		WIKI | WIKITHON | WORK | PHP | ENGINE | MODEL | MODELS | OFFLINE | QUESTION | DICTIONARY | NEEDS_CARE | SAVE_AS | TIME_LIMIT)
 			eval "$name=\$value"
 			;;
 		*) settings_problem "line $number of $config sets $name, which round.sh does not know. The settings are $SETTINGS." ;;
@@ -217,6 +221,23 @@ check_settings() {
 	if [ -z "$PHP" ] || [ -z "$MODEL" ]; then
 		settings_problem "PHP and MODEL may not be empty. Leave them out of $config to use php and the default model."
 	fi
+	# TIME_LIMIT in seconds: a whole number, with s, m or h after it or not.
+	number=${TIME_LIMIT%[smh]}
+	case $number in
+	'' | *[!0-9]* | ???????*) limit=0 ;;
+	*)
+		# Without leading zeros, which the shell would read as octal.
+		number=${number#"${number%%[!0]*}"}
+		case $TIME_LIMIT in
+		*h) limit=$((${number:-0} * 3600)) ;;
+		*m) limit=$((${number:-0} * 60)) ;;
+		*) limit=${number:-0} ;;
+		esac
+		;;
+	esac
+	if [ "$limit" -lt 1 ]; then
+		settings_problem "TIME_LIMIT is $TIME_LIMIT, but it must be a time above 0 in seconds, minutes or hours, such as 600, 45m or 2h."
+	fi
 	# The model goes in the work folder unless the settings name another.
 	if [ -z "$MODELS" ]; then MODELS=$WORK/models; fi
 }
@@ -238,6 +259,12 @@ check_tools() {
 	fi
 	if ! command -v "$PHP" >/dev/null 2>&1; then
 		problem "PHP is not found as \"$PHP\". Install PHP for the command line, or set PHP to its full path."
+	fi
+	if ! command -v flock >/dev/null 2>&1; then
+		problem "The command flock is not found. round.sh needs it so that only one round runs at a time; it comes with util-linux."
+	fi
+	if ! command -v timeout >/dev/null 2>&1; then
+		problem "The command timeout is not found. round.sh needs it to stop a step that runs longer than TIME_LIMIT; it comes with GNU coreutils."
 	fi
 	if [ ! -f "$ENGINE" ] || [ ! -x "$ENGINE" ]; then
 		problem "The engine is not found at $ENGINE. Install it as the runbook says, or set ENGINE to the benang-merah program."
@@ -269,34 +296,33 @@ lock=
 locked=no
 run=
 
+# The lock is flock's, on the file round.lock, which stays in the work folder.
+# It is held through descriptor 9, which the steps inherit, so it ends only
+# when the round and every program it started have ended, however they end.
 take_lock() {
 	lock=$WORK/round.lock
-	stale=
-	if ! mkdir "$lock" 2>/dev/null; then
+	if [ -d "$lock" ]; then
+		# The lock folder of an earlier version of round.sh.
 		holder=$(cat "$lock/pid" 2>/dev/null)
-		if [ -z "$holder" ]; then
-			# The other round may be about to write its number.
-			sleep 2
-			holder=$(cat "$lock/pid" 2>/dev/null)
-		fi
 		if [ -n "$holder" ] && kill -0 "$holder" 2>/dev/null; then
-			complain "Another round is still running (process $holder), so this one did not start. If no round is running, for example after the server restarted, delete the folder $lock and try again."
+			complain "Another round is still running (process $holder), so this one did not start."
 			exit 3
 		fi
-		# The round that made the lock is gone: it was killed, or the
-		# server stopped. Its lock no longer protects anything.
 		rm -rf "$lock"
-		if ! mkdir "$lock" 2>/dev/null; then
-			complain "Another round took the lock $lock just now, so this one did not start."
-			exit 3
-		fi
-		stale=${holder:-unknown}
+		say "A round that stopped without cleaning up (process ${holder:-unknown}) left its lock behind; it was removed."
+	fi
+	if ! { true >>"$lock"; } 2>/dev/null || [ ! -f "$lock" ] || [ -L "$lock" ]; then
+		complain "The lock $lock cannot be made: it must be a file that this user can write, in the work folder."
+		exit 2
+	fi
+	exec 9<>"$lock"
+	if ! flock -n 9; then
+		holder=$(cat "$lock" 2>/dev/null)
+		complain "Another round is still running${holder:+ (process $holder)}, so this one did not start."
+		exit 3
 	fi
 	locked=yes
-	printf '%s\n' "$$" >"$lock/pid"
-	if [ -n "$stale" ]; then
-		say "A round that stopped without cleaning up (process $stale) left its lock behind; it was removed."
-	fi
+	printf '%s\n' "$$" >"$lock"
 }
 
 # Keep the log short: its last 1,000 lines.
@@ -309,8 +335,8 @@ trim_log() {
 	fi
 }
 
-# Runs whenever the script ends, however it ends: the round's files go,
-# and so does the lock.
+# Runs whenever the script ends, however it ends: the round's files go.
+# The lock ends with the script and the programs it started.
 # shellcheck disable=SC2329 # Run from the traps below.
 clean_up() {
 	if [ -n "$run" ] && [ -d "$run" ]; then
@@ -319,7 +345,6 @@ clean_up() {
 	fi
 	if [ "$locked" = yes ]; then
 		trim_log
-		rm -rf "$lock"
 		locked=no
 	fi
 }
@@ -335,10 +360,11 @@ trap 'interrupted HUP' HUP
 trap 'interrupted INT' INT
 trap 'interrupted TERM' TERM
 
-# Run one step. What it says goes to the log, indented, and to the screen:
-# always when it failed, otherwise unless --quiet.
+# Run one step, for TIME_LIMIT at most: then it is stopped, and if it does
+# not stop within a minute, killed. What it says goes to the log, indented,
+# and to the screen: always when it failed, otherwise unless --quiet.
 step() {
-	"$@" >"$run/said" 2>&1
+	timeout --foreground -k 60 "$limit" "$@" >"$run/said" 2>&1
 	status=$?
 	if [ -s "$run/said" ]; then
 		sed 's/^/    /' "$run/said" >"$run/said.indented"
@@ -354,7 +380,11 @@ step() {
 }
 
 stopped() {
-	complain "Stopped at step $1 of 3 ($2), which ended with exit code $3. $4"
+	if [ "$3" -eq 124 ]; then
+		complain "Stopped at step $1 of 3 ($2): it ran longer than the time limit of $TIME_LIMIT, so it was stopped. $4 If this step needs longer on this server, raise TIME_LIMIT in $config."
+	else
+		complain "Stopped at step $1 of 3 ($2), which ended with exit code $3. $4"
+	fi
 	exit 1
 }
 
@@ -419,7 +449,11 @@ round() {
 	if step "$PHP" "$@" "$run/clusters.json"; then
 		:
 	else
-		stopped 3 saving $? "The result was not saved: the wiki shows what it showed before."
+		code=$?
+		if [ "$code" -eq 124 ]; then
+			stopped 3 saving "$code" "The wiki shows what it showed before, or the whole new result if it was saved just before the stop."
+		fi
+		stopped 3 saving "$code" "The result was not saved: the wiki shows what it showed before."
 	fi
 
 	if [ "$dry_run" = yes ]; then
@@ -469,8 +503,11 @@ check)
 	else
 		echo "Network: used only to download the model, if it is missing (OFFLINE=no)"
 	fi
+	echo "Time limit: $TIME_LIMIT for each step (TIME_LIMIT)"
 	if [ -d "$WORK/round.lock" ]; then
-		echo "A round is running now, or one stopped without cleaning up: $WORK/round.lock is there."
+		echo "A round is running now, or one stopped without cleaning up: the folder $WORK/round.lock is there."
+	elif [ -f "$WORK/round.lock" ] && ! flock -n "$WORK/round.lock" true 2>/dev/null; then
+		echo "A round is running now (process $(cat "$WORK/round.lock" 2>/dev/null))."
 	fi
 	if [ "$problems" -gt 0 ]; then exit 2; fi
 	echo "Everything a round needs is in place."

@@ -43,7 +43,12 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   proposals between groups, into them from the unique voices and out of them,
   one or several at once, and make a new group of some, each move an edit with
   its own summary that undo takes back, refused as a conflict only when a
-  group it acts on changed, and never for a withdrawn proposal; that while
+  group it acts on changed, and never for a withdrawn proposal; that over two
+  rounds with curation between them, the second import keeps a confirmed and
+  a rejected group, a move and a name, suggests what the engine now puts with
+  a kept group, marks a new proposal, lists a note it cannot place and lets go
+  of a withdrawn proposal, says so in its edit summary, changes nothing when
+  run again, and starts again from the engine with --force; that while
   the wiki is read-only, the form, the API, importClusters.php and the
   consent page say so, with the reason, and save nothing; that with Semantic MediaWiki, an
   export for a misspelt Wikithon id stops and writes nothing; and that a
@@ -338,6 +343,10 @@ CURATORS_RESULT_PAGE = f"BenangMerah:{CURATORS_WIKITHON}"
 REGROUP_WIKITHON = "Wikithon:Smoke_test_regroup"
 REGROUP_RESULT_PAGE = f"BenangMerah:{REGROUP_WIKITHON}"
 REGROUP_MISSING = "WikithonResponse:Smoke_test_regroup_withdrawn"
+CARRY_WIKITHON = "Wikithon:Smoke_test_carry"
+CARRY_RESULT_PAGE = f"BenangMerah:{CARRY_WIKITHON}"
+CARRY_NOTE = "Synthetic note from the smoke test"
+CARRY_LABEL = "Synthetic name from the smoke test"
 # A reason in the file that LocalSettings.dev.php names as $wgReadOnlyFile
 # puts the wiki in read-only mode.
 READ_ONLY_FILE = "read-only.txt"
@@ -538,6 +547,14 @@ def latest_revision(session: Session, title: str) -> dict:
 
 def group(revision: dict, group_id: str) -> dict:
     return next(g for g in revision["data"]["groups"] if g["id"] == group_id)
+
+
+def places(revision: dict) -> dict[str, str]:
+    """Where a result places each proposal: a group id, or unique."""
+    out = {voice["response_id"]: "unique" for voice in revision["data"]["unique"]}
+    for entry in revision["data"]["groups"]:
+        out.update(dict.fromkeys(entry["members"], entry["id"]))
+    return out
 
 
 def status_of(entry: dict) -> str:
@@ -2731,6 +2748,7 @@ def check_borderline(
         example = json.loads((root / "docs/examples/clusters.json").read_text(encoding="utf-8"))
         example["schema_version"] = "1.0"
         example["wikithon"]["id"] = SCHEMA_10_WIKITHON
+        example.pop("chance", None)
         for entry in example["groups"]:
             entry.pop("borderline", None)
         path = work / "schema-1.0.clusters.json"
@@ -3371,14 +3389,231 @@ def check_regrouping(base: str, mw: Path, work: Path, credentials: dict[str, str
             json.dumps(answer)[:300],
         )
         check_regrouping_forms(base, curator, one, other, undone)
+        before = latest_revision(curator, REGROUP_RESULT_PAGE)
         again = import_data(mw, work, data)
+        after = latest_revision(curator, REGROUP_RESULT_PAGE)
+        moved = after["data"].get("curation", {}).get("moved", {})
         check(
-            again.returncode != 0 and "merges or moves" in again.stderr + again.stdout,
-            "importClusters.php replaces a result whose proposals curators moved only with --force",
+            again.returncode == 0
+            and moved
+            and moved == before["data"].get("curation", {}).get("moved", {})
+            and all(places(after).get(rid) == place for rid, place in moved.items()),
+            "a new import keeps the proposals curators moved where they put them",
             (again.stderr + again.stdout)[-300:],
         )
     finally:
         delete_pages(admin, REGROUP_RESULT_PAGE)
+
+
+def lang_of(data: dict, rid: str) -> str:
+    """A proposal's language, as an engine result gives it."""
+    for entry in data["groups"]:
+        if rid in entry.get("member_details", {}):
+            return entry["member_details"][rid]["lang"]
+    return next(v["lang"] for v in data["unique"] if v["response_id"] == rid)
+
+
+def tally(entry: dict, lang: str, by: int) -> None:
+    entry["languages"][lang] = entry["languages"].get(lang, 0) + by
+    if entry["languages"][lang] <= 0:
+        del entry["languages"][lang]
+
+
+def without_proposal(data: dict, rid: str) -> None:
+    """Take a proposal out of an engine result, as when its consent is
+    withdrawn before the export."""
+    lang = lang_of(data, rid)
+    for entry in data["groups"]:
+        if rid in entry["members"]:
+            entry["members"].remove(rid)
+            entry["size"] -= 1
+            entry["member_details"].pop(rid, None)
+            quotes = [e for e in entry["representatives"] if e["response_id"] != rid]
+            first = entry["members"][0]
+            entry["representatives"] = quotes or [
+                {"response_id": first, "lang": entry["member_details"][first]["lang"]}
+            ]
+            tally(entry, lang, -1)
+            entry.pop("cohesion", None)
+            entry.pop("borderline", None)
+            data["summary"]["responses_grouped"] -= 1
+    if any(v["response_id"] == rid for v in data["unique"]):
+        data["unique"] = [v for v in data["unique"] if v["response_id"] != rid]
+        data["summary"]["responses_unique"] -= 1
+    data["summary"]["responses_total"] -= 1
+    data["summary"]["languages"][lang] -= 1
+    neighbours = data.get("neighbours", {})
+    neighbours.pop(rid, None)
+    for key in neighbours:
+        neighbours[key] = [n for n in neighbours[key] if n["response_id"] != rid]
+    data.get("glosses", {}).pop(rid, None)
+    data.get("revisions", {}).pop(rid, None)
+
+
+def check_carry_over(base: str, mw: Path, work: Path, credentials: dict[str, str]) -> None:
+    """Two rounds with curation between them: the second import keeps the
+    curators' work, by the rules of the README. A confirmed group keeps its
+    proposals, less one withdrawn, and the one a curator moved in, and gets the
+    proposal the engine now puts with them as a suggestion; a rejected group
+    stays rejected; a name follows its group; a note whose group the engine
+    broke up goes on the list; a proposal new since the first round is marked
+    as new. Importing the same file again changes nothing, and --force starts
+    again from the engine."""
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    reader = Session(base)
+    engine = json.loads((work / "synthetic.clusters.json").read_text(encoding="utf-8"))
+    engine["wikithon"]["id"] = CARRY_WIKITHON
+    flagged = {flag["response_id"] for flag in engine["flags"]}
+    flagged |= {flag.get("duplicate_of") for flag in engine["flags"]}
+    # The groups can come out differently on another CPU, so each is chosen by its shape.
+    big = next(
+        g
+        for g in engine["groups"]
+        if g["size"] >= 3 and any(m not in flagged for m in g["members"])
+    )
+    kept = big["id"]
+    gone = next(m for m in big["members"] if m not in flagged)
+    named, noted, rejected = [g["id"] for g in engine["groups"] if g["id"] != kept][:3]
+    voices = [v["response_id"] for v in engine["unique"] if v["response_id"] not in flagged]
+    voice, fresh, wanderer = voices[:3]
+
+    first = json.loads(json.dumps(engine))
+    without_proposal(first, fresh)
+    second = json.loads(json.dumps(engine))
+    without_proposal(second, gone)
+    # The engine now puts the unique voice wanderer with the proposals of the
+    # confirmed group, and finds no group for the proposals of the noted one.
+    lang = lang_of(second, wanderer)
+    second["unique"] = [v for v in second["unique"] if v["response_id"] != wanderer]
+    target = group({"data": second}, kept)
+    target["members"].append(wanderer)
+    target["size"] += 1
+    target["member_details"][wanderer] = {"lang": lang, "similarity": 0.3}
+    tally(target, lang, 1)
+    broken = group({"data": second}, noted)
+    second["groups"].remove(broken)
+    for rid in broken["members"]:
+        second["unique"].append({"response_id": rid, "lang": broken["member_details"][rid]["lang"]})
+    for v in second["unique"]:
+        if v.get("closest_group", {}).get("id") == noted:
+            del v["closest_group"]
+    second["summary"]["responses_grouped"] += 1 - len(broken["members"])
+    second["summary"]["responses_unique"] += len(broken["members"]) - 1
+
+    done = import_data(mw, work, first)
+    if done.returncode != 0:
+        raise SystemExit(f"FAILED: could not import {CARRY_RESULT_PAGE}: {done.stderr}")
+
+    def act(op: str, group_id: str, **params: str) -> dict:
+        return curator.api(
+            action="benangmerah",
+            wikithon=CARRY_WIKITHON,
+            op=op,
+            group=group_id,
+            token=curator.token(),
+            **params,
+        )
+
+    try:
+        answers = [
+            act("confirm", kept),
+            act("rename", named, lang="id", label=CARRY_LABEL),
+            act("note", noted, note=CARRY_NOTE),
+            act("reject", rejected),
+            act("move", "unique", proposals=voice, into=kept),
+        ]
+        check(
+            all(a.get("benangmerah", {}).get("result") == "Success" for a in answers),
+            "between two rounds, curators confirm, name, note and reject groups, "
+            "and move a proposal",
+            json.dumps(answers)[:300],
+        )
+        curated = latest_revision(curator, CARRY_RESULT_PAGE)
+        done = import_data(mw, work, second)
+        carried = latest_revision(curator, CARRY_RESULT_PAGE)
+        data = carried["data"]
+        where = places(carried)
+        mine = set(group(curated, kept)["members"]) - {gone}
+        listed = data.get("curation", {}).get("uncarried", [])
+        check(
+            done.returncode == 0
+            and "the import carried over the curators' work" in done.stdout
+            and set(group(carried, kept)["members"]) == mine
+            and voice in mine
+            and status_of(group(carried, kept)) == "confirmed"
+            and group(carried, kept)["curation"].get("suggested") == [wanderer]
+            and where.get(wanderer) == "unique"
+            and status_of(group(carried, rejected)) == "rejected"
+            and group(carried, rejected)["members"] == group(curated, rejected)["members"]
+            and group(carried, named)["label"] == {"text": {"id": CARRY_LABEL}, "source": "curator"}
+            and noted not in [g["id"] for g in data["groups"]]
+            and listed == [{"group": noted, "note": CARRY_NOTE, "proposals": broken["members"]}]
+            and data["curation"].get("new") == [fresh]
+            and data["curation"].get("moved") == {voice: kept}
+            and gone not in where,
+            "the second round keeps the confirmed and the rejected group, the move and the name, "
+            "suggests the proposal the engine now puts with the confirmed group, marks the new "
+            "proposal, lists the note whose group the engine broke up, and lets go of the "
+            "withdrawn proposal",
+            (done.stderr + done.stdout)[-400:],
+        )
+        check(
+            "carried over the curators' work: 2 groups kept with their proposals, 1 move, "
+            "and the decisions of 1 group"
+            in carried["comment"]
+            and "to look at: 1 new proposal and 1 suggestion for kept groups" in carried["comment"]
+            and f"the decisions of group {noted}, which no group took over, are on the list "
+            "for curators"
+            in carried["comment"]
+            and "1 proposal no longer in the result left its place" in carried["comment"],
+            "the import's edit summary says what was carried over and what needs a look",
+            carried["comment"],
+        )
+        special = f"Special:BenangMerah/{CARRY_WIKITHON}"
+        _, _, members = curator.get(
+            "index.php", title=special, uselang="en", **{"bm-members": kept}
+        )
+        _, _, view = curator.get("index.php", title=special, uselang="en")
+        _, _, unique = curator.get(
+            "index.php", title=special, uselang="en", **{"bm-members": "unique"}
+        )
+        _, _, public = reader.get("index.php", title=special, uselang="en")
+        check(
+            'id="ext-benangmerah-suggested"' in members
+            and "now among the " in members
+            and "1 proposal is suggested for group " in view
+            and 'id="ext-benangmerah-uncarried"' in view
+            and f"Group {noted}" in view
+            and CARRY_NOTE in view
+            and '<strong class="ext-benangmerah-new">new</strong>' in unique
+            and "ext-benangmerah-uncarried" not in public
+            and "ext-benangmerah-new" not in public,
+            "curators see the suggestion, the decisions to look at and the new proposal; "
+            "readers see none of them",
+        )
+        again = import_data(mw, work, second)
+        check(
+            again.returncode == 0
+            and "nothing to do" in again.stdout
+            and latest_revision(curator, CARRY_RESULT_PAGE)["revid"] == carried["revid"],
+            "importing the same file again changes nothing",
+            (again.stderr + again.stdout)[-300:],
+        )
+        forced = import_data(mw, work, second, "--force")
+        fresh_start = latest_revision(curator, CARRY_RESULT_PAGE)
+        check(
+            forced.returncode == 0
+            and "curation" not in fresh_start["data"]
+            and status_of(group(fresh_start, kept)) == "auto"
+            and noted not in [g["id"] for g in fresh_start["data"]["groups"]],
+            "--force starts again from the engine's result",
+            (forced.stderr + forced.stdout)[-300:],
+        )
+    finally:
+        delete_pages(admin, CARRY_RESULT_PAGE)
 
 
 def check_regrouping_forms(base: str, curator: Session, one: str, other: str, seen: dict) -> None:
@@ -3909,7 +4144,8 @@ def check_reading_box(
         screened = {
             flag["response_id"]
             for flag in engine["flags"]
-            if {"personal_data", "link", "needs_care", "unscreened_script"} & set(flag["reasons"])
+            if {"personal_data", "link", "needs_care", "unscreened_script", "too_long"}
+            & set(flag["reasons"])
         }
         mine = next(
             (
@@ -4542,6 +4778,7 @@ def main() -> None:
     check_two_curators(args.base, args.mw, args.work, credentials)
     check_wikitext_in_ids(args.base, credentials)
     check_regrouping(args.base, args.mw, args.work, credentials)
+    check_carry_over(args.base, args.mw, args.work, credentials)
     check_read_only(args.base, args.mw, args.root, args.work, credentials)
     check_empty_results(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_withdrawal(args.base, args.mw, credentials, args.smw)

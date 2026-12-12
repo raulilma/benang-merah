@@ -6,15 +6,16 @@
   A proposal may be quoted when the engine's result places it, in a group or
   among the unique voices, and keeps nothing back: no flag that waits for a
   person to read the proposal first (what looks like personal data, a link,
-  a word from the community's needs_care list, or script that screening
-  cannot read word by word), and no masked quote (docs/data-format.md#flags).
+  a word from the community's needs_care list, script that screening
+  cannot read word by word, or a text too long to screen in full), and no
+  masked quote (docs/data-format.md#flags).
   Otherwise none of its words are shown, not even masked: a short note and its
   id stand in. A proposal that is empty, or that the result does not place,
   has nothing to quote either.
 */
 
 /* Flags that keep a proposal's words from being quoted until a person has read it. */
-export const SCREENING = ["personal_data", "link", "needs_care", "unscreened_script"];
+export const SCREENING = ["personal_data", "link", "needs_care", "unscreened_script", "too_long"];
 
 const list = (x) => (Array.isArray(x) ? x : []);
 const worked = new WeakMap();

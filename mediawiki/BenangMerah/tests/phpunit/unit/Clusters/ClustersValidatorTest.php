@@ -370,6 +370,43 @@ class ClustersValidatorTest extends TestCase {
 				},
 				[ 'benangmerah-validation-moved', [ 'WikithonResponse:Uji_08', 'g1' ] ],
 			],
+			'a proposal marked as new that the result does not place' => [
+				static function ( stdClass $d ) {
+					$d->curation = (object)[ 'new' => [ 'WikithonResponse:Uji_08', 'WikithonResponse:Uji_99' ] ];
+				},
+				[ 'benangmerah-validation-new', [ 'WikithonResponse:Uji_99' ] ],
+			],
+			'a group that suggests its own proposal' => [
+				static function ( stdClass $d ) {
+					$d->groups[0]->curation->suggested = [ 'WikithonResponse:Uji_08', 'WikithonResponse:Uji_02' ];
+				},
+				[ 'benangmerah-validation-suggested', [ 'g1', 'WikithonResponse:Uji_02' ] ],
+			],
+			'a group that suggests a proposal the result does not place' => [
+				static function ( stdClass $d ) {
+					$d->groups[1]->curation->suggested = [ 'WikithonResponse:Uji_99' ];
+				},
+				[ 'benangmerah-validation-suggested', [ 'g2', 'WikithonResponse:Uji_99' ] ],
+			],
+			'a list of decisions that names a group of the result' => [
+				static function ( stdClass $d ) {
+					$d->curation = (object)[ 'uncarried' => [
+						(object)[ 'group' => 'g9', 'note' => 'Lihat lagi', 'proposals' => [] ],
+						(object)[ 'group' => 'g2', 'priority' => true, 'proposals' => [ 'WikithonResponse:Uji_04' ] ],
+					] ];
+				},
+				[ 'benangmerah-validation-uncarried-group', [ 'g2' ] ],
+			],
+			'a list of decisions that names a proposal the result does not place' => [
+				static function ( stdClass $d ) {
+					$d->curation = (object)[ 'uncarried' => [ (object)[
+						'group' => 'g9', 'status' => 'confirmed',
+						'label' => (object)[ 'id' => 'Sampah' ],
+						'proposals' => [ 'WikithonResponse:Uji_08', 'WikithonResponse:Uji_99' ],
+					] ] ];
+				},
+				[ 'benangmerah-validation-uncarried-proposal', [ 'g9', 'WikithonResponse:Uji_99' ] ],
+			],
 			'a closest group on a quoted member' => [
 				static function ( stdClass $d ) {
 					$d->groups[0]->representatives[0]->closest_group = (object)[ 'id' => 'g2', 'similarity' => 0.2 ];

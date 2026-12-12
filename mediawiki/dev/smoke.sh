@@ -35,7 +35,9 @@ mkdir -p "$WORK/logs"
 
 port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
 base="http://127.0.0.1:$port"
-php -S "127.0.0.1:$port" -t "$MW" >"$WORK/logs/server.log" 2>&1 &
+# opcache's JIT stays off: on PHP 8.1 it crashes this server partway through
+# serving MediaWiki's ResourceLoader, a PHP bug (#162).
+php -d opcache.jit=disable -S "127.0.0.1:$port" -t "$MW" >"$WORK/logs/server.log" 2>&1 &
 server=$!
 stop() {
 	kill "$server" 2>/dev/null || true
