@@ -123,7 +123,7 @@ sudo chmod 700 /var/lib/benang-merah
 sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --fetch-model
 ```
 
-Model bawaan berukuran 135 MB dan dicocokkan dengan SHA-256-nya setelah diunduh. Server tanpa internet bisa memakai salinan dari komputer lain: unduh di sana dengan `benang-merah models --fetch e5-small`, lalu salin folder `e5-small` ke `/var/lib/benang-merah/models/` dan jadikan `www-data` pemiliknya ([internet sekali, atau salinan luring](compatibility.id.md#8-internet-sekali-atau-salinan-luring)).
+Model bawaan berukuran 135 MB dan dicocokkan dengan SHA-256-nya setelah diunduh. Server tanpa internet bisa memakai salinan dari komputer lain: unduh di sana dengan `BENANG_MERAH_CACHE=./models benang-merah models --fetch e5-small`, lalu salin folder yang terbentuk, `models/Xenova--multilingual-e5-small`, ke `/var/lib/benang-merah/models/` di server dan jadikan `www-data` pemiliknya (folder yang sama juga memuat `e5-small-fp32` kalau model itu ikut diunduh) ([internet sekali, atau salinan luring](compatibility.id.md#8-internet-sekali-atau-salinan-luring)).
 
 Setelah model ada, biarkan `OFFLINE=yes`. Dengan itu putaran tidak pernah memakai jaringan, bahkan kalau model rusak atau terhapus: putaran berhenti dan bilang begitu.
 

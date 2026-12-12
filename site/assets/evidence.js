@@ -1,5 +1,5 @@
 /*
-  Starts the evidence sections of the /next/ pages.
+  Starts the evidence sections of both pages.
 
   The results charts are already in the page as HTML and SVG, written by
   tools/site_evidence.mjs, so with scripts on their tables only fold away, one

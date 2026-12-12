@@ -27,7 +27,7 @@ import {
 const LANG = document.documentElement.lang === "en" ? "en" : "id";
 const S = EVIDENCE[LANG];
 const T = S.across;
-const DATA = new URL("../../data/explorer.json", import.meta.url);
+const DATA = new URL("../data/explorer.json", import.meta.url);
 const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
 /* The widest picture, how long a step moves the dots, and the radius of a dot, in px. */
 const WIDEST = 480;

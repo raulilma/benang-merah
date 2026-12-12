@@ -123,7 +123,7 @@ sudo chmod 700 /var/lib/benang-merah
 sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --fetch-model
 ```
 
-The default model takes 135 MB and is checked against its SHA-256 once downloaded. A server without internet can use a copy from another machine: download it there with `benang-merah models --fetch e5-small`, copy the `e5-small` folder into `/var/lib/benang-merah/models/`, and make `www-data` its owner ([network once, or an offline copy](compatibility.md#8-network-once-or-an-offline-copy)).
+The default model takes 135 MB and is checked against its SHA-256 once downloaded. A server without internet can use a copy from another machine: download it there with `BENANG_MERAH_CACHE=./models benang-merah models --fetch e5-small`, copy the folder this makes, `models/Xenova--multilingual-e5-small`, into `/var/lib/benang-merah/models/` on the server, and make `www-data` its owner (the same folder also holds `e5-small-fp32` if you fetch it too) ([network once, or an offline copy](compatibility.md#8-network-once-or-an-offline-copy)).
 
 Once the model is there, keep `OFFLINE=yes`. Then a round never uses the network, even when the model is damaged or deleted: the round stops and says so.
 

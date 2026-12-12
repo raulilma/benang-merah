@@ -1,5 +1,5 @@
 /*
-  Write the evidence sections of the /next/ pages: the parts that must be
+  Write the evidence sections of the site's pages: the parts that must be
   there before any script runs.
 
   Evaluasi (The evaluation) shows the evaluation as two charts, NusaX and LoraxBench, one row per language: the share of sentences
@@ -22,7 +22,7 @@
   and must agree with the synthetic check in site/data/evaluation.json.
 
   Every other number comes from site/data/evaluation.json and
-  site/data/explorer.json, every text from site/next/assets/evidence-strings.js. Where a sentence of a
+  site/data/explorer.json, every text from site/assets/evidence-strings.js. Where a sentence of a
   caption depends on the numbers (where spelling finds as many, where the model
   leads most, whether there are intervals), the tool decides it from the data.
   When the data no longer fits a sentence, it stops and says which.
@@ -44,17 +44,17 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EVIDENCE } from "../site/next/assets/evidence-strings.js";
+import { EVIDENCE } from "../site/assets/evidence-strings.js";
 import {
   acrossCaption, acrossHead, acrossOriginal, acrossResult, acrossRows, acrossWhere, toHTML, translations,
-} from "../site/next/assets/evidence-view.js";
+} from "../site/assets/evidence-view.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const at = (...parts) => join(ROOT, ...parts);
 const CHECK = process.argv.includes("--check");
 const PAGES = [
-  { lang: "id", file: "site/next/index.html", base: "" },
-  { lang: "en", file: "site/next/en/index.html", base: "../" },
+  { lang: "id", file: "site/index.html", base: "" },
+  { lang: "en", file: "site/en/index.html", base: "../" },
 ];
 const INDENT = "      ";
 const NOTE = "<!-- Written by tools/site_evidence.mjs from site/data/evaluation.json, site/data/explorer.json and eval/results/rules.json: change the tool, the data or assets/evidence-strings.js, then run it again. -->";
@@ -377,7 +377,7 @@ function acrossBlock(page, data) {
       ["p", {}, T.method(data.model.name, data.candidates_per_language, data.entries.length)],
       a.dataset ? ["p", {}, T.quoted(english(page, a.dataset), a.licence_url ? link(a.licence_url, a.licence) : a.licence,
         a.paper ? link(a.paper, T.paper, page) : null, source ? link(source, T.source, page) : null)] : null,
-      ["noscript", {}, ["p", {}, T.noscript(data.entries.length, ["a", { href: `${page.base}../data/explorer.json` }, T.file])]]]];
+      ["noscript", {}, ["p", {}, T.noscript(data.entries.length, ["a", { href: `${page.base}data/explorer.json` }, T.file])]]]];
 }
 
 /* The page with the part between <!-- name:start --> and <!-- name:end --> written anew. */

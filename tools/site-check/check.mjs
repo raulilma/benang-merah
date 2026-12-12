@@ -1,14 +1,14 @@
 /*
   Check the demo site in site/ in a headless Chromium, the way a reader meets
-  it: the two pages of the demo and the two of the new design under /next/,
-  in light and dark, at 320 and 1280 px wide, first as loaded and then with
-  every disclosure of the interactive parts open and a toggle pressed in each
-  (on a /next/ page, the language lens after centring with its first
-  proposal lit, the proposal reader on the closest proposal to the one it
-  shows first, and the first thread of the loom in focus, so both cards
-  show). Parts that load only when the reader comes near them, like the
-  explorer of a /next/ page, are scrolled into view first and checked once
-  they are drawn; the explorer is stepped to a sentence with a broken thread.
+  it: its two pages, in Indonesian and English, in light and dark, at 320 and
+  1280 px wide, first as loaded and then with every disclosure of the
+  interactive parts open and a toggle pressed in each (the language lens
+  after centring with its first proposal lit, the proposal reader on the
+  closest proposal to the one it shows first, and the first thread of the
+  loom in focus, so both cards show). Parts that load only when the reader
+  comes near them, like the explorer, are scrolled into view first and
+  checked once they are drawn; the explorer is stepped to a sentence with a
+  broken thread.
   A run fails when
 
   - axe-core finds a violation of WCAG 2.0, 2.1 or 2.2 at level A or AA,
@@ -18,9 +18,11 @@
   - the page requests anything from outside the site,
   - the page is wider than the window, so it scrolls sideways,
   - a part that loads on scrolling never gets ready, or
-  - a /next/ page lacks its noindex robots tag, or weighs more on first load
-    than its budget: 250 KB in all and 40 KB of scripts, gzipped as GitHub
-    Pages serves them.
+  - a page carries a noindex robots tag, or weighs more on first load than
+    its budget: 250 KB in all and 40 KB of scripts, gzipped as GitHub Pages
+    serves them, or
+  - an address the pages had while they were built, /next/ and /next/en/,
+    no longer leads to the page now at / or /en/.
 
   axe-core leaves the contrast of text over the decorative layers (the thread
   lines and dots) for review, so the check measures the contrast of all text
@@ -45,10 +47,10 @@ import axe from "axe-core";
 import { axeProblems, contrastReport, launch, lowestOf, measureContrast, overflowProblems, settle } from "./measure.mjs";
 
 const SITE = fileURLToPath(new URL("../../site/", import.meta.url));
-const PAGES = ["/", "/en/", "/next/", "/next/en/"];
-/* The new design is built at /next/ and kept out of search engines until it replaces the demo. */
-const PREVIEW = (path) => path.startsWith("/next/");
-/* What a /next/ page may weigh on first load, in KB gzipped: everything, and its scripts. */
+const PAGES = ["/", "/en/"];
+/* The pages were built at /next/; those addresses now send the reader on, with no script. */
+const MOVED = [["/next/", "/"], ["/next/en/", "/en/"]];
+/* What a page may weigh on first load, in KB gzipped: everything, and its scripts. */
 const BUDGET = { total: 250, scripts: 40 };
 const SCHEMES = ["light", "dark"];
 const WIDTHS = [320, 1280];
@@ -102,15 +104,11 @@ async function wakeLazyParts(page) {
 
 /*
   Wake the parts that load on scrolling and step the explorer to a sentence
-  with a broken thread, so its card shows the sentence found first. Then open
-  a disclosure button in each interactive part that has none open yet, press
-  the first toggle button of each part that is not pressed, and open every
-  <details>. In the curator the toggle saves a revision, so its history shows
-  a button to restore the one before. The buttons come first, because they
-  redraw their part, which would close its <details> again. On a /next/ page,
-  the language lens then shows its picture after centring with the card of
-  its first proposal, the proposal reader moves to the closest proposal to
-  the one it shows first, and the first thread of the loom takes the focus.
+  with a broken thread, so its card shows the sentence found first. Then
+  open every <details>. The language lens then shows its picture after
+  centring with the card of its first proposal, the proposal reader moves to
+  the closest proposal to the one it shows first, and the first thread of the
+  loom takes the focus.
   Returns the problems found on the way.
 */
 async function openDisclosures(page) {
@@ -119,16 +117,6 @@ async function openDisclosures(page) {
     const across = document.querySelector("[data-across]");
     const next = across?.querySelector("[data-across-next]");
     for (let i = 0; next && i < 100 && !across.querySelector(".across-key.is-broken"); i += 1) next.click();
-  });
-  await settle(page);
-  await page.evaluate(() => {
-    for (const view of document.querySelectorAll("[data-view]")) {
-      if (!view.querySelector('[aria-expanded="true"]')) view.querySelector('button[aria-expanded="false"]')?.click();
-    }
-  });
-  await settle(page);
-  await page.evaluate(() => {
-    for (const view of document.querySelectorAll("[data-view]")) view.querySelector('button[aria-pressed="false"]')?.click();
   });
   await settle(page);
   await page.evaluate(() => {
@@ -163,11 +151,10 @@ async function weigh(requests) {
   return { total, scripts };
 }
 
-async function previewProblems(page, path, requests) {
-  if (!PREVIEW(path)) return { problems: [] };
+async function pageProblems(page, requests) {
   const problems = [];
   const robots = await page.evaluate(() => document.querySelector('meta[name="robots"]')?.content ?? "");
-  if (!/\bnoindex\b/.test(robots)) problems.push('no <meta name="robots" content="noindex">: the /next/ pages stay out of search engines');
+  if (/\bnoindex\b/.test(robots)) problems.push('<meta name="robots" content="noindex">: the pages are the site and belong in search engines');
   const weight = await weigh(requests);
   if (weight.total > BUDGET.total) problems.push(`page weight ${weight.total.toFixed(1)} KB gzipped on first load, over its budget of ${BUDGET.total} KB`);
   if (weight.scripts > BUDGET.scripts) problems.push(`scripts ${weight.scripts.toFixed(1)} KB gzipped, over their budget of ${BUDGET.scripts} KB`);
@@ -204,7 +191,7 @@ async function checkPage(browser, origin, path, scheme, width) {
   const state = () => (runs.length ? "opened" : "as loaded");
   try {
     await page.goto(origin + path, { waitUntil: "networkidle" });
-    const preview = await previewProblems(page, path, loaded.splice(0));
+    const preview = await pageProblems(page, loaded.splice(0));
     await page.evaluate(axe.source);
     for (const opened of [false, true]) {
       const woken = opened ? await openDisclosures(page) : [];
@@ -229,6 +216,30 @@ async function checkPage(browser, origin, path, scheme, width) {
 }
 
 
+/*
+  An address of the pages while they were built: it must stay out of search
+  engines, name the page's new address as canonical, and move the reader
+  there with a meta refresh, which needs no script.
+*/
+async function checkMoved(browser, origin, from, to) {
+  const problems = [];
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  await context.route((url) => url.origin !== origin, (route) => route.abort("blockedbyclient"));
+  const page = await context.newPage();
+  try {
+    const response = await page.request.get(origin + from);
+    const html = await response.text();
+    if (!response.ok()) problems.push(`${from} answers HTTP ${response.status()}`);
+    if (!/<meta name="robots" content="noindex">/.test(html)) problems.push(`${from} has no noindex robots tag`);
+    if (!html.includes(`<link rel="canonical" href="https://raulilma.github.io/benang-merah${to}">`)) problems.push(`${from} does not name ${to} as its canonical address`);
+    await page.goto(origin + from);
+    await page.waitForURL(origin + to, { timeout: 5000 }).catch(() => problems.push(`${from} does not move on to ${to}, but stays at ${page.url().slice(origin.length)}`));
+  } finally {
+    await context.close();
+  }
+  return problems;
+}
+
 function report(run) {
   const where = `${run.path.padEnd(9)} ${run.scheme.padEnd(5)} ${String(run.width).padStart(4)} px  ${run.state.padEnd(9)}`;
   const lowest = run.lowest ? `  lowest contrast ${lowestOf(run.lowest)}` : "";
@@ -246,7 +257,7 @@ async function main() {
     console.log(`Checking site/ at ${server.origin}/ in Chromium ${browser.version()} with axe-core ${axe.version}`);
     console.log("(axe for WCAG 2.0, 2.1 and 2.2 at levels A and AA, and the contrast of all text;");
     console.log("each page as loaded, then scrolled through, with its disclosures open and a toggle pressed;");
-    console.log(`the /next/ pages also for noindex and a first load under ${BUDGET.total} KB, ${BUDGET.scripts} KB of it scripts, gzipped)\n`);
+    console.log(`also no noindex, a first load under ${BUDGET.total} KB, ${BUDGET.scripts} KB of it scripts, gzipped, and the old /next/ addresses leading on)\n`);
     let runs = 0;
     let failed = 0;
     let problems = 0;
@@ -264,6 +275,14 @@ async function main() {
           }
         }
       }
+    }
+    for (const [from, to] of MOVED) {
+      const moved = await checkMoved(browser, server.origin, from, to);
+      console.log(`${moved.length ? "FAIL" : "ok  "}  ${from.padEnd(9)} leads to ${to}`);
+      for (const problem of moved) console.log(`      ${problem}`);
+      runs += 1;
+      if (moved.length) failed += 1;
+      problems += moved.length;
     }
     const schemes = SCHEMES.filter((scheme) => lowest[scheme]).map((scheme) => `${lowestOf(lowest[scheme])} in ${scheme}`);
     console.log("");
