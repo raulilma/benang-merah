@@ -127,9 +127,11 @@ Then the note that a result's proposals look no more alike than chance: on the
 engine's own result it shows exactly when the engine's check says so; on a
 copy whose check says so, the result view, the result page and the embed say
 it once, above the groups, in English and Indonesian, curators also get the
-numbers in a fold and readers do not, and the groups keep their order; a copy
-whose check found the proposals more alike than chance, one whose check did
-not run and one without the field show no note.
+numbers in a fold and readers do not, and the groups keep their order; then
+each new import of a copy whose check found the proposals more alike than
+chance, one whose check did not run and one without the field takes the note
+away from every view, the embed included, once the job queue has run, with no
+purge.
 
 Then the reading box: off by default; turned on, a proposal's page lists the
 close proposal in another language that may be shown, linked, with its title
@@ -3025,7 +3027,7 @@ def check_chance(base: str, mw: Path, work: Path, credentials: dict[str, str]) -
     )
 
     def load(chance: dict | None) -> None:
-        """Import the copy with ``chance``, or without the field, and refresh the embed."""
+        """Import the copy with ``chance``, or without the field, and run the job queue."""
         data = json.loads(json.dumps(engine))
         data["wikithon"]["id"] = CHANCE_WIKITHON
         # No curator decisions, so that each import replaces the one before.
@@ -3039,12 +3041,10 @@ def check_chance(base: str, mw: Path, work: Path, credentials: dict[str, str]) -
         path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         imported = run_maintenance(mw, "BenangMerah:importClusters", str(path))
         path.unlink()
+        # No purge: the job queue refreshes the page that embeds the result, as
+        # it does for an edited template, and the embed reads the new revision
+        # even though the import ran outside the web server and its caches.
         run_maintenance(mw, "runJobs")
-        # The import runs outside the web server, which may still hold the result
-        # page's last revision in a cache of its own (APCu), the one the embed
-        # reads. A purge through the wiki clears it; then the embed is drawn again.
-        admin.api(action="purge", titles=CHANCE_RESULT_PAGE)
-        admin.api(action="purge", titles=CHANCE_ISSUE_PAGE)
         stored = latest_revision(admin, CHANCE_RESULT_PAGE)["data"].get("chance")
         check(
             stored == chance,
@@ -3112,7 +3112,7 @@ def check_chance(base: str, mw: Path, work: Path, credentials: dict[str, str]) -
         ):
             # MediaWiki compares page and parser cache times in whole seconds, so
             # an import in the same second as the last render of the embed could
-            # leave that render cached. Import a second later.
+            # leave that render cached, as for any template. Import a second later.
             time.sleep(1.1)
             load(chance)
             views = {

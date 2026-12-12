@@ -69,7 +69,12 @@ class Hooks implements
 		if ( !$parser->incrementExpensiveFunctionCount() ) {
 			return $this->error( $localizer->msg( 'benangmerah-embed-error-expensive' )->text() );
 		}
-		$revision = $parser->fetchCurrentRevisionRecordOfTitle( $title );
+		// The latest revision as the database holds it. The parser's own lookup
+		// goes through the link cache, which for this namespace lives in the main
+		// object cache: when that is APCu, inside the web server, an import from
+		// the command line cannot clear it, and a page refreshed by the job queue
+		// would still show the result before the import.
+		$revision = $this->pages->getLatestRevision( $title );
 		$parser->getOutput()->addTemplate(
 			$title, $title->getArticleID(), $revision ? $revision->getId() : null
 		);
