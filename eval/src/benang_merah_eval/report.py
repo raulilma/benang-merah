@@ -19,7 +19,7 @@ from typing import Any
 
 from benang_merah import models as registry
 
-from benang_merah_eval import aksara, loraxbench
+from benang_merah_eval import aksara, loraxbench, rules
 from benang_merah_eval.engine import default_model, in_registry_order
 from benang_merah_eval.jsonio import read_json
 from benang_merah_eval.nusax import FOCUS, LANGUAGE_NAMES, LANGUAGES, PIVOT
@@ -50,7 +50,9 @@ def load() -> Results:
     path = RESULTS_DIR / "methods.json"
     found["methods"] = read_json(path)["models"] if path.exists() else {}
     path = RESULTS_DIR / "rules.json"
-    found["rules"] = read_json(path)["models"] if path.exists() else {}
+    ruled = read_json(path) if path.exists() else {"models": {}, "seed": None}
+    found["rules"] = ruled["models"]
+    found["rules_header"] = {"seed": ruled["seed"]}
     return found
 
 
@@ -695,6 +697,100 @@ def rules_synthetic_table(results: Results) -> str:
     return _table(header, rows)
 
 
+def _models_ruled(results: Results) -> list[tuple[str, dict[str, Any], dict[str, Any] | None]]:
+    """Each model the rules step ran for, in registry order, with the comparison of its
+    shipped rule against the default model's (None for the default itself)."""
+    default = results["rules"].get(default_model())
+    if default is None:
+        return []
+    out = []
+    for name in in_registry_order(results["rules"]):
+        found = results["rules"][name]["result"]
+        against = None
+        if name != default_model():
+            seed = results["rules_header"]["seed"]
+            against = rules.against_default(found, default["result"], seed)
+        out.append((name, found, against))
+    return out
+
+
+def _model_label(name: str) -> str:
+    return f"`{name}` (default)" if name == default_model() else f"`{name}`"
+
+
+def rules_models_criteria_table(results: Results) -> str:
+    """Criteria 1 to 3 for the rule as shipped, with each model's own floor."""
+    rows = []
+    for name, found, against in _models_ruled(results):
+        verdict = found["verdict"]["rules"][rules.SHIPPED]
+        unrelated = found["no_structure"]["unrelated"]
+        floors = found["calibration"]
+        meets = verdict["meets_1_to_3"] if against is None else against["meets_1_to_3"]
+        rows.append(
+            [
+                _model_label(name),
+                f"{floors['centred']['floors']['floor']:.2f}",
+                f"{floors['raw']['floors']['floor']:.2f}",
+                _pairs(unrelated["rules"][rules.SHIPPED], unrelated["proposals"]),
+                _worst(found, rules.SHIPPED, "words"),
+                _worst(found, rules.SHIPPED, "order"),
+                _check(verdict["copies"]),
+                f"{found['nusax']['rules'][rules.SHIPPED]['ari']:.3f}",
+                _check(meets),
+            ]
+        )
+    header = [
+        "Model",
+        "Floor, centred",
+        "Floor, raw",
+        "40 unrelated proposals",
+        "Words shuffled: versions that pass",
+        "Order shuffled: versions that pass",
+        "Copies together",
+        "NusaX ARI",
+        "Meets 1 to 3",
+    ]
+    return _table(header, rows, left=len(header))
+
+
+def rules_models_synthetic_table(results: Results) -> str:
+    """The rule as shipped with each model on the synthetic Wikithon, with bootstrap
+    intervals, and its pair F1 against the default model's on the same resamples."""
+    rows = []
+    for name, found, against in _models_ruled(results):
+        data = found["synthetic"]
+        entry = data["rules"][rules.SHIPPED]
+        difference = "n/a"
+        if against is not None:
+            low, high = against["f1_minus_default_interval"]
+            difference = f"{against['f1_minus_default']:+.3f} ({low:+.3f} to {high:+.3f})"
+        rows.append(
+            [
+                _model_label(name),
+                f"{entry['threshold']:.2f}",
+                str(entry["groups"]),
+                str(entry["unique"] + data["left_out"]),
+                _with_interval(entry, "precision"),
+                _with_interval(entry, "recall"),
+                _with_interval(entry, "f1"),
+                difference,
+                _with_interval(entry, "ari"),
+            ]
+        )
+    header = [
+        "Model",
+        "Threshold",
+        "Groups",
+        "Unique voices",
+        "Pair precision",
+        "Pair recall",
+        "Pair F1",
+        f"F1 minus `{default_model()}`",
+        "ARI",
+    ]
+    return _table(header, rows)
+
+
 RULE_SWEEP = (0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40)
 """Thresholds shown in the sweep table, with those where a rule lands and the best ARI."""
 
@@ -1057,6 +1153,8 @@ TABLES: dict[str, Callable[[Results], str]] = {
     "rules_criteria": rules_criteria_table,
     "rules_synthetic": rules_synthetic_table,
     "rules_thresholds": rules_threshold_table,
+    "rules_models_criteria": rules_models_criteria_table,
+    "rules_models_synthetic": rules_models_synthetic_table,
     "aksara": aksara_table,
     "aksara_words": aksara_words_table,
 }

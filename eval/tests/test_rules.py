@@ -12,7 +12,9 @@ from benang_merah.embed import Embedder
 from benang_merah.responses import Response
 
 from benang_merah_eval import engine, rules
+from benang_merah_eval import synthetic as synthetic_step
 from benang_merah_eval.metrics import adjusted_rand_index, pair_scores
+from benang_merah_eval.nusax import load_split
 
 
 @pytest.fixture(scope="module")
@@ -24,8 +26,12 @@ def context(embedder: Embedder, same: float = 0.02, cross: float = 0.01) -> rule
     spec = embedder.spec
     assert spec.group_floor is not None and spec.raw_group_floor is not None
     found = {
-        "centred": rules.Calibration({rules.SHIPPED: spec.group_floor}, same, cross),
-        "raw": rules.Calibration({rules.SHIPPED: spec.raw_group_floor}, same, cross),
+        "centred": rules.Calibration(
+            {rules.SHIPPED: spec.group_floor}, same, cross, spec.group_floor
+        ),
+        "raw": rules.Calibration(
+            {rules.SHIPPED: spec.raw_group_floor}, same, cross, spec.raw_group_floor
+        ),
     }
     return rules.Context(embedder, found, seed=11)
 
@@ -166,7 +172,9 @@ def test_the_floor_rules_run_the_engines_search(hashing: Embedder) -> None:
     labels, used = rules.at_floor(None)(case, found)
     expected, threshold = engine.cluster(case.vectors, "auto", floor=hashing.spec.group_floor)
     assert np.array_equal(labels, expected) and used["threshold"] == threshold
-    higher = rules.Calibration({**found.calibration["centred"].floors, "floor_p99_9": 0.9}, 0, 0)
+    higher = rules.Calibration(
+        {**found.calibration["centred"].floors, "floor_p99_9": 0.9}, 0, 0, 0.13
+    )
     stricter = rules.Context(hashing, {**found.calibration, "centred": higher}, 11)
     labels, used = rules.at_floor("floor_p99_9")(case, stricter)
     assert used["floor"] == 0.9 and used["threshold"] >= 0.9
@@ -289,3 +297,57 @@ def test_the_simplest_candidate_that_beats_the_shipped_rule_is_chosen() -> None:
     resampled["hdbscan"] = resampled["null"] + 0.2
     found = rules.verdicts(nusax, no_structure, copies, synthetic, resampled)  # type: ignore[arg-type]
     assert found["chosen"] == "hdbscan"
+
+
+def test_the_floor_measured_on_another_cpu_may_round_the_other_way(hashing: Embedder) -> None:
+    # The registry's floors were measured on one Mac. On another CPU the
+    # percentile can cross a hundredth, and the shipped rule still keeps to the
+    # registry, as the engine does; a floor further off is an error.
+    valid = load_split("valid")
+    found = rules.calibrate(hashing, valid, "centred", 0.13)
+    assert found.floors[rules.SHIPPED] == 0.13
+    assert round(found.measured, 2) == 0.13
+    nearby = rules.calibrate(hashing, valid, "centred", 0.12)
+    assert nearby.floors[rules.SHIPPED] == 0.12 and nearby.measured == found.measured
+    with pytest.raises(RuntimeError, match=r"the centred floor is 0\.15"):
+        rules.calibrate(hashing, valid, "centred", 0.15)
+
+
+def test_labels_are_numbered_in_order_of_first_appearance() -> None:
+    assert rules.canonical(np.array([5, 5, 2, 9, 2, 0])) == [0, 0, 1, 2, 1, 3]
+
+
+def compared(labels: list[int], ids: list[str], *, ari: float = 0.9, alone: bool = True) -> dict:
+    """A result of the rules step that holds only what the comparison reads."""
+    f1 = rules.pair_scores(ideas_of(ids), np.asarray(labels), np.ones((1, len(ids))))["f1"]
+    return {
+        "synthetic": {"scored": ids, "rules": {rules.SHIPPED: {"labels": labels, "f1": f1[0]}}},
+        "nusax": {"rules": {rules.SHIPPED: {"ari": ari}}},
+        "verdict": {"rules": {rules.SHIPPED: {"no_structure": alone, "copies": True}}},
+    }
+
+
+def ideas_of(ids: list[str]) -> list[str]:
+    _, _, ideas = synthetic_step.load()
+    return [ideas[rid] for rid in ids]
+
+
+def test_another_model_beats_the_default_only_outside_the_interval() -> None:
+    _, _, ideas = synthetic_step.load()
+    ids = sorted(rid for rid, idea in ideas.items() if not idea.startswith("noise"))
+    names = sorted(set(ideas_of(ids)))
+    truth = [names.index(idea) for idea in ideas_of(ids)]
+    default = compared(list(range(len(ids))), ids, ari=0.866)
+    # The answers themselves beat a default that leaves every proposal alone.
+    found = rules.against_default(compared(truth, ids, ari=0.87), default, seed=7)
+    assert found["meets_1_to_3"] is True and found["nusax_bar"] == 0.866
+    assert found["f1_minus_default"] == 1.0 and found["beats_default"] is True
+    # The same groups are a tie, a lower NusaX score fails criterion 3, and
+    # invented groups fail criterion 1 whatever the F1.
+    same = rules.against_default(default, default, seed=7)
+    assert same["f1_minus_default_interval"] == [0.0, 0.0] and same["beats_default"] is False
+    assert rules.against_default(compared(truth, ids, ari=0.8), default, seed=7)["nusax"] is False
+    invented = rules.against_default(compared(truth, ids, alone=False), default, seed=7)
+    assert invented["beats_default"] is True and invented["meets_1_to_3"] is False
+    with pytest.raises(ValueError, match="different proposals"):
+        rules.against_default(compared(truth[1:], ids[1:]), default, seed=7)

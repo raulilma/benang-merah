@@ -329,8 +329,10 @@ function syntheticOf(rules, data) {
   /* "form N pairs" holds only while every group among the unrelated proposals is a pair. */
   if (!Number.isInteger(apart.groups) || (apart.groups && apart.largest !== 2)) fail("rules.json: the unrelated proposals form groups larger than pairs, which the text does not say");
   if (!Number.isInteger(chance.at_or_above_floor) || !isNum(chance.by_chance)) fail("rules.json: the chance check has no counts");
+  /* rules.json lists the scored proposals by id, so that two models' groups can be compared on the same resamples. */
+  if (!Array.isArray(synthetic.scored) || !synthetic.scored.length) fail("rules.json lists no scored proposals of the synthetic Wikithon");
   return {
-    scored: synthetic.scored, ideas: synthetic.ideas, precision: shipped.precision, recall: shipped.recall, f1: shipped.f1,
+    scored: synthetic.scored.length, ideas: synthetic.ideas, precision: shipped.precision, recall: shipped.recall, f1: shipped.f1,
     interval, confidence, floor: shipped.floor, close: chance.at_or_above_floor, chance: Math.round(chance.by_chance),
     unrelated: unrelated.proposals, pairs: apart.groups,
   };

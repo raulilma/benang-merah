@@ -219,6 +219,8 @@ MODELS: dict[str, ModelSpec] = {
             ),
             pooling="mean",
             max_tokens=128,
+            group_floor=0.41,
+            raw_group_floor=0.69,
             neighbour_floor=0.41,
         ),
         ModelSpec(
@@ -251,6 +253,8 @@ MODELS: dict[str, ModelSpec] = {
             pooling="cls",
             max_tokens=256,
             graph_optimization="basic",
+            group_floor=0.28,
+            raw_group_floor=0.48,
             neighbour_floor=0.28,
         ),
         ModelSpec(
@@ -274,6 +278,8 @@ MODELS: dict[str, ModelSpec] = {
             pooling="mean",
             prefix="query: ",
             max_tokens=512,
+            group_floor=0.25,
+            raw_group_floor=0.89,
             neighbour_floor=0.25,
         ),
         ModelSpec(
@@ -298,6 +304,8 @@ MODELS: dict[str, ModelSpec] = {
             # The model accepts 8192 tokens. Capping inputs at 512 keeps memory
             # bounded on a small server; Wikithon answers are far shorter.
             max_tokens=512,
+            group_floor=0.23,
+            raw_group_floor=0.64,
             neighbour_floor=0.23,
         ),
         ModelSpec(
