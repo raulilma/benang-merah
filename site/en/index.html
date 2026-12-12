@@ -94,6 +94,13 @@
       <!-- loom:start -->
       <!-- Written by tools/site_loom.mjs from the engine's synthetic result: change the tool or assets/strings.js, then run it again. -->
       <h2 class="loom__title" id="weave-title"><span class="loom__kicker">A synthetic Wikithon asked:</span> <q>What can schools do so that students feel able to speak up when they are not okay?</q></h2>
+      <div class="loom__chance" id="loom-chance">
+        <p>These proposals are not more alike than unrelated texts would be by chance; read the suggested groups as weak hints.</p>
+        <details>
+          <summary>How the engine compared them with chance</summary>
+          <p>33 of the 2,209 pairs of proposals the engine compared have a similarity of at least 0.28, where different sentences would give about 31 such pairs by chance. Chance alone gives as many or more 39% of the time; the engine counts proposals as more alike than chance only below 5%. <a href="#ev-synthetic">How this check was measured is in the evaluation.</a></p>
+        </details>
+      </div>
       <figure class="loom" id="wikithon" data-loom>
         <div class="loom__stage" data-loom-stage>
           <picture>
@@ -3304,7 +3311,7 @@
           <li><b class="ev-pairs__n">10%</b> of the pairs of proposals written to carry the same idea end up in one group (pair recall).</li>
         </ul>
         <p>Pair F1, which weighs both, is 0.18 (95% interval 0.07 to 0.30). So the engine suggests a few groups that are usually right, keeps every other proposal visible as a unique voice, and leaves most of the grouping to curators.</p>
-        <p>It still makes mistakes: 40 proposals on unrelated topics form 4 pairs. And proposals that share an idea in other words are mostly no closer than unrelated sentences: the synthetic Wikithon holds 33 pairs with a similarity of at least 0.28, where different sentences would give 31 by chance.</p>
+        <p>It still makes mistakes: 40 proposals on unrelated topics form 4 pairs. And proposals that share an idea in other words are mostly no closer than unrelated sentences: the synthetic Wikithon holds 33 pairs with a similarity of at least 0.28, where different sentences would give 31 by chance. The engine's result says as much <a href="#loom-chance">above the weave</a>: read its groups as weak hints.</p>
       </div>
       <div class="ev-sources">
         <p>Read these numbers with their limits:</p>

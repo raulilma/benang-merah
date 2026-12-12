@@ -94,6 +94,13 @@
       <!-- loom:start -->
       <!-- Written by tools/site_loom.mjs from the engine's synthetic result: change the tool or assets/strings.js, then run it again. -->
       <h2 class="loom__title" id="tenun-judul"><span class="loom__kicker">Sebuah Wikithon sintetis bertanya:</span> <q>Apa yang bisa dilakukan sekolah supaya siswa berani bercerita saat sedang tidak baik-baik saja?</q></h2>
+      <div class="loom__chance" id="loom-chance">
+        <p>Usulan-usulan ini tidak lebih mirip daripada teks yang tidak berkaitan, yang hanya mirip secara kebetulan; anggap kelompok yang disarankan sebagai petunjuk lemah.</p>
+        <details>
+          <summary>Cara mesin membandingkannya dengan kebetulan</summary>
+          <p>33 dari 2.209 pasangan usulan yang dibandingkan mesin punya kemiripan paling sedikit 0,28, sementara kalimat yang berbeda sudah memberi sekitar 31 pasangan seperti itu secara kebetulan. Peluang kebetulan saja memberi sebanyak itu atau lebih adalah 39%; mesin baru menganggap usulan lebih mirip daripada kebetulan bila peluang itu di bawah 5%. <a href="#ev-synthetic">Cara pemeriksaan ini diukur ada di bagian evaluasi.</a></p>
+        </details>
+      </div>
       <figure class="loom" id="wikithon" data-loom>
         <div class="loom__stage" data-loom-stage>
           <picture>
@@ -3304,7 +3311,7 @@
           <li><b class="ev-pairs__n">10%</b> pasangan usulan yang ditulis untuk membawa gagasan yang sama berakhir di satu kelompok (recall pasangan).</li>
         </ul>
         <p>F1 pasangan, yang menimbang keduanya, 0,18 (selang kepercayaan 95%: 0,07 sampai 0,30). Jadi mesin menyarankan sedikit kelompok yang biasanya tepat, membiarkan setiap usulan lain tetap tampil sebagai suara unik, dan menyerahkan sebagian besar pengelompokan kepada kurator.</p>
-        <p>Mesin tetap bisa salah: 40 usulan dengan topik yang tidak saling berkaitan masih membentuk 4 pasangan. Selain itu, usulan yang berbagi gagasan dengan kata lain umumnya tidak lebih dekat daripada kalimat yang tidak berkaitan: Wikithon sintetis memuat 33 pasangan dengan kemiripan paling sedikit 0,28, padahal kalimat yang berbeda sudah memberi 31 secara kebetulan.</p>
+        <p>Mesin tetap bisa salah: 40 usulan dengan topik yang tidak saling berkaitan masih membentuk 4 pasangan. Selain itu, usulan yang berbagi gagasan dengan kata lain umumnya tidak lebih dekat daripada kalimat yang tidak berkaitan: Wikithon sintetis memuat 33 pasangan dengan kemiripan paling sedikit 0,28, padahal kalimat yang berbeda sudah memberi 31 secara kebetulan. Karena itu hasil mesin menyatakannya <a href="#loom-chance">di atas tenunan</a>: anggap kelompoknya sebagai petunjuk lemah.</p>
       </div>
       <div class="ev-sources">
         <p>Baca angka ini bersama batasannya:</p>

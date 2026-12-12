@@ -137,6 +137,16 @@ result page and the embed mark exactly those groups and say what to check,
 in English and Indonesian, and the groups keep their order; a schema 1.0
 result, without the field, shows no mark.
 
+Then the note that a result's proposals look no more alike than chance: on the
+engine's own result it shows exactly when the engine's check says so; on a
+copy whose check says so, the result view, the result page and the embed say
+it once, above the groups, in English and Indonesian, curators also get the
+numbers in a fold and readers do not, and the groups keep their order; then
+each new import of a copy whose check found the proposals more alike than
+chance, one whose check did not run and one without the field takes the note
+away from every view, the embed included, once the job queue has run, with no
+purge.
+
 Then what the engine's screening found, on a result whose flags give each of
 its reasons, with a note, and a quote it masked: importClusters.php saves
 read_first in their place, without the note or the mask, and says so; no
@@ -326,6 +336,33 @@ BORDERLINE_ISSUE_PAGE = "Smoke_test_borderline_issue"
 SCHEMA_10_WIKITHON = "Wikithon:Smoke_test_schema_1_0"
 SCHEMA_10_RESULT_PAGE = f"BenangMerah:{SCHEMA_10_WIKITHON}"
 BORDERLINE_CHIP = "ext-benangmerah-chip--borderline"
+# A copy of the engine's synthetic result with a chance check chosen by the
+# test, a page that embeds it, and what the note and its numbers say.
+CHANCE_WIKITHON = "Wikithon:Smoke_test_chance"
+CHANCE_RESULT_PAGE = f"BenangMerah:{CHANCE_WIKITHON}"
+CHANCE_ISSUE_PAGE = "Smoke_test_chance_issue"
+CHANCE_CHECK = {
+    "available": True,
+    "pairs": 2209,
+    "at_or_above_floor": 33,
+    "by_chance": 31.0312,
+    "p": 0.3854,
+    "alpha": 0.05,
+    "unrelated": True,
+}
+CHANCE_NOTE = {
+    "en": "These proposals are not more alike than unrelated texts would be by chance; read the"
+    " suggested groups as weak hints.",
+    "id": "Usulan-usulan ini tidak lebih mirip daripada teks yang tidak berkaitan, yang hanya"
+    " mirip secara kebetulan; anggap kelompok yang disarankan sebagai petunjuk lemah.",
+}
+CHANCE_NUMBERS = (
+    "33 of the 2,209 pairs of proposals that the engine compared are at least as similar as its"
+    " floor.",
+    "Different sentences would give about 31 such pairs by chance.",
+    "Chance alone gives as many or more 39% of the time; the engine counts proposals as more"
+    " alike than chance only below 5%.",
+)
 # The reading box: a proposal whose page shows it, a close one in Javanese, one
 # the result flags for personal data, one that waits for a reviewer (Approved
 # Revs reviews only titles that start with Smoke_test_reviewed), and one without
@@ -3123,6 +3160,7 @@ def check_borderline(
         example = json.loads((root / "docs/examples/clusters.json").read_text(encoding="utf-8"))
         example["schema_version"] = "1.0"
         example["wikithon"]["id"] = SCHEMA_10_WIKITHON
+        example.pop("chance", None)
         for entry in example["groups"]:
             entry.pop("borderline", None)
         path = work / "schema-1.0.clusters.json"
@@ -3137,6 +3175,153 @@ def check_borderline(
             and BORDERLINE_CHIP not in shown + page,
             "a schema 1.0 result, which has no borderline field, shows its groups without a mark",
         )
+    finally:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
+            clean_up()
+
+
+def check_chance(base: str, mw: Path, work: Path, credentials: dict[str, str]) -> None:
+    """Every view that lists a result's groups says above them, in one sentence,
+    when the engine found the proposals no more alike than chance; curators also
+    get the numbers, in a fold. The note hides, moves or changes no group, and a
+    result whose check says otherwise, did not run or is not there shows none."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    anon = Session(base)
+    special = f"Special:BenangMerah/{CHANCE_WIKITHON}"
+
+    def clean_up() -> None:
+        for title in (CHANCE_RESULT_PAGE, CHANCE_ISSUE_PAGE):
+            admin.api(
+                action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
+            )
+
+    def view(session: Session, title: str, lang: str = "en", **params: str) -> str:
+        status, _, html = session.get("index.php", title=title, uselang=lang, **params)
+        if status != 200:
+            raise SystemExit(f"FAILED: {title} answered {status}")
+        return html
+
+    def above(html: str, marker: str) -> bool:
+        """Whether the note comes before ``marker``, the first group or the table of groups."""
+        note, first = html.find(CHANCE_NOTE["en"]), re.search(marker, html)
+        return note >= 0 and first is not None and note < first.start()
+
+    # The engine's own result: whatever this CPU counted, the note follows its check.
+    engine = latest_revision(anon, SYNTHETIC_RESULT_PAGE)["data"]
+    found = engine.get("chance", {})
+    says = found.get("available") is True and found.get("unrelated") is True
+    counted = f"{found.get('at_or_above_floor')} pairs at the floor, {found.get('by_chance')}"
+    check(
+        view(anon, f"Special:BenangMerah/{SYNTHETIC}").count(CHANCE_NOTE["en"]) == int(says),
+        f"the engine's result shows the chance note exactly when its check says so ({counted}"
+        " by chance)",
+    )
+
+    def load(chance: dict | None) -> None:
+        """Import the copy with ``chance``, or without the field, and run the job queue."""
+        data = json.loads(json.dumps(engine))
+        data["wikithon"]["id"] = CHANCE_WIKITHON
+        # No curator decisions, so that each import replaces the one before.
+        data.pop("curation", None)
+        for entry in data["groups"]:
+            entry["curation"] = {"status": "auto"}
+        data.pop("chance", None)
+        if chance is not None:
+            data["chance"] = chance
+        path = work / "chance.clusters.json"
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        imported = run_maintenance(mw, "BenangMerah:importClusters", str(path))
+        path.unlink()
+        # No purge: the job queue refreshes the page that embeds the result, as
+        # it does for an edited template, and the embed reads the new revision
+        # even though the import ran outside the web server and its caches.
+        run_maintenance(mw, "runJobs")
+        stored = latest_revision(admin, CHANCE_RESULT_PAGE)["data"].get("chance")
+        check(
+            stored == chance,
+            "the result page holds the copy "
+            + ("without the field" if chance is None else "with the check chosen for it"),
+            f"it holds {stored}; the import said: {imported.stdout.strip()[-500:]}",
+        )
+
+    clean_up()
+    try:
+        load(CHANCE_CHECK)
+        answer = admin.api(
+            action="edit",
+            title=CHANCE_ISSUE_PAGE,
+            text=f"{{{{#benangmerah:{CHANCE_WIKITHON}}}}}\n\nEverything here is synthetic.",
+            summary="Smoke test: embed a result whose proposals look no more alike than chance",
+            token=admin.token(),
+        )
+        if "newrevid" not in answer.get("edit", {}):
+            raise SystemExit(f"FAILED: could not write {CHANCE_ISSUE_PAGE}: {answer}")
+        run_maintenance(mw, "runJobs")
+        ids = [entry["id"] for entry in engine["groups"]]
+        first = r'id="ext-benangmerah-g\d+"'
+
+        html = view(anon, special)
+        check(
+            html.count(CHANCE_NOTE["en"]) == 1
+            and above(html, first)
+            and "ext-benangmerah-chance-numbers" not in html
+            and shown_groups(html) == ids[:50],
+            "the result view says once, above the groups, that the proposals look no more alike"
+            " than chance, keeps every group in its place, and shows readers no numbers",
+        )
+        html = view(curator, special)
+        check(
+            html.count(CHANCE_NOTE["en"]) == 1
+            and all(said in html for said in CHANCE_NUMBERS)
+            and html.find("ext-benangmerah-chance-numbers") > html.find(CHANCE_NOTE["en"]),
+            "a curator also gets the numbers behind the note, in a fold under it",
+            next((said for said in CHANCE_NUMBERS if said not in html), ""),
+        )
+        check(
+            CHANCE_NOTE["id"] in view(anon, special, lang="id"),
+            "the note speaks Indonesian with uselang=id",
+        )
+        page = view(anon, CHANCE_RESULT_PAGE)
+        check(
+            page.count(CHANCE_NOTE["en"]) == 1
+            and above(page, "ext-benangmerah-grouptable")
+            and "ext-benangmerah-chance-numbers" not in page,
+            "the result page says it once, above its table of groups",
+        )
+        check(
+            view(anon, CHANCE_ISSUE_PAGE).count(CHANCE_NOTE["en"]) == 1,
+            "the embed says it once, above its priority groups",
+        )
+
+        for chance, when in (
+            (
+                {**CHANCE_CHECK, "at_or_above_floor": 120, "p": 0.0, "unrelated": False},
+                "the check found the proposals more alike than chance",
+            ),
+            ({"available": False, "reason": "no_shares"}, "the check could not run"),
+            (None, "the result records no check"),
+        ):
+            # MediaWiki compares page and parser cache times in whole seconds, so
+            # an import in the same second as the last render of the embed could
+            # leave that render cached, as for any template. Import a second later.
+            time.sleep(1.1)
+            load(chance)
+            views = {
+                "the result view": view(curator, special),
+                "the result page": view(anon, CHANCE_RESULT_PAGE),
+                "the embed": view(anon, CHANCE_ISSUE_PAGE),
+            }
+            showing = [
+                f"{name}: {html[max(0, at - 200) : at + 200]!r}"
+                for name, html in views.items()
+                if (at := max(html.find("ext-benangmerah-chance"), html.find(CHANCE_NOTE["en"])))
+                >= 0
+            ]
+            check(not showing, f"no view shows the note when {when}", "; ".join(showing))
     finally:
         # A failure above is the one to report.
         with contextlib.suppress(SystemExit):
@@ -5506,6 +5691,7 @@ def main() -> None:
     check_pinned(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_direction_controls(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_borderline(args.base, args.mw, args.root, args.work, credentials)
+    check_chance(args.base, args.mw, args.work, credentials)
     check_screening_reasons(args.base, args.mw, args.root, args.work, credentials)
     check_reading_box(args.base, args.mw, args.root, args.work, credentials, args.smw)
     bench_scale(args.mw, args.work, credentials, args.smw)

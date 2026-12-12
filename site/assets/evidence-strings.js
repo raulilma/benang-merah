@@ -140,6 +140,9 @@ const id = {
         "Jadi mesin menyarankan sedikit kelompok yang biasanya tepat, membiarkan setiap usulan lain tetap tampil sebagai suara unik, dan menyerahkan sebagian besar pengelompokan kepada kurator.",
       checks: (proposals, pairs, floor, close, chance) => `Mesin tetap bisa salah: ${idf.num(proposals)} usulan dengan topik yang tidak saling berkaitan masih membentuk ${idf.num(pairs)} pasangan. ` +
         `Selain itu, usulan yang berbagi gagasan dengan kata lain umumnya tidak lebih dekat daripada kalimat yang tidak berkaitan: Wikithon sintetis memuat ${idf.num(close)} pasangan dengan kemiripan paling sedikit ${idf.hundredth(floor)}, padahal kalimat yang berbeda sudah memberi ${idf.num(chance)} secara kebetulan.`,
+      /* When the engine's own result says so above the loom. */
+      noted: (link) => ["Karena itu hasil mesin menyatakannya ", link, ": anggap kelompoknya sebagai petunjuk lemah."],
+      notedLink: "di atas tenunan",
     },
     limitsLead: "Baca angka ini bersama batasannya:",
     derived: (dataset, licence) => ["Diturunkan dari ", dataset, ", dengan lisensi ", licence, ": "],
@@ -252,6 +255,8 @@ const en = {
         "So the engine suggests a few groups that are usually right, keeps every other proposal visible as a unique voice, and leaves most of the grouping to curators.",
       checks: (proposals, pairs, floor, close, chance) => `It still makes mistakes: ${enf.num(proposals)} proposals on unrelated topics form ${enf.num(pairs)} pairs. ` +
         `And proposals that share an idea in other words are mostly no closer than unrelated sentences: the synthetic Wikithon holds ${enf.num(close)} pairs with a similarity of at least ${enf.hundredth(floor)}, where different sentences would give ${enf.num(chance)} by chance.`,
+      noted: (link) => ["The engine's result says as much ", link, ": read its groups as weak hints."],
+      notedLink: "above the weave",
     },
     limitsLead: "Read these numbers with their limits:",
     derived: (dataset, licence) => ["Derived from ", dataset, ", under ", licence, ": "],

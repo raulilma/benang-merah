@@ -28,7 +28,7 @@ uv run benang-merah report synthetic.clusters.json > laporan.md
 
 Bisa tidaknya sebuah wiki menjalankannya, dan apa yang dibutuhkan, ada di [daftar periksa](docs/compatibility.id.md) yang diisi bersama tuan rumah.
 
-![Situs demo: apa yang dilakukan Benang Merah, bagian-bagian halamannya, dan pertanyaan Wikithon sintetis di atas tenunan, tempat setiap usulan menjadi benang yang diwarnai menurut bahasanya, simpul merah mengikat kelompok yang disarankan mesin, dan suara unik tetap menjadi benang tunggal](docs/img/site-id.png)
+![Situs demo: apa yang dilakukan Benang Merah, bagian-bagian halamannya, pertanyaan Wikithon sintetis, catatan mesin bahwa usulannya tidak lebih mirip daripada kebetulan, dan tenunan, tempat setiap usulan menjadi benang yang diwarnai menurut bahasanya, simpul merah mengikat kelompok yang disarankan mesin, dan suara unik tetap menjadi benang tunggal](docs/img/site-id.png)
 
 ## Kenapa
 
