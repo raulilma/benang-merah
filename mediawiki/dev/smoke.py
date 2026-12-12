@@ -903,6 +903,18 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
         f"the merge page of {merged_id} has one required menu of every other group,"
         " with an empty first choice",
     )
+    # An option holds text only, so a label in it is isolated from the words
+    # around it, as dir="auto" would: U+2068 before it, U+2069 after it.
+    labelled = [
+        text
+        for gid, text in re.findall(r'<option value="(g\d+)">(.*?)</option>', html)
+        if gid in {g["id"] for g in groups if any(g["label"]["text"].values())}
+    ]
+    check(
+        bool(labelled) and all(re.search(": \u2068[^\u2069]+\u2069 [(]", t) for t in labelled),
+        "each label in the merge menu is isolated from the words around it",
+        "; ".join(labelled[:2]),
+    )
     assert merge is not None
     status, _, html = submit(curator, base, merge, **{"bm-into": ""})
     check(

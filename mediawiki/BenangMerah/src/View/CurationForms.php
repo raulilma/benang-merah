@@ -27,6 +27,12 @@ class CurationForms {
 	/** Label languages always offered, so a label can be given in both. */
 	private const LABEL_LANGUAGES = [ 'id', 'en' ];
 
+	/** First strong isolate: what follows, up to PDI, takes its own direction. */
+	private const FSI = "\u{2068}";
+
+	/** Pop directional isolate: ends what FSI began. */
+	private const PDI = "\u{2069}";
+
 	private MessageLocalizer $localizer;
 
 	private ClustersRenderer $renderer;
@@ -153,6 +159,7 @@ class CurationForms {
 						'id' => $inputId,
 						'class' => 'cdx-text-input__input',
 						'lang' => $lang,
+						'dir' => 'auto',
 						'maxlength' => Curation::MAX_LABEL_LENGTH,
 					] )
 				)
@@ -186,6 +193,7 @@ class CurationForms {
 					Html::textarea( 'bm-note', DirectionControls::strip( ClustersDocument::getNote( $group ) ), [
 						'id' => $inputId,
 						'class' => 'cdx-text-area__textarea',
+						'dir' => 'auto',
 						'rows' => 3,
 						'maxlength' => Curation::MAX_NOTE_LENGTH,
 						'aria-describedby' => "$inputId-help",
@@ -234,9 +242,13 @@ class CurationForms {
 		$options = Html::element( 'option', [ 'value' => '' ], $this->msg( 'benangmerah-merge-choose' )->text() );
 		foreach ( $targets as $target ) {
 			$label = $this->renderer->labelOrNull( $target );
+			// An option holds text only, so the label is isolated from the words
+			// around it with the plain text form of dir="auto": U+2068 first strong
+			// isolate before it and U+2069 pop directional isolate after it.
 			$message = $label === null
 				? $this->msg( 'benangmerah-merge-option-unlabelled', (string)$target->id )
-				: $this->msg( 'benangmerah-merge-option', (string)$target->id )->plaintextParams( $label );
+				: $this->msg( 'benangmerah-merge-option', (string)$target->id )
+					->plaintextParams( self::FSI . $label . self::PDI );
 			$text = $message->numParams( $doc->getCombinedSize( $target ) )->text();
 			if ( ClustersDocument::getBorderline( $target ) ) {
 				// A menu option holds text only, so the borderline mark is in words.
