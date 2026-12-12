@@ -2,15 +2,17 @@ import codecs
 import hashlib
 import io
 import json
+import logging
 import os
 import sys
+from dataclasses import replace
 
 import pytest
 from conftest import FIXTURES, SYNTHETIC
 
 from benang_merah import cli
 from benang_merah.cli import main
-from benang_merah.models import MODELS
+from benang_merah.models import MODELS, ChanceShares
 
 RESPONSES = str(SYNTHETIC / "responses.jsonl")
 WIKITHON = str(SYNTHETIC / "wikithon.json")
@@ -64,6 +66,24 @@ def test_a_threshold_below_the_floor_is_raised_and_said(tmp_path, caplog):
     caplog.clear()
     assert group(tmp_path, "--threshold", "0.5")[0] == 0
     assert "floor" not in caplog.text
+
+
+def test_the_run_says_when_proposals_look_no_more_alike_than_chance(tmp_path, caplog, monkeypatch):
+    caplog.set_level(logging.INFO, logger="benang_merah")
+    assert group(tmp_path)[0] == 0
+    assert "chance" not in caplog.text  # the hash backend has no shares
+    caplog.clear()
+    shares = ChanceShares(same_language=0.9, cross_language=0.9)
+    measured = replace(MODELS["hash"], chance_shares=shares, raw_chance_shares=shares)
+    monkeypatch.setitem(MODELS, "hash", measured)
+    code, out = group(tmp_path)
+    assert code == 0
+    found = json.loads(out.read_text(encoding="utf-8"))["chance"]
+    assert found["unrelated"] is True
+    assert (
+        f"these proposals look no more alike than chance ({found['at_or_above_floor']} pairs "
+        f"at the floor, about {found['by_chance']:.0f} by chance): read the groups as weak hints"
+    ) in caplog.text
 
 
 def test_each_text_is_encoded_on_its_own_by_default(tmp_path):
