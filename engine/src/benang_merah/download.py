@@ -22,7 +22,6 @@ import hashlib
 import http.client
 import logging
 import os
-import shutil
 import sys
 import time
 import urllib.error
@@ -30,7 +29,7 @@ import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
 
-from .models import ModelSpec, RemoteFile
+from .models import MODELS, ModelSpec, RemoteFile
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +37,8 @@ CACHE_ENV = "BENANG_MERAH_CACHE"
 OFFLINE_ENVS = ("BENANG_MERAH_OFFLINE", "HF_HUB_OFFLINE")
 DEFAULT_ENDPOINT = "https://huggingface.co"
 CHUNK = 1 << 20
+_SIDE_FILES = (".part", ".lock", ".verified")
+"""What a download leaves next to a file: the partial download, the lock and the hash note."""
 
 
 class DownloadError(RuntimeError):
@@ -273,17 +274,34 @@ def is_cached(spec: ModelSpec, cache_dir: str | os.PathLike[str] | None = None) 
 def remove_model(spec: ModelSpec, cache_dir: str | os.PathLike[str] | None = None) -> int:
     """Delete the cached files of ``spec`` and return the bytes freed.
 
-    Folders of the pinned revisions are removed whole, so partial downloads and
-    lock files go too. Files of other models are never touched.
+    Each file goes with its partial download, lock and ``.verified`` note, and
+    folders left empty go too. A file that another registry model in the cache
+    also uses, such as the tokenizer that ``e5-small`` shares with its other
+    exports, is kept for that model. Files of other models are never touched.
     """
     root = resolve_cache_dir(cache_dir)
+    kept = {
+        local_path(file, cache_dir)
+        for other in MODELS.values()
+        if other.name != spec.name and other.files and is_cached(other, cache_dir)
+        for file in other.files
+    }
     freed = 0
-    folders = {root / f.repo.replace("/", "--") / f.revision for f in spec.files}
-    for folder in sorted(folders):
-        if not folder.is_dir():
+    folders: set[Path] = set()
+    for file in spec.files:
+        path = local_path(file, cache_dir)
+        if path in kept:
             continue
-        freed += sum(p.stat().st_size for p in folder.rglob("*") if p.is_file())
-        shutil.rmtree(folder)
-        with contextlib.suppress(OSError):
-            folder.parent.rmdir()  # only succeeds when no other revision is left
+        for found in (path, *(path.with_name(path.name + end) for end in _SIDE_FILES)):
+            if found.is_file():
+                freed += found.stat().st_size
+                found.unlink()
+        folders.add(path.parent)
+    for folder in sorted(folders, key=lambda f: len(f.parts), reverse=True):
+        while folder != root and folder.is_relative_to(root):
+            try:
+                folder.rmdir()  # only succeeds when nothing else is left in it
+            except OSError:
+                break
+            folder = folder.parent
     return freed

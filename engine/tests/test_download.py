@@ -224,6 +224,32 @@ def test_ensure_is_cached_and_remove(server, tmp_path):
     assert sorted(p.name for p in tmp_path.iterdir()) == ["Keep--me"]
 
 
+def test_remove_keeps_a_file_that_another_cached_model_shares(server, tmp_path, monkeypatch):
+    def export(name: str, path: str) -> ModelSpec:
+        return ModelSpec(
+            name=name,
+            backend="onnx",
+            dim=4,
+            description="test",
+            licence="MIT",
+            onnx=remote(path=path),
+            tokenizer=remote(path="tokenizer.json"),
+        )
+
+    small, full = export("small", "onnx/model_quantized.onnx"), export("full", "onnx/model.onnx")
+    monkeypatch.setattr(download, "MODELS", {"small": small, "full": full})
+    ensure_model(small, tmp_path)
+    ensure_model(full, tmp_path)
+    tokenizer = local_path(small.tokenizer, tmp_path)
+    freed = remove_model(full, tmp_path)
+    assert len(PAYLOAD) <= freed < 2 * len(PAYLOAD)  # the 32-bit file and its notes only
+    assert is_cached(small, tmp_path) and not is_cached(full, tmp_path)
+    assert not local_path(full.onnx, tmp_path).with_name("model.onnx.verified").exists()
+    assert tokenizer.is_file()
+    remove_model(small, tmp_path)
+    assert not tokenizer.exists() and list(tmp_path.iterdir()) == []
+
+
 def test_default_cache_dir_follows_the_environment(monkeypatch, tmp_path):
     monkeypatch.setenv("BENANG_MERAH_CACHE", str(tmp_path / "models"))
     assert default_cache_dir() == tmp_path / "models"
