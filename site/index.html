@@ -70,8 +70,9 @@
           <p class="lede">Anak muda menulis usulan kebijakan dalam banyak bahasa. Benang Merah membantu menemukan gagasan yang mereka bagi, sebagai ekstensi untuk wiki MediaWiki tempat mereka sudah menulis, tanpa menghapus satu suara pun.</p>
         </div>
         <div class="hero__aside">
-          <p class="status"><strong>Prototipe awal, dengan data sintetis.</strong> Benang Merah adalah proyek independen, tidak berafiliasi dengan wiki, organisasi, atau penyandang dana mana pun. Setiap usulan di halaman ini ditulis untuk proyek ini, bukan oleh anak muda sungguhan.</p>
+          <p class="status"><strong>Prototipe awal, dengan data sintetis.</strong> Benang Merah adalah proyek independen, tidak berafiliasi dengan wiki, organisasi, atau penyandang dana mana pun. Setiap usulan di halaman ini ditulis untuk proyek ini, bukan oleh anak muda sungguhan. Saat ini mesinnya menyarankan sedikit kelompok, kebanyakan tepat, dan menyerahkan sebagian besar pengelompokan kepada kurator (<a href="#loom-quality">seberapa sering tepat</a>).</p>
           <ul class="actions">
+            <li><a class="button" href="#memakainya">Coba sendiri</a></li>
             <li><a class="button" href="https://github.com/raulilma/benang-merah">Kode sumber di GitHub</a></li>
           </ul>
         </div>
@@ -2805,19 +2806,19 @@
             <div class="how-step__mark"><svg class="how-station" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="hs-disc" cx="32" cy="32" r="30"/><path class="hs-lang" d="M25 37h7v25"/><path class="hs-ink hs-page" d="M20 12h16l7 7v29H20z"/><path class="hs-ink" d="M36 12v7h7"/><path class="hs-soft" d="M25 24h10M25 30h13"/><path class="hs-lang" d="M25 37h7v11"/></svg></div>
             <div class="how-step__text">
               <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">1</span> Ditulis di wiki</h3>
-              <p>Seorang anak muda menulis usulan lewat formulir Wikithon, dalam bahasa apa pun yang disediakan formulir itu, dan usulannya tersimpan sebagai halaman tersendiri. Formulir itu juga bisa menyediakan kotak centang untuk mengeluarkan usulan dari pengelompokan, tanpa perlu memberi alasan.</p>
+              <p>Seorang anak muda menulis usulan lewat formulir Wikithon, dalam bahasa apa pun yang disediakan formulir itu, dan usulannya tersimpan sebagai halaman tersendiri. Formulir itu juga menanyakan apakah usulannya boleh dipakai. Yang dihitung hanya jawaban ya dari penulisnya sendiri, dalam suntingannya sendiri, atau persetujuan yang dicatat kurator, misalnya dari orang tua atau wali.</p>
             </div>
             <div class="how-step__code">
-              <p><b>Kodenya</b> Formulir dan templat milik wiki sendiri. Ekstensi membaca kolom-kolomnya lewat <code>$wgBenangMerahFieldMap</code>, dan pilihan keluar lewat kategori di <code>$wgBenangMerahOptOutCategory</code>.</p>
+              <p><b>Kodenya</b> Formulir dan templat milik wiki sendiri. Ekstensi membaca kolom-kolomnya lewat <code>$wgBenangMerahFieldMap</code>, jawaban ya lewat <code>$wgBenangMerahConsentCategory</code>, dan jawaban tidak lewat <code>$wgBenangMerahOptOutCategory</code>. <code>$wgBenangMerahConsentMode</code> bernilai <code>opt-in</code> kecuali wiki mengaturnya lain.</p>
               <p><b>Dokumentasi (bahasa Inggris)</b> <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#mapping-onto-a-semantic-mediawiki-and-page-forms-wiki">Memetakan ke wiki</a></p>
             </div>
           </li>
           <li class="how-step how-step--wiki how-step--path">
             <div class="how-step__mark"><svg class="how-station" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="hs-disc" cx="32" cy="32" r="30"/><path class="hs-lang" d="M32 2v60"/><path class="hs-a" d="M17 6c0 4 1 7 1 10"/><circle class="hs-stop" cx="18" cy="17.5" r="2.4"/><path class="hs-ink hs-page" d="M14 23h36l-12 13v9H26v-9z"/><path class="hs-lang" d="M32 23v22"/></svg></div>
             <div class="how-step__text">
-              <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">2</span> Diekspor, tanpa yang memilih keluar</h3>
-              <p>Sebuah skrip pemeliharaan menulis semua usulan satu Wikithon ke satu berkas. Halaman yang masuk kategori pilihan keluar dilewati sebelum datanya dibaca, jadi tidak ada satu pun yang masuk ke berkas itu. Rentang usia, sekolah, dan nama pengguna tetap tinggal di wiki, kecuali wiki sengaja memetakannya, dan bahkan saat itu mesin tidak membacanya.</p>
-              <p class="how-step__note">Untuk sekarang, usulan ikut diekspor kecuali penulisnya memilih keluar. Rencananya, hanya usulan yang penulisnya sudah menyatakan setuju yang akan dipakai (<a href="https://github.com/raulilma/benang-merah/issues/90">#90</a>).</p>
+              <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">2</span> Diekspor, hanya yang sudah setuju</h3>
+              <p>Sebuah skrip pemeliharaan menulis semua usulan satu Wikithon ke satu berkas. Halaman tanpa persetujuan yang sah, dan halaman dalam kategori pilihan keluar, dilewati sebelum datanya dibaca, jadi tidak ada satu pun yang masuk ke berkas itu. Rentang usia, sekolah, dan nama pengguna tetap tinggal di wiki, kecuali wiki sengaja memetakannya, dan bahkan saat itu mesin tidak membacanya.</p>
+              <p class="how-step__note">Sejak <a href="https://github.com/raulilma/benang-merah/pull/104">#104</a>, hanya usulan yang penulisnya menyatakan setuju yang dipakai (<a href="https://github.com/raulilma/benang-merah/blob/main/docs/decisions/006-consent-by-default.id.md">keputusan 006</a>). Mode pilihan keluar tetap ada sebagai pengaturan, untuk Wikithon yang semua penulisnya sudah dewasa.</p>
             </div>
             <div class="how-step__code">
               <p><b>Kodenya</b> <code>exportResponses.php</code> menulis <code>responses.jsonl</code>.</p>
@@ -2845,7 +2846,7 @@
             <div class="how-step__mark"><svg class="how-station" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="hs-disc" cx="32" cy="32" r="30"/><path class="hs-lang" d="M32 2v60"/><path class="hs-ink hs-page" d="M8 17h12l5 5v25H8z"/><path class="hs-ink" d="M20 17v5h5"/><path class="hs-soft" d="M12 28h8M12 34h6"/><path class="hs-red" d="M12 41h5l12-8"/><path class="hs-red" d="M24.5 32.5L29 33l-1.3 4.3"/></svg></div>
             <div class="how-step__text">
               <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">4</span> Kembali ke wiki, sebagai penunjuk</h3>
-              <p>Skrip kedua menyimpan hasilnya sebagai halaman wiki. Halaman itu menyebutkan usulan di setiap kelompok tetapi tidak menyimpan kata-katanya: Special:BenangMerah membacanya dari halaman usulan itu sendiri setiap kali menampilkannya. Jadi kalau penulisnya memilih keluar, atau halamannya dihapus atau disembunyikan, tampilan berikutnya tidak lagi memuat kata-kata maupun namanya, dan tidak ada revisi hasil yang pernah menyimpan kata-katanya.</p>
+              <p>Skrip kedua menyimpan hasilnya sebagai halaman wiki. Halaman itu menyebutkan usulan di setiap kelompok tetapi tidak menyimpan kata-katanya: Special:BenangMerah membacanya dari halaman usulan itu sendiri setiap kali menampilkannya. Jadi kalau penulisnya menyatakan tidak setuju, atau halamannya dihapus atau disembunyikan, tampilan berikutnya tidak lagi memuat kata-kata maupun namanya, dan tidak ada revisi hasil yang pernah menyimpan kata-katanya.</p>
             </div>
             <div class="how-step__code">
               <p><b>Kodenya</b> <code>importClusters.php</code> menyimpan halaman <code>BenangMerah:&lt;Wikithon&gt;</code>, dan <code>Special:BenangMerah</code> menampilkannya.</p>
@@ -2855,12 +2856,12 @@
           <li class="how-step how-step--back how-step--path how-step--end">
             <div class="how-step__mark"><svg class="how-station" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="hs-disc" cx="32" cy="32" r="30"/><path class="hs-lang" d="M32 2v24"/><path class="hs-red" d="M47 16c-2 5-6 8-10 10"/><rect class="hs-knot" x="43" y="10" width="9" height="6" rx="1.5"/><rect class="hs-knot" x="24" y="24" width="16" height="9" rx="2.5"/><path class="hs-ink" d="M32 33v5"/><path class="hs-ink hs-page" d="M22 38h20v12H22z"/><path class="hs-soft" d="M26 44h12"/><path class="hs-ink" d="M40 55l9.5-9.5 3 3L43 58h-3z"/></svg></div>
             <div class="how-step__text">
-              <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">5</span> Kurator meninjau, mengganti nama, dan menggabungkan</h3>
-              <p>Kurator adalah staf dan juri yang dipercaya wiki tuan rumah dengan hak kurasi. Mereka mengonfirmasi atau menolak setiap kelompok, mengganti namanya, menggabungkannya ke kelompok lain, menandai prioritas, dan menambahkan catatan. Semua itu suntingan wiki biasa, dengan nama kurator, ringkasan, dan waktu di riwayat halaman, dan semuanya bisa dibatalkan. Kelompok prioritas bisa ditampilkan di halaman wiki mana pun.</p>
+              <h3 class="how-step__title"><span class="how-step__n" aria-hidden="true">5</span> Kurator meninjau dan menata ulang kelompok</h3>
+              <p>Kurator adalah staf dan juri yang dipercaya wiki tuan rumah dengan hak kurasi. Mereka mengonfirmasi atau menolak setiap kelompok, mengganti namanya, menggabungkannya ke kelompok lain atau memecahnya, memindahkan usulan antarkelompok, juga dari dan ke suara unik, menandai prioritas, dan menambahkan catatan. Semua itu suntingan wiki biasa, dengan nama kurator, ringkasan, dan waktu di riwayat halaman, dan semuanya bisa dibatalkan. Putaran pengelompokan berikutnya membawa serta kerja mereka. Kelompok prioritas bisa ditampilkan di halaman wiki mana pun.</p>
             </div>
             <div class="how-step__code">
               <p><b>Kodenya</b> Tindakan kurator di <code>Special:BenangMerah</code>, bagi pengguna dengan hak <code>benangmerah-curate</code>; <code>{{#benangmerah:}}</code> menampilkan prioritasnya.</p>
-              <p><b>Dokumentasi (bahasa Inggris)</b> <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#4-review-the-groups">Meninjau kelompok</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#curation-history">riwayat kurasi</a></p>
+              <p><b>Dokumentasi (bahasa Inggris)</b> <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#4-review-the-groups">Meninjau kelompok</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#curation-history">riwayat kurasi</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#when-the-engine-runs-again">saat mesin berjalan lagi</a></p>
             </div>
           </li>
           <li class="how-step how-step--rules">
@@ -2876,7 +2877,7 @@
             </div>
           </li>
         </ol>
-        <figcaption class="how-map__legend"><span class="how-map__key" aria-hidden="true"><svg class="icon icon--jv" focusable="false"><use href="assets/icons.svg#swatch-jv"/></svg><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#knot"/></svg></span><span>Benang putus-putus di sepanjang jalan ini adalah satu usulan sintetis berbahasa Jawa: usulan yang sama dengan yang tampil di sketsa untuk kontributor di bawah. Simpul merah menandai tempat mesin mengikatnya dengan usulan berbahasa lain yang membawa gagasan yang sama. Setiap langkah punya gambar di benang itu: halaman wiki tempat usulan berawal, ekspor yang meloloskannya sementara benang yang memilih keluar berhenti di bibirnya, simpul mesin, halaman hasil yang menunjuk ke usulan dengan tautan merah, simpul yang digabung dan label yang diganti nama oleh kurator, lalu panel anak muda, digambar putus-putus karena belum terbentuk.</span></figcaption>
+        <figcaption class="how-map__legend"><span class="how-map__key" aria-hidden="true"><svg class="icon icon--jv" focusable="false"><use href="assets/icons.svg#swatch-jv"/></svg><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#knot"/></svg></span><span>Benang putus-putus di sepanjang jalan ini adalah satu usulan sintetis berbahasa Jawa: usulan yang sama dengan yang tampil di sketsa untuk kontributor di bawah. Simpul merah menandai tempat mesin mengikatnya dengan usulan berbahasa lain yang membawa gagasan yang sama. Setiap langkah punya gambar di benang itu: halaman wiki tempat usulan berawal, ekspor yang meloloskannya sementara benang tanpa persetujuan penulisnya berhenti di bibirnya, simpul mesin, halaman hasil yang menunjuk ke usulan dengan tautan merah, simpul yang digabung dan label yang diganti nama oleh kurator, lalu panel anak muda, digambar putus-putus karena belum terbentuk.</span></figcaption>
       </figure>
     </div>
   </section>
@@ -2895,9 +2896,9 @@
         <ul class="ev-key">
           <li><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>Model yang dipakai mesin, e5-small</li>
           <li><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>Ejaan saja, garis dasar hash</li>
-          <li><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><rect class="ev-band" x="0.5" y="2" width="13" height="10" rx="2"/><line class="ev-band__end" x1="0.5" x2="0.5" y1="2" y2="12"/><line class="ev-band__end" x1="13.5" x2="13.5" y1="2" y2="12"/></svg>Interval 95% untuk model</li>
+          <li><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><rect class="ev-band" x="0.5" y="2" width="13" height="10" rx="2"/><line class="ev-band__end" x1="0.5" x2="0.5" y1="2" y2="12"/><line class="ev-band__end" x1="13.5" x2="13.5" y1="2" y2="12"/></svg>Selang kepercayaan 95% model</li>
         </ul>
-        <div class="ev-plot" role="img" aria-label="Grafik NusaX, per bahasa. Bahasa fokus: Bali, model 93,9% (interval 91,6% sampai 95,9%), ejaan saja 94,4%; Banjar, model 96,5% (interval 94,9% sampai 98,0%), ejaan saja 98,8%; Bugis, model 73,4% (interval 69,4% sampai 77,3%), ejaan saja 59,0%; Jawa, model 99,5% (interval 99,0% sampai 99,9%), ejaan saja 94,8%; Madura, model 84,0% (interval 80,8% sampai 87,1%), ejaan saja 86,3%. Bahasa lain di NusaX: Aceh, model 89,8% (interval 87,0% sampai 92,4%), ejaan saja 84,6%; Batak Toba, model 78,4% (interval 74,6% sampai 82,0%), ejaan saja 69,9%; Minangkabau, model 98,4% (interval 97,3% sampai 99,3%), ejaan saja 99,0%; Ngaju, model 89,3% (interval 86,4% sampai 91,9%), ejaan saja 87,5%; Sunda, model 97,6% (interval 96,4% sampai 98,8%), ejaan saja 94,4%; Inggris, model 97,0% (interval 95,4% sampai 98,4%), ejaan saja 35,6%.">
+        <div class="ev-plot" role="img" aria-label="Grafik NusaX, per bahasa. Bahasa fokus: Bali, model 93,9% (selang kepercayaan 91,6% sampai 95,9%), ejaan saja 94,4%; Banjar, model 96,5% (selang kepercayaan 94,9% sampai 98,0%), ejaan saja 98,8%; Bugis, model 73,4% (selang kepercayaan 69,4% sampai 77,3%), ejaan saja 59,0%; Jawa, model 99,5% (selang kepercayaan 99,0% sampai 99,9%), ejaan saja 94,8%; Madura, model 84,0% (selang kepercayaan 80,8% sampai 87,1%), ejaan saja 86,3%. Bahasa lain di NusaX: Aceh, model 89,8% (selang kepercayaan 87,0% sampai 92,4%), ejaan saja 84,6%; Batak Toba, model 78,4% (selang kepercayaan 74,6% sampai 82,0%), ejaan saja 69,9%; Minangkabau, model 98,4% (selang kepercayaan 97,3% sampai 99,3%), ejaan saja 99,0%; Ngaju, model 89,3% (selang kepercayaan 86,4% sampai 91,9%), ejaan saja 87,5%; Sunda, model 97,6% (selang kepercayaan 96,4% sampai 98,8%), ejaan saja 94,4%; Inggris, model 97,0% (selang kepercayaan 95,4% sampai 98,4%), ejaan saja 35,6%.">
           <div class="ev-row ev-row--axis">
             <svg class="ev-scale" width="100%" height="18" aria-hidden="true" focusable="false">
               <text x="0%" y="13" text-anchor="middle">0%</text>
@@ -3108,12 +3109,12 @@
             <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>35,6%</span>
           </div>
         </div>
-        <figcaption class="ev-chart__caption">Rata-rata dua arah, dari bahasa itu ke bahasa Indonesia dan sebaliknya, dengan vektor yang dipusatkan per bahasa seperti saat mesin mengelompokkan. Pada bahasa Bali, Banjar, Madura, dan Minangkabau, ejaan saja menemukan sama banyak atau lebih: terjemahannya berbagi banyak kata dengan kalimat bahasa Indonesia. Model paling unggul pada bahasa Inggris, Bugis, dan Batak Toba. Pita di sekitar titik model menunjukkan interval 95%. Bahasa Sasak dan Makassar tidak ada di NusaX: lihat grafik berikutnya.</figcaption>
+        <figcaption class="ev-chart__caption">Rata-rata dua arah, dari bahasa itu ke bahasa Indonesia dan sebaliknya, dengan vektor yang dipusatkan per bahasa seperti saat mesin mengelompokkan. Pada bahasa Bali, Banjar, Madura, dan Minangkabau, ejaan saja menemukan sama banyak atau lebih: terjemahannya berbagi banyak kata dengan kalimat bahasa Indonesia. Model paling unggul pada bahasa Inggris, Bugis, dan Batak Toba. Pita di sekitar titik model menunjukkan selang kepercayaan 95%. Bahasa Sasak dan Makassar tidak ada di NusaX: lihat grafik berikutnya.</figcaption>
         <details class="ev-table" open data-ev-table>
           <summary>Angka dalam tabel</summary>
           <div class="ev-scroll" role="region" tabindex="0" aria-labelledby="ev-nusax-caption">
             <table>
-              <caption id="ev-nusax-caption">NusaX: bagian kalimat yang pasangan benarnya ditemukan lebih dulu, per bahasa, dengan interval 95%</caption>
+              <caption id="ev-nusax-caption">NusaX: bagian kalimat yang pasangan benarnya ditemukan lebih dulu, per bahasa, dengan selang kepercayaan 95%</caption>
               <thead>
                 <tr><th scope="col">Bahasa</th><th scope="col" class="num">Model e5-small</th><th scope="col" class="num">Ejaan saja, hash</th></tr>
               </thead>
@@ -3143,9 +3144,9 @@
         <ul class="ev-key">
           <li><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-dot" cx="7" cy="7" r="4.5"/></svg>Model yang dipakai mesin, e5-small</li>
           <li><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>Ejaan saja, garis dasar hash</li>
-          <li><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><rect class="ev-band" x="0.5" y="2" width="13" height="10" rx="2"/><line class="ev-band__end" x1="0.5" x2="0.5" y1="2" y2="12"/><line class="ev-band__end" x1="13.5" x2="13.5" y1="2" y2="12"/></svg>Interval 95% untuk model</li>
+          <li><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><rect class="ev-band" x="0.5" y="2" width="13" height="10" rx="2"/><line class="ev-band__end" x1="0.5" x2="0.5" y1="2" y2="12"/><line class="ev-band__end" x1="13.5" x2="13.5" y1="2" y2="12"/></svg>Selang kepercayaan 95% model</li>
         </ul>
-        <div class="ev-plot" role="img" aria-label="Grafik LoraxBench, per bahasa, dengan skala yang dimulai dari 95%. Tidak ada di NusaX: Sasak, model 98,8% (interval 97,4% sampai 99,8%), ejaan saja 99,4% Hati-hati: ejaan saja juga menemukan 99,4%.; Makassar. Belum diukur: kalimat yang diberi label Makassar sebagian besar berbahasa Bugis.. Juga ada di NusaX: Bali, model 99,4% (interval 98,4% sampai 100%), ejaan saja 97,0%; Bugis, model 98,0% (interval 96,2% sampai 99,4%), ejaan saja 96,0%; Banjar, model 99,6% (interval 99,0% sampai 100%), ejaan saja 100%; Jawa krama, model 100% (interval 100% sampai 100%), ejaan saja 99,2%; Jawa ngoko, model 99,6% (interval 98,8% sampai 100%), ejaan saja 99,8%.">
+        <div class="ev-plot" role="img" aria-label="Grafik LoraxBench, per bahasa, dengan skala yang dimulai dari 95%. Tidak ada di NusaX: Sasak, model 98,8% (selang kepercayaan 97,4% sampai 99,8%), ejaan saja 99,4% Hati-hati: ejaan saja juga menemukan 99,4%.; Makassar. Belum diukur: kalimat yang diberi label Makassar sebagian besar berbahasa Bugis.. Juga ada di NusaX: Bali, model 99,4% (selang kepercayaan 98,4% sampai 100%), ejaan saja 97,0%; Bugis, model 98,0% (selang kepercayaan 96,2% sampai 99,4%), ejaan saja 96,0%; Banjar, model 99,6% (selang kepercayaan 99,0% sampai 100%), ejaan saja 100%; Jawa krama, model 100% (selang kepercayaan 100% sampai 100%), ejaan saja 99,2%; Jawa ngoko, model 99,6% (selang kepercayaan 98,8% sampai 100%), ejaan saja 99,8%.">
           <p class="ev-zoom">Skala dimulai dari 95%, bukan 0%.</p>
           <div class="ev-row ev-row--axis">
             <svg class="ev-scale" width="100%" height="18" aria-hidden="true" focusable="false">
@@ -3276,12 +3277,12 @@
             <span class="ev-fig ev-fig--base"><svg class="ev-mark" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle class="ev-ring" cx="7" cy="7" r="4"/></svg>99,8%</span>
           </div>
         </div>
-        <figcaption class="ev-chart__caption">Rata-rata dua arah, dari bahasa itu ke bahasa Indonesia dan sebaliknya, dengan vektor yang dipusatkan per bahasa seperti saat mesin mengelompokkan. Pita di sekitar titik model menunjukkan interval 95%. Dengan hanya 250 kalimat, angkanya belum pasti. Interval 100% sampai 100% berarti tidak ada kalimat yang meleset, bukan berarti tidak akan pernah meleset. Kalimatnya panjang dan penuh nama serta angka yang dipertahankan terjemahan, jadi ejaan saja menemukan hampir semuanya. Bahasa yang juga ada di NusaX mendapat angka lebih tinggi di sini daripada di NusaX. Jadi kalimat bahasa Sasak memang berada dekat pasangan bahasa Indonesianya, tetapi cara usulan dalam bahasa Sasak dikelompokkan belum diketahui. Tidak ada angka di sini yang menunjukkan seberapa baik usulan yang ditulis dengan kata berbeda dikelompokkan.</figcaption>
+        <figcaption class="ev-chart__caption">Rata-rata dua arah, dari bahasa itu ke bahasa Indonesia dan sebaliknya, dengan vektor yang dipusatkan per bahasa seperti saat mesin mengelompokkan. Pita di sekitar titik model menunjukkan selang kepercayaan 95%. Dengan hanya 250 kalimat, angkanya belum pasti. Selang kepercayaan 100% sampai 100% berarti tidak ada kalimat yang meleset, bukan berarti tidak akan pernah meleset. Kalimatnya panjang dan penuh nama serta angka yang dipertahankan terjemahan, jadi ejaan saja menemukan hampir semuanya. Bahasa yang juga ada di NusaX mendapat angka lebih tinggi di sini daripada di NusaX. Jadi kalimat bahasa Sasak memang berada dekat pasangan bahasa Indonesianya, tetapi cara usulan dalam bahasa Sasak dikelompokkan belum diketahui. Tidak ada angka di sini yang menunjukkan seberapa baik usulan yang ditulis dengan kata berbeda dikelompokkan.</figcaption>
         <details class="ev-table" open data-ev-table>
           <summary>Angka dalam tabel</summary>
           <div class="ev-scroll" role="region" tabindex="0" aria-labelledby="ev-lorax-caption">
             <table>
-              <caption id="ev-lorax-caption">LoraxBench: bagian kalimat yang pasangan benarnya ditemukan lebih dulu, per bahasa, dengan interval 95%</caption>
+              <caption id="ev-lorax-caption">LoraxBench: bagian kalimat yang pasangan benarnya ditemukan lebih dulu, per bahasa, dengan selang kepercayaan 95%</caption>
               <thead>
                 <tr><th scope="col">Bahasa</th><th scope="col" class="num">Model e5-small</th><th scope="col" class="num">Ejaan saja, hash</th></tr>
               </thead>
@@ -3309,7 +3310,7 @@
           <li><b class="ev-pairs__n">86%</b> pasangan usulan yang disatukan mesin dalam satu kelompok memang ditulis untuk membawa gagasan yang sama (presisi pasangan).</li>
           <li><b class="ev-pairs__n">10%</b> pasangan usulan yang ditulis untuk membawa gagasan yang sama berakhir di satu kelompok (recall pasangan).</li>
         </ul>
-        <p>F1 pasangan, yang menimbang keduanya, 0,18 (interval 95%: 0,07 sampai 0,30). Jadi mesin menyarankan sedikit kelompok yang biasanya tepat, membiarkan setiap usulan lain tetap tampil sebagai suara unik, dan menyerahkan sebagian besar pengelompokan kepada kurator.</p>
+        <p>F1 pasangan, yang menimbang keduanya, 0,18 (selang kepercayaan 95%: 0,07 sampai 0,30). Jadi mesin menyarankan sedikit kelompok yang biasanya tepat, membiarkan setiap usulan lain tetap tampil sebagai suara unik, dan menyerahkan sebagian besar pengelompokan kepada kurator.</p>
         <p>Mesin tetap bisa salah: 40 usulan dengan topik yang tidak saling berkaitan masih membentuk 4 pasangan. Selain itu, usulan yang berbagi gagasan dengan kata lain umumnya tidak lebih dekat daripada kalimat yang tidak berkaitan: Wikithon sintetis memuat 33 pasangan dengan kemiripan paling sedikit 0,28, padahal kalimat yang berbeda sudah memberi 31 secara kebetulan. Karena itu hasil mesin menyatakannya <a href="#loom-chance">di atas tenunan</a>: anggap kelompoknya sebagai petunjuk lemah.</p>
       </div>
       <div class="ev-sources">
@@ -3430,7 +3431,7 @@
       <svg class="how-defs" aria-hidden="true" focusable="false"><filter id="how-rough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="5" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
       <h2 class="how__title" id="probes-title"><span class="how__kicker">Pertanyaan desain</span> Untuk kontributor dan juri, pertanyaan dulu, baru fitur</h2>
       <div class="how__lede">
-        <p>Usulan di sebuah wiki punya tiga kelompok pembaca: sesama kontributor, staf, dan juri. Saat ini tampilan alat ini dibuat untuk kurator, yaitu staf dan juri yang meninjau kelompok. Siapa pun bisa membaca hasilnya, tetapi sesama kontributor dan juri belum punya tampilan sendiri, dan di dalam alat ini kontributor hanya bisa memilih keluar. Apa yang sebaiknya dilihat kontributor dan juri adalah pertanyaan untuk dijawab bersama anak muda, bukan fitur yang dirilis pengelola lebih dulu (<a href="https://github.com/raulilma/benang-merah/blob/main/docs/principles.id.md#pertanyaan-untuk-dijawab-bersama-anak-muda">prinsip</a>).</p>
+        <p>Usulan di sebuah wiki punya tiga kelompok pembaca: sesama kontributor, staf, dan juri. Saat ini tampilan alat ini dibuat untuk kurator, yaitu staf dan juri yang meninjau kelompok. Siapa pun bisa membaca hasilnya, tetapi sesama kontributor dan juri belum punya tampilan sendiri, dan di dalam alat ini kontributor hanya bisa menjawab setuju atau tidak. Apa yang sebaiknya dilihat kontributor dan juri adalah pertanyaan untuk dijawab bersama anak muda, bukan fitur yang dirilis pengelola lebih dulu (<a href="https://github.com/raulilma/benang-merah/blob/main/docs/principles.id.md#pertanyaan-untuk-dijawab-bersama-anak-muda">prinsip</a>).</p>
         <p>Karena itu, dua tampilan di bawah ini berupa sketsa, digambar dari Wikithon sintetis. Keduanya belum dibangun, dan keduanya bisa berubah total atau dibuang. Sketsa ini dibuat sebelum ada percakapan dengan kontributor muda, untuk memulai percakapan itu.</p>
       </div>
       <div class="probe" id="sketsa-kontributor">
