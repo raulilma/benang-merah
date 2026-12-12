@@ -1616,6 +1616,16 @@ def check_withdrawal(
         " and the next view keeps it again",
         ", ".join(kept_by_script),
     )
+    # The object cache keeps the time of a purge in whole seconds, so what a view
+    # kept just before a purge, in the same second, could pass for what it kept
+    # after (#263).
+    views, errors = views_across_a_purge(mw, CACHED_RESULT_PAGE)
+    check(
+        views == [["first"], ["second"], ["third"], ["third"]],
+        "a view 40 ms after another kept, with a purge between them in the same second,"
+        " decides again; once the purge holds nothing off, a view keeps and the next uses it",
+        json.dumps(views) + errors[-400:],
+    )
 
     def view(lang: str = "en") -> str:
         status, _, html = anon.get("index.php", title=path, uselang=lang)
@@ -1846,6 +1856,57 @@ def kept_decisions(work: Path, page_id: int | None = None) -> list[str]:
             )
         ]
     return [key for key in keys if page_id is None or f":benangmerah-used:1:{page_id}:" in key]
+
+
+def views_across_a_purge(mw: Path, result_page: str) -> tuple[list | None, str]:
+    """What DecisionCache gives four views of a result that each keep what they
+    decide, on a clock of the smoke test's own and in an object cache of their
+    own, in memory, so that nothing the wiki keeps changes. The first view keeps
+    what it decides; a purge comes 20 ms later, in the same second, and the
+    second view 20 ms after that. Once the purge holds nothing off, the third
+    view keeps again, and the fourth, half a second later, uses what it kept.
+    What each view decides is its own name, so the answer tells which view
+    decided what each of them counts with. Also what eval.php wrote to
+    standard error."""
+    php = [
+        "$bmServices = MediaWiki\\MediaWikiServices::getInstance()",
+        "$bmResult = $bmServices->get( 'BenangMerah.WikithonPages' )->loadLatest("
+        f" $bmServices->getTitleFactory()->newFromText( '{result_page}' ) )",
+        "$bmId = $bmResult->title->getArticleID()",
+        "$bmNow = 1000001.40",
+        "$bmCache = new Wikimedia\\ObjectCache\\WANObjectCache("
+        " [ 'cache' => new Wikimedia\\ObjectCache\\HashBagOStuff() ] )",
+        "$bmCache->setMockTime( $bmNow )",
+        "$bmDecisions = fn () => new MediaWiki\\Extension\\BenangMerah\\DecisionCache( $bmCache,"
+        " $bmServices->get( 'BenangMerah.ReadingIndex' ), $bmServices->getConnectionProvider(),"
+        " $bmServices->getJobQueueGroup(),"
+        " MediaWiki\\Logger\\LoggerFactory::getInstance( 'BenangMerah' ), 'smoke', true )",
+        "$bmView = fn ( string $name ) => $bmDecisions()->getUsed("
+        " $bmId, $bmResult->document, fn () => [ $name ] )",
+        "$bmViews = [ $bmView( 'first' ) ]",
+        "$bmNow = 1000001.42",
+        "$bmDecisions()->purgeResults( [ $bmId ] )",
+        "MediaWiki\\Deferred\\DeferredUpdates::doUpdates()",
+        "$bmNow = 1000001.44",
+        "$bmViews[] = $bmView( 'second' )",
+        "$bmNow = 1000013.0",
+        "$bmViews[] = $bmView( 'third' )",
+        "$bmNow = 1000013.5",
+        "$bmViews[] = $bmView( 'fourth' )",
+        "echo json_encode( $bmViews )",
+    ]
+    answer = subprocess.run(
+        ["php", "maintenance/run.php", "eval"],
+        cwd=mw,
+        input="\n".join(php) + "\n",
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    views = next(
+        (json.loads(line) for line in answer.stdout.splitlines() if line.startswith("[")), None
+    )
+    return views, answer.stderr
 
 
 @contextlib.contextmanager
