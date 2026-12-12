@@ -29,7 +29,7 @@ def test_onnx_entries_are_pinned(spec):
     assert HEX40.match(spec.upstream_revision)
     assert spec.upstream and spec.licence in {"MIT", "Apache-2.0"}
     assert spec.onnx is not None and spec.tokenizer is not None
-    assert re.fullmatch(r"onnx/model_(quantized|uint8|int8|fp16)\.onnx", spec.onnx.path)
+    assert re.fullmatch(r"onnx/model(_quantized|_uint8|_int8|_fp16)?\.onnx", spec.onnx.path)
     assert spec.download_size < 1_000_000_000
     assert spec.tokenizer.path == "tokenizer.json"
     for file in spec.files:
@@ -55,6 +55,17 @@ def test_16_bit_exports_skip_the_layer_fusions():
 def test_e5_models_use_the_query_prefix():
     for spec in ONNX_MODELS:
         assert spec.prefix == ("query: " if spec.name.startswith("e5-") else "")
+
+
+def test_the_full_precision_export_is_the_same_model_as_e5_small():
+    # Only the ONNX file differs, so the vectors differ by rounding alone (#69).
+    small, other = MODELS["e5-small"], MODELS["e5-small-fp32"]
+    assert other.onnx.repo == small.onnx.repo and other.onnx.revision == small.onnx.revision
+    assert other.onnx.path != small.onnx.path
+    assert other.tokenizer == small.tokenizer
+    for field in ("dim", "pooling", "prefix", "max_tokens", "upstream", "upstream_revision"):
+        assert getattr(other, field) == getattr(small, field), field
+    assert other.licence == small.licence
 
 
 def test_hash_entry_needs_no_files():
