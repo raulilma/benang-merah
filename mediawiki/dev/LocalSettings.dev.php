@@ -102,10 +102,14 @@ $wgBenangMerahFieldMap = [
 	'text' => [ 'jv' => 'Response text jv' ],
 	'question' => [ 'jv' => 'Wikithon question jv' ],
 ];
+// Every proposal here is synthetic, written by test accounts, so none needs a
+// parent's or guardian's agreement. The smoke test turns the default on for
+// its own check.
+$wgBenangMerahGuardianRecord = 'none';
 
 // The smoke test tries other settings, such as opt-out mode, a category that
 // has no page or the reading box, by writing them to this file, and removes it
-// again. Only those six settings are read from it, and two more: TemporaryAccounts,
+// again. Only those seven settings are read from it, and two more: TemporaryAccounts,
 // which lets a logged-out visitor edit with a temporary account, as on a wiki that
 // turns them on, and BenangMerahDevHidden, the pages that only curators may read,
 // as a wiki can keep pages from some readers with an extension such as Lockdown.
@@ -119,6 +123,7 @@ if ( is_file( $benangMerahDevConsent ) ) {
 		'BenangMerahConsentCategory',
 		'BenangMerahOptOutCategory',
 		'BenangMerahReadingBox',
+		'BenangMerahGuardianRecord',
 	] as $name ) {
 		if ( is_array( $benangMerahDevSettings ) && array_key_exists( $name, $benangMerahDevSettings ) ) {
 			$GLOBALS["wg$name"] = $benangMerahDevSettings[$name];

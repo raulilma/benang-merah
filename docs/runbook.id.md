@@ -15,6 +15,7 @@ Satu perintah, `round.sh`, menjalankan ketiganya. Perintah ini berhenti di langk
 - [Yang dibutuhkan](#yang-dibutuhkan)
 - [Memasang](#memasang)
 - [Pertanyaan Wikithon](#pertanyaan-wikithon)
+- [Catatan wali](#catatan-wali)
 - [Putaran pertama](#putaran-pertama)
 - [Selama Wikithon](#selama-wikithon)
 - [Arti setiap pesan](#arti-setiap-pesan)
@@ -65,7 +66,7 @@ Lalu tambahkan baris ini di akhir `/var/www/mediawiki/LocalSettings.php`:
 wfLoadExtension( 'BenangMerah' );
 ```
 
-Sebelum ekspor pertama, atur di `LocalSettings.php` juga di ruang nama mana usulan berada, properti mana yang memuat setiap kolom usulan, dan mode persetujuannya. Semua itu dijelaskan di [README ekstensi](../mediawiki/README.md#configuration), termasuk bagian [Privasi](../mediawiki/README.md#privacy), yang wajib dibaca dulu.
+Sebelum ekspor pertama, atur di `LocalSettings.php` juga di ruang nama mana usulan berada, properti mana yang memuat setiap kolom usulan, mode persetujuannya, dan siapa yang memerlukan [catatan wali](#catatan-wali). Semua itu dijelaskan di [README ekstensi](../mediawiki/README.md#configuration), termasuk bagian [Privasi](../mediawiki/README.md#privacy), yang wajib dibaca dulu.
 
 Lalu jalankan `update.php`, yang membuat tabel tempat Benang Merah mencatat jawaban setiap revisi baru sebuah usulan saat revisi itu disimpan, dan catat jawaban revisi yang disimpan sebelumnya, sekali saja, sebelum ada yang mengubah templat tanggapan:
 
@@ -180,6 +181,20 @@ Kalau halaman Wikithon tidak menyimpan pertanyaannya, putaran tetap berjalan: ek
 ```
 
 `id` harus sama persis dengan judul halaman Wikithon, dengan garis bawah sebagai pengganti spasi, seperti yang ditulis ekspor.
+
+## Catatan wali
+
+Banyak penulis dalam sebuah Wikithon belum berusia 18 tahun. Bagi mereka, "ya" dari penulis sendiri belum cukup: orang tua atau wali juga harus setuju, dan kurator mencatatnya di `Special:BenangMerahConsent`. Benang Merah hanya mencatat bahwa wali setuju. Apa yang ditanyakan kepada wali, dan bagaimana caranya, ditulis oleh tuan rumah dan panel anak muda; formulir yang ditandatangani, atau apa pun yang disimpan menurut proses tuan rumah sendiri, tetap berada di luar wiki.
+
+Tentukan bersama tuan rumah usulan mana yang memerlukan catatan itu, dengan `$wgBenangMerahGuardianRecord` di `LocalSettings.php`:
+
+- `'under18'`, bawaannya: setiap usulan yang penulisnya mengisi rentang usia di bawah 18 tahun, atau tidak mengisinya. Untuk ini formulirnya perlu menanyakan rentang usia, dalam properti yang disebut `$wgBenangMerahAgeBandProperty` (bawaannya `Response age band`), dan Semantic MediaWiki perlu ada untuk membacanya.
+- `'all'`: setiap usulan. Pilih ini untuk Wikithon pelajar sekolah.
+- `'none'`: tidak ada usulan. Pilih ini hanya untuk Wikithon yang semua penulisnya sudah 18 tahun atau lebih, atau bila proses tuan rumah sendiri sudah mendapat persetujuan setiap wali sebelum ada yang menulis.
+
+**Bila formulirnya tidak menanyakan usia.** Dengan `'under18'`, usulan tanpa rentang usia dihitung sebagai di bawah 18 tahun, jadi setiap usulan menunggu catatan wali, sama seperti `'all'`. Ini disengaja: tidak ada yang dipakai berdasarkan tebakan. Tambahkan kolom rentang usia ke formulir sebelum Wikithon dimulai (formulir wiki pengembangan punya satu, `age_band`), atau tetap pakai bawaannya dan catat persetujuan setiap wali, atau, untuk Wikithon yang semua penulisnya dewasa, pakai `'none'`.
+
+**Mencatatnya.** Di `Special:BenangMerahConsent`, kurator memilih "Orang tua atau wali setuju, di luar wiki", menulis halaman usulannya, atau beberapa sekaligus, satu per baris (paling banyak 100, misalnya untuk satu kelas yang formulirnya kembali bersamaan), dan alasan yang menyebut di mana persetujuan itu disimpan, tanpa nama, kontak, atau usia. Setiap halaman mendapat catatannya sendiri di log persetujuan, beserta siapa yang mencatat dan kapan. Bila wali menarik persetujuannya, catat "Persetujuan orang tua atau wali ditarik": usulan itu tidak dipakai lagi sejak tampilan dan ekspor berikutnya. `exportResponses.php --verbose` mendaftar usulan yang masih menunggu, sebagai "belum ada catatan persetujuan orang tua atau wali".
 
 ## Putaran pertama
 

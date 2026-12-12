@@ -86,6 +86,14 @@ whose yes is not taken as its author's, is withdrawn too, though opt-out mode
 uses it. With Semantic MediaWiki, the export agrees, and leaves out a proposal
 kept as a subobject of a page, counted as such.
 
+Then the guardian's record: with the default rule turned on, a proposal
+whose writer gives an age band under 18 waits for a curator's record that a
+parent or guardian agreed, while one whose writer is 18 or over is used (on
+1.47, without Semantic MediaWiki, no age band can be read, so it waits too);
+once a curator records the agreement for both pages at once, each in the
+log with who recorded it, both are used, and a recorded withdrawal takes the
+first out again. A value the setting does not know keeps every proposal out.
+
 Then which pages are proposals: a page in Writer's user space that uses the
 response template, in a result next to a proposal, is neither quoted, linked
 nor named, and the export leaves it out and only counts it, until the setting
@@ -261,6 +269,16 @@ KONSELOR = "WikithonResponse:Contoh_konselor_teman"
 TEMPLATE = "Template:WikithonResponse"
 CONSENT_SWITCH = "{{#switch:{{lc:{{{consent|}}}}}|"
 CONSENT_DEFAULT = "{{#switch:{{lc:{{{consent|}}}}}{{#if:{{{consent|}}}||yes}}|"
+# A Wikithon whose result quotes a proposal of a writer under 18 and names
+# one of a writer of 18 or over, both synthetic. The note under a result while
+# a guardian's agreement is needed for writers under 18.
+GUARDIAN_WIKITHON = "Wikithon:Smoke_test_guardian"
+GUARDIAN_RESULT_PAGE = f"BenangMerah:{GUARDIAN_WIKITHON}"
+YOUNG_PAGE = "WikithonResponse:Smoke_test_young_writer"
+ADULT_PAGE = "WikithonResponse:Smoke_test_adult_writer"
+YOUNG_WORDS = "Usulan sintetis dari penulis yang belum 18 tahun"
+GUARDIAN_NOTE = "is shown only once a curator also recorded that a parent or guardian agreed"
+NO_GUARDIAN = "no parent's or guardian's agreement recorded"
 # The file in the work folder where LocalSettings.dev.php finds other settings
 # for which proposals are used, and what the views say about consent.
 CONSENT_SETTINGS = "consent-settings.json"
@@ -2039,6 +2057,132 @@ def check_answers(
             clean_up()
 
 
+def check_guardian(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
+    """A proposal of a writer under 18, or without an age band, waits for a
+    curator's record that a parent or guardian agreed, then is used."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    anon = Session(base)
+    path = f"Special:BenangMerah/{GUARDIAN_WIKITHON}"
+
+    def view() -> str:
+        status, _, html = anon.get("index.php", title=path, uselang="en")
+        if status != 200:
+            raise SystemExit(f"FAILED: {path} answered {status}")
+        return html
+
+    def young_out(html: str) -> bool:
+        return WITHDRAWN in html and YOUNG_WORDS not in html and not names(html, YOUNG_PAGE)
+
+    def write(title: str, words: str, age_band: str) -> None:
+        summary = f"Smoke test: a proposal whose writer gives the age band {age_band}"
+        write_proposal(writer, title, GUARDIAN_WIKITHON, words, summary, age_band=age_band)
+
+    def record(kind: str, titles: list[str], reason: str) -> None:
+        """A curator records it on Special:BenangMerahConsent, for several pages at once."""
+        _, _, html = curator.get("index.php", title="Special:BenangMerahConsent", uselang="en")
+        form = next((f for f in forms_of(html) if "wpReason" in f["fields"]), None)
+        check(form is not None, "a curator gets the form on Special:BenangMerahConsent")
+        assert form is not None
+        values = {"wpPage": "", "wpPages": "\n".join(titles), "wpRecord": kind, "wpReason": reason}
+        _, _, html = submit(curator, base, form, **values)
+        check(
+            "ext-benangmerah-consent-saved" in html and all(names(html, t) for t in titles),
+            f"the curator records {kind} for {len(titles)} pages at once, with a reason",
+        )
+
+    def exported(when: str, *expected: str) -> list[str]:
+        if not smw:
+            return []
+        answer = export_wikithon(mw, GUARDIAN_WIKITHON, "--verbose")
+        check(
+            answer.returncode == 0 and all(line in answer.stderr for line in expected),
+            f"{when}, exportResponses.php agrees",
+            answer.stderr.strip()[-600:],
+        )
+        return [record["id"] for record in records_of(answer)]
+
+    def clean_up() -> None:
+        other_settings(work, None)
+        delete_pages(admin, YOUNG_PAGE, ADULT_PAGE, GUARDIAN_RESULT_PAGE)
+
+    clean_up()
+    try:
+        write(YOUNG_PAGE, YOUNG_WORDS, "16-17")
+        write(ADULT_PAGE, "Usulan sintetis dari penulis yang sudah dewasa", "18-19")
+        import_result(
+            mw, root, work, GUARDIAN_WIKITHON, {QUOTED_RESPONSE: YOUNG_PAGE, KONSELOR: ADULT_PAGE}
+        )
+        html = view()
+        check(
+            names(html, YOUNG_PAGE) and GUARDIAN_NOTE not in html,
+            "with no guardian's record asked for, as in the development wiki, a yes is enough",
+        )
+
+        other_settings(work, {"BenangMerahGuardianRecord": "under18"})
+        html = view()
+        check(GUARDIAN_NOTE in html, "the note under the result says who needs a guardian's record")
+        check(young_out(html), "a proposal whose writer is under 18 waits for a guardian's record")
+        if smw:
+            check(names(html, ADULT_PAGE), "a proposal whose writer is 18 or over needs none")
+        else:
+            check(
+                not names(html, ADULT_PAGE),
+                "without Semantic MediaWiki no age band can be read, so that proposal waits too",
+            )
+        exported("while it waits", f"{NO_GUARDIAN}: {YOUNG_PAGE}", "Guardian's record: needed")
+
+        reason = "Smoke test: the guardians agreed on paper, which the school keeps"
+        record("guardian", [YOUNG_PAGE, ADULT_PAGE], reason)
+        html = view()
+        check(
+            names(html, YOUNG_PAGE) and names(html, ADULT_PAGE) and not young_out(html),
+            "once the agreement is recorded, both proposals are used",
+        )
+        entries = curator.api(
+            action="query",
+            list="logevents",
+            letype="benangmerah",
+            leaction="benangmerah/guardian",
+            leprop="title|user|comment",
+            lelimit="50",
+        )["query"]["logevents"]
+        logged = {
+            entry["title"].replace(" ", "_")
+            for entry in entries
+            if entry.get("user") == credentials["CURATOR_USER"] and entry.get("comment") == reason
+        }
+        check(
+            {YOUNG_PAGE, ADULT_PAGE} <= logged,
+            "each page gets an entry of its own in the consent log, with who recorded it",
+        )
+        if smw:
+            ids = exported("once it is recorded")
+            check(YOUNG_PAGE in ids and ADULT_PAGE in ids, "exportResponses.php exports both")
+
+        record("guardian-withdraw", [YOUNG_PAGE], "Smoke test: a guardian withdrew")
+        check(young_out(view()), "a recorded withdrawal takes the proposal out again")
+
+        other_settings(work, {"BenangMerahGuardianRecord": "sometimes"})
+        html = view()
+        check(
+            SETTINGS_ERROR in html
+            and "$wgBenangMerahGuardianRecord" in html
+            and not names(html, ADULT_PAGE),
+            "a value the setting does not know keeps every proposal out, and the view says why",
+        )
+    finally:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
+            clean_up()
+
+
 def page_text(session: Session, title: str) -> str:
     """The wikitext of a page's latest revision, or "" without a page."""
     page = session.api(
@@ -2076,10 +2220,16 @@ def other_settings(work: Path, values: dict | None) -> None:
 
 
 def write_proposal(
-    session: Session, title: str, wikithon: str, words: str, summary: str, consent: str = "yes"
+    session: Session,
+    title: str,
+    wikithon: str,
+    words: str,
+    summary: str,
+    consent: str = "yes",
+    age_band: str = "",
 ) -> int:
-    """A proposal in Indonesian whose writer says yes, unless told otherwise; the id
-    of the revision it makes."""
+    """A proposal in Indonesian whose writer says yes, unless told otherwise, and
+    gives an age band if one is given; the id of the revision it makes."""
     params = {
         "wikithon": wikithon,
         "title_id": "Usulan sintetis",
@@ -2087,6 +2237,8 @@ def write_proposal(
         "consent": consent,
         "synthetic": "yes",
     }
+    if age_band:
+        params["age_band"] = age_band
     text = "{{WikithonResponse\n" + "".join(f"|{k}={v}\n" for k, v in params.items()) + "}}"
     answer = session.api(
         action="edit", title=title, text=text, summary=summary, token=session.token()
@@ -5301,6 +5453,7 @@ def main() -> None:
         check_export_needs_smw(args.mw)
     check_consent(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_answers(args.base, args.mw, args.root, args.work, credentials, args.smw)
+    check_guardian(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_proposal_pages(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_reviewed(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_pinned(args.base, args.mw, args.root, args.work, credentials, args.smw)

@@ -15,6 +15,7 @@ One command, `round.sh`, runs all three. It stops at the first step that fails a
 - [What you need](#what-you-need)
 - [Install](#install)
 - [The Wikithon's question](#the-wikithons-question)
+- [The guardian's record](#the-guardians-record)
 - [The first round](#the-first-round)
 - [During a Wikithon](#during-a-wikithon)
 - [What each message means](#what-each-message-means)
@@ -65,7 +66,7 @@ Then add this line at the end of `/var/www/mediawiki/LocalSettings.php`:
 wfLoadExtension( 'BenangMerah' );
 ```
 
-Before the first export, also set in `LocalSettings.php` which namespaces hold proposals, which properties hold each field of a proposal, and the consent mode. The [extension's README](../mediawiki/README.md#configuration) explains all of it, with the [Privacy](../mediawiki/README.md#privacy) section, which comes first.
+Before the first export, also set in `LocalSettings.php` which namespaces hold proposals, which properties hold each field of a proposal, the consent mode, and who needs a [guardian's record](#the-guardians-record). The [extension's README](../mediawiki/README.md#configuration) explains all of it, with the [Privacy](../mediawiki/README.md#privacy) section, which comes first.
 
 Then run `update.php`, which makes the table where Benang Merah records what each new revision of a proposal answers as it is saved, and record the answers of the revisions saved before, once, before anyone changes the response template:
 
@@ -180,6 +181,20 @@ When the Wikithon's page does not store its question, a round still runs: the ex
 ```
 
 `id` must be exactly the title of the Wikithon's page, with underscores for spaces, as the export writes it.
+
+## The guardian's record
+
+Many writers in a Wikithon are under 18. For them, the writer's own yes is not enough: a parent or guardian has to agree too, and a curator records that on `Special:BenangMerahConsent`. Benang Merah only records that a guardian agreed. What a guardian is asked, and how, is for the host and the youth panel to write; the signed forms, or whatever the host's own process keeps, stay outside the wiki.
+
+Choose with the host which proposals need the record, with `$wgBenangMerahGuardianRecord` in `LocalSettings.php`:
+
+- `'under18'`, the default: each proposal whose writer gives an age band under 18, or gives none. The form then needs to ask the age band, in the property that `$wgBenangMerahAgeBandProperty` names (`Response age band` by default), and Semantic MediaWiki to read it.
+- `'all'`: every proposal. Choose it for a Wikithon of school pupils.
+- `'none'`: no proposal. Choose it only for a Wikithon where every writer is 18 or over, or when the host's own process has every guardian's agreement before anyone writes.
+
+**When the form asks no age.** With `'under18'`, a proposal without an age band counts as under 18, so every proposal waits for a guardian's record, as with `'all'`. That is on purpose: nothing is used on a guess. Add an age band field to the form before the Wikithon starts (the development wiki's form has one, `age_band`), or keep the default and record each guardian's agreement, or, for a Wikithon of adults only, set `'none'`.
+
+**Recording it.** On `Special:BenangMerahConsent`, a curator chooses "A parent or guardian agreed, outside the wiki", gives the proposal's page, or several, one per line (up to 100 at once, as for a class whose forms came back together), and a reason that says where the agreement is kept, without names, contact details or ages. Each page gets an entry of its own in the consent log, with who recorded it and when. When a guardian takes the agreement back, record "The parent's or guardian's agreement was withdrawn": the proposal is left out from the next view and the next export. `exportResponses.php --verbose` lists the proposals still waiting, as "no parent's or guardian's agreement recorded".
 
 ## The first round
 
