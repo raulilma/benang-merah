@@ -719,6 +719,12 @@ def stats(html: str) -> dict[str, str]:
     )
 
 
+def total(html: str) -> str | None:
+    """How many proposals a result's summary counts, under the label for one or for more."""
+    counts = stats(html)
+    return counts.get("Proposals", counts.get("Proposal"))
+
+
 def cache_control(session: Session, title: str) -> str:
     """The Cache-Control header a view of a page answers with."""
     url = f"{session.base}/index.php?" + urllib.parse.urlencode({"title": title, "uselang": "en"})
@@ -2341,7 +2347,7 @@ def check_guardian(
     def counted(html: str) -> list[str | None]:
         """What the result view and the result page count."""
         _, _, page = anon.get("index.php", title=GUARDIAN_RESULT_PAGE, uselang="en")
-        return [stats(html).get("Proposals"), stats(page).get("Proposals")]
+        return [total(html), total(page)]
 
     def young_out(html: str) -> bool:
         return WITHDRAWN in html and YOUNG_WORDS not in html and not names(html, YOUNG_PAGE)
