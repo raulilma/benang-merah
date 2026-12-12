@@ -84,27 +84,26 @@ class Hooks implements
 			return $this->error( $localizer->msg( 'benangmerah-embed-error-expensive' )->text() );
 		}
 		$parser->getOutput()->addModuleStyles( [ 'ext.benangMerah.styles' ] );
+		$revision = $parser->fetchCurrentRevisionRecordOfTitle( $title );
+		$parser->getOutput()->addTemplate(
+			$title, $title->getArticleID(), $revision ? $revision->getId() : null
+		);
+		$name = DirectionControls::strip( strtr( $this->pages->getWikithonId( $title ), '_', ' ' ) );
 		if ( !$this->userFactory->newAnonymous()->definitelyCan( 'read', $title ) ) {
 			return [
 				Html::rawElement( 'div', [ 'class' => 'ext-benangmerah ext-benangmerah-embed' ],
 					Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-embed-restricted' ],
-						$localizer->msg( 'benangmerah-embed-restricted' )->plaintextParams(
-							DirectionControls::strip( strtr( $this->pages->getWikithonId( $title ), '_', ' ' ) )
-						)->rawParams( $parser->getLinkRenderer()->makeKnownLink(
-							SpecialPage::getTitleFor( 'BenangMerah', $this->pages->getWikithonId( $title ) ),
-							$localizer->msg( 'benangmerah-embed-more' )->text()
-						) )->escaped()
+						$localizer->msg( 'benangmerah-embed-restricted' )->plaintextParams( $name )
+							->rawParams( $parser->getLinkRenderer()->makeKnownLink(
+								SpecialPage::getTitleFor( 'BenangMerah', $this->pages->getWikithonId( $title ) ),
+								$localizer->msg( 'benangmerah-embed-more' )->text()
+							) )->escaped()
 					)
 				),
 				'isHTML' => true,
 				'noparse' => true,
 			];
 		}
-		$revision = $parser->fetchCurrentRevisionRecordOfTitle( $title );
-		$parser->getOutput()->addTemplate(
-			$title, $title->getArticleID(), $revision ? $revision->getId() : null
-		);
-		$name = DirectionControls::strip( strtr( $this->pages->getWikithonId( $title ), '_', ' ' ) );
 		if ( !$revision ) {
 			// Not an error: a Wikithon has no result until its responses are grouped,
 			// and the page refreshes when one is imported.
