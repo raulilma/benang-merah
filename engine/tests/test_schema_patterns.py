@@ -18,14 +18,19 @@ from typing import Any
 import pytest
 from conftest import REPO
 
+# A language code, with a script as MediaWiki writes it (ban-bali) and no region.
+LANG = "^[a-z]{2,3}(-[a-z]{4})?$(?![\\s\\S])"
 # Values each pattern in the schemas must accept, and values it must refuse.
 ACCEPT = {
-    "^[a-z]{2,3}$(?![\\s\\S])": ["id", "jv", "ace", "ban"],
+    LANG: ["id", "jv", "ace", "ban", "ban-bali", "ms-arab", "bbc-latn"],
     "^g[0-9]+$(?![\\s\\S])": ["g1", "g12", "g0"],
     "^(g[0-9]+|unique)$(?![\\s\\S])": ["g1", "g12", "unique"],
 }
 REFUSE = {
-    "^[a-z]{2,3}$(?![\\s\\S])": ["", "i", "abcd", "ID", "id-ID", " id", "id "],
+    LANG: [
+        *("", "i", "abcd", "ID", "id-ID", " id", "id "),
+        *("ban-Bali", "ban_bali", "ban-bal", "ban-balii", "en-gb", "ban-", "-bali", "ban-bali-x"),
+    ],
     "^g[0-9]+$(?![\\s\\S])": ["", "g", "G1", "g1a", "1", "g\u0661"],
     "^(g[0-9]+|unique)$(?![\\s\\S])": ["", "g", "Unique", "uniques", "g1unique", "unique "],
 }
