@@ -68,6 +68,7 @@ return [
 			$services->getMessageFormatterFactory()->getTextFormatter(
 				$services->getContentLanguage()->getCode()
 			),
+			$services->getReadOnlyMode(),
 			(int)$services->getMainConfig()->get( MainConfigNames::MaxArticleSize )
 		);
 	},
@@ -135,7 +136,10 @@ return [
 		return new WikithonPages(
 			$services->getRevisionLookup(),
 			$services->getConnectionProvider(),
-			$services->getTitleFactory()
+			$services->getTitleFactory(),
+			$services->get( 'BenangMerah.ClustersValidator' ),
+			// The object cache, or the database where a wiki has none, as for the parser cache.
+			$services->getObjectCacheFactory()->getInstance( CACHE_ANYTHING )
 		);
 	},
 ];

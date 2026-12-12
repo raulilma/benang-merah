@@ -4,11 +4,13 @@
 smoke.sh starts the web server and runs this script. It checks, over HTTP:
 
 - the list and result views, in English and Indonesian, for readers, and the
-  styles they load;
+  styles they load, with a flag's reasons in the reader's language and the
+  engine's own note, which is in English only, after them, labelled as such;
 - that each wide table of the extension, the list of results and the table of
   groups on a result page, sits in a box that scrolls on a narrow screen,
   with role="region", a tab stop and a name, and that this check fails when
-  the box loses any of them;
+  the box loses any of them; and that the page loads the script that keeps
+  the tab stop only while the box can scroll;
 - curator actions with login and CSRF token, through the API and through the
   form on Special:BenangMerah: each makes a new revision with the right edit
   summary, user and tag, a stale base revision is refused as a conflict, an
@@ -26,6 +28,23 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   however a result arrives: importClusters.php leaves the words out, an edit
   that puts them back is refused, so is importTextFiles.php, and an XML
   import drops them, even from next to a pointer to a neighbour;
+- when something goes wrong: that a result page that an XML import filled
+  with a result the wiki cannot read, one that does not fit the schema and
+  one in a newer format version, is listed, shown and embedded with what is
+  wrong, that no curator action works on it, and that importClusters.php
+  replaces it only with --force; that a result page cannot be moved, except
+  to the title its result names; that of two curators who opened a result at
+  the same revision, the second is refused only for a group the first one
+  changed, and keeps the note typed; that the API needs a note for op=note,
+  and an empty one removes it; that a group id, an operation or a language
+  code with wikitext in it, sent to the API or the form, and a proposal id
+  with wikitext in it, in a result page a curator saves, show in the error as
+  the text they are, never as a link or a template; that while the wiki is
+  read-only, the form, the API, importClusters.php and the consent page say
+  so, with the reason, and save nothing; that with Semantic MediaWiki, an
+  export for a misspelt Wikithon id stops and writes nothing; and that a
+  result without proposals replaces one with proposals only with --force, and
+  its views say that it holds none;
 - that once a quoted proposal is opted out, and once its page is deleted,
   Special:BenangMerah shows that it was withdrawn, without its words or its
   name, and that no new revision, raw view, diff or API answer carries the
@@ -114,6 +133,7 @@ Needs the jsonschema package: uv run --no-project --with jsonschema
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import http.cookiejar
 import json
@@ -133,8 +153,9 @@ from html.parser import HTMLParser
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-import make_scale
 from jsonschema import Draft202012Validator, FormatChecker
+
+import make_scale
 
 EXAMPLE = "Wikithon:Contoh_Kesehatan_Mental_di_Sekolah"
 SYNTHETIC = "Wikithon:Sintetis_Berani_Bercerita_di_Sekolah"
@@ -239,6 +260,32 @@ SCROLL_BOX = re.compile(r"<div\b[^>]*\bclass=[\"']?ext-benangmerah-scroll\b[^>]*
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
 # Each entry in the PHP notice log starts with the time it was logged.
 LOG_ENTRY = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ")
+
+# When things go wrong. Result pages that an XML import fills with something
+# the wiki cannot read: one that does not fit the schema, one in a format
+# version the wiki does not read, and one under the title of another Wikithon,
+# which a move puts right.
+BROKEN_WIKITHON = "Wikithon:Smoke_test_broken"
+BROKEN_RESULT_PAGE = f"BenangMerah:{BROKEN_WIKITHON}"
+NEWER_WIKITHON = "Wikithon:Smoke_test_newer_format"
+NEWER_RESULT_PAGE = f"BenangMerah:{NEWER_WIKITHON}"
+MISPLACED_WIKITHON = "Wikithon:Smoke_test_misplaced"
+MISPLACED_RESULT_PAGE = f"BenangMerah:{MISPLACED_WIKITHON}_elsewhere"
+# Two curators at work on one result, from the same revision.
+CURATORS_WIKITHON = "Wikithon:Smoke_test_two_curators"
+CURATORS_RESULT_PAGE = f"BenangMerah:{CURATORS_WIKITHON}"
+# A reason in the file that LocalSettings.dev.php names as $wgReadOnlyFile
+# puts the wiki in read-only mode.
+READ_ONLY_FILE = "read-only.txt"
+READ_ONLY_REASON = "Smoke test: the wiki is read-only for a moment"
+READ_ONLY_WIKITHON = "Wikithon:Smoke_test_read_only"
+# A result without proposals, and a misspelt Wikithon id that no page names.
+EMPTY_WIKITHON = "Wikithon:Smoke_test_empty_result"
+EMPTY_RESULT_PAGE = f"BenangMerah:{EMPTY_WIKITHON}"
+MISSPELT = EXAMPLE[:-1]
+# A group id, an operation or a language code as someone might send it, with a
+# link, a template and bold type in it, none of which an error should render.
+WIKITEXT_ID = "[[Special:Version|a link]] {{SITENAME}} '''bold'''"
 
 checks = 0
 
@@ -487,7 +534,8 @@ def result_dump(pages: list[tuple[str, dict]], comment: str) -> str:
             f"      <comment>{escape(comment)}</comment>\n"
             "      <model>BenangMerahClusters</model>\n"
             "      <format>application/json</format>\n"
-            f'      <text xml:space="preserve">{escape(json.dumps(data, ensure_ascii=False))}</text>\n'
+            '      <text xml:space="preserve">'
+            f"{escape(json.dumps(data, ensure_ascii=False))}</text>\n"
             "    </revision>\n"
             "  </page>\n"
             for title, data in pages
@@ -602,6 +650,14 @@ def check_reader_views(anon: Session, smw: bool) -> None:
         status == 200 and "Ringkasan" in html and "Dengan kata-kata mereka sendiri" in html,
         "the result view speaks Indonesian with uselang=id",
     )
+    engine_note = html.find(
+        'Catatan mesin sendiri, dalam bahasa Inggris:</span> <bdi lang="en">No text in any language'
+    )
+    check(
+        0 < html.find("Tidak ada teks dalam bahasa apa pun") < engine_note,
+        "a flag's reasons are in Indonesian, and the engine's own note, which is in English only,"
+        " follows them, labelled and marked as English",
+    )
 
     status, _, _ = anon.get("index.php", title="Special:BenangMerah/Wikithon:Tidak_Ada")
     check(status == 404, "a Wikithon without a result answers 404")
@@ -644,6 +700,11 @@ def check_scroll_boxes(anon: Session) -> None:
                 status == 200 and f"wikitable {table}" in html and not problems,
                 f"{what} ({lang}): its wide table scrolls in a named box that takes focus",
                 "; ".join(problems),
+            )
+            check(
+                "ext.benangMerah.scroll" in html,
+                f"{what} ({lang}) loads the script that keeps the tab stop only while the box"
+                " scrolls",
             )
             pages[table] = html
 
@@ -693,6 +754,29 @@ def check_curation(base: str, mw: Path, credentials: dict[str, str]) -> None:
     # above could leave that render cached. Start the decision a second later.
     time.sleep(1.1)
 
+    # The label form has a field in the wiki's language (English here),
+    # Indonesian, English, and the curator's language when MediaWiki knows it.
+    fields: dict[str, set[str]] = {}
+    for lang in ("en", "jv", "qqx"):
+        _, _, html = curator.get(
+            "index.php", title=f"Special:BenangMerah/{EXAMPLE}", uselang=lang, **{"bm-group": "g1"}
+        )
+        label = form_for(html, "rename", "g1")
+        fields[lang] = {
+            name[len("bm-label[") : -1]
+            for name in (label["fields"] if label else {})
+            if name.startswith("bm-label[")
+        }
+    check(
+        fields["en"] >= {"en", "id"}
+        and fields["jv"] >= {"en", "id", "jv"}
+        and "jv" not in fields["en"]
+        and "qqx" not in fields["qqx"],
+        "the label form offers the wiki's language, Indonesian, English and the curator's own"
+        " language, but no field for a code that is not a language",
+        json.dumps({k: sorted(v) for k, v in fields.items()}),
+    )
+
     # A decision through the form on Special:BenangMerah.
     status, _, html = curator.get("index.php", title=f"Special:BenangMerah/{EXAMPLE}", uselang="en")
     review = next(
@@ -725,7 +809,12 @@ def check_curation(base: str, mw: Path, credentials: dict[str, str]) -> None:
     check(
         group(after, "g1")["curation"]["priority"] is True, "g1 is a priority in the saved result"
     )
-    check("Saved, with the edit summary" in html, "the result view confirms the save")
+    saved = section(html, "g1")
+    check(
+        "Saved, with the edit summary" in saved and 'role="status"' in saved,
+        "the result view confirms the save as a status, in the group it acted on, where the page"
+        " opens",
+    )
 
     # The embed follows once the job queue has run.
     run_maintenance(mw, "runJobs")
@@ -823,6 +912,20 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
     before = latest_revision(curator, SYNTHETIC_RESULT_PAGE)
     data = before["data"]
     engine = json.loads((work / "synthetic.clusters.json").read_text(encoding="utf-8"))
+    imported = curator.api(
+        action="query", prop="revisions", titles=SYNTHETIC_RESULT_PAGE, rvdir="newer", rvlimit="1"
+    )["query"]["pages"][0]["revisions"][0]
+    unique = engine["summary"]["responses_unique"]
+    check(
+        imported["comment"].startswith("Benang Merah: imported a grouping result (")
+        and f" {unique} unique voice{'' if unique == 1 else 's'}, " in imported["comment"]
+        and re.search(
+            r"made on \d\d:\d\d, \d+ \w+ \d{4} \(UTC\) by Benang Merah ", imported["comment"]
+        )
+        is not None,
+        "the import's edit summary counts in words and gives the date the result was made, in UTC",
+        imported["comment"],
+    )
     check(
         {g["id"]: g["members"] for g in data["groups"]}
         == {g["id"]: g["members"] for g in engine["groups"]}
@@ -883,6 +986,18 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
         f"the merge page of {merged_id} has one required menu of every other group,"
         " with an empty first choice",
     )
+    # An option holds text only, so a label in it is isolated from the words
+    # around it, as dir="auto" would: U+2068 before it, U+2069 after it.
+    labelled = [
+        text
+        for gid, text in re.findall(r'<option value="(g\d+)">(.*?)</option>', html)
+        if gid in {g["id"] for g in groups if any(g["label"]["text"].values())}
+    ]
+    check(
+        bool(labelled) and all(re.search(": \u2068[^\u2069]+\u2069 [(]", t) for t in labelled),
+        "each label in the merge menu is isolated from the words around it",
+        "; ".join(labelled[:2]),
+    )
     assert merge is not None
     status, _, html = submit(curator, base, merge, **{"bm-into": ""})
     check(
@@ -942,6 +1057,17 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
     check(
         undo is not None and ("bm-op", "unmerge") in undo["buttons"],
         "the curator sees Undo merge next to the merged group",
+    )
+    # A person who uses speech input says what they see, so the name a screen
+    # reader gets begins with the button's text (WCAG 2.5.3, Label in Name).
+    check(
+        re.search(
+            rf'<button\b[^>]*\baria-label="Undo merge of group {re.escape(merged_id)}"[^>]*>'
+            r"Undo merge</button>",
+            html,
+        )
+        is not None,
+        "the Undo merge button's accessible name begins with its text and names the group",
     )
     assert undo is not None
     status, final_url, html = submit(curator, base, undo, **{"bm-op": "unmerge"})
@@ -1389,8 +1515,14 @@ def check_consent(
 
     def export(*args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["php", "maintenance/run.php", "BenangMerah:exportResponses"]
-            + ["--wikithon", CONSENT_WIKITHON, *args],
+            [
+                "php",
+                "maintenance/run.php",
+                "BenangMerah:exportResponses",
+                "--wikithon",
+                CONSENT_WIKITHON,
+                *args,
+            ],
             cwd=mw,
             capture_output=True,
             text=True,
@@ -1581,10 +1713,9 @@ def check_consent(
             "both records are in the log, under the page however it moved",
         )
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def other_settings(work: Path, values: dict | None) -> None:
@@ -1634,8 +1765,14 @@ def import_result(
 def export_wikithon(mw: Path, wikithon: str, *args: str) -> subprocess.CompletedProcess:
     """exportResponses.php for one Wikithon, which may fail."""
     return subprocess.run(
-        ["php", "maintenance/run.php", "BenangMerah:exportResponses", "--wikithon", wikithon]
-        + list(args),
+        [
+            "php",
+            "maintenance/run.php",
+            "BenangMerah:exportResponses",
+            "--wikithon",
+            wikithon,
+            *args,
+        ],
         cwd=mw,
         capture_output=True,
         text=True,
@@ -1808,10 +1945,9 @@ def check_proposal_pages(
                     answer.stderr.strip()[-300:],
                 )
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def check_reviewed(
@@ -1948,10 +2084,9 @@ def check_reviewed(
         if smw:
             exported(SECOND_WORDS, "after the rebuild")
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def with_controls(text: str, first: str, last: str = "") -> str:
@@ -2101,9 +2236,9 @@ def check_direction_controls(
         isolated = {
             "the question": f'<q lang="en" dir="auto">{question["en"]}</q>',
             "the label": f'<span lang="id" dir="auto">{label}</span>',
-            "the keyword": f"<bdi>{keyword}</bdi>",
+            "the keyword": f'<bdi lang="id">{keyword}</bdi>',
             "the note": f'<span class="ext-benangmerah-note-text" dir="auto">{note}</span>',
-            "the flag's detail": f"<bdi>{detail}</bdi>",
+            "the flag's detail": f'<bdi lang="en">{detail}</bdi>',
         }
         missing = [what for what, value in isolated.items() if value not in reader]
         if not re.search(rf'<a [^>]*dir="auto"[^>]*>{re.escape(shown_title)}</a>', reader):
@@ -2178,10 +2313,9 @@ def check_direction_controls(
             json.dumps(group(noted, "g1").get("curation"), ensure_ascii=False),
         )
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def marks(entry: dict) -> set[str]:
@@ -2361,10 +2495,553 @@ def check_borderline(
             "a schema 1.0 result, which has no borderline field, shows its groups without a mark",
         )
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
+
+
+def import_data(mw: Path, work: Path, data: dict, *args: str) -> subprocess.CompletedProcess:
+    """importClusters.php with a result, which may fail."""
+    path = work / "smoke.clusters.json"
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    try:
+        return subprocess.run(
+            ["php", "maintenance/run.php", "BenangMerah:importClusters", *args, str(path)],
+            cwd=mw,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    finally:
+        path.unlink()
+
+
+def error_codes(answer: dict) -> list[str]:
+    return [str(error.get("code")) for error in answer.get("errors", [])]
+
+
+def delete_pages(admin: Session, *titles: str) -> None:
+    """Delete pages that a check made, where they are."""
+    for title in titles:
+        answer = admin.api(
+            action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
+        )
+        if "delete" not in answer and "missingtitle" not in error_codes(answer):
+            raise SystemExit(f"FAILED: could not delete {title}: {answer}")
+
+
+def made_for(root: Path, wikithon: str) -> dict:
+    """The example result, made over for another Wikithon."""
+    data = json.loads((root / "docs/examples/clusters.json").read_text(encoding="utf-8"))
+    data["wikithon"]["id"] = wikithon
+    return data
+
+
+def check_unreadable_pages(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str]
+) -> None:
+    """A result page that an XML import filled with something the wiki cannot
+    read is listed, shown and embedded with what is wrong; no curator action
+    works on it, and importClusters.php replaces it only with --force."""
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    anon = Session(base)
+    delete_pages(admin, BROKEN_RESULT_PAGE, NEWER_RESULT_PAGE)
+
+    broken = made_for(root, BROKEN_WIKITHON)
+    broken["summary"]["responses_total"] = "three"
+    newer = made_for(root, NEWER_WIKITHON)
+    newer["schema_version"] = "2.0"
+    dump = work / "smoke-unreadable.xml"
+    dump.write_text(
+        result_dump(
+            [(BROKEN_RESULT_PAGE, broken), (NEWER_RESULT_PAGE, newer)],
+            "Smoke test: results this wiki cannot read",
+        ),
+        encoding="utf-8",
+    )
+    run_maintenance(mw, "importDump", "--username-prefix=smoke", str(dump))
+    dump.unlink()
+    try:
+        says = {
+            BROKEN_WIKITHON: "does not fit the clusters schema at",
+            NEWER_WIKITHON: "is in format version 2.0, and this version of Benang Merah "
+            "reads only 1.0, 1.1",
+        }
+        status, _, html = anon.get("index.php", title="Special:BenangMerah", uselang="en")
+        rows = re.findall(r"<tr\b.*?</tr>", html, re.S)
+        check(
+            status == 200
+            and all(
+                any(
+                    "ext-benangmerah-list-unreadable" in row
+                    and names(row, wikithon)
+                    and "does not hold a result that this wiki can read" in row
+                    for row in rows
+                )
+                for wikithon in says
+            )
+            and any(names(row, EXAMPLE) and "list-unreadable" not in row for row in rows),
+            "the list of results names each page it cannot read, says so, and lists the others",
+        )
+        for wikithon, said in says.items():
+            title = f"BenangMerah:{wikithon}"
+            status, _, html = anon.get(
+                "index.php", title=f"Special:BenangMerah/{wikithon}", uselang="en"
+            )
+            check(
+                status == 200
+                and "ext-benangmerah-unreadable" in html
+                and said in unescape(html)
+                and "undo the edit that changed it" in html,
+                f"Special:BenangMerah says why it cannot show {wikithon}",
+                content_of(html)[:300],
+            )
+            status, _, html = anon.get("index.php", title=title, uselang="en")
+            check(
+                status == 200
+                and "ext-benangmerah-unreadable" in html
+                and said in unescape(html)
+                and "its JSON is shown as it is" in html,
+                f"the page {title} shows its JSON and says why it holds no result",
+                content_of(html)[:300],
+            )
+            answer = anon.api(
+                action="parse",
+                title="Smoke test embed",
+                text=f"{{{{#benangmerah:{wikithon}}}}}",
+                contentmodel="wikitext",
+                prop="text",
+                disablelimitreport="1",
+            )
+            embed = answer["parse"]["text"]
+            check(
+                "cannot be read, so it is not shown here" in embed
+                and f"Special:BenangMerah/{wikithon}" in unescape(urllib.parse.unquote(embed)),
+                f"an embed of {wikithon} says it cannot be read, and links to why",
+                embed[:300],
+            )
+            before = page_info(curator, title)[0]["lastrevid"]
+            answer = curator.api(
+                action="benangmerah",
+                wikithon=wikithon,
+                op="confirm",
+                group="g1",
+                token=curator.token(),
+            )
+            codes = error_codes(answer)
+            check(
+                any(code.startswith("benangmerah-validation-") for code in codes)
+                and page_info(curator, title)[0]["lastrevid"] == before,
+                f"a curator action on {wikithon} saves nothing, and says why",
+                ", ".join(codes),
+            )
+
+        before = page_info(curator, BROKEN_RESULT_PAGE)[0]["lastrevid"]
+        done = import_data(mw, work, made_for(root, BROKEN_WIKITHON))
+        said = done.stdout + done.stderr
+        check(
+            done.returncode != 0
+            and "does not hold a grouping result that this wiki can read" in said
+            and says[BROKEN_WIKITHON] in said
+            and "--force" in said
+            and page_info(curator, BROKEN_RESULT_PAGE)[0]["lastrevid"] == before,
+            "importClusters.php does not replace a page it cannot read, and says why",
+            said[-400:],
+        )
+        done = import_data(mw, work, made_for(root, BROKEN_WIKITHON), "--force")
+        _, _, html = anon.get(
+            "index.php", title=f"Special:BenangMerah/{BROKEN_WIKITHON}", uselang="en"
+        )
+        check(
+            done.returncode == 0
+            and latest_revision(curator, BROKEN_RESULT_PAGE)["data"]["summary"]["responses_total"]
+            == 3
+            and "ext-benangmerah-unreadable" not in html
+            and 'id="ext-benangmerah-groups"' in html,
+            "with --force it does, and the result shows again",
+            (done.stdout + done.stderr)[-400:],
+        )
+    finally:
+        delete_pages(admin, BROKEN_RESULT_PAGE, NEWER_RESULT_PAGE)
+
+
+def check_moves(base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str]) -> None:
+    """A result page cannot be moved, except to the title its result names."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    anon = Session(base)
+    target = f"BenangMerah:{MISPLACED_WIKITHON}"
+    delete_pages(admin, MISPLACED_RESULT_PAGE, target)
+
+    before = page_info(admin, RESULT_PAGE)[0]["lastrevid"]
+    answer = admin.api(
+        action="move",
+        to=f"{RESULT_PAGE}_moved",
+        reason="Smoke test: move a result page",
+        noredirect="1",
+        token=admin.token(),
+        **{"from": RESULT_PAGE},
+    )
+    moved, stayed = page_info(admin, f"{RESULT_PAGE}_moved", RESULT_PAGE)
+    check(
+        "benangmerah-move-refused" in error_codes(answer)
+        and "missing" in moved
+        and stayed.get("lastrevid") == before,
+        "a result page cannot be moved away from its Wikithon's name, and the move says why",
+        json.dumps(answer)[:300],
+    )
+
+    # A result that came in under another title, which a move puts right.
+    dump = work / "smoke-misplaced.xml"
+    dump.write_text(
+        result_dump(
+            [(MISPLACED_RESULT_PAGE, made_for(root, MISPLACED_WIKITHON))],
+            "Smoke test: a result under another title",
+        ),
+        encoding="utf-8",
+    )
+    run_maintenance(mw, "importDump", "--username-prefix=smoke", str(dump))
+    dump.unlink()
+    try:
+        wrong = MISPLACED_RESULT_PAGE.split(":", 1)[1]
+        status, _, html = anon.get("index.php", title=f"Special:BenangMerah/{wrong}", uselang="en")
+        check(
+            status == 200
+            and "ext-benangmerah-unreadable" in html
+            and f'but the result is for "{MISPLACED_WIKITHON}"' in unescape(html),
+            "a result under the title of another Wikithon is not shown there, and says why",
+            content_of(html)[:300],
+        )
+        answer = admin.api(
+            action="move",
+            to=target,
+            reason="Smoke test: put a result where it belongs",
+            noredirect="1",
+            token=admin.token(),
+            **{"from": MISPLACED_RESULT_PAGE},
+        )
+        status, _, html = anon.get(
+            "index.php", title=f"Special:BenangMerah/{MISPLACED_WIKITHON}", uselang="en"
+        )
+        check(
+            "move" in answer
+            and status == 200
+            and "ext-benangmerah-unreadable" not in html
+            and 'id="ext-benangmerah-groups"' in html,
+            "it can be moved to the title its result names, and shows there",
+            json.dumps(answer)[:300],
+        )
+    finally:
+        delete_pages(admin, MISPLACED_RESULT_PAGE, target)
+
+
+def check_two_curators(base: str, mw: Path, work: Path, credentials: dict[str, str]) -> None:
+    """Two curators who opened a result at the same revision: the second is
+    refused only for a group the first changed, and keeps what was typed. A
+    note must be given, and an empty one removes it."""
+    first = Session(base)
+    first.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    second = Session(base)
+    second.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    engine = json.loads((work / "synthetic.clusters.json").read_text(encoding="utf-8"))
+    engine["wikithon"]["id"] = CURATORS_WIKITHON
+    done = import_data(mw, work, engine, "--force")
+    if done.returncode != 0:
+        raise SystemExit(f"FAILED: could not import {CURATORS_RESULT_PAGE}: {done.stderr}")
+    try:
+        path = f"Special:BenangMerah/{CURATORS_WIKITHON}"
+        _, _, seen_first = first.get("index.php", title=path, uselang="en")
+        _, _, seen_second = second.get("index.php", title=path, uselang="en")
+        one, other = (entry["id"] for entry in engine["groups"][:2])
+        forms = {
+            (seen, group_id): form_for(html, "note", group_id)
+            for seen, html in (("first", seen_first), ("second", seen_second))
+            for group_id in (one, other)
+        }
+        check(all(forms.values()), f"both curators see the note forms of {one} and {other}")
+
+        status, url, _ = submit(
+            first, base, forms["first", one], **{"bm-note": "Smoke test note one"}
+        )
+        check(status == 200 and "bm-saved=" in url, f"the first curator's note on {one} is saved")
+        status, url, _ = submit(
+            second, base, forms["second", other], **{"bm-note": "Smoke test note two"}
+        )
+        both = latest_revision(admin, CURATORS_RESULT_PAGE)
+        check(
+            status == 200
+            and "bm-saved=" in url
+            and group(both, one)["curation"].get("note") == "Smoke test note one"
+            and group(both, other)["curation"].get("note") == "Smoke test note two",
+            f"the second curator's note on {other}, from the same revision, is saved too, "
+            "and the first one's stays",
+        )
+        status, url, html = submit(
+            second, base, forms["second", one], **{"bm-note": "Smoke test note three"}
+        )
+        check(
+            status == 200
+            and "bm-saved=" not in url
+            and f"Someone else changed group {one} while you were looking" in html
+            and "Smoke test note three</textarea>" in html
+            and latest_revision(admin, CURATORS_RESULT_PAGE)["revid"] == both["revid"],
+            f"a note on {one}, which the first curator changed, is refused as a conflict, "
+            "and what was typed stays in the form",
+            content_of(html)[:300],
+        )
+
+        answer = first.api(
+            action="benangmerah",
+            wikithon=CURATORS_WIKITHON,
+            op="note",
+            group=one,
+            token=first.token(),
+        )
+        check(
+            "nonote" in error_codes(answer)
+            and latest_revision(admin, CURATORS_RESULT_PAGE)["revid"] == both["revid"],
+            "the API refuses op=note without a note, instead of removing the note",
+            json.dumps(answer)[:300],
+        )
+        answer = first.api(
+            action="benangmerah",
+            wikithon=CURATORS_WIKITHON,
+            op="note",
+            group=one,
+            note="",
+            token=first.token(),
+        )
+        cleared = latest_revision(admin, CURATORS_RESULT_PAGE)
+        check(
+            answer.get("benangmerah", {}).get("result") == "Success"
+            and "note" not in group(cleared, one).get("curation", {})
+            and group(cleared, other)["curation"].get("note") == "Smoke test note two",
+            "an empty note removes the note",
+            json.dumps(answer)[:300],
+        )
+    finally:
+        delete_pages(admin, CURATORS_RESULT_PAGE)
+
+
+def check_wikitext_in_ids(base: str, credentials: dict[str, str]) -> None:
+    """What a curator sends, and a proposal id in a page a curator saves, shows
+    in an error as the text it is: never as a link, a template or bold type."""
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    before = latest_revision(curator, RESULT_PAGE)
+
+    def said(answer: dict, code: str) -> str:
+        """The HTML of the API's error with this code, or "" without one."""
+        return next(
+            (
+                str(error.get("html", ""))
+                for error in answer.get("errors", [])
+                if error.get("code") == code
+            ),
+            "",
+        )
+
+    def as_text(html: str) -> bool:
+        return WIKITEXT_ID in unescape(html) and 'title="Special:Version"' not in html
+
+    calls = {
+        "a group id": ({"op": "confirm", "group": WIKITEXT_ID}, "nogroup"),
+        "the group to merge into": (
+            {"op": "merge", "group": "g1", "into": WIKITEXT_ID},
+            "nogroup",
+        ),
+        "a language code": (
+            {"op": "rename", "group": "g1", "lang": WIKITEXT_ID, "label": "Smoke test"},
+            "label-lang",
+        ),
+        "a group id with a revision of another page": (
+            {"op": "confirm", "group": WIKITEXT_ID, "baserevid": "1"},
+            "conflict",
+        ),
+    }
+    for what, (params, code) in calls.items():
+        answer = curator.api(
+            action="benangmerah",
+            wikithon=EXAMPLE,
+            errorformat="html",
+            token=curator.token(),
+            **params,
+        )
+        check(
+            as_text(said(answer, f"benangmerah-error-{code}")),
+            f"the API's error shows {what} with wikitext in it as text",
+            json.dumps(answer)[:300],
+        )
+
+    path = f"Special:BenangMerah/{EXAMPLE}"
+    _, _, html = curator.get("index.php", title=path, uselang="en")
+    review = form_for(html, "review", "g1")
+    check(review is not None, "a curator sees the form that confirms g1")
+    for what, values in (
+        ("a group id", {"bm-group": WIKITEXT_ID, "bm-op": "confirm"}),
+        ("an operation", {"bm-op": WIKITEXT_ID}),
+    ):
+        status, url, page = submit(curator, base, review, **values)
+        check(
+            status == 200 and "bm-saved=" not in url and as_text(content_of(page)),
+            f"the form's error shows {what} with wikitext in it as text",
+            content_of(page)[:300],
+        )
+    _, _, page = curator.get("index.php", title=path, uselang="en", **{"bm-members": WIKITEXT_ID})
+    check(
+        as_text(content_of(page)),
+        "asked for the proposals of a group id with wikitext in it, the view shows the id as text",
+    )
+
+    data = json.loads(json.dumps(before["data"]))
+    data["groups"][0]["members"] = [WIKITEXT_ID] * len(data["groups"][0]["members"])
+    answer = curator.api(
+        action="edit",
+        title=RESULT_PAGE,
+        text=json.dumps(data, ensure_ascii=False, indent="\t"),
+        summary="Smoke test: a proposal id with wikitext in it, listed twice",
+        errorformat="html",
+        token=curator.token(),
+    )
+    check(
+        as_text(said(answer, "benangmerah-validation-repeated"))
+        and latest_revision(curator, RESULT_PAGE)["revid"] == before["revid"],
+        "an edit that lists a proposal id with wikitext in it twice is refused, and the error"
+        " shows the id as text",
+        json.dumps(answer)[:300],
+    )
+
+
+def check_read_only(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str]
+) -> None:
+    """While the wiki is read-only, each way of saving a result says so, with
+    the reason the administrator gave, and saves nothing."""
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    path = f"Special:BenangMerah/{EXAMPLE}"
+    _, _, html = curator.get("index.php", title=path, uselang="en")
+    form = form_for(html, "note", "g1")
+    token = curator.token()
+    before = latest_revision(curator, RESULT_PAGE)["revid"]
+    lock = work / READ_ONLY_FILE
+    lock.write_text(READ_ONLY_REASON, encoding="utf-8")
+    try:
+        _, _, html = curator.get("index.php", title=path, uselang="en")
+        check(
+            READ_ONLY_REASON in html and form is not None,
+            "a curator sees on Special:BenangMerah that the wiki is read-only, and why",
+        )
+        status, url, html = submit(curator, base, form, **{"bm-note": "Smoke test read-only note"})
+        check(
+            status == 200
+            and "bm-saved=" not in url
+            and READ_ONLY_REASON in html
+            and "Smoke test read-only note</textarea>" in html,
+            "the form says the wiki is read-only, with the reason, and keeps the typed note",
+            content_of(html)[:300],
+        )
+        answer = curator.api(
+            action="benangmerah", wikithon=EXAMPLE, op="confirm", group="g1", token=token
+        )
+        check(
+            "readonly" in error_codes(answer),
+            "the API refuses a curator action while the wiki is read-only",
+            json.dumps(answer)[:300],
+        )
+        done = import_data(mw, work, made_for(root, READ_ONLY_WIKITHON))
+        said = done.stdout + done.stderr
+        check(
+            done.returncode != 0
+            and READ_ONLY_REASON in said
+            and "missing" in page_info(curator, f"BenangMerah:{READ_ONLY_WIKITHON}")[0],
+            "importClusters.php saves nothing while the wiki is read-only, and says why",
+            said[-400:],
+        )
+        _, _, html = curator.get("index.php", title="Special:BenangMerahConsent", uselang="en")
+        check(READ_ONLY_REASON in html, "the consent page says the wiki is read-only, and why")
+        check(
+            latest_revision(curator, RESULT_PAGE)["revid"] == before,
+            "nothing was saved on the result while the wiki was read-only",
+        )
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def check_empty_results(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
+    """An export for a Wikithon id that no page names stops and writes nothing,
+    and a result without proposals replaces one with proposals only with --force."""
+    if smw:
+        output = work / "smoke-misspelt.jsonl"
+        output.unlink(missing_ok=True)
+        answer = export_wikithon(mw, MISSPELT, "--output", str(output))
+        check(
+            answer.returncode != 0
+            and not output.exists()
+            and "No page has" in answer.stderr
+            and "Check the spelling of --wikithon" in answer.stderr,
+            "an export for a misspelt Wikithon id stops, says so, and writes nothing",
+            answer.stderr[-400:],
+        )
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    full = made_for(root, EMPTY_WIKITHON)
+    empty = json.loads(json.dumps(full))
+    empty["summary"] = {
+        "responses_total": 0,
+        "responses_grouped": 0,
+        "responses_unique": 0,
+        "responses_flagged": 0,
+        "languages": {},
+    }
+    empty["groups"], empty["unique"], empty["flags"] = [], [], []
+    delete_pages(admin, EMPTY_RESULT_PAGE)
+    try:
+        done = import_data(mw, work, full)
+        if done.returncode != 0:
+            raise SystemExit(f"FAILED: could not import {EMPTY_RESULT_PAGE}: {done.stderr}")
+        before = latest_revision(admin, EMPTY_RESULT_PAGE)["revid"]
+        done = import_data(mw, work, empty)
+        said = done.stdout + done.stderr
+        check(
+            done.returncode != 0
+            and "This result has no proposals, but" in said
+            and "--force" in said
+            and latest_revision(admin, EMPTY_RESULT_PAGE)["revid"] == before,
+            "importClusters.php does not replace a result with proposals by one without any",
+            said[-400:],
+        )
+        done = import_data(mw, work, empty, "--force")
+        check(
+            done.returncode == 0
+            and latest_revision(admin, EMPTY_RESULT_PAGE)["data"]["summary"]["responses_total"]
+            == 0,
+            "with --force it does",
+            (done.stdout + done.stderr)[-400:],
+        )
+        anon = Session(base)
+        views = [
+            anon.get("index.php", title=f"Special:BenangMerah/{EMPTY_WIKITHON}", uselang="en"),
+            anon.get("index.php", title=EMPTY_RESULT_PAGE, uselang="en"),
+        ]
+        check(
+            all(
+                status == 200
+                and "This result holds no proposals, so there was nothing to group." in html
+                and "No groups were formed." not in html
+                for status, _, html in views
+            ),
+            "the views of a result without proposals say it holds none",
+        )
+    finally:
+        delete_pages(admin, EMPTY_RESULT_PAGE)
 
 
 def reading_box(html: str) -> str:
@@ -2603,10 +3280,9 @@ def check_reading_box(
                 ", ".join(listed),
             )
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def check_extensions(anon: Session, smw: bool) -> None:
@@ -2720,8 +3396,15 @@ class BenchServer:
         base = f"http://127.0.0.1:{port}"
         with self.log.open("a") as log:
             self.process = subprocess.Popen(
-                ["php", "-d", f"max_execution_time={BENCH_TIME_LIMIT}"]
-                + ["-S", f"127.0.0.1:{port}", "-t", str(self.mw)],
+                [
+                    "php",
+                    "-d",
+                    f"max_execution_time={BENCH_TIME_LIMIT}",
+                    "-S",
+                    f"127.0.0.1:{port}",
+                    "-t",
+                    str(self.mw),
+                ],
                 stdout=log,
                 stderr=subprocess.STDOUT,
             )
@@ -3202,6 +3885,12 @@ def main() -> None:
     check_pointers_only(args.base, args.mw, args.root, args.work, credentials)
     check_curation(args.base, args.mw, credentials)
     check_merge(args.base, args.root, args.work, credentials)
+    check_unreadable_pages(args.base, args.mw, args.root, args.work, credentials)
+    check_moves(args.base, args.mw, args.root, args.work, credentials)
+    check_two_curators(args.base, args.mw, args.work, credentials)
+    check_wikitext_in_ids(args.base, credentials)
+    check_read_only(args.base, args.mw, args.root, args.work, credentials)
+    check_empty_results(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_withdrawal(args.base, args.mw, credentials, args.smw)
     if args.smw:
         check_export(args.mw, args.root, args.work)

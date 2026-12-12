@@ -107,7 +107,7 @@ One setting per line, written `NAME=value`. Lines that start with `#` are notes.
 | `QUESTION` | Optional. A question file written by hand, used instead of the one the export writes (see [The Wikithon's question](#the-wikithons-question)). |
 | `DICTIONARY`, `NEEDS_CARE` | Optional. The community's word list for reading aids and keywords, and its list of words that need care ([the engine's README](../engine/README.md#group-responses)). |
 | `SAVE_AS` | Optional. The wiki user that saves the result. Default: `Maintenance script`. |
-| `PHP`, `MODEL`, `MODELS` | Optional. The PHP program (default `php`), the engine's model (default `e5-small`) and the folder of its files (default `models` in `WORK`). |
+| `PHP`, `MODEL`, `MODELS` | Optional. The PHP program (default `php`), the engine's model (default `e5-small`; `e5-small-fp32` gives the same groups on any machine, for a larger download and more memory, see [where the engine runs](compatibility.md#6-where-the-engine-runs)) and the folder of its files (default `models` in `WORK`). |
 
 ### 5. Make the work folder
 
@@ -123,7 +123,7 @@ sudo chmod 700 /var/lib/benang-merah
 sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --fetch-model
 ```
 
-The default model takes 135 MB and is checked against its SHA-256 once downloaded. A server without internet can use a copy from another machine: download it there with `benang-merah models --fetch e5-small`, copy the `e5-small` folder into `/var/lib/benang-merah/models/`, and make `www-data` its owner ([network once, or an offline copy](compatibility.md#8-network-once-or-an-offline-copy)).
+The default model takes 135 MB and is checked against its SHA-256 once downloaded. A server without internet can use a copy from another machine: download it there with `BENANG_MERAH_CACHE=./models benang-merah models --fetch e5-small`, copy the folder this makes, `models/Xenova--multilingual-e5-small`, into `/var/lib/benang-merah/models/` on the server, and make `www-data` its owner (the same folder also holds `e5-small-fp32` if you fetch it too) ([network once, or an offline copy](compatibility.md#8-network-once-or-an-offline-copy)).
 
 Once the model is there, keep `OFFLINE=yes`. Then a round never uses the network, even when the model is damaged or deleted: the round stops and says so.
 
@@ -271,7 +271,7 @@ The messages of `round.sh` itself are in English. The messages of its steps are 
 | `Done. This was a dry run, so nothing was saved on the wiki.` | The dry run succeeded. Nothing changed on the wiki. |
 | `The files of this round, which held proposals' words, are deleted.` | The export and the engine's result, which hold proposals' words, are gone. This always happens at the end of a round. |
 | `Stopped at step 1 of 3 (export), which ended with exit code …` | The export failed. The indented lines above it say why (see the next table). Nothing was saved. |
-| `Stopped after step 1 of 3 (export): there is no proposal of … to group.` | No proposal may be used yet: nobody has written one, nobody has said yes, or the name in `WIKITHON` is not the title of the Wikithon's page. Read the export's report in the log. |
+| `Stopped after step 1 of 3 (export): there is no proposal of … to group.` | No proposal may be used yet: nobody has written one, or nobody has said yes. Read the export's report in the log. |
 | `Stopped at step 2 of 3 (grouping), which ended with exit code 3. The engine's model files are missing or damaged …` | The engine's model is missing or damaged, and was not downloaded. Run `--fetch-model` once (install step 6). |
 | `Stopped at step 2 of 3 (grouping), which ended with exit code …` | The engine failed. The `benang-merah: error:` line above it says why and what to do. |
 | `Stopped at step 3 of 3 (saving), which ended with exit code …` | The result was not saved. The line above it says why, most often because curators have started working (see [When curators start their review](#when-curators-start-their-review)). |
@@ -298,6 +298,9 @@ The messages of `round.sh` itself are in English. The messages of its steps are 
 | `Warning: … holds no question in the properties …` | The Wikithon's page does not store its question. The round still runs, but the result has no question. See [The Wikithon's question](#the-wikithons-question). |
 | `The "SemanticMediaWiki" extension must be installed for this script to run.` | The export needs Semantic MediaWiki, which only runs on MediaWiki 1.43 ([tested versions](../mediawiki/README.md#tested-versions)). |
 | `The export stopped before reading any proposal, because a setting is not usable:` | A Benang Merah setting in `LocalSettings.php` cannot be used, such as a consent category whose page does not exist yet. The next line says which. |
+| `No page has … as its "…", so nothing was exported and no file was written.` (`Tidak ada halaman yang mencantumkan … sebagai "…"-nya, …`) | No page names this Wikithon: the name in `WIKITHON` is not the title of the Wikithon's page, most often because of a typo. Fix it in `/etc/benang-merah/round.conf`. |
+| `… does not hold a grouping result that this wiki can read:` (`… tidak berisi hasil pengelompokan yang dapat dibaca wiki ini:`) | The result page was changed outside Benang Merah, such as by an XML import, into something the wiki cannot read; the lines below say what. Undo that change in the page's history, or run the round with `--force` to save the new result over it. |
+| `The database is currently locked to new entries and other modifications …` (`Pangkalan data sedang dikunci …`) | The wiki is in read-only mode, for example during maintenance, so nothing was saved. The message ends with the reason the administrator gave. Run the round again once the wiki is writable. |
 | `"…" is not a valid value of the property "Response wikithon".` | The name in `WIKITHON` does not fit the Wikithon property. Write the title of the Wikithon's page exactly. |
 | `benang-merah: … proposals: … in … groups …` | The engine's summary: how many proposals, groups, unique voices, and proposals flagged for a person to read. |
 | `benang-merah: error: … the proposals are for …, but the question is …` | The `id` in the question file written by hand is not the Wikithon that was exported. Make them the same. |

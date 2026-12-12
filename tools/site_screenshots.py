@@ -2,8 +2,8 @@
 
 For each page (Indonesian at /, English at /en/) it serves site/ locally,
 opens the page in a headless Chromium at 1280 px wide, in the light scheme
-and with reduced motion, and keeps the synthetic Wikithon from its question
-to the end of the first group. Each picture is reduced to 256 colours, like
+and with reduced motion, and keeps its opening, from the title to the end
+of the loom of the synthetic Wikithon, once the live loom is drawn. Each picture is reduced to 256 colours, like
 the MediaWiki screenshots, and written to docs/img/site-id.png and
 docs/img/site-en.png. A page that logs an error stops the run.
 
@@ -29,8 +29,10 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGES = {"id": "/", "en": "/en/"}
 WIDTH = 1280
 MARGIN = 24
-QUESTION = '[data-view="wikithon"] figure.question'
-GROUP = '[data-view="wikithon"] ol.groups > li.group'
+TITLE = "main h1"
+LOOM = "figure.loom"
+# The live loom has drawn its threads and knots once these exist.
+DRAWN = "figure.loom .loom-key"
 # Python's own web server on a free port, on this machine only.
 SERVER = [sys.executable, "-u", "-m", "http.server", "0", "--bind", "127.0.0.1"]
 
@@ -59,7 +61,7 @@ def shrink(png: bytes) -> Image.Image:
 
 
 def shoot(browser: Browser, url: str, target: Path) -> None:
-    """Save the synthetic Wikithon on the page at url, from its question to its first group."""
+    """Save the opening of the page at url, from its title to the end of the loom."""
     page = browser.new_page(
         viewport={"width": WIDTH, "height": 900},
         color_scheme="light",
@@ -71,17 +73,17 @@ def shoot(browser: Browser, url: str, target: Path) -> None:
         "console", lambda message: errors.append(message.text) if message.type == "error" else None
     )
     page.goto(url, wait_until="networkidle")
-    page.wait_for_selector(GROUP)
-    top = page.locator(QUESTION).bounding_box()
-    first = page.locator(GROUP).first.bounding_box()
-    if not top or not first:
-        raise SystemExit(f"{url}: the synthetic Wikithon did not render")
-    x = max(top["x"] - MARGIN, 0)
+    page.wait_for_selector(DRAWN, state="attached")
+    top = page.locator(TITLE).bounding_box()
+    loom = page.locator(LOOM).bounding_box()
+    if not top or not loom:
+        raise SystemExit(f"{url}: the loom did not render")
+    x = max(loom["x"] - MARGIN, 0)
     clip = {
         "x": x,
         "y": max(top["y"] - MARGIN, 0),
-        "width": min(top["width"] + 2 * MARGIN, WIDTH - x),
-        "height": first["y"] + first["height"] - top["y"] + MARGIN + 2,
+        "width": min(loom["width"] + 2 * MARGIN, WIDTH - x),
+        "height": loom["y"] + loom["height"] - top["y"] + 2 * MARGIN,
     }
     png = page.screenshot(clip=clip, full_page=True)
     page.close()

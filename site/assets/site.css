@@ -1,0 +1,847 @@
+/*
+  Tenun Suara, the pages of the Benang Merah demo site.
+
+  The tokens are in tokens.css. System fonts only: these pages make no request
+  to any other site. One thing on the page is bold, the loom; everything around
+  it stays quiet.
+*/
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: var(--step-0);
+  line-height: var(--leading);
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 400;
+  line-height: var(--leading-snug);
+  text-wrap: balance;
+}
+
+p,
+ul,
+ol,
+figure,
+blockquote {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--thread);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--thread);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.skip {
+  position: absolute;
+  left: var(--gutter);
+  top: var(--space-2xs);
+  z-index: 10;
+  padding: 0.5rem 0.9rem;
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 var(--step--1)/1.2 var(--font-sans);
+  text-decoration: none;
+  transform: translateY(-160%);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+.wrap {
+  max-width: var(--wide);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.icon {
+  display: inline-block;
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -0.25em;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--thread);
+}
+
+.icon--id {
+  stroke: var(--lang-id);
+}
+
+.icon--jv {
+  stroke: var(--lang-jv);
+}
+
+.icon--en {
+  stroke: var(--lang-en);
+}
+
+.icon--und {
+  stroke: var(--lang-und);
+}
+
+/* Masthead */
+
+.masthead {
+  border-bottom: 1px solid var(--rule);
+}
+
+.masthead .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3xs) var(--space-s);
+  padding-block: 0.65rem;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 1.15rem;
+  text-decoration: none;
+}
+
+.wordmark .icon {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.langs ul {
+  display: flex;
+  gap: var(--space-3xs);
+  padding: 0;
+  list-style: none;
+  font: var(--step--1)/1.2 var(--font-sans);
+}
+
+.langs a {
+  display: inline-block;
+  padding: 0.5rem 0.55rem;
+  border-radius: var(--radius);
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+
+@media (max-width: 22.5rem) {
+  .masthead .wrap {
+    column-gap: 0.5rem;
+  }
+
+  .wordmark {
+    font-size: 1.05rem;
+  }
+
+  .langs a {
+    padding-inline: 0.35rem;
+  }
+}
+
+.langs a[aria-current="page"] {
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--thread);
+}
+
+.langs a:hover {
+  color: var(--ink);
+}
+
+/* The opening: the title and what Benang Merah does, then the loom */
+
+.hero {
+  padding-block: var(--space-l) var(--space-2xl);
+}
+
+.hero__head {
+  display: grid;
+  gap: var(--space-m);
+}
+
+@media (min-width: 56rem) {
+  .hero__head {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    column-gap: var(--space-xl);
+    align-items: end;
+  }
+}
+
+.hero h1 {
+  font-size: clamp(2.6rem, 1.9rem + 3vw, 4.25rem);
+  line-height: var(--leading-tight);
+  letter-spacing: -0.025em;
+}
+
+.lede {
+  max-width: 34rem;
+  margin-top: var(--space-s);
+  font-size: var(--step-1);
+  line-height: 1.45;
+}
+
+.status {
+  max-width: 30rem;
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--thread);
+  font: var(--step--1)/1.55 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.status strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-s);
+  padding: 0;
+  list-style: none;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.95rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: 500 var(--step--1)/1.2 var(--font-sans);
+  text-decoration: none;
+}
+
+.button:hover {
+  border-color: var(--ink);
+  background: var(--paper-raised);
+}
+
+/* The page's sections in reading order, between the opening and the loom */
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-s);
+  margin-top: var(--space-l);
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--rule);
+  font: var(--step--1)/1.5 var(--font-sans);
+}
+
+.toc__title {
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.toc ul {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-s);
+  padding: 0;
+  list-style: none;
+}
+
+/* Tall enough to tap, with the list's rows close together. */
+.toc a {
+  display: inline-block;
+  padding-block: 0.2rem;
+}
+
+/* The loom, under the question every proposal answers */
+
+.loom__title {
+  max-width: 50rem;
+  margin-top: var(--space-xl);
+  font-size: var(--step-2);
+  font-style: italic;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+}
+
+.loom__kicker {
+  display: block;
+  margin-bottom: 0.35rem;
+  font: normal var(--step--1)/1.4 var(--font-sans);
+  letter-spacing: 0;
+  color: var(--ink-soft);
+}
+
+.loom {
+  margin-top: var(--space-s);
+  container: loom / inline-size;
+}
+
+/* Three rows, two rows, one row: the same widths and heights as FRAMES in weave.js. */
+.loom__stage {
+  position: relative;
+  height: 600px;
+  touch-action: pan-y;
+}
+
+@container loom (min-width: 400px) {
+  .loom__stage {
+    height: 560px;
+  }
+}
+
+@container loom (min-width: 740px) {
+  .loom__stage {
+    height: 420px;
+  }
+}
+
+.loom__static {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* With scripts on, the live loom takes the stage; the static picture shows only if it never comes. */
+@media (scripting: enabled) {
+  .loom__stage:not(.is-static) .loom__static {
+    opacity: 0;
+    animation: loom-fallback 0s 4s forwards;
+  }
+}
+
+@keyframes loom-fallback {
+  to {
+    opacity: 1;
+  }
+}
+
+.loom-art,
+.loom-keys {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The woven picture: tools/site_loom.mjs copies the rules from here to the static pictures. */
+.loom-art .beam {
+  fill: none;
+  stroke: var(--rule-strong);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.loom-art .thread {
+  fill: none;
+}
+
+.loom-art .thread--id {
+  stroke: var(--lang-id);
+}
+
+.loom-art .thread--jv {
+  stroke: var(--lang-jv);
+  stroke-dasharray: var(--pattern-jv);
+}
+
+.loom-art .thread--en {
+  stroke: var(--lang-en);
+  stroke-dasharray: var(--pattern-en);
+  stroke-linecap: round;
+}
+
+.loom-art .thread--und {
+  stroke: var(--lang-und);
+  stroke-dasharray: var(--pattern-und);
+}
+
+.loom-art .weft {
+  fill: none;
+  stroke: var(--thread);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.loom-art .weft--over {
+  stroke-width: 2.4;
+  stroke-linecap: butt;
+}
+
+.loom-art .stop--id {
+  fill: var(--lang-id);
+}
+
+.loom-art .stop--jv {
+  fill: var(--lang-jv);
+}
+
+.loom-art .stop--en {
+  fill: var(--lang-en);
+}
+
+.loom-art .stop--und {
+  fill: var(--lang-und);
+}
+
+.loom-art .knot rect,
+.loom-art .spool__core {
+  fill: var(--thread);
+}
+
+.loom-art .knot__wrap,
+.loom-art .spool__wrap {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 1;
+  stroke-opacity: 0.6;
+}
+
+.loom-art .spool__rim {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+
+.loom-art .tag__string {
+  fill: none;
+  stroke: var(--thread);
+  stroke-width: 1;
+}
+
+.loom-art .tag__card {
+  fill: var(--paper-raised);
+  stroke: var(--rule-strong);
+  stroke-width: 1;
+}
+
+.loom-art .tag__eyelet {
+  fill: var(--paper);
+  stroke: var(--thread);
+  stroke-width: 1;
+}
+
+.loom-art .tag__text {
+  font: 500 12.5px var(--font-sans);
+  fill: var(--ink);
+}
+/* End of the woven picture. */
+
+/* Pointing at a thread or a knot lifts it and its group out of the weave. */
+.loom-art .thread,
+.loom-art .stop,
+.loom-art .knot,
+.loom-art .tag > *,
+.loom-art .weft--over {
+  transition: opacity var(--dur-quick) var(--ease-out);
+}
+
+.loom-art.is-pointing .thread,
+.loom-art.is-pointing .stop,
+.loom-art.is-pointing .weft--over {
+  opacity: 0.2;
+}
+
+.loom-art.is-pointing .knot {
+  opacity: 0.3;
+}
+
+/* Tags step back without fading their words, which stay readable. */
+.loom-art.is-pointing .tag:not(.is-on) .tag__string,
+.loom-art.is-pointing .tag:not(.is-on) .tag__eyelet {
+  opacity: 0.3;
+}
+
+.loom-art.is-pointing .tag:not(.is-on) .tag__card {
+  stroke: var(--rule);
+}
+
+.loom-art.is-pointing .tag:not(.is-on) .tag__text {
+  fill: var(--ink-soft);
+}
+
+.loom-art .tag.is-on .tag__card {
+  stroke: var(--thread);
+}
+
+.loom-art.is-pointing .is-kin {
+  opacity: 0.6;
+}
+
+.loom-art.is-pointing .is-on {
+  opacity: 1;
+}
+
+.loom-art .thread.is-on {
+  stroke-width: 2.8px;
+}
+
+.loom-keys {
+  pointer-events: none;
+}
+
+.loom-key rect {
+  fill: transparent;
+  stroke: none;
+}
+
+.loom-key--knot {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.loom-key:focus {
+  outline: none;
+}
+
+.loom-key:focus-visible rect {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.loom-card {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: min(20rem, 100%);
+  padding: 0.75rem 0.9rem 0.85rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  box-shadow: 0 14px 30px -20px rgb(0 0 0 / 0.5);
+  font: var(--step--1)/1.45 var(--font-sans);
+}
+
+.loom-card[hidden] {
+  display: none;
+}
+
+.loom-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+  color: var(--ink-soft);
+}
+
+.loom-card__lang {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+  color: var(--ink-soft);
+}
+
+.loom-card__words {
+  margin-top: 0.3rem;
+  font: var(--step-0)/1.5 var(--font-serif);
+  color: var(--ink);
+}
+
+.loom-card__label {
+  margin-top: 0.4rem;
+  font: var(--step-1)/1.3 var(--font-serif);
+}
+
+.loom-card__note {
+  margin-top: 0.45rem;
+  color: var(--ink-soft);
+}
+
+.loom-card__foot {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin-top: 0.6rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--rule);
+}
+
+.loom-card__foot .icon {
+  align-self: center;
+}
+
+.tag {
+  display: inline-block;
+  padding: 0 0.4rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  font: 600 var(--step--2)/1.5 var(--font-sans);
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.legend {
+  margin-top: var(--space-s);
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--rule);
+  font: var(--step--1)/1.45 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.legend ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  margin-top: 0.45rem;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 56rem) {
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--space-m);
+  }
+
+  .legend > p {
+    flex-basis: 100%;
+  }
+}
+
+.legend .legend__langs {
+  column-gap: 0.8rem;
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.legend b {
+  color: var(--ink);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.loom__hint {
+  max-width: 46rem;
+  margin-top: var(--space-xs);
+}
+
+.summary {
+  display: grid;
+  gap: var(--space-xs);
+  max-width: 46rem;
+  margin-top: var(--space-l);
+}
+
+.summary details {
+  margin-top: var(--space-2xs);
+  font: var(--step--1)/1.5 var(--font-sans);
+}
+
+.summary summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.summary ol {
+  margin-top: var(--space-xs);
+  padding-left: 1.75rem;
+}
+
+.summary li + li {
+  margin-top: 0.2rem;
+}
+
+.summary details p {
+  margin-top: var(--space-xs);
+}
+
+/*
+  Batasan (Limitations) and Memakainya (Using it), written by hand in both
+  pages: a title like the other sections', then short notes, each under a
+  rule, two side by side where they fit.
+*/
+.part {
+  padding-block: var(--space-xl) var(--space-2xl);
+  border-top: 1px solid var(--rule);
+}
+
+.part__title {
+  max-width: 46rem;
+  font-size: var(--step-3);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.part__kicker {
+  display: block;
+  margin-bottom: 0.5rem;
+  font: 600 var(--step--1)/1.4 var(--font-sans);
+  letter-spacing: 0;
+  color: var(--ink-soft);
+}
+
+.part__lede {
+  max-width: var(--measure);
+  margin-top: var(--space-s);
+}
+
+.part__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-m) var(--space-l);
+  max-width: 62rem;
+  margin-top: var(--space-l);
+  padding: 0;
+  list-style: none;
+}
+
+.part__list li {
+  padding-top: var(--space-xs);
+  border-top: 2px solid var(--rule-strong);
+}
+
+.part__list h3 {
+  font: 650 var(--step-0)/1.35 var(--font-sans);
+}
+
+.part__list p {
+  margin-top: 0.35rem;
+  font: var(--step--1)/1.6 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.part__list p a {
+  color: var(--ink);
+}
+
+/* The steps of Using it carry their number. */
+.use .part__list {
+  counter-reset: step;
+}
+
+.use .part__list h3::before {
+  counter-increment: step;
+  content: counter(step) ". ";
+  color: var(--thread);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Footer */
+
+.foot {
+  padding-block: var(--space-l) var(--space-xl);
+  border-top: 1px solid var(--rule);
+  background: var(--paper-sunk);
+  font: var(--step--1)/1.6 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.foot p {
+  max-width: 46rem;
+}
+
+.foot p + p {
+  margin-top: var(--space-2xs);
+}
+
+.foot a {
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loom-art .thread,
+  .loom-art .stop,
+  .loom-art .knot,
+  .loom-art .tag > *,
+  .loom-art .weft--over {
+    transition: none;
+  }
+}
+
+/* Windows high contrast and other forced colour modes: the patterns still tell the languages apart. */
+@media (forced-colors: active) {
+  .loom-art .thread,
+  .loom-art .beam,
+  .loom-art .spool__rim,
+  .icon {
+    stroke: CanvasText;
+  }
+
+  .loom-art .weft,
+  .loom-art .tag__string {
+    stroke: Highlight;
+  }
+
+  .loom-art .knot rect,
+  .loom-art .spool__core {
+    fill: Highlight;
+  }
+
+  .loom-art .stop,
+  .loom-art .tag__eyelet {
+  fill: var(--paper);
+  stroke: var(--thread);
+  stroke-width: 1;
+}
+
+.loom-art .tag__text {
+    fill: CanvasText;
+  }
+
+  .loom-art .tag__card,
+  .loom-art .tag__eyelet {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .icon {
+    color: Highlight;
+  }
+
+  .loom-key:focus-visible rect {
+    stroke: Highlight;
+  }
+}

@@ -10,7 +10,7 @@
   "properties": {
     "schema_version": {
       "enum": ["1.0", "1.1"],
-      "description": "1.1 adds borderline to groups, the flag reasons personal_data, link, needs_care, unscreened_script and unreadable_script, masked and truncated to excerpts, neighbours, and glosses. A reader of 1.1 also reads 1.0, where none of them appear."
+      "description": "1.1 adds borderline and keyword_langs to groups, the flag reasons personal_data, link, needs_care, unscreened_script and unreadable_script, masked and truncated to excerpts, neighbours, and glosses. A reader of 1.1 also reads 1.0, where none of them appear."
     },
     "generated_at": {
       "type": "string",
@@ -235,6 +235,13 @@
           "description": "Words and phrases that at least two members use, frequent in this group and rare in others. Proposals flagged duplicate, personal_data, link, needs_care or unscreened_script give no words, and words written like names are left out.",
           "items": {
             "type": "string"
+          }
+        },
+        "keyword_langs": {
+          "type": "array",
+          "description": "The language of each keyword, as many and in the same order: the one that most of the members using the keyword wrote it in. As for the label, an author's own Indonesian version, or the dictionary's Indonesian rendering of a proposal in a local language, counts as Indonesian. On a tie, Indonesian, then the code that sorts first. It lets a screen reader read each keyword in its own language. Written by the engine since schema 1.1; a reader that finds none, or not one per keyword, gives the keywords no language.",
+          "items": {
+            "$ref": "#/$defs/lang"
           }
         },
         "size": {

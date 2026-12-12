@@ -41,6 +41,8 @@ class SchemaValidator {
 
 	private ?stdClass $schema = null;
 
+	private ?string $hash = null;
+
 	/**
 	 * @param string $path Path to a JSON Schema file
 	 */
@@ -63,6 +65,20 @@ class SchemaValidator {
 			$errors[] = [ $error['property'] === '' ? '(root)' : $error['property'], $error['message'] ];
 		}
 		return $errors;
+	}
+
+	/**
+	 * @return string A hash of the schema file, which changes with the schema
+	 */
+	public function getHash(): string {
+		if ( $this->hash === null ) {
+			$hash = is_readable( $this->path ) ? md5_file( $this->path ) : false;
+			if ( $hash === false ) {
+				throw new RuntimeException( "Cannot read the schema at {$this->path}" );
+			}
+			$this->hash = $hash;
+		}
+		return $this->hash;
 	}
 
 	/**

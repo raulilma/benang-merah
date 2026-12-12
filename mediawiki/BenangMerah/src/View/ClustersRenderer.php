@@ -14,6 +14,7 @@ use MediaWiki\Html\Html;
 use MediaWiki\Language\Language;
 use MediaWiki\Languages\LanguageNameUtils;
 use MediaWiki\Linker\LinkRenderer;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Message\Message;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Title\Title;
@@ -61,6 +62,9 @@ class ClustersRenderer {
 
 	/** @var array<string,Title> Pages linked from the output, by prefixed DB key */
 	private array $linkedTitles = [];
+
+	/** @var string[]|null */
+	private ?array $preferredLanguages = null;
 
 	/**
 	 * @param MessageLocalizer $localizer Messages in the language of the output
@@ -244,10 +248,13 @@ class ClustersRenderer {
 	 * @param stdClass $group A group that is not merged into another
 	 * @param CurationForms|null $forms Curator controls, or null for readers
 	 * @param bool $open Whether the curator controls start open
+	 * @param string $notice HTML of a notice about this group, such as what a curator
+	 *  action saved, shown under its heading, where the page opens after the action
 	 * @return string HTML
 	 */
 	public function renderGroup(
-		ClustersDocument $doc, stdClass $group, ?CurationForms $forms = null, bool $open = false
+		ClustersDocument $doc, stdClass $group, ?CurationForms $forms = null, bool $open = false,
+		string $notice = ''
 	): string {
 		$id = (string)$group->id;
 		$status = ClustersDocument::getStatus( $group );
@@ -271,12 +278,16 @@ class ClustersRenderer {
 		$body .= $this->languageChips( $doc->getCombinedLanguages( $group ) );
 		$body .= $this->renderBorderline( $group );
 
-		$keywords = $doc->getCombinedKeywords( $group );
+		$keywords = [];
+		foreach ( $doc->getCombinedKeywordLanguages( $group ) as [ $keyword, $lang ] ) {
+			// Each keyword in the language the result gives it, so a screen reader reads it in that language.
+			$keywords[] = self::isolate( $keyword, $lang );
+		}
 		if ( $keywords ) {
 			$body .= Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-keywords' ],
 				Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
 					$this->msg( 'benangmerah-keywords' )->text() ) . ' ' .
-				$this->language->commaList( array_map( [ self::class, 'isolate' ], $keywords ) )
+				$this->language->commaList( $keywords )
 			);
 		}
 		$body .= $this->renderNote( $group );
@@ -313,7 +324,7 @@ class ClustersRenderer {
 			'class' => "ext-benangmerah-group ext-benangmerah-group--$status",
 			'id' => $anchor,
 			'aria-labelledby' => "$anchor-label",
-		], Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-group-head' ], $head ) . $body );
+		], Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-group-head' ], $head ) . $notice . $body );
 	}
 
 	/**
@@ -347,6 +358,15 @@ class ClustersRenderer {
 		}
 		return Html::rawElement( 'ol', [ 'class' => 'ext-benangmerah-member-list' ] +
 			( $start > 1 ? [ 'start' => (string)$start ] : [] ), $items );
+	}
+
+	/**
+	 * @param ClustersDocument $doc
+	 * @return string The message for a result without groups: one that holds no
+	 *  proposals at all says so, rather than that no groups were formed
+	 */
+	public static function noGroupsKey( ClustersDocument $doc ): string {
+		return $doc->getCount( 'responses_total' ) === 0 ? 'benangmerah-groups-noresponses' : 'benangmerah-groups-none';
 	}
 
 	/**
@@ -430,19 +450,27 @@ class ClustersRenderer {
 				// benangmerah-flag-unreadable_script
 				$reasons[] = Html::element( 'li', [], $this->msg( "benangmerah-flag-$reason" )->text() );
 			}
-			$details = [];
+			$details = '';
 			if ( isset( $flag->duplicate_of ) && is_string( $flag->duplicate_of ) ) {
-				$details[] = $this->msg( 'benangmerah-flag-duplicate-of' )
-					->rawParams( $this->responseLink( $flag->duplicate_of ) )->escaped();
+				$details .= Html::rawElement( 'p', [],
+					$this->msg( 'benangmerah-flag-duplicate-of' )
+						->rawParams( $this->responseLink( $flag->duplicate_of ) )->escaped()
+				);
 			}
-			if ( isset( $flag->detail ) && is_string( $flag->detail ) && $flag->detail !== '' ) {
-				$details[] = self::isolate( $flag->detail );
+			if ( isset( $flag->detail ) && is_string( $flag->detail ) && trim( $flag->detail ) !== '' ) {
+				// The reasons are translated; the engine writes its own note in English only,
+				// so it comes second, labelled, and marked as English.
+				$details .= Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-engine-note' ],
+					Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
+						$this->msg( 'benangmerah-flag-engine-note' )->text() ) . ' ' .
+					self::isolate( $flag->detail, 'en' )
+				);
 			}
 			$rows .= Html::rawElement( 'tr', [],
 				Html::rawElement( 'td', [], $this->responseLink( (string)$flag->response_id ) ) .
 				Html::rawElement( 'td', [], Html::rawElement( 'ul', [ 'class' => 'ext-benangmerah-reasons' ],
 					implode( '', $reasons ) ) ) .
-				Html::rawElement( 'td', [], implode( Html::element( 'br' ), $details ) )
+				Html::rawElement( 'td', [ 'class' => 'ext-benangmerah-flag-details' ], $details )
 			);
 		}
 		return Html::rawElement( 'table', [ 'class' => 'wikitable ext-benangmerah-flags' ],
@@ -495,7 +523,7 @@ class ClustersRenderer {
 		}
 		if ( $rows === '' ) {
 			return $html . Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
-				$this->msg( 'benangmerah-groups-none' )->text() );
+				$this->msg( self::noGroupsKey( $doc ) )->text() );
 		}
 		$pager = $this->pager( $slice, 'groups', $special, [], 'bm-groups', 'ext-benangmerah-groups' );
 		return $html . $pager . self::scrollBox(
@@ -576,7 +604,7 @@ class ClustersRenderer {
 			? Html::element( 'q', [ 'lang' => $question[0], 'dir' => 'auto' ], $question[1] )
 			: self::isolate( $doc->getWikithonId() );
 		if ( $wikithon ) {
-			$questionHtml = $this->link( $wikithon ) . ': ' . $questionHtml;
+			$questionHtml = $this->link( $wikithon ) . $this->msg( 'colon-separator' )->escaped() . $questionHtml;
 		}
 		$html = Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-embed-intro' ],
 			$this->msg( 'benangmerah-embed-intro' )->rawParams( $questionHtml )->escaped() );
@@ -945,10 +973,11 @@ class ClustersRenderer {
 
 	/**
 	 * @param string $text A text from a proposal's page or from a result
+	 * @param string|null $lang The language the text is in, when known
 	 * @return string HTML: the text without direction controls, isolated from the words around it
 	 */
-	public static function isolate( string $text ): string {
-		return Html::element( 'bdi', [], DirectionControls::strip( $text ) );
+	public static function isolate( string $text, ?string $lang = null ): string {
+		return Html::element( 'bdi', $lang === null ? [] : [ 'lang' => $lang ], DirectionControls::strip( $text ) );
 	}
 
 	/**
@@ -1017,10 +1046,21 @@ class ClustersRenderer {
 	}
 
 	/**
-	 * @return string[] Language codes to prefer when a text is given in several
+	 * @return string[] Language codes to prefer when a text is given in several: the
+	 *  reader's language and those MediaWiki falls back to from it, as for messages,
+	 *  then the wiki's language and its fallbacks, then Indonesian and English. So a
+	 *  reader of Javanese gets the Indonesian label when there is no Javanese one.
 	 */
 	private function preferredLanguages(): array {
-		return array_values( array_unique( [ $this->language->getCode(), 'id', 'en' ] ) );
+		if ( $this->preferredLanguages === null ) {
+			$code = $this->language->getCode();
+			[ $own, $site ] = MediaWikiServices::getInstance()->getLanguageFallback()
+				->getAllIncludingSiteLanguage( $code );
+			$this->preferredLanguages = array_values( array_unique(
+				array_merge( [ $code ], $own, $site, [ 'id', 'en' ] )
+			) );
+		}
+		return $this->preferredLanguages;
 	}
 
 	/**
@@ -1035,6 +1075,8 @@ class ClustersRenderer {
 	 * A box around a table with too many columns for a narrow screen. On such
 	 * a screen the box scrolls sideways instead of the page. The box takes
 	 * keyboard focus and has a name, so it can be scrolled without a mouse.
+	 * The ext.benangMerah.scroll module, which the views that show one load,
+	 * keeps the tab stop only while the box can scroll.
 	 *
 	 * @param string $table HTML of the table
 	 * @param array<string,string> $name [ 'aria-labelledby' => id ] or [ 'aria-label' => text ]

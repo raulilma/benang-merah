@@ -45,6 +45,12 @@ class ClustersValidatorTest extends TestCase {
 				},
 				[ 'benangmerah-validation-size', [ 'g1', 4, 3 ] ],
 			],
+			'fewer keyword languages than keywords' => [
+				static function ( stdClass $d ) {
+					$d->groups[0]->keyword_langs = [ 'id' ];
+				},
+				[ 'benangmerah-validation-keyword-langs', [ 'g1', 2, 1 ] ],
+			],
 			'a response in two groups' => [
 				static function ( stdClass $d ) {
 					$d->groups[1]->members[] = 'WikithonResponse:Uji_01';
@@ -397,6 +403,60 @@ class ClustersValidatorTest extends TestCase {
 		);
 		$data->glosses->{'WikithonResponse:Uji_02'}->source = 'author';
 		$this->assertNotEmpty( self::validate( $data ), 'they come from the dictionary only' );
+	}
+
+	public function testVersionsThisWikiReads() {
+		$validator = new ClustersValidator(
+			new SchemaValidator( dirname( __DIR__, 4 ) . '/schema/clusters.schema.json' )
+		);
+		$this->assertSame( [ '1.0', '1.1' ], $validator->getVersions() );
+		$data = self::fixture();
+		foreach ( [ '1.0', '1.1' ] as $version ) {
+			$data->schema_version = $version;
+			$this->assertSame( [], self::validate( $data ), "a result in version $version is read" );
+		}
+	}
+
+	public static function provideOtherVersions(): array {
+		return [ 'a newer one' => [ '2.0' ], 'a newer minor one' => [ '1.2' ], 'an older one' => [ '0.9' ] ];
+	}
+
+	/**
+	 * @dataProvider provideOtherVersions
+	 */
+	public function testOtherVersionsAreNamed( string $version ) {
+		$data = self::fixture();
+		$data->schema_version = $version;
+		$data->groups[0]->members = 'all of them';
+		$this->assertSame(
+			[ [ 'benangmerah-validation-version', [ $version, '1.0, 1.1' ] ] ],
+			self::validate( $data ),
+			'the version is the one problem named: the rest may follow another format'
+		);
+	}
+
+	public function testAMissingVersionIsASchemaProblem() {
+		$data = self::fixture();
+		unset( $data->schema_version );
+		$errors = self::validate( $data );
+		$this->assertSame( 'benangmerah-validation-schema', $errors[0][0] );
+	}
+
+	public function testFingerprintFollowsTheSchema() {
+		$path = dirname( __DIR__, 4 ) . '/schema/clusters.schema.json';
+		$copy = tempnam( sys_get_temp_dir(), 'benangmerah-schema-' );
+		try {
+			copy( $path, $copy );
+			$original = new ClustersValidator( new SchemaValidator( $path ) );
+			$same = new ClustersValidator( new SchemaValidator( $copy ) );
+			$this->assertSame( $original->getFingerprint(), $same->getFingerprint() );
+			file_put_contents( $copy, str_replace( '"1.1"', '"1.1", "1.2"', file_get_contents( $path ) ) );
+			$changed = new ClustersValidator( new SchemaValidator( $copy ) );
+			$this->assertNotSame( $original->getFingerprint(), $changed->getFingerprint() );
+			$this->assertSame( [ '1.0', '1.1', '1.2' ], $changed->getVersions() );
+		} finally {
+			unlink( $copy );
+		}
 	}
 
 	public function testNotAnObject() {

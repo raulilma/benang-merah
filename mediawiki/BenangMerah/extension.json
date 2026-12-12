@@ -47,7 +47,6 @@
 		"BenangMerahClusters": {
 			"class": "MediaWiki\\Extension\\BenangMerah\\Content\\ClustersContentHandler",
 			"services": [
-				"BenangMerah.ClustersValidator",
 				"BenangMerah.WikithonPages"
 			]
 		}
@@ -114,6 +113,7 @@
 	"Hooks": {
 		"ParserFirstCallInit": "main",
 		"ContentModelCanBeUsedOn": "main",
+		"MovePageIsValidMove": "main",
 		"ListDefinedTags": "main",
 		"ChangeTagsListActive": "main",
 		"ArticleViewFooter": "readingbox"
@@ -155,6 +155,11 @@
 			"codexStyleOnly": true,
 			"styles": [
 				"ext.benangMerah.less"
+			]
+		},
+		"ext.benangMerah.scroll": {
+			"scripts": [
+				"ext.benangMerah.scroll.js"
 			]
 		}
 	},

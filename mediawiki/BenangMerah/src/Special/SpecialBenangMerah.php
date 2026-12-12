@@ -14,10 +14,12 @@ use MediaWiki\Extension\BenangMerah\ProposalSet;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Extension\BenangMerah\View\CurationForms;
 use MediaWiki\Extension\BenangMerah\View\Slice;
+use MediaWiki\Extension\BenangMerah\View\UnreadableNotice;
 use MediaWiki\Extension\BenangMerah\WikithonPages;
 use MediaWiki\Html\Html;
 use MediaWiki\Languages\LanguageNameUtils;
 use MediaWiki\Linker\Linker;
+use MediaWiki\Message\Message;
 use MediaWiki\Permissions\PermissionStatus;
 use MediaWiki\Revision\RevisionLookup;
 use MediaWiki\Revision\RevisionRecord;
@@ -42,6 +44,10 @@ use stdClass;
  * (bm-flags) of a result, and the proposals of one group, on a page of their
  * own (bm-members, bm-offset).
  * Merging a group (bm-merge) has a page of its own too.
+ *
+ * A curator action that is refused, for example because another curator
+ * changed the same group in the meantime, shows the result as it is now with
+ * the reason, and keeps the label or note the curator typed in its form.
  */
 class SpecialBenangMerah extends SpecialPage {
 
@@ -162,7 +168,7 @@ class SpecialBenangMerah extends SpecialPage {
 		if ( $op === 'rename' ) {
 			$args['labels'] = $request->getArray( 'bm-label' ) ?? [];
 		} elseif ( $op === 'note' ) {
-			$args['note'] = $request->getText( 'bm-note' );
+			$args['note'] = $request->getCheck( 'bm-note' ) ? $request->getText( 'bm-note' ) : null;
 		} elseif ( $op === 'merge' ) {
 			$args['into'] = (string)$request->getRawVal( 'bm-into' );
 		}
@@ -200,10 +206,13 @@ class SpecialBenangMerah extends SpecialPage {
 		);
 		$renderer = $this->newRenderer( null );
 		$rows = '';
-		foreach ( $this->pages->listResults( $slice->offset, $slice->limit ) as $result ) {
-			if ( $authority->probablyCan( 'read', $result->title ) ) {
-				$rows .= $this->listRow( $result, $renderer );
+		foreach ( $this->pages->listPages( $slice->offset, $slice->limit ) as [ $title, $revision, $read ] ) {
+			if ( !$authority->probablyCan( 'read', $title ) ) {
+				continue;
 			}
+			$rows .= $read->isOK()
+				? $this->listRow( $read->getValue(), $renderer )
+				: $this->unreadableRow( $title, $revision );
 		}
 		if ( $rows === '' && !$slice->isPaged() ) {
 			$out->addHTML( Html::noticeBox(
@@ -213,6 +222,7 @@ class SpecialBenangMerah extends SpecialPage {
 			return;
 		}
 		$pager = $renderer->pager( $slice, 'results', $this->getPageTitle(), [], 'bm-offset' );
+		$out->addModules( [ 'ext.benangMerah.scroll' ] );
 		$headers = '';
 		foreach ( [ 'wikithon', 'responses', 'groups', 'unique', 'flagged', 'priority', 'changed' ] as $column ) {
 			// Messages: benangmerah-list-wikithon, benangmerah-list-responses, benangmerah-list-groups,
@@ -278,25 +288,58 @@ class SpecialBenangMerah extends SpecialPage {
 		] as $count ) {
 			$cells .= Html::element( 'td', [ 'class' => 'ext-benangmerah-num' ], $lang->formatNum( $count ) );
 		}
-		$cells .= Html::rawElement( 'td', [], $this->lastChange( $result ) );
+		$cells .= Html::rawElement( 'td', [], $this->lastChange( $result->title, $result->revision ) );
 		return Html::rawElement( 'tr', [], $cells );
 	}
 
 	/**
-	 * @param LoadedResult $result
+	 * A page that holds no result this wiki can read: its name, that it cannot be
+	 * read, and who changed it last. Its own view says why.
+	 *
+	 * @param Title $title
+	 * @param RevisionRecord $revision
+	 * @return string HTML table row
+	 */
+	private function unreadableRow( Title $title, RevisionRecord $revision ): string {
+		$wikithonId = $this->pages->getWikithonId( $title );
+		return Html::rawElement( 'tr', [ 'class' => 'ext-benangmerah-list-unreadable' ],
+			Html::rawElement( 'td', [],
+				Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-list-name' ],
+					$this->getLinkRenderer()->makeKnownLink(
+						$this->getPageTitle( $wikithonId ), self::wikithonName( $wikithonId ), [ 'dir' => 'auto' ]
+					)
+				)
+			) .
+			Html::element( 'td', [ 'colspan' => 5 ], $this->msg( 'benangmerah-list-unreadable' )->text() ) .
+			Html::rawElement( 'td', [], $this->lastChange( $title, $revision ) )
+		);
+	}
+
+	/**
+	 * @param Title $title
+	 * @param RevisionRecord $revision Its current revision
 	 * @return string HTML: when, by whom, and a link to the history
 	 */
-	private function lastChange( LoadedResult $result ): string {
-		$revision = $result->revision;
+	private function lastChange( Title $title, RevisionRecord $revision ): string {
 		$user = $revision->getUser( RevisionRecord::FOR_THIS_USER, $this->getAuthority() );
 		$when = $this->getLanguage()->userTimeAndDate( $revision->getTimestamp(), $this->getUser() );
-		return $this->msg( 'benangmerah-list-changed-by' )->rawParams(
+		$message = $this->msg( 'benangmerah-list-changed-by' )->rawParams(
 			htmlspecialchars( $when ),
 			$user ? Linker::userLink( $user->getId(), $user->getName() ) : $this->msg( 'rev-deleted-user' )->escaped(),
-			$this->getLinkRenderer()->makeKnownLink(
-				$result->title, $this->msg( 'benangmerah-history' )->text(), [], [ 'action' => 'history' ]
-			)
-		)->escaped();
+			$this->historyLink( $title )
+		);
+		// The user name too, for languages whose words change with the editor's gender.
+		return $message->params( $user ? $user->getName() : '' )->escaped();
+	}
+
+	/**
+	 * @param Title $title
+	 * @return string HTML of a link to the page's history
+	 */
+	private function historyLink( Title $title ): string {
+		return $this->getLinkRenderer()->makeKnownLink(
+			$title, $this->msg( 'benangmerah-history' )->text(), [], [ 'action' => 'history' ]
+		);
 	}
 
 	/**
@@ -315,8 +358,8 @@ class SpecialBenangMerah extends SpecialPage {
 			$this->msg( 'benangmerah-result-title' )->plaintextParams( self::wikithonName( $wikithonId ) )
 		);
 
-		$result = $this->pages->loadLatest( $title );
-		if ( !$result ) {
+		$read = $this->pages->readLatest( $title );
+		if ( !$read ) {
 			$out->addBacklinkSubtitle( $this->getPageTitle() );
 			$out->setStatusCode( 404 );
 			$out->addHTML( Html::errorBox(
@@ -325,12 +368,31 @@ class SpecialBenangMerah extends SpecialPage {
 			) );
 			return;
 		}
+		if ( !$read->isOK() ) {
+			// Brought in without the checks of a save, such as by an XML import: say
+			// what is wrong instead of showing it. That covers a refused action too.
+			$out->addBacklinkSubtitle( $this->getPageTitle() );
+			$out->addHTML( UnreadableNotice::html( $this->getContext(), $read,
+				$this->msg( 'benangmerah-error-unreadable' )->rawParams(
+					$this->getLinkRenderer()->makeKnownLink( $title )
+				),
+				$this->historyLink( $title )
+			) );
+			return;
+		}
+		/** @var LoadedResult $result */
+		$result = $read->getValue();
 		// The view quotes proposals as they are now, for this reader: it must not
 		// be kept by the browser either.
 		$out->disableClientCache();
 		$doc = $result->document;
 		$authority = $this->getAuthority();
 		$canCurate = $authority->isAllowed( CurationService::RIGHT ) && $authority->probablyCan( 'edit', $title );
+		$readOnly = $this->curation->checkReadOnly();
+		if ( $canCurate && !$readOnly->isOK() && !$error ) {
+			// Before a curator starts typing, rather than after.
+			$out->addHTML( Html::warningBox( $this->statusHtml( $readOnly ) ) );
+		}
 
 		// A merge that failed goes back to the page it was sent from.
 		$mergeId = $error && $request->getRawVal( 'bm-op' ) === 'merge'
@@ -363,11 +425,11 @@ class SpecialBenangMerah extends SpecialPage {
 	 */
 	private function noSuchGroup( ClustersDocument $doc, string $groupId ): StatusValue {
 		$group = $doc->getGroup( $groupId );
+		// The id is as the request gave it, so it goes in as plain text, never as wikitext.
 		return $group
-			? StatusValue::newFatal(
-				'benangmerah-error-merged', $groupId, (string)( $group->curation->merged_into ?? '' )
-			)
-			: StatusValue::newFatal( 'benangmerah-error-nogroup', $groupId );
+			? StatusValue::newFatal( 'benangmerah-error-merged', Message::plaintextParam( $groupId ),
+				Message::plaintextParam( (string)( $group->curation->merged_into ?? '' ) ) )
+			: StatusValue::newFatal( 'benangmerah-error-nogroup', Message::plaintextParam( $groupId ) );
 	}
 
 	/**
@@ -384,10 +446,13 @@ class SpecialBenangMerah extends SpecialPage {
 		$doc = $result->document;
 		$wikithonId = $this->pages->getWikithonId( $result->title );
 		$out->addBacklinkSubtitle( $this->getPageTitle() );
+		// A failed action shows at the top, where the page opens. After a saved one
+		// the page opens at the group it acted on, so the notice is there too.
+		$notice = '';
 		if ( $error ) {
 			$out->addHTML( Html::errorBox( $this->statusHtml( $error ) ) );
 		} else {
-			$out->addHTML( $this->savedNotice( $result ) );
+			$notice = $this->savedNotice( $result );
 		}
 
 		$groups = $doc->getTopLevelGroups();
@@ -402,6 +467,10 @@ class SpecialBenangMerah extends SpecialPage {
 		$flags = $doc->getFlags();
 		$flagSlice = new Slice( count( $flags ), $request->getInt( 'bm-flags' ), self::FLAGS_PER_PAGE );
 		$pageGroups = $groupSlice->items( $groups );
+		if ( $notice !== '' && !in_array( $shown, $pageGroups, true ) ) {
+			$out->addHTML( $notice );
+			$notice = '';
+		}
 
 		// Only the proposals this page names or quotes are looked up.
 		$named = $doc->getFlaggedIds( $flagSlice->items( $flags ) );
@@ -418,6 +487,14 @@ class SpecialBenangMerah extends SpecialPage {
 		}
 		$renderer = $this->newRenderer( $this->proposalLookup->load( $this->getAuthority(), $named, $quoted ) );
 		$forms = $canCurate ? $this->newForms( $result, $renderer ) : null;
+		if ( $forms && $error && $request->wasPosted() ) {
+			// The action was refused: what the curator typed stays in its form.
+			$op = (string)$request->getRawVal( 'bm-op' );
+			$forms->keepTyped( $openGroup,
+				$op === 'rename' ? $request->getArray( 'bm-label' ) : null,
+				$op === 'note' && $request->getCheck( 'bm-note' ) ? $request->getText( 'bm-note' ) : null
+			);
+		}
 
 		$html = $renderer->renderSourceNotice( $doc ) . $renderer->renderIntro( $doc, $result->title );
 		$html .= $renderer->heading( 'h2', 'benangmerah-heading-summary' ) . $renderer->renderSummary( $doc );
@@ -436,12 +513,13 @@ class SpecialBenangMerah extends SpecialPage {
 				$this->msg( 'benangmerah-groups-intro' )->text() ) .
 			$groupsPager;
 		foreach ( $pageGroups as $group ) {
-			$html .= $renderer->renderGroup( $doc, $group, $forms, $openGroup === $group->id );
+			$html .= $renderer->renderGroup( $doc, $group, $forms, $openGroup === $group->id,
+				$group === $shown ? $notice : '' );
 		}
 		$html .= $groupsPager;
 		if ( !$groups ) {
 			$html .= Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
-				$this->msg( 'benangmerah-groups-none' )->text() );
+				$this->msg( ClustersRenderer::noGroupsKey( $doc ) )->text() );
 		}
 
 		$uniquePager = $renderer->pager( $uniqueSlice, 'unique', $page,
@@ -547,23 +625,44 @@ class SpecialBenangMerah extends SpecialPage {
 	 * @return CurationForms The curator controls for the shown revision of the result
 	 */
 	private function newForms( LoadedResult $result, ClustersRenderer $renderer ): CurationForms {
+		// A label field in the wiki's language, Indonesian and English, and in the
+		// curator's language when MediaWiki knows it, so a label can be given in each.
+		$labelLanguages = array_filter( array_unique( [
+			$this->getContentLanguage()->getCode(),
+			'id',
+			'en',
+			$this->getLanguage()->getCode(),
+		] ), fn ( string $code ): bool => $this->languageNameUtils->isKnownLanguageTag( $code ) );
 		return new CurationForms(
 			$this->getContext(),
 			$renderer,
 			$this->getPageTitle( $this->pages->getWikithonId( $result->title ) ),
 			$this->getContext()->getCsrfTokenSet()->getToken()->toString(),
-			$result->revision->getId()
+			$result->revision->getId(),
+			$labelLanguages
 		);
 	}
 
 	/**
 	 * After a redirect from a curator action: what was saved, with links to
-	 * the change and to undo it.
+	 * the change and to undo it, as a status that screen readers can find.
 	 *
 	 * @param LoadedResult $result
-	 * @return string HTML
+	 * @return string HTML, empty when there is nothing to report
 	 */
 	private function savedNotice( LoadedResult $result ): string {
+		$notice = $this->savedBox( $result );
+		return $notice === '' ? '' : Html::rawElement( 'div', [
+			'class' => 'ext-benangmerah-notice',
+			'role' => 'status',
+		], $notice );
+	}
+
+	/**
+	 * @param LoadedResult $result
+	 * @return string HTML message box, or an empty string
+	 */
+	private function savedBox( LoadedResult $result ): string {
 		$request = $this->getRequest();
 		if ( $request->getCheck( 'bm-nochange' ) ) {
 			return Html::noticeBox( $this->msg( 'benangmerah-nochange' )->escaped(), 'ext-benangmerah-saved' );

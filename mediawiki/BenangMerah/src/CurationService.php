@@ -8,6 +8,7 @@ use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\Curation;
 use MediaWiki\Extension\BenangMerah\Clusters\CurationException;
 use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
+use MediaWiki\Extension\BenangMerah\Clusters\TextList;
 use MediaWiki\Extension\BenangMerah\Content\ClustersContent;
 use MediaWiki\Json\FormatJson;
 use MediaWiki\Message\Message;
@@ -21,7 +22,13 @@ use MediaWiki\User\UserIdentity;
 use StatusValue;
 use stdClass;
 use Wikimedia\Message\ITextFormatter;
+use Wikimedia\Message\ListParam;
+use Wikimedia\Message\ListType;
+use Wikimedia\Message\MessageParam;
 use Wikimedia\Message\MessageValue;
+use Wikimedia\Message\ParamType;
+use Wikimedia\Message\ScalarParam;
+use Wikimedia\Rdbms\ReadOnlyMode;
 
 /**
  * Saves curator actions and imports as ordinary wiki edits: through the page
@@ -32,7 +39,8 @@ use Wikimedia\Message\MessageValue;
  * The page update API does not check the wiki's page size limit
  * ($wgMaxArticleSize); only the edit page does. So this class checks it, and a
  * result larger than a page may be is not saved, whether it comes from an
- * import or from a curator action.
+ * import or from a curator action. Nor does it check whether the wiki is in
+ * read-only mode, so this class does that too, and says what the wiki says.
  */
 class CurationService {
 
@@ -51,6 +59,8 @@ class CurationService {
 
 	private ITextFormatter $contentLanguageFormatter;
 
+	private ReadOnlyMode $readOnlyMode;
+
 	/** The largest page this wiki takes, in bytes. */
 	private int $maxSize;
 
@@ -58,26 +68,34 @@ class CurationService {
 	 * @param WikithonPages $pages
 	 * @param WikiPageFactory $wikiPageFactory
 	 * @param ITextFormatter $contentLanguageFormatter Formats edit summaries in the wiki's language
+	 * @param ReadOnlyMode $readOnlyMode
 	 * @param int $maxArticleSize The largest page this wiki takes, in kibibytes ($wgMaxArticleSize)
 	 */
 	public function __construct(
 		WikithonPages $pages,
 		WikiPageFactory $wikiPageFactory,
 		ITextFormatter $contentLanguageFormatter,
+		ReadOnlyMode $readOnlyMode,
 		int $maxArticleSize
 	) {
 		$this->pages = $pages;
 		$this->wikiPageFactory = $wikiPageFactory;
 		$this->contentLanguageFormatter = $contentLanguageFormatter;
+		$this->readOnlyMode = $readOnlyMode;
 		$this->maxSize = $maxArticleSize * 1024;
 	}
 
 	/**
 	 * Apply one curator action and save it as an edit.
 	 *
-	 * The caller checks the CSRF token. This method checks the curate right and
-	 * the ordinary edit permission, which covers blocks, page protection, the
-	 * namespace protection, rate limits and read-only mode.
+	 * The caller checks the CSRF token. This method checks the curate right,
+	 * read-only mode and the ordinary edit permission, which covers blocks, page
+	 * protection, the namespace protection and rate limits.
+	 *
+	 * When the curator looked at an older revision than the current one, the
+	 * action is applied to the current one, unless a group it acts on changed in
+	 * between (see Curation::changedGroups()): a change to another group, by
+	 * another curator, is kept.
 	 *
 	 * @param Authority $performer
 	 * @param Title $title Page in the BenangMerah namespace
@@ -95,21 +113,43 @@ class CurationService {
 		if ( !$performer->isAllowed( self::RIGHT ) ) {
 			return StatusValue::newFatal( 'benangmerah-error-permission' );
 		}
+		$readOnly = $this->checkReadOnly();
+		if ( !$readOnly->isOK() ) {
+			return $readOnly;
+		}
 		$permissionStatus = PermissionStatus::newEmpty();
 		if ( !$performer->authorizeWrite( 'edit', $title, $permissionStatus ) ) {
 			return $permissionStatus;
 		}
-		$current = $this->pages->loadLatest( $title );
-		if ( !$current ) {
-			return StatusValue::newFatal( 'benangmerah-error-noresult', $title->getPrefixedText() );
+		$read = $this->pages->readLatest( $title );
+		if ( !$read ) {
+			return StatusValue::newFatal(
+				'benangmerah-error-noresult', Message::plaintextParam( $title->getPrefixedText() )
+			);
 		}
+		if ( !$read->isOK() ) {
+			// The page holds no result this wiki can read; say why.
+			return $read;
+		}
+		/** @var LoadedResult $current */
+		$current = $read->getValue();
 		if ( $baseRevId && $baseRevId !== $current->revision->getId() ) {
-			return StatusValue::newFatal( 'benangmerah-error-conflict' );
+			$seen = $this->pages->loadRevision( $baseRevId, $title );
+			$changed = $seen
+				? Curation::changedGroups( $seen->document, $current->document, $op, $groupId, $args )
+				: [ $groupId ];
+			if ( $changed ) {
+				// When the revision seen cannot be read, the group is named as the curator sent it.
+				return StatusValue::newFatal(
+					'benangmerah-error-conflict', Message::plaintextParam( implode( ', ', $changed ) ),
+					count( $changed )
+				);
+			}
 		}
 		try {
 			$change = Curation::apply( $current->document->getData(), $op, $groupId, $args );
 		} catch ( CurationException $e ) {
-			return StatusValue::newFatal( $e->getMessageKey(), ...$e->getParams() );
+			return StatusValue::newFatal( $e->getMessageKey(), ...self::messageParams( $e->getParams() ) );
 		}
 		if ( !$change->changed ) {
 			return StatusValue::newGood( [
@@ -146,6 +186,10 @@ class CurationService {
 	public function save(
 		$performer, Title $title, stdClass $data, string $summary, string $tag, ?RevisionRecord $expectedParent
 	): StatusValue {
+		$readOnly = $this->checkReadOnly();
+		if ( !$readOnly->isOK() ) {
+			return $readOnly;
+		}
 		$content = $this->newContent( $data );
 		$size = $this->checkSize( $content );
 		if ( !$size->isOK() ) {
@@ -154,7 +198,7 @@ class CurationService {
 		$updater = $this->wikiPageFactory->newFromTitle( $title )->newPageUpdater( $performer );
 		// Compare and swap: refuse to overwrite an edit that came in after the result was read.
 		if ( $updater->hasEditConflict( $expectedParent ? $expectedParent->getId() : 0 ) ) {
-			return StatusValue::newFatal( 'benangmerah-error-conflict' );
+			return StatusValue::newFatal( 'benangmerah-error-changed' );
 		}
 		$updater->setContent( SlotRecord::MAIN, $content );
 		$updater->addTag( $tag );
@@ -184,6 +228,18 @@ class CurationService {
 	}
 
 	/**
+	 * The page update API saves even while the wiki is in read-only mode, until
+	 * the database refuses, so the edit page's check comes first.
+	 *
+	 * @return StatusValue Not OK, with the wiki's own message and its reason, while
+	 *  the wiki is in read-only mode
+	 */
+	public function checkReadOnly(): StatusValue {
+		$reason = $this->readOnlyMode->getReason();
+		return $reason === false ? StatusValue::newGood() : StatusValue::newFatal( 'readonlytext', $reason );
+	}
+
+	/**
 	 * The check the edit page makes ($wgMaxArticleSize), which the page update API does not.
 	 *
 	 * @param ClustersContent $content
@@ -202,16 +258,47 @@ class CurationService {
 	/**
 	 * An edit summary, whose parameters, such as a label or the engine's
 	 * version from a result, are given without direction controls, so that
-	 * the page history shows them in the order they are stored.
+	 * the page history shows them in the order they are stored. A number is
+	 * written the way the wiki's language writes numbers, and a list is joined
+	 * the way it joins lists.
 	 *
 	 * @param string $key
-	 * @param array $params
+	 * @param array<int,string|int|TextList> $params
 	 * @return string Message text in the wiki's language
 	 */
 	public function format( string $key, array $params ): string {
-		$params = array_map(
-			static fn ( $param ) => is_string( $param ) ? DirectionControls::strip( $param ) : $param, $params
-		);
+		$params = array_map( static function ( $param ) {
+			if ( $param instanceof TextList ) {
+				// ListType's constants, which MediaWiki 1.45 made the cases of an enum.
+				return new ListParam( $param->type === TextList::SEMICOLON ? ListType::SEMICOLON : ListType::COMMA,
+					array_map( [ DirectionControls::class, 'strip' ], $param->items ) );
+			}
+			if ( is_int( $param ) ) {
+				return new ScalarParam( ParamType::NUM, $param );
+			}
+			return is_string( $param ) ? DirectionControls::strip( $param ) : $param;
+		}, $params );
 		return $this->contentLanguageFormatter->format( MessageValue::new( $key, $params ) );
+	}
+
+	/**
+	 * Parameters of an error from a class without MediaWiki dependencies, such
+	 * as Curation or ClustersValidator, made ready for a message that may be
+	 * parsed as wikitext. A string, such as a group id as the curator sent it or
+	 * a proposal id from a page, is a plain text parameter, so it shows as the
+	 * text it is and never as a link or a template. A number is a number
+	 * parameter, so the message writes it the way its language writes numbers,
+	 * and PLURAL sees a number.
+	 *
+	 * @param array<int,string|int> $params
+	 * @return array<int,MessageParam>
+	 */
+	public static function messageParams( array $params ): array {
+		return array_map( static function ( $param ) {
+			if ( is_string( $param ) ) {
+				return Message::plaintextParam( $param );
+			}
+			return is_int( $param ) ? Message::numParam( $param ) : $param;
+		}, $params );
 	}
 }

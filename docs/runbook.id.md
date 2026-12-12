@@ -107,7 +107,7 @@ Satu pengaturan per baris, ditulis `NAMA=nilai`. Baris yang diawali `#` hanya ca
 | `QUESTION` | Tidak wajib. Berkas pertanyaan yang ditulis tangan, dipakai sebagai ganti yang ditulis ekspor (lihat [Pertanyaan Wikithon](#pertanyaan-wikithon)). |
 | `DICTIONARY`, `NEEDS_CARE` | Tidak wajib. Daftar kata komunitas untuk bantuan membaca dan kata kunci, dan daftar kata yang perlu perhatian ([README mesin](../engine/README.md#group-responses)). |
 | `SAVE_AS` | Tidak wajib. Pengguna wiki yang tercatat menyimpan hasil. Bawaannya `Maintenance script`. |
-| `PHP`, `MODEL`, `MODELS` | Tidak wajib. Program PHP (bawaan `php`), model mesin (bawaan `e5-small`), dan folder modelnya (bawaan `models` di dalam `WORK`). |
+| `PHP`, `MODEL`, `MODELS` | Tidak wajib. Program PHP (bawaan `php`), model mesin (bawaan `e5-small`; `e5-small-fp32` memberi kelompok yang sama di komputer mana pun, dengan unduhan lebih besar dan memori lebih banyak, lihat [tempat mesin berjalan](compatibility.id.md#6-tempat-mesin-berjalan)), dan folder modelnya (bawaan `models` di dalam `WORK`). |
 
 ### 5. Siapkan folder kerja
 
@@ -123,7 +123,7 @@ sudo chmod 700 /var/lib/benang-merah
 sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --fetch-model
 ```
 
-Model bawaan berukuran 135 MB dan dicocokkan dengan SHA-256-nya setelah diunduh. Server tanpa internet bisa memakai salinan dari komputer lain: unduh di sana dengan `benang-merah models --fetch e5-small`, lalu salin folder `e5-small` ke `/var/lib/benang-merah/models/` dan jadikan `www-data` pemiliknya ([internet sekali, atau salinan luring](compatibility.id.md#8-internet-sekali-atau-salinan-luring)).
+Model bawaan berukuran 135 MB dan dicocokkan dengan SHA-256-nya setelah diunduh. Server tanpa internet bisa memakai salinan dari komputer lain: unduh di sana dengan `BENANG_MERAH_CACHE=./models benang-merah models --fetch e5-small`, lalu salin folder yang terbentuk, `models/Xenova--multilingual-e5-small`, ke `/var/lib/benang-merah/models/` di server dan jadikan `www-data` pemiliknya (folder yang sama juga memuat `e5-small-fp32` kalau model itu ikut diunduh) ([internet sekali, atau salinan luring](compatibility.id.md#8-internet-sekali-atau-salinan-luring)).
 
 Setelah model ada, biarkan `OFFLINE=yes`. Dengan itu putaran tidak pernah memakai jaringan, bahkan kalau model rusak atau terhapus: putaran berhenti dan bilang begitu.
 
@@ -271,7 +271,7 @@ Pesan dari `round.sh` sendiri dalam bahasa Inggris. Pesan dari langkah-langkahny
 | `Done. This was a dry run, so nothing was saved on the wiki.` | Uji coba berhasil. Tidak ada yang berubah di wiki. |
 | `The files of this round, which held proposals' words, are deleted.` | Berkas ekspor dan hasil mesin, yang memuat kata-kata usulan, sudah dihapus. Selalu terjadi di akhir putaran. |
 | `Stopped at step 1 of 3 (export), which ended with exit code …` | Ekspor gagal. Baris-baris menjorok di atasnya menyebut sebabnya (lihat tabel berikutnya). Tidak ada yang disimpan. |
-| `Stopped after step 1 of 3 (export): there is no proposal of … to group.` | Belum ada usulan yang boleh dipakai: belum ada yang menulis, belum ada yang setuju, atau nama Wikithon di `WIKITHON` tidak sama dengan judul halamannya. Baca laporan ekspor di log. |
+| `Stopped after step 1 of 3 (export): there is no proposal of … to group.` | Belum ada usulan yang boleh dipakai: belum ada yang menulis, atau belum ada yang setuju. Baca laporan ekspor di log. |
 | `Stopped at step 2 of 3 (grouping), which ended with exit code 3. The engine's model files are missing or damaged …` | Model mesin belum ada atau rusak, dan tidak diunduh. Jalankan `--fetch-model` sekali (langkah 6 pemasangan). |
 | `Stopped at step 2 of 3 (grouping), which ended with exit code …` | Mesin gagal. Baris `benang-merah: error:` di atasnya menyebut sebab dan jalan keluarnya. |
 | `Stopped at step 3 of 3 (saving), which ended with exit code …` | Hasil tidak disimpan. Sebabnya ada di baris di atasnya, paling sering karena kurator sudah mulai bekerja (lihat [Saat kurator mulai meninjau](#saat-kurator-mulai-meninjau)). |
@@ -298,6 +298,9 @@ Pesan dari `round.sh` sendiri dalam bahasa Inggris. Pesan dari langkah-langkahny
 | `Warning: … holds no question in the properties …` | Halaman Wikithon tidak menyimpan pertanyaannya. Putaran tetap berjalan, tetapi hasilnya tanpa pertanyaan. Lihat [Pertanyaan Wikithon](#pertanyaan-wikithon). |
 | `The "SemanticMediaWiki" extension must be installed for this script to run.` | Ekspor butuh Semantic MediaWiki, yang hanya ada di MediaWiki 1.43 ([versi yang diuji](../mediawiki/README.md#tested-versions)). |
 | `The export stopped before reading any proposal, because a setting is not usable:` | Ada pengaturan Benang Merah di `LocalSettings.php` yang tidak bisa dipakai, misalnya kategori persetujuan yang halamannya belum ada. Baris berikutnya menyebut yang mana. |
+| `No page has … as its "…", so nothing was exported and no file was written.` (`Tidak ada halaman yang mencantumkan … sebagai "…"-nya, …`) | Tidak ada halaman yang menyebut Wikithon ini: nama di `WIKITHON` tidak sama dengan judul halaman Wikithon-nya, paling sering karena salah ketik. Perbaiki di `/etc/benang-merah/round.conf`. |
+| `… does not hold a grouping result that this wiki can read:` (`… tidak berisi hasil pengelompokan yang dapat dibaca wiki ini:`) | Halaman hasilnya diubah di luar Benang Merah, misalnya lewat impor XML, menjadi sesuatu yang tidak dapat dibaca wiki; baris-baris di bawahnya menyebut apa masalahnya. Batalkan perubahan itu lewat riwayat halaman, atau jalankan putaran dengan `--force` untuk menyimpan hasil baru di atasnya. |
+| `The database is currently locked to new entries and other modifications …` (`Pangkalan data sedang dikunci …`) | Wiki sedang dalam mode baca saja, misalnya selama pemeliharaan, jadi tidak ada yang disimpan. Di akhir pesannya ada alasan yang diberikan administrator. Jalankan putaran lagi setelah wiki bisa ditulisi. |
 | `"…" is not a valid value of the property "Response wikithon".` | Nama di `WIKITHON` tidak cocok dengan properti Wikithon. Tulis judul halaman Wikithon persis. |
 | `benang-merah: … proposals: … in … groups …` | Ringkasan mesin: berapa usulan, berapa kelompok, berapa suara unik, dan berapa yang ditandai untuk dibaca orang. |
 | `benang-merah: error: … the proposals are for …, but the question is …` | `id` di berkas pertanyaan tulisan tangan tidak sama dengan Wikithon yang diekspor. Samakan. |

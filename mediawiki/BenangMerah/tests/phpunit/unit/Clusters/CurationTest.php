@@ -10,6 +10,7 @@ use MediaWiki\Extension\BenangMerah\Clusters\CurationChange;
 use MediaWiki\Extension\BenangMerah\Clusters\CurationException;
 use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
 use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
+use MediaWiki\Extension\BenangMerah\Clusters\TextList;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 
@@ -17,6 +18,7 @@ use stdClass;
  * @covers \MediaWiki\Extension\BenangMerah\Clusters\Curation
  * @covers \MediaWiki\Extension\BenangMerah\Clusters\CurationChange
  * @covers \MediaWiki\Extension\BenangMerah\Clusters\CurationException
+ * @covers \MediaWiki\Extension\BenangMerah\Clusters\TextList
  */
 class CurationTest extends TestCase {
 
@@ -101,11 +103,38 @@ class CurationTest extends TestCase {
 			'whitespace is tidied and an empty language is removed'
 		);
 		$this->assertSame( 'benangmerah-editsummary-rename', $change->summaryKey );
-		$this->assertSame( [ 'g2', 'teman sebaya yang mendengar / kanca sing ngrungokake' ], $change->summaryParams );
+		$this->assertEquals(
+			[ 'g2', new TextList( TextList::SEMICOLON, [ 'teman sebaya yang mendengar', 'kanca sing ngrungokake' ] ) ],
+			$change->summaryParams,
+			'the labels go to the edit summary as a list, which the wiki\'s language joins its own way'
+		);
 		self::assertStillValid( $change );
 
 		$same = Curation::apply( $change->data, 'rename', 'g2', [ 'labels' => (array)$label->text ] );
 		$this->assertFalse( $same->changed );
+	}
+
+	public function testRenameOneLanguageKeepsTheOthers() {
+		$change = Curation::apply( self::fixture(), 'rename', 'g2', [ 'lang' => 'jv', 'label' => 'kanca' ] );
+		$this->assertSame(
+			[ 'id' => 'teman sebaya', 'en' => 'peer listeners', 'jv' => 'kanca' ],
+			(array)$change->data->groups[1]->label->text
+		);
+		self::assertStillValid( $change );
+
+		// Another curator saved an Indonesian label in the meantime: it stays.
+		$other = Curation::apply( self::fixture(), 'rename', 'g2', [ 'lang' => 'id', 'label' => 'pendengar sebaya' ] );
+		$change = Curation::apply( $other->data, 'rename', 'g2', [ 'lang' => 'en', 'label' => 'peer support' ] );
+		$this->assertSame(
+			[ 'id' => 'pendengar sebaya', 'en' => 'peer support' ],
+			(array)$change->data->groups[1]->label->text
+		);
+
+		$removed = Curation::apply( self::fixture(), 'rename', 'g2', [ 'lang' => 'en', 'label' => '' ] );
+		$this->assertSame( [ 'id' => 'teman sebaya' ], (array)$removed->data->groups[1]->label->text,
+			'an empty label removes that language' );
+		self::assertFails( 'benangmerah-error-label-lang', [ '' ],
+			static fn () => Curation::apply( self::fixture(), 'rename', 'g2', [ 'label' => 'x' ] ) );
 	}
 
 	public function testAcceptingTheSuggestedLabelMarksItAsTheCurators() {
@@ -146,6 +175,17 @@ class CurationTest extends TestCase {
 			] ) );
 	}
 
+	public function testANoteMustBeGiven() {
+		$noted = Curation::apply( self::fixture(), 'note', 'g1', [ 'note' => 'Keep' ] );
+		foreach ( [ [], [ 'note' => null ] ] as $args ) {
+			self::assertFails( 'benangmerah-error-note-missing', [ 'g1' ],
+				static fn () => Curation::apply( $noted->data, 'note', 'g1', $args ) );
+		}
+		$removed = Curation::apply( $noted->data, 'note', 'g1', [ 'note' => '' ] );
+		$this->assertSame( 'benangmerah-editsummary-note-remove', $removed->summaryKey,
+			'only an empty note removes one' );
+	}
+
 	public function testLabelsAndNotesAreSavedWithoutDirectionControls() {
 		$controls = implode( '', DirectionControls::CHARACTERS );
 		$renamed = Curation::apply( self::fixture(), 'rename', 'g2', [
@@ -153,8 +193,8 @@ class CurationTest extends TestCase {
 		] );
 		$this->assertSame( [ 'id' => 'teman sebaya 24 jam' ], (array)$renamed->data->groups[1]->label->text,
 			'a label of nothing but controls is no label' );
-		$this->assertSame( [ 'g2', 'teman sebaya 24 jam' ], $renamed->summaryParams,
-			'the edit summary has none either' );
+		$this->assertEquals( [ 'g2', new TextList( TextList::SEMICOLON, [ 'teman sebaya 24 jam' ] ) ],
+			$renamed->summaryParams, 'the edit summary has none either' );
 
 		$noted = Curation::apply( self::fixture(), 'note', 'g1', [
 			'note' => "Baca \u{2067}lagi\u{2069}, kelas 1\u{202E}2",
@@ -189,7 +229,8 @@ class CurationTest extends TestCase {
 		$first = Curation::apply( self::fixture(), 'merge', 'g2', [ 'into' => 'g3' ] );
 		$second = Curation::apply( $first->data, 'merge', 'g3', [ 'into' => 'g1' ] );
 		$this->assertSame( 'benangmerah-editsummary-merge-with', $second->summaryKey );
-		$this->assertSame( [ 'g3', 'g1', 1, 'g2' ], $second->summaryParams );
+		$this->assertEquals( [ 'g3', 'g1', 1, new TextList( TextList::COMMA, [ 'g2' ] ) ], $second->summaryParams,
+			'the count is a number and the groups that moved along are a list' );
 		$this->assertSame( 'g1', $second->data->groups[1]->curation->merged_into, 'no chains of merges' );
 		self::assertStillValid( $second );
 		$this->assertSame( 7, ( new ClustersDocument( $second->data ) )->getCombinedSize( $second->data->groups[0] ) );
@@ -229,6 +270,71 @@ class CurationTest extends TestCase {
 
 		self::assertFails( 'benangmerah-error-not-merged', [ 'g2' ],
 			static fn () => Curation::apply( self::fixture(), 'unmerge', 'g2' ) );
+	}
+
+	public static function provideChangesInBetween(): array {
+		return [
+			'another group confirmed' => [
+				[ 'confirm', 'g2' ], [ 'setpriority', 'g1' ], [],
+			],
+			'the same group confirmed' => [
+				[ 'confirm', 'g1' ], [ 'setpriority', 'g1' ], [ 'g1' ],
+			],
+			'a note on the same group, then a label' => [
+				[ 'note', 'g1', [ 'note' => 'Lihat lagi' ] ], [ 'rename', 'g1', [ 'lang' => 'en', 'label' => 'x' ] ],
+				[ 'g1' ],
+			],
+			'another group renamed in another language' => [
+				[ 'rename', 'g2', [ 'lang' => 'en', 'label' => 'peer support' ] ],
+				[ 'rename', 'g1', [ 'lang' => 'id', 'label' => 'ruang BK' ] ], [],
+			],
+			'another group merged into the same target' => [
+				[ 'merge', 'g3', [ 'into' => 'g1' ] ], [ 'merge', 'g2', [ 'into' => 'g1' ] ], [],
+			],
+			'the target of a merge rejected' => [
+				[ 'reject', 'g1' ], [ 'merge', 'g2', [ 'into' => 'g1' ] ], [ 'g1' ],
+			],
+			'a group merged into the one being merged, which would move along' => [
+				[ 'merge', 'g3', [ 'into' => 'g2' ] ], [ 'merge', 'g2', [ 'into' => 'g1' ] ], [ 'g3' ],
+			],
+			'the group merged elsewhere' => [
+				[ 'merge', 'g3', [ 'into' => 'g1' ] ], [ 'reject', 'g3' ], [ 'g3' ],
+			],
+		];
+	}
+
+	/**
+	 * @dataProvider provideChangesInBetween
+	 */
+	public function testOnlyChangesToTheSameGroupsConflict( array $before, array $action, array $expected ) {
+		$seen = self::fixture();
+		$now = Curation::apply( self::fixture(), $before[0], $before[1], $before[2] ?? [] )->data;
+		[ $op, $groupId, $args ] = $action + [ 2 => [] ];
+		$this->assertSame( $expected, Curation::changedGroups(
+			new ClustersDocument( $seen ), new ClustersDocument( $now ), $op, $groupId, $args
+		) );
+		if ( !$expected ) {
+			// Then the action is applied to the result as it is now, and keeps the other change.
+			$change = Curation::apply( $now, $op, $groupId, $args );
+			$this->assertTrue( $change->changed );
+			$this->assertNotEquals( json_encode( $seen ), json_encode( $change->data ) );
+			self::assertStillValid( $change );
+			$other = ( new ClustersDocument( $now ) )->getGroup( $before[1] );
+			$this->assertEquals( $other, ( new ClustersDocument( $change->data ) )->getGroup( $before[1] ),
+				'the other curator\'s change is kept' );
+		}
+	}
+
+	public function testAGroupMissingOnOneSideConflicts() {
+		$seen = self::fixture();
+		$now = self::fixture();
+		array_pop( $now->groups );
+		$this->assertSame( [ 'g3' ], Curation::changedGroups(
+			new ClustersDocument( $seen ), new ClustersDocument( $now ), 'confirm', 'g3'
+		) );
+		$this->assertSame( [], Curation::changedGroups(
+			new ClustersDocument( $seen ), new ClustersDocument( $now ), 'confirm', 'g9'
+		), 'a group neither has is for the action itself to refuse' );
 	}
 
 	public function testUnknownOperationAndGroup() {

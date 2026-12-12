@@ -1,6 +1,8 @@
 /*
-  Write the two sections after the language lens into the /next/ pages, so
-  they read without JavaScript.
+  Write two sections into both pages, so they read without JavaScript:
+  How it works between the proposal reader and the evaluation, between the
+  how:start and how:end markers, and Design questions after the limitations,
+  between probes:start and probes:end.
 
   - How it works: the path of one synthetic proposal from the wiki, through
     the export, the engine on the organisation's own server and the result
@@ -12,14 +14,14 @@
     questions young people would answer before anything is built and what is
     not known yet.
 
-  The texts are in site/next/assets/how-strings.js. The sketches take their
+  The texts are in site/assets/how-strings.js. The sketches take their
   proposals, groups and counts from site/data/synthetic.clusters.json, and
   the thread of the diagram is the proposal the contributor sketch shows, so
   both stay in step with the result: "your proposal" is a proposal of the
   largest group written in a local language, with its author's own
   Indonesian version where one exists; the jury sketch shows the three
   largest groups, each with one proposal in its original words first. Only
-  proposals that may be quoted (site/next/assets/quoting.js) are shown.
+  proposals that may be quoted (site/assets/quoting.js) are shown.
 
   Usage, from the repository root: node tools/site_how.mjs
   With --check it writes nothing and exits with status 1 when a page is out
@@ -29,20 +31,23 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LANGS, excerpt, labelOf, shortId } from "../site/next/assets/weave.js";
-import { mayQuote } from "../site/next/assets/quoting.js";
-import { STRINGS } from "../site/next/assets/strings.js";
-import { HOW } from "../site/next/assets/how-strings.js";
+import { LANGS, excerpt, labelOf, shortId } from "../site/assets/weave.js";
+import { mayQuote } from "../site/assets/quoting.js";
+import { STRINGS } from "../site/assets/strings.js";
+import { HOW } from "../site/assets/how-strings.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const at = (...parts) => join(ROOT, ...parts);
 const CHECK = process.argv.includes("--check");
 const PAGES = [
-  { lang: "id", file: "site/next/index.html", assets: "assets/" },
-  { lang: "en", file: "site/next/en/index.html", assets: "../assets/" },
+  { lang: "id", file: "site/index.html", assets: "assets/" },
+  { lang: "en", file: "site/en/index.html", assets: "../assets/" },
 ];
-const START = "<!-- how:start -->";
-const END = "<!-- how:end -->";
+/* Each section's markers in the pages, and what writes it. */
+const PARTS = [
+  { name: "how", start: "<!-- how:start -->", end: "<!-- how:end -->", write: howSection },
+  { name: "probes", start: "<!-- probes:start -->", end: "<!-- probes:end -->", write: probesSection },
+];
 const REPO = "https://github.com/raulilma/benang-merah/blob/main/";
 const ISSUES = "https://github.com/raulilma/benang-merah/issues/";
 /* The languages proposals are written in that are neither the national language nor English. */
@@ -394,13 +399,12 @@ function probesSection(page, pick) {
   ];
 }
 
-function block(page, pick) {
+function block(part, page, pick) {
   const lines = [
-    START,
+    part.start,
     "<!-- Written by tools/site_how.mjs from the engine's synthetic result: change the tool or assets/how-strings.js, then run it again. -->",
-    ...howSection(page, pick),
-    ...probesSection(page, pick),
-    END,
+    ...part.write(page, pick),
+    part.end,
   ];
   return lines.map((line) => (line ? `  ${line}` : line)).join("\n");
 }
@@ -411,10 +415,13 @@ function main() {
   const stale = [];
   for (const page of PAGES) {
     const html = read(page.file);
-    const start = html.indexOf(`  ${START}`);
-    const end = html.indexOf(END, start);
-    if (start < 0 || end < 0) throw new Error(`${page.file} has no how markers`);
-    const next = html.slice(0, start) + block(page, pick) + html.slice(end + END.length);
+    let next = html;
+    for (const part of PARTS) {
+      const start = next.indexOf(`  ${part.start}`);
+      const end = next.indexOf(part.end, start);
+      if (start < 0 || end < 0) throw new Error(`${page.file} has no ${part.name} markers`);
+      next = next.slice(0, start) + block(part, page, pick) + next.slice(end + part.end.length);
+    }
     if (next === html) continue;
     if (CHECK) stale.push(page.file);
     else {

@@ -1,6 +1,6 @@
 # Benang Merah
 
-**Menemukan benang merah dari tulisan anak muda, lintas bahasa daerah di Indonesia, langsung di wiki yang sudah mereka pakai, bila wiki itu bisa menjalankannya.**
+**Membantu menemukan benang merah dari tulisan anak muda, lintas bahasa daerah di Indonesia, langsung di wiki yang sudah mereka pakai, bila wiki itu bisa menjalankannya.**
 
 [![checks](https://github.com/raulilma/benang-merah/actions/workflows/checks.yml/badge.svg)](https://github.com/raulilma/benang-merah/actions/workflows/checks.yml)
 
@@ -8,9 +8,9 @@
 
 > **Status: prototipe awal, dimulai Desember 2026.** Ini proyek open source independen, tidak berafiliasi dengan dan tidak didukung oleh wiki, organisasi, atau penyandang dana mana pun yang disebut di sini. Repositori ini tidak memuat usulan kebijakan asli dari anak muda: pengujian dan demo memakai dataset sintetis yang ditulis khusus untuk proyek ini, dan evaluasinya memakai korpus riset berlisensi terbuka.
 
-**Coba sendiri.** [Situs demo](https://raulilma.github.io/benang-merah/) menunjukkan apa yang dilihat kurator untuk Wikithon sintetis: 72 usulan rekaan dalam bahasa Indonesia, Jawa, dan Inggris, dikelompokkan menurut gagasan. Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, juga dalam bahasa Sasak, dan berapa biayanya di CPU biasa, ada di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris). [Ekstensi MediaWiki](mediawiki/), yang diuji di rilis dukungan jangka panjang 1.43 dan 1.47, menyimpan hasil yang sama di wiki, tempat kurator mengonfirmasi, mengganti nama, dan menggabungkan kelompok sebagai suntingan biasa. Bisa tidaknya sebuah wiki menjalankannya, dan apa yang dibutuhkan, ada di [daftar periksa](docs/compatibility.id.md) yang diisi bersama tuan rumah.
+**Coba sendiri.** [Situs demo](https://raulilma.github.io/benang-merah/) menenun Wikithon sintetis, 72 usulan rekaan dalam bahasa Indonesia, Jawa, dan Inggris, menjadi tenunan: setiap usulan satu benang, benang merah mengikat kelompok yang disarankan mesin, dan setiap usulan lain tetap tampil sebagai suara unik. Situs itu juga menunjukkan seberapa sering kelompok itu tepat dan berapa banyak gagasan bersama yang terlewat, dan memungkinkan Anda membaca sebuah usulan di samping usulan terdekat dalam bahasa lain. Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, juga dalam bahasa Sasak, dan berapa biayanya di CPU biasa, ada di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris). [Ekstensi MediaWiki](mediawiki/), yang diuji di rilis dukungan jangka panjang 1.43 dan 1.47, menyimpan hasil yang sama di wiki, tempat kurator mengonfirmasi, mengganti nama, dan menggabungkan kelompok sebagai suntingan biasa. Bisa tidaknya sebuah wiki menjalankannya, dan apa yang dibutuhkan, ada di [daftar periksa](docs/compatibility.id.md) yang diisi bersama tuan rumah.
 
-![Situs demo dengan Wikithon sintetis: pertanyaannya, berapa usulan yang masuk kelompok atau berdiri sendiri, dan kelompok terbesar dengan bahasa, kata kunci, dan kata-kata penulisnya sendiri](docs/img/site-id.png)
+![Situs demo: apa yang dilakukan Benang Merah, bagian-bagian halamannya, dan pertanyaan Wikithon sintetis di atas tenunan, tempat setiap usulan menjadi benang yang diwarnai menurut bahasanya, simpul merah mengikat kelompok yang disarankan mesin, dan suara unik tetap menjadi benang tunggal](docs/img/site-id.png)
 
 ## Kenapa
 
@@ -27,7 +27,7 @@ Benang Merah membantu orang yang membaca usulan-usulan ini (sesama kontributor, 
 
 ## Yang dilakukan
 
-- **Mengelompokkan usulan berdasarkan gagasan, lintas bahasa.** Model multibahasa yang kecil, berjalan di server CPU biasa, menempatkan usulan yang bermakna sama secara berdekatan walaupun ditulis dalam bahasa berbeda. Usulan beraksara Bali, Jawa, Lontara, atau Makasar dibaca dalam huruf Latin dengan aturan tetap, hanya untuk pencocokan dan pemeriksaan sebelum dikutip.
+- **Menyarankan kelompok usulan, lintas bahasa.** Model multibahasa yang kecil, berjalan di server CPU biasa, menempatkan sebuah usulan dan terjemahannya secara berdekatan walaupun bahasanya berbeda. Usulan yang gagasannya sama tetapi ditulis dengan kata berbeda lebih sulit: pada Wikithon sintetis mesin hanya mengikat sedikit pasangan, dan sebagian besar pasangan yang diikatnya memang bergagasan sama (presisi pasangan 0,86, recall pasangan 0,10), jadi sebagian besar pengelompokan dikerjakan kurator ([evaluasi, dalam bahasa Inggris](docs/evaluation.md#choosing-the-grouping-rule)). Usulan beraksara Bali, Jawa, Lontara, atau Makasar dibaca dalam huruf Latin dengan aturan tetap, hanya untuk pencocokan dan pemeriksaan sebelum dikutip.
 - **Menjaga setiap suara.** Usulan yang tidak masuk kelompok mana pun ditampilkan sebagai suara unik. Tidak ada yang dibuang.
 - **Kata-kata asli lebih dulu.** Alat bantu baca, entah teks penulis sendiri dalam bahasa lain atau glosa per kata dari kamus komunitas, selalu diberi label dan tidak pernah disajikan sebagai kata-kata penulis.
 - **Menandai entri yang perlu dicek manusia.** Usulan kosong, terlalu pendek, judul templat, duplikat, dan teks yang masuk ke kolom bahasa yang salah diberi tanda, bukan dihapus. Begitu juga usulan yang memuat sesuatu yang tampak seperti data pribadi, tautan, atau kata dari daftar needs_care milik komunitas; kata-kata itu disembunyikan dalam kutipan sampai ada orang yang membaca usulannya. Usulan dengan aksara yang tidak bisa diperiksa mesin kata demi kata juga ditandai, tetap dikelompokkan, tetapi tidak dikutip; usulan dengan aksara yang tidak bisa dibaca model ditandai dan ditampilkan sebagai suara unik.
@@ -46,7 +46,7 @@ flowchart LR
 ```
 
 1. Skrip pemeliharaan membaca usulan untuk satu Wikithon lewat Semantic MediaWiki dan menuliskannya sebagai JSON Lines ([format](docs/data-format.md)). Di wiki, setiap halaman respons memuat satu usulan.
-2. Mesin mengubah setiap usulan menjadi vektor dengan model multibahasa terkuantisasi, mengelompokkan usulan berdasarkan makna, memilih usulan yang mewakili tiap kelompok, menyarankan label dari kata-kata penulis sendiri, dan menandai entri yang perlu dicek.
+2. Mesin mengubah setiap usulan menjadi vektor dengan model multibahasa terkuantisasi, hanya mengelompokkan usulan yang jelas dekat maknanya dan membiarkan sisanya sebagai suara unik, memilih usulan yang mewakili tiap kelompok, menyarankan label dari kata-kata penulis sendiri, dan menandai entri yang perlu dicek.
 3. Hasilnya disimpan di wiki sebagai halaman JSON, sehingga setiap perubahan punya riwayat.
 4. Kurator meninjau kelompok di `Special:BenangMerah`. Kelompok prioritas bisa disematkan di halaman yang memantau isu tersebut.
 
@@ -58,7 +58,7 @@ Perbandingan dengan alat-alat sejenis, dari Pol.is dan Decidim sampai U-Report d
 - **Kata-kata asli lebih dulu.** Terjemahan dan glosa adalah alat bantu baca, selalu diberi label.
 - **Manusia yang memutuskan.** Alat ini menyarankan, kurator yang memutuskan. Setiap tindakan bisa dibatalkan.
 - **Gagasan, bukan orang.** Alat ini mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, atau memprofilkan siapa pun. Rentang usia dan sekolah tidak pernah masuk ke hasil. Kata kunci dan label hanya memakai kata yang ditulis sedikitnya dua orang dalam satu kelompok, dan tidak memakai kata yang ditulis seperti nama orang.
-- **Kecil dan murah.** Tanpa GPU. Mengelompokkan 1.000 usulan pendek butuh 4,3 sampai 12,1 detik di runner cloud x86 dengan dua thread, tergantung CPU yang didapat, dengan memori puncak sekitar 600 MB ([pengukuran, dalam bahasa Inggris](engine/README.md#on-x86)).
+- **Kecil dan murah.** Tanpa GPU. Mengelompokkan 1.000 usulan pendek butuh 4,0 sampai 12,5 detik di runner cloud x86 dengan dua thread, tergantung CPU yang didapat, dengan memori puncak sekitar 600 MB ([pengukuran, dalam bahasa Inggris](engine/README.md#on-x86)).
 
 Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md). Hanya batas aman singkat di bagian atasnya yang tetap; selebihnya masih rancangan sampai wiki tuan rumah dan panel anak muda mengesahkannya.
 

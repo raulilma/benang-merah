@@ -1,5 +1,5 @@
 /*
-  Write the evidence sections of the /next/ pages: the parts that must be
+  Write the evidence sections of the site's pages: the parts that must be
   there before any script runs.
 
   Evaluasi (The evaluation) shows the evaluation as two charts, NusaX and LoraxBench, one row per language: the share of sentences
@@ -13,8 +13,16 @@
   explorer as a table, which assets/across.js turns into the live explorer
   when the reader comes near.
 
-  Every number comes from site/data/evaluation.json and site/data/explorer.json,
-  every text from site/next/assets/evidence-strings.js. Where a sentence of a
+  After the charts, the synthetic Wikithon shows how the engine as shipped
+  groups proposals that share an idea in different words: pair precision,
+  pair recall and pair F1, how many pairs it forms among proposals on
+  unrelated topics, and how many close pairs the synthetic set holds against
+  what chance gives. Those numbers come from the evaluation's choice of
+  grouping rule, eval/results/rules.json (the shipped rule is its "floor"),
+  and must agree with the synthetic check in site/data/evaluation.json.
+
+  Every other number comes from site/data/evaluation.json and
+  site/data/explorer.json, every text from site/assets/evidence-strings.js. Where a sentence of a
   caption depends on the numbers (where spelling finds as many, where the model
   leads most, whether there are intervals), the tool decides it from the data.
   When the data no longer fits a sentence, it stops and says which.
@@ -36,20 +44,20 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EVIDENCE } from "../site/next/assets/evidence-strings.js";
+import { EVIDENCE } from "../site/assets/evidence-strings.js";
 import {
   acrossCaption, acrossHead, acrossOriginal, acrossResult, acrossRows, acrossWhere, toHTML, translations,
-} from "../site/next/assets/evidence-view.js";
+} from "../site/assets/evidence-view.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const at = (...parts) => join(ROOT, ...parts);
 const CHECK = process.argv.includes("--check");
 const PAGES = [
-  { lang: "id", file: "site/next/index.html", base: "" },
-  { lang: "en", file: "site/next/en/index.html", base: "../" },
+  { lang: "id", file: "site/index.html", base: "" },
+  { lang: "en", file: "site/en/index.html", base: "../" },
 ];
 const INDENT = "      ";
-const NOTE = "<!-- Written by tools/site_evidence.mjs from site/data/evaluation.json and site/data/explorer.json: change the tool, the data or assets/evidence-strings.js, then run it again. -->";
+const NOTE = "<!-- Written by tools/site_evidence.mjs from site/data/evaluation.json, site/data/explorer.json and eval/results/rules.json: change the tool, the data or assets/evidence-strings.js, then run it again. -->";
 /* A scale starts above zero only when every value drawn on it is at least this high. */
 const ZOOM_FROM = 0.75;
 /* How many languages the caption names where the model leads most. */
@@ -293,10 +301,57 @@ function sources(page, data) {
   return ["div", { class: "ev-sources" }, parts];
 }
 
-function resultsBlock(page, data, explorer) {
+/*
+  The engine as shipped on the synthetic Wikithon, from the choice of grouping
+  rule: its pair scores, the pairs it forms among proposals on unrelated
+  topics, and the chance check. The synthetic check of evaluation.json must
+  give the same precision, recall and groups.
+*/
+function syntheticOf(rules, data) {
+  const name = get(data, "recommended", "model");
+  const result = get(rules, "models", name, "result");
+  const synthetic = get(result, "synthetic");
+  const shipped = get(synthetic, "rules", "floor");
+  const chance = get(synthetic, "rules", "floor_check", "check");
+  const unrelated = get(result, "no_structure", "unrelated");
+  const apart = get(unrelated, "rules", "floor");
+  const mirror = get(data, "headline", "synthetic", "data_driven");
+  const confidence = get(rules, "bootstrap", "confidence");
+  if (!shipped || !chance || !apart || !mirror) fail(`rules.json has no shipped rule, chance check or unrelated proposals for ${name}`);
+  for (const key of ["precision", "recall", "f1", "floor"]) if (!isNum(shipped[key])) fail(`rules.json: the shipped rule has no ${key}`);
+  const interval = shipped.f1_interval;
+  if (!Array.isArray(interval) || !interval.every(isNum) || interval[0] > shipped.f1 || interval[1] < shipped.f1) fail("rules.json: the shipped rule's F1 interval does not hold its F1");
+  if (!isNum(confidence)) fail("rules.json gives no confidence for its intervals");
+  const same = (a, b) => isNum(a) && isNum(b) && Math.abs(a - b) < 1e-4;
+  if (!same(shipped.precision, mirror.pair_precision) || !same(shipped.recall, mirror.pair_recall) || shipped.groups !== mirror.groups) {
+    fail("rules.json and evaluation.json disagree on the synthetic Wikithon: make both from the same run");
+  }
+  /* "form N pairs" holds only while every group among the unrelated proposals is a pair. */
+  if (!Number.isInteger(apart.groups) || (apart.groups && apart.largest !== 2)) fail("rules.json: the unrelated proposals form groups larger than pairs, which the text does not say");
+  if (!Number.isInteger(chance.at_or_above_floor) || !isNum(chance.by_chance)) fail("rules.json: the chance check has no counts");
+  return {
+    scored: synthetic.scored, ideas: synthetic.ideas, precision: shipped.precision, recall: shipped.recall, f1: shipped.f1,
+    interval, confidence, floor: shipped.floor, close: chance.at_or_above_floor, chance: Math.round(chance.by_chance),
+    unrelated: unrelated.proposals, pairs: apart.groups,
+  };
+}
+
+function syntheticBlock(page, s) {
+  const R = EVIDENCE[page.lang].results.synthetic;
+  return ["div", { class: "ev-synthetic", id: "ev-synthetic" },
+    ["h3", { class: "ev-chart__title", id: "ev-synthetic-title" }, R.title, " ", ["span", { class: "ev-chart__sub" }, R.sub(s.scored, s.ideas)]],
+    ["p", {}, R.lead(s.ideas)],
+    ["ul", { class: "ev-pairs" },
+      ["li", {}, R.precision(s.precision)],
+      ["li", {}, R.recall(s.recall)]],
+    ["p", {}, R.f1(s.f1, s.interval[0], s.interval[1], s.confidence)],
+    ["p", {}, R.checks(s.unrelated, s.pairs, s.floor, s.close, s.chance)]];
+}
+
+function resultsBlock(page, data, explorer, synthetic) {
   const nusax = nusaxChart(data, explorer);
   const lorax = loraxChart(data);
-  return [chart(page, data, nusax, lorax), lorax ? chart(page, data, lorax, lorax) : null, sources(page, data)];
+  return [chart(page, data, nusax, lorax), lorax ? chart(page, data, lorax, lorax) : null, syntheticBlock(page, synthetic), sources(page, data)];
 }
 
 function acrossBlock(page, data) {
@@ -322,7 +377,7 @@ function acrossBlock(page, data) {
       ["p", {}, T.method(data.model.name, data.candidates_per_language, data.entries.length)],
       a.dataset ? ["p", {}, T.quoted(english(page, a.dataset), a.licence_url ? link(a.licence_url, a.licence) : a.licence,
         a.paper ? link(a.paper, T.paper, page) : null, source ? link(source, T.source, page) : null)] : null,
-      ["noscript", {}, ["p", {}, T.noscript(data.entries.length, ["a", { href: `${page.base}../data/explorer.json` }, T.file])]]]];
+      ["noscript", {}, ["p", {}, T.noscript(data.entries.length, ["a", { href: `${page.base}data/explorer.json` }, T.file])]]]];
 }
 
 /* The page with the part between <!-- name:start --> and <!-- name:end --> written anew. */
@@ -338,10 +393,11 @@ function between(html, file, name, tree) {
 function main() {
   const data = JSON.parse(read("site/data/evaluation.json"));
   const explorer = JSON.parse(read("site/data/explorer.json"));
+  const synthetic = syntheticOf(JSON.parse(read("eval/results/rules.json")), data);
   const stale = [];
   for (const page of PAGES) {
     const now = read(page.file);
-    let html = between(now, page.file, "results", resultsBlock(page, data, explorer));
+    let html = between(now, page.file, "results", resultsBlock(page, data, explorer, synthetic));
     html = between(html, page.file, "across", acrossBlock(page, explorer));
     if (html === now) continue;
     if (CHECK) {

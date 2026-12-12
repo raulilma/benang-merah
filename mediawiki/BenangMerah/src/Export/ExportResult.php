@@ -40,4 +40,12 @@ class ExportResult {
 		$this->fieldCounts = $fieldCounts;
 		$this->warnings = $warnings;
 	}
+
+	/**
+	 * @return bool Whether no page carried the Wikithon property with the value
+	 *  asked for: no record, and no page left out either
+	 */
+	public function matchesNothing(): bool {
+		return !$this->records && !array_filter( $this->leftOut );
+	}
 }
