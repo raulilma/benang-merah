@@ -74,9 +74,9 @@ TEXT: dict[str, dict[str, Any]] = {
         "unique": "Suara unik",
         "flagged": "Perlu dilihat",
         "unchecked": (
-            "Pemeriksaan salinan berhenti di batas kerjanya sebelum membandingkan setiap usulan "
-            "dengan semua usulan sebelumnya. Usulan yang belum diperiksa: {count}. Salinan di "
-            "antaranya mungkin belum ditandai."
+            "Pemeriksaan duplikat berhenti di batas kerjanya sebelum membandingkan setiap usulan "
+            "dengan semua usulan sebelumnya. Usulan yang belum diperiksa: {count}. Sebagian di "
+            "antaranya mungkin duplikat yang belum ditandai."
         ),
         "languages": "Bahasa asli",
         "run": "Dibuat {when} dengan model {model}, ambang kemiripan {threshold}.",
@@ -162,9 +162,9 @@ TEXT: dict[str, dict[str, Any]] = {
         "unique": "Unique voices",
         "flagged": "Need a look",
         "unchecked": (
-            "The check for copies stopped at its limit on work before it compared every proposal "
-            "with all the earlier ones. Proposals it did not check: {count}. A copy among them "
-            "may not be flagged."
+            "The duplicate check stopped at its limit on work before it compared every proposal "
+            "with all the earlier ones. Proposals it did not check: {count}. Some of them may be "
+            "duplicates that are not flagged."
         ),
         "languages": "Original languages",
         "run": "Made {when} with model {model}, similarity threshold {threshold}.",

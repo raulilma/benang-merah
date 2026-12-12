@@ -48,9 +48,10 @@ from .textutil import words as split_words
 WORK = 400_000_000
 """The most work the check may do, in steps that each take about as long as
 one turn of the inner loop of difflib's word matching. Proposals of ordinary
-length never come near it. Texts made to cost the most reach it in about 25
-seconds of CPU time on the laptop of the engine README, and a few minutes on
-a slow server: well within the hour that a round gives the engine."""
+length never come near it: 5,000 proposals of 1,000 words that use the same
+words take a tenth of it. Texts made to cost the most reach it after about 17
+seconds of CPU time on the laptop of the engine README, far from the hour
+that a round gives each of its steps."""
 STEP = 10
 """What looking at one candidate costs, in steps: a pop from a heap and a few
 comparisons in Python take about as long as ten turns of the matcher's loop."""
