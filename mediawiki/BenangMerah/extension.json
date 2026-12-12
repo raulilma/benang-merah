@@ -97,6 +97,14 @@
 				"LanguageNameUtils"
 			]
 		},
+		"answers": {
+			"class": "MediaWiki\\Extension\\BenangMerah\\Consent\\AnswerRecorder",
+			"services": [
+				"BenangMerah.ProposalPolicy",
+				"BenangMerah.RevisionAnswers",
+				"BenangMerah.ConsentHistory"
+			]
+		},
 		"readingbox": {
 			"class": "MediaWiki\\Extension\\BenangMerah\\ReadingBox",
 			"services": [
@@ -108,6 +116,9 @@
 				"LinkRenderer",
 				"LanguageNameUtils"
 			]
+		},
+		"schema": {
+			"class": "MediaWiki\\Extension\\BenangMerah\\SchemaHooks"
 		}
 	},
 	"Hooks": {
@@ -116,7 +127,10 @@
 		"MovePageIsValidMove": "main",
 		"ListDefinedTags": "main",
 		"ChangeTagsListActive": "main",
-		"ArticleViewFooter": "readingbox"
+		"ArticleViewFooter": "readingbox",
+		"RevisionDataUpdates": "answers",
+		"RevisionRecordInserted": "answers",
+		"LoadExtensionSchemaUpdates": "schema"
 	},
 	"MessagesDirs": {
 		"BenangMerah": [

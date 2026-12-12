@@ -7,6 +7,7 @@ use MediaWiki\Extension\BenangMerah\Consent\CategorySetting;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentHistory;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentLog;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
+use MediaWiki\Extension\BenangMerah\Consent\RevisionAnswers;
 use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\Export\FieldMap;
 use MediaWiki\Extension\BenangMerah\Export\ResponseExporter;
@@ -27,6 +28,17 @@ use SMW\StoreFactory;
 return [
 	'BenangMerah.ClustersValidator' => static function ( MediaWikiServices $services ): ClustersValidator {
 		return new ClustersValidator( new SchemaValidator( dirname( __DIR__ ) . '/schema/clusters.schema.json' ) );
+	},
+
+	'BenangMerah.ConsentHistory' => static function ( MediaWikiServices $services ): ConsentHistory {
+		return new ConsentHistory(
+			$services->getConnectionProvider(),
+			$services->getRevisionLookup(),
+			$services->getRevisionRenderer(),
+			$services->getMainWANObjectCache(),
+			LoggerFactory::getInstance( 'BenangMerah' ),
+			$services->get( 'BenangMerah.RevisionAnswers' )
+		);
 	},
 
 	'BenangMerah.ConsentLog' => static function ( MediaWikiServices $services ): ConsentLog {
@@ -52,13 +64,7 @@ return [
 				$services->getLinksMigration()
 			),
 			$services->get( 'BenangMerah.ConsentLog' ),
-			new ConsentHistory(
-				$services->getConnectionProvider(),
-				$services->getRevisionLookup(),
-				$services->getRevisionRenderer(),
-				$services->getMainWANObjectCache(),
-				LoggerFactory::getInstance( 'BenangMerah' )
-			)
+			$services->get( 'BenangMerah.ConsentHistory' )
 		);
 	},
 
@@ -134,6 +140,10 @@ return [
 				LoggerFactory::getInstance( 'BenangMerah' )
 			)
 		);
+	},
+
+	'BenangMerah.RevisionAnswers' => static function ( MediaWikiServices $services ): RevisionAnswers {
+		return new RevisionAnswers( $services->getConnectionProvider() );
 	},
 
 	'BenangMerah.RevisionData' => static function ( MediaWikiServices $services ): RevisionData {
