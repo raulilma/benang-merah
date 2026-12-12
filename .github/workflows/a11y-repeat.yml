@@ -2,8 +2,9 @@ name: a11y repeats
 
 # Temporary, for #162, and removed before the merge: the accessibility job of
 # mediawiki.yml, repeated, to find what makes PHP's web server crash on
-# MediaWiki 1.43 with PHP 8.1. Each job runs the check three times on its
-# wiki, with opcache's JIT as setup-php sets it (on) or turned off.
+# MediaWiki 1.43 with PHP 8.1. Each job runs the check five times on its
+# wiki, with opcache's JIT as setup-php sets it (on) or turned off, on PHP
+# with its debug symbols, so that gdb can name where a crash happened.
 
 on:
   push:
@@ -23,7 +24,7 @@ jobs:
       matrix:
         mediawiki: ["1.43"]
         jit: ["on", "off"]
-        repeat: [1, 2, 3, 4, 5, 6]
+        repeat: [1, 2, 3, 4, 5, 6, 7, 8]
         include:
           - mediawiki: "1.43"
             php: "8.1"
@@ -37,6 +38,8 @@ jobs:
           extensions: intl, mbstring, pdo_sqlite, sqlite3
           tools: composer:v2
           coverage: none
+        env:
+          debug: true
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
@@ -82,6 +85,9 @@ jobs:
           echo "== php -r (the command line)"
           php -r 'echo "opcache.jit = ", ini_get("opcache.jit"), ", running: ", var_export(function_exists("opcache_get_status") && (opcache_get_status(false)["opcache_enabled"] ?? false), true), "\n";'
           php --ini | head -4
+          php -m | tr '\n' ' '; echo
+          readelf -n "$(readlink -f "$(command -v php)")" | grep "Build ID"
+          ls /usr/lib/debug/.build-id | head -3
       - name: Build the dev wiki
         run: bash mediawiki/dev/setup.sh
       - name: Keep core dumps
@@ -89,7 +95,7 @@ jobs:
           sudo mkdir -p /tmp/cores
           sudo chmod 1777 /tmp/cores
           sudo sysctl -w kernel.core_pattern=/tmp/cores/core.%e.%p
-      - name: The check three times, JIT ${{ matrix.jit }}
+      - name: The check five times, JIT ${{ matrix.jit }}
         run: |
           if [ "${{ matrix.jit }}" = on ]; then
             # setup-php's JIT, plus a perf map of what it compiled
@@ -100,7 +106,7 @@ jobs:
           grep -n -- "php -d" mediawiki/dev/a11y.sh
           ulimit -c unlimited || echo "Could not lift the limit on core dumps."
           failed=0
-          for pass in 1 2 3; do
+          for pass in 1 2 3 4 5; do
             echo "::group::Pass $pass"
             set +e
             bash mediawiki/dev/a11y.sh 2>&1 | tee "/tmp/a11y-out-$pass.txt"
@@ -148,9 +154,32 @@ jobs:
           ls -la /tmp/cores
           if ls /tmp/cores/core.* >/dev/null 2>&1; then
             sudo apt-get install -y -qq gdb >/dev/null 2>&1 || true
+            cat >/tmp/php-stack.gdb <<'EOF'
+          set $ex = executor_globals.current_execute_data
+          set $i = 0
+          while $ex != 0 && $i < 15
+            if $ex->func != 0
+              printf "php frame %d: ", $i
+              if $ex->func->common.scope != 0
+                printf "%s::", $ex->func->common.scope->name->val
+              end
+              if $ex->func->common.function_name != 0
+                printf "%s", $ex->func->common.function_name->val
+              else
+                printf "(main)"
+              end
+              if $ex->func->type == 2
+                printf " in %s", $ex->func->op_array.filename->val
+              end
+              printf "\n"
+            end
+            set $ex = $ex->prev_execute_data
+            set $i = $i + 1
+          end
+          EOF
             for core in /tmp/cores/core.*; do
               echo "== $core"
-              gdb -q -batch -ex "bt 25" -ex "info symbol \$pc" "$(readlink -f "$(command -v php)")" "$core" 2>&1 | grep -v -E "^\[New LWP|^warning:" | tail -32
+              gdb -q -batch -ex "bt 12" -ex "info symbol \$pc" -ex "x/4i \$pc" -ex "info registers rip rax rbx rcx rdx rsi rdi r14 r15" -x /tmp/php-stack.gdb "$(readlink -f "$(command -v php)")" "$core" 2>&1 | grep -v -E "^\[New LWP|^warning:|^Download" | tail -60
             done
           fi
       - name: Logs
