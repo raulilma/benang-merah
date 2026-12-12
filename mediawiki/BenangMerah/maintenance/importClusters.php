@@ -70,7 +70,8 @@ class ImportClusters extends Maintenance {
 		$errors = $services->get( 'BenangMerah.ClustersValidator' )->validate( $doc->getData() );
 		if ( $errors ) {
 			foreach ( $errors as [ $key, $params ] ) {
-				$this->error( "$path: " . wfMessage( $key, ...$params )->text() );
+				// Ids from the file are shown as they are, without expanding templates in them.
+				$this->error( "$path: " . wfMessage( $key, ...CurationService::messageParams( $params ) )->text() );
 			}
 			$this->fatalError( 'This is not a valid grouping result, so nothing was saved.' );
 		}
