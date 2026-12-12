@@ -208,12 +208,13 @@ jobs:
       - name: Build the dev wiki
         run: bash mediawiki/dev/setup.sh
       # The screenshots in docs/img, from the wiki as setup.sh built it, which
-      # screenshots.sh leaves as it found it. The artifact says which machine
-      # grouped the synthetic Wikithon, as the README does.
+      # screenshots.sh leaves as it found it. With them go the engine's result
+      # they show and the machine that made it, which the README names.
       - name: Screenshots of the views
         if: matrix.mediawiki == '1.43'
         run: |
           bash mediawiki/dev/screenshots.sh "$RUNNER_TEMP/screenshots"
+          cp mediawiki/dev/.work/synthetic.clusters.json "$RUNNER_TEMP/screenshots/"
           {
             echo "Taken $(date -u '+%Y-%m-%d %H:%M UTC') from $GITHUB_SHA"
             echo "CPU: $(lscpu | sed -n 's/^Model name: *//p')"
