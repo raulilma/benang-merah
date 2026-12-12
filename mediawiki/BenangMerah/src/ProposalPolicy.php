@@ -11,15 +11,18 @@ use Wikimedia\Message\MessageValue;
 
 /**
  * The one place that decides whether a page may be used as a proposal:
- * exported for grouping, named and quoted. exportResponses.php and
- * Special:BenangMerah both ask it, page by page, so they always agree.
+ * exported for grouping, named and quoted, and from which of its revisions.
+ * exportResponses.php and Special:BenangMerah both ask it, page by page, so
+ * they always agree.
  *
- * It asks three questions, in the order of ProposalRule, and each only of the
+ * It asks its questions in the order of ProposalRule, and each only of the
  * pages that passed the ones before: whether the page is a proposal page
- * (ProposalPages), whether its consent counts (ConsentPolicy), and, where
- * FlaggedRevs or Approved Revs reviews it, whether what it says now is what a
- * reviewer accepted (ReviewedRevisions). So neither the consent, the history
- * nor the words of a page that is not a proposal page are ever read.
+ * (ProposalPages); which of its revisions is used (ReviewedRevisions): where
+ * FlaggedRevs or Approved Revs reviews it, the one a reviewer accepted, even
+ * while a later edit waits for review, and otherwise the latest, as long as
+ * that revision may be read; and whether its consent counts on that revision
+ * (ConsentPolicy). So neither the consent, the history nor the words of a page
+ * that is not a proposal page are ever read.
  *
  * Everything is keyed by page id, so a proposal keeps its answer when its page
  * is moved, as long as it stays among the proposal pages.
@@ -64,7 +67,7 @@ class ProposalPolicy {
 	}
 
 	/**
-	 * @return ReviewedRevisions The review extensions this wiki runs
+	 * @return ReviewedRevisions The review extensions this wiki runs, and which revision is used
 	 */
 	public function getReview(): ReviewedRevisions {
 		return $this->review;
@@ -87,7 +90,8 @@ class ProposalPolicy {
 
 	/**
 	 * @param Title[] $pages Pages that may be proposals, by any keys
-	 * @return array<int,ConsentDecision> A decision for each page that exists, by page id
+	 * @return array<int,ConsentDecision> A decision for each page that exists, by page id.
+	 *  A proposal that is used carries the revision its words are read from.
 	 */
 	public function decide( array $pages ): array {
 		$byId = [];
@@ -109,19 +113,25 @@ class ProposalPolicy {
 		}
 
 		$proposals = array_intersect_key( $byId, $this->pages->getMembersAmong( $byId ) );
-		$consent = $this->consent->decide( $proposals );
-		$consented = array_filter(
-			$proposals,
-			static fn ( int $id ) => isset( $consent[$id] ) && $consent[$id]->used,
-			ARRAY_FILTER_USE_KEY
-		);
-		$waiting = $consented ? $this->review->check( $consented ) : [];
+		$chosen = $proposals ? $this->review->choose( $proposals ) : [];
+		$usable = array_filter( $chosen, 'is_array' );
+		// Where a later edit waits for review, consent is decided on the accepted revision.
+		$pending = [];
+		foreach ( $usable as $id => [ $revision, $accepted ] ) {
+			if ( $accepted && $revision !== $proposals[$id]->getLatestRevID() ) {
+				$pending[$id] = $revision;
+			}
+		}
+		$consent = $usable ? $this->consent->decide( array_intersect_key( $proposals, $usable ), $pending ) : [];
 
 		foreach ( $byId as $id => $page ) {
+			$answer = $chosen[$id] ?? null;
 			$decisions[$id] = ProposalRule::decide(
 				isset( $proposals[$id] ),
+				is_array( $answer ) ? $answer[0] : $answer,
 				$consent[$id] ?? null,
-				$waiting[$id] ?? null
+				is_array( $answer ) && $answer[1],
+				isset( $pending[$id] )
 			);
 		}
 		return $decisions;

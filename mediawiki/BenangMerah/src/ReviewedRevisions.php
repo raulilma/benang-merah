@@ -5,25 +5,28 @@ namespace MediaWiki\Extension\BenangMerah;
 
 use ApprovedRevs;
 use FlaggableWikiPage;
-use MediaWiki\Revision\RevisionAccessException;
-use MediaWiki\Revision\RevisionLookup;
 use MediaWiki\Title\Title;
 use Psr\Log\LoggerInterface;
 use Throwable;
 use Wikimedia\Message\MessageValue;
+use Wikimedia\Rdbms\IConnectionProvider;
 
 /**
- * Which proposals a reviewer accepted, on a wiki where FlaggedRevs or
- * Approved Revs reviews pages before readers see them, for example because
- * minors write there. Where one of them reviews a proposal's page, the
- * proposal is used only while what its page says now is what a reviewer
- * accepted (see ProposalRule::review()). A page that neither reviews, and
- * every page of a wiki that runs neither, is used as before.
+ * Which revision of each proposal page is used, on a wiki where FlaggedRevs
+ * or Approved Revs may review pages before readers see them, for example
+ * because minors write there. Where one of them reviews a proposal's page, it
+ * is the revision a reviewer accepted, even while a later edit waits for
+ * review; otherwise the latest revision (see ProposalRule::revision()). A
+ * page that neither reviews, and every page of a wiki that runs neither, is
+ * used as before.
  *
  * Each extension is asked through its own classes, as it decides itself which
  * pages it reviews: FlaggedRevs for the stable revision of a page it reviews,
  * Approved Revs for the approved revision of a page it can approve. When the
  * answer cannot be read, the proposal waits, as if it were not reviewed yet.
+ *
+ * A revision whose text is hidden, or that was suppressed, is never read, so
+ * a proposal whose revision is one of them is left out (ProposalRule::isHidden()).
  */
 class ReviewedRevisions {
 
@@ -33,18 +36,18 @@ class ReviewedRevisions {
 	/** @var string[] */
 	private array $extensions;
 
-	private RevisionLookup $revisionLookup;
+	private IConnectionProvider $dbProvider;
 
 	private LoggerInterface $logger;
 
 	/**
 	 * @param string[] $extensions Those of self::EXTENSIONS that this wiki runs
-	 * @param RevisionLookup $revisionLookup
+	 * @param IConnectionProvider $dbProvider
 	 * @param LoggerInterface $logger
 	 */
-	public function __construct( array $extensions, RevisionLookup $revisionLookup, LoggerInterface $logger ) {
+	public function __construct( array $extensions, IConnectionProvider $dbProvider, LoggerInterface $logger ) {
 		$this->extensions = array_values( array_intersect( self::EXTENSIONS, $extensions ) );
-		$this->revisionLookup = $revisionLookup;
+		$this->dbProvider = $dbProvider;
 		$this->logger = $logger;
 	}
 
@@ -74,31 +77,65 @@ class ReviewedRevisions {
 
 	/**
 	 * @param array<int,Title> $pages Proposal pages, by page id
-	 * @return array<int,string> Why a page waits for a reviewer, by page id, for the
-	 *  pages that do: ProposalRule::LEFT_UNREVIEWED or ProposalRule::LEFT_CHANGED
+	 * @return array<int,array{0:int,1:bool}|string> For each page, by page id: the
+	 *  revision to use and whether a reviewer accepted it; or why there is none,
+	 *  ProposalRule::LEFT_UNREVIEWED or ProposalRule::LEFT_HIDDEN
 	 */
-	public function check( array $pages ): array {
-		$waiting = [];
+	public function choose( array $pages ): array {
+		$chosen = [];
 		foreach ( $pages as $id => $page ) {
+			$accepted = [];
 			foreach ( $this->extensions as $extension ) {
 				$reviewed = $this->reviewedRevision( $extension, $page );
-				if ( $reviewed === null ) {
-					// Not a page this extension reviews.
-					continue;
+				if ( $reviewed !== null ) {
+					$accepted[$extension] = $reviewed;
 				}
-				$latest = $page->getLatestRevID();
-				$reason = ProposalRule::review(
-					$reviewed,
-					$latest,
-					fn () => $this->sameText( $reviewed, $latest )
-				);
-				if ( $reason !== null ) {
-					$waiting[$id] = $reason;
-					break;
+			}
+			$revision = ProposalRule::revision( $accepted, $page->getLatestRevID() );
+			$chosen[$id] = is_int( $revision ) ? [ $revision, (bool)$accepted ] : $revision;
+		}
+		$readable = $this->readable( array_filter( $chosen, 'is_array' ) );
+		foreach ( $chosen as $id => $answer ) {
+			if ( is_array( $answer ) && !isset( $readable[$id] ) ) {
+				$chosen[$id] = ProposalRule::LEFT_HIDDEN;
+			}
+		}
+		return $chosen;
+	}
+
+	/**
+	 * One query for every page instead of one per page.
+	 *
+	 * @param array<int,array{0:int,1:bool}> $chosen The revision chosen for each page, by page id
+	 * @return array<int,true> The pages, by id, whose chosen revision is one of their
+	 *  own and may be read
+	 */
+	private function readable( array $chosen ): array {
+		$revisions = [];
+		foreach ( $chosen as [ $revision ] ) {
+			if ( $revision > 0 ) {
+				$revisions[] = $revision;
+			}
+		}
+		$readable = [];
+		$dbr = $this->dbProvider->getReplicaDatabase();
+		foreach ( array_chunk( array_values( array_unique( $revisions ) ), 500 ) as $chunk ) {
+			$rows = $dbr->newSelectQueryBuilder()
+				->select( [ 'rev_id', 'rev_page', 'rev_deleted' ] )
+				->from( 'revision' )
+				->where( [ 'rev_id' => $chunk ] )
+				->caller( __METHOD__ )
+				->fetchResultSet();
+			foreach ( $rows as $row ) {
+				$id = (int)$row->rev_page;
+				if ( isset( $chosen[$id] ) && $chosen[$id][0] === (int)$row->rev_id
+					&& !ProposalRule::isHidden( (int)$row->rev_deleted )
+				) {
+					$readable[$id] = true;
 				}
 			}
 		}
-		return $waiting;
+		return $readable;
 	}
 
 	/**
@@ -135,25 +172,6 @@ class ReviewedRevisions {
 				'message' => $e->getMessage(),
 			] );
 			return 0;
-		}
-	}
-
-	/**
-	 * @param int $reviewed
-	 * @param int $latest
-	 * @return bool Whether both revisions are of the same page and have the same text,
-	 *  as after an edit that was undone
-	 */
-	private function sameText( int $reviewed, int $latest ): bool {
-		$old = $this->revisionLookup->getRevisionById( $reviewed );
-		$new = $this->revisionLookup->getRevisionById( $latest );
-		if ( !$old || !$new || $old->getPageId() !== $new->getPageId() ) {
-			return false;
-		}
-		try {
-			return $old->getSha1() === $new->getSha1();
-		} catch ( RevisionAccessException $e ) {
-			return false;
 		}
 	}
 }
