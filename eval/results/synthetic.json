@@ -712,6 +712,83 @@
           }
         }
       }
+    },
+    "arctic-l-v2": {
+      "model": {
+        "name": "arctic-l-v2",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Snowflake Arctic Embed L 2.0: 24 layers, 1024 dimensions, CLS pooling.",
+        "licence": "Apache-2.0",
+        "upstream": "Snowflake/snowflake-arctic-embed-l-v2.0",
+        "upstream_revision": "ac6544c8a46e00af67e330e85a9028c66b8cfd9a",
+        "dim": 1024,
+        "pooling": "cls",
+        "prefix": "",
+        "max_tokens": 512,
+        "download_bytes": 1151236681,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "Snowflake/snowflake-arctic-embed-l-v2.0",
+          "revision": "ac6544c8a46e00af67e330e85a9028c66b8cfd9a",
+          "path": "onnx/model_fp16.onnx",
+          "bytes": 1134153607,
+          "sha256": "0b6846bcf4c0d9e53fdfc70d6dc1bbe3bb40fd205ebb7f0365da5b07064ddccc"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-12T03:59:26+00:00",
+        "repository_commit": "6d9b7ce1e18d1a9d5b25e4667f7350d202cd4014",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759431168,
+          "system": "Linux 7.0.0-1020-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.26,
+            "prior": 0.2138,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 18,
+            "grouped_responses": 46,
+            "unique": 24,
+            "ari": 0.2358,
+            "nmi": 0.7553,
+            "pair_recall": 0.1556,
+            "pair_precision": 0.7778
+          },
+          "translation_threshold": {
+            "threshold": 0.29,
+            "prior": 0.29,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 14,
+            "grouped_responses": 37,
+            "unique": 33,
+            "ari": 0.2193,
+            "nmi": 0.759,
+            "pair_recall": 0.1389,
+            "pair_precision": 0.8621
+          }
+        }
+      }
     }
   }
 }
