@@ -17,7 +17,7 @@ Anda tidak perlu GitHub, atau bahasa Inggris, untuk membantu. Ahli bahasa dan or
 Yang paling membantu:
 
 - **Bahasa Anda.** Usulan sintetis yang ditulis seperti cara anak muda di daerah Anda menulis, rekaan dan bukan salinan dari Wikithon sungguhan; daftar pendek kata tugas sehari-hari yang sebaiknya dilewati mesin dalam bahasa Anda (mesin baru punya daftar untuk bahasa Indonesia, Jawa, dan Inggris, lihat [kata kunci dan label](engine/README.md#keywords-and-labels), bahasa Inggris); kata-kata dengan glosa bahasa Indonesia, seperti [daftar bahasa Jawa](data/synthetic/dictionary.tsv) di Wikithon sintetis.
-- **Cara Wikithon sebenarnya berjalan.** Koreksi atas apa yang [diasumsikan README](README.id.md#kenapa): dalam bahasa apa saja usulan ditulis, berapa banyak jumlahnya, dan bagaimana usulan dibaca lalu dirangkum menjadi policy brief.
+- **Cara Wikithon sebenarnya berjalan.** Koreksi atas apa yang [diasumsikan README](README.id.md#kenapa): dalam bahasa apa saja usulan ditulis, berapa jumlahnya, dan bagaimana usulan dibaca lalu dirangkum menjadi policy brief.
 - **Membaca.** Di mana label atau kata kunci sebuah kelompok tidak masuk akal dalam bahasa Anda, atau di mana dokumen berbahasa Indonesia kurang jelas atau terasa kaku.
 
 Caranya:
@@ -32,7 +32,7 @@ Kalau Anda belum berusia 18 tahun, bicarakan dulu dengan orang tua atau wali seb
 
 ## Gaya penulisan
 
-- Bahasa Inggris atau Indonesia yang sederhana dan hangat. Ejaan Inggris British untuk teks berbahasa Inggris (organisation, labelled).
+- Bahasa Inggris atau Indonesia yang sederhana dan hangat. Ejaan Inggris Britania untuk teks berbahasa Inggris (organisation, labelled).
 - Tanpa tanda pisah em, tanda pisah en, atau tanda pisah lainnya, dan tanpa tanda hubung berspasi yang dipakai sebagai tanda pisah. Pakai koma, titik dua, tanda kurung, atau "sampai" untuk rentang. Tanda hubung di dalam kata majemuk atau kata ulang boleh.
 - Kode bahasa mengikuti BCP 47: `id`, `en`, `jv`, `ban`, `bjn`, `bug`, `sas`, `mak`, dan seterusnya (lihat [docs/data-format.md](docs/data-format.md#language-codes), bahasa Inggris).
 
@@ -42,7 +42,7 @@ Setiap bagian punya workflow sendiri, yang berjalan ketika sebuah pull request m
 
 - `engine/`: lint, pemeriksaan tipe, dan pengujian di Python 3.11 dan 3.13;
 - `eval/`: lint, pemeriksaan tipe, pengujian luring, dan checksum berkas NusaX;
-- `mediawiki/`: pemeriksaan ekstensi di PHP 8.1 dan 8.3, lint skrip wiki pengembangan, dan di wiki pengembangan smoke test serta pemeriksaan tampilan ekstensi di Vector 2022 dan MinervaNeue pada 320 px dan 1280 px, dengan axe-core untuk WCAG 2.2 A dan AA dan pengukuran kontras teksnya;
+- `mediawiki/`: pemeriksaan ekstensi di PHP 8.1 dan 8.3, lint skrip wiki pengembangan, dan di wiki pengembangan, smoke test serta pemeriksaan tampilan ekstensi di Vector 2022 dan MinervaNeue pada 320 px dan 1280 px, dengan axe-core untuk WCAG 2.2 A dan AA dan pengukuran kontras teksnya;
 - `site/`: kedua halaman di peramban headless, dengan axe-core untuk WCAG 2.2 A dan AA, pengukuran kontras semua teks, dan tanpa galat di konsol, permintaan ke luar situs, atau gulir ke samping; [`site/README.md`](site/README.md#check-it) menjelaskan cara menjalankannya sendiri.
 
 Workflow tersendiri, [`audit.yml`](.github/workflows/audit.yml), memeriksa setiap berkas lock terhadap daftar kerentanan publik (pip-audit untuk `engine/uv.lock` dan `eval/uv.lock`, `composer audit` untuk alat pengembangan ekstensi, `npm audit` untuk pemeriksaan situs) setiap kali berkas lock berubah dan setiap Senin.
@@ -76,7 +76,7 @@ Setiap bagian proyek punya pengujian dan petunjuknya sendiri (dalam bahasa Inggr
 Satu rilis butuh satu pull request dan satu tag:
 
 1. Di sebuah pull request, tulis versi baru di `engine/src/benang_merah/__init__.py`, `eval/pyproject.toml`, `mediawiki/BenangMerah/extension.json`, dan `CITATION.cff` (beserta `date-released`), lalu tambahkan catatannya ke [`CHANGELOG.md`](CHANGELOG.md) di bawah `## 1.2.3 (2026-12-31)`. `python3 tools/check_versions.py` memeriksa bahwa keempatnya sama, dan `python3 tools/build_release.py dist` membangun isi rilisnya.
-2. Setelah di-merge, beri tag `v1.2.3` pada commit merge itu lalu push tag-nya. [Workflow rilis](.github/workflows/release.yml) memeriksa bahwa versinya cocok dengan tag, membangun berkas di runner GitHub, membuat atestasinya, dan menyiapkan draf rilis berisi catatannya.
+2. Setelah digabungkan, beri tag `v1.2.3` pada commit merge itu lalu push tag-nya. [Workflow rilis](.github/workflows/release.yml) memeriksa bahwa versinya cocok dengan tag, membangun berkas di runner GitHub, membuat atestasinya, dan menyiapkan draf rilis berisi catatannya.
 3. Baca drafnya, lalu terbitkan.
 
 ## Lisensi
