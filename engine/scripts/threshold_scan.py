@@ -3,7 +3,8 @@
 ``save`` groups the synthetic Wikithon with the engine, as the command line
 does with the synthetic dictionary, and writes the response vectors that the
 engine hands to its grouping step to a ``.npz`` file, with the response ids,
-the CPU, its vector instruction flags and the ONNX Runtime version. With
+the copies among them, the CPU, its vector instruction flags and the ONNX
+Runtime version. With
 ``--input 1000`` it does the same for the 1,000 recombined responses of
 scripts/benchmark.py. The benchmark workflow runs ``save`` on every runner.
 
@@ -90,7 +91,7 @@ def save(args: argparse.Namespace) -> int:
 
     with_session_options(args.ort_option)
     captured: dict[str, Any] = {}
-    engine_vectors = pipeline.response_vectors
+    engine_vectors, engine_group = pipeline.response_vectors, pipeline.group
 
     def recording(pool: Any, *rest: Any, **options: Any) -> np.ndarray:
         found: np.ndarray = engine_vectors(pool, *rest, **options)
@@ -98,7 +99,15 @@ def save(args: argparse.Namespace) -> int:
         captured["vectors"] = found
         return found
 
+    def grouping_with(vectors: np.ndarray, *rest: Any, **options: Any) -> grouping.Grouping:
+        sets = np.full(len(vectors), -1)
+        for number, rows in enumerate(options.get("copies", ())):
+            sets[list(rows)] = number
+        captured["copies"] = sets
+        return engine_group(vectors, *rest, **options)
+
     pipeline.response_vectors = recording  # type: ignore[assignment]
+    pipeline.group = grouping_with  # type: ignore[assignment]
     with tempfile.TemporaryDirectory() as folder:
         source = SYNTHETIC / "responses.jsonl"
         if args.input == "1000":
@@ -120,6 +129,7 @@ def save(args: argparse.Namespace) -> int:
         args.output,
         ids=np.array(captured["ids"]),
         vectors=captured["vectors"],
+        copies=captured["copies"],
         cpu=np.array(cpu_name()),
         features=np.array(" ".join(cpu_features())),
         flags=np.array(all_flags()),
@@ -153,9 +163,22 @@ def load(path: Path) -> dict[str, Any]:
 
 
 def regroup(data: dict[str, Any], rows: np.ndarray | None = None) -> grouping.Grouping:
-    """The engine's grouping of saved vectors, or of some of their rows, at its own floor."""
-    vectors = data["vectors"] if rows is None else data["vectors"][rows]
-    return grouping.group(vectors, "auto", None, floor=MODELS[str(data["model"])].group_floor)
+    """The engine's grouping of saved vectors, or of some of their rows, at its own floor.
+
+    Copies share a group, as in the engine. Files saved before the copies were
+    recorded have none.
+    """
+    chosen = np.arange(len(data["vectors"])) if rows is None else rows
+    sets = data["copies"][chosen] if "copies" in data else np.full(len(chosen), -1)
+    numbers = np.unique(sets[sets >= 0])
+    copies = [[int(row) for row in np.flatnonzero(sets == number)] for number in numbers]
+    return grouping.group(
+        data["vectors"][chosen],
+        "auto",
+        None,
+        floor=MODELS[str(data["model"])].group_floor,
+        copies=[rows for rows in copies if len(rows) > 1],
+    )
 
 
 def placements(ids: list[str], found: grouping.Grouping) -> dict[str, frozenset[str]]:
@@ -209,7 +232,11 @@ def differing_pairs(first: dict[str, frozenset[str]], second: dict[str, frozense
 
 
 def compare(args: argparse.Namespace) -> int:
-    saved = {path.name: load(path) for path in args.files}
+    names = [path.name for path in args.files]
+    saved = {
+        path.name if names.count(path.name) == 1 else f"{path.parent.name}/{path.name}": load(path)
+        for path in args.files
+    }
     ids = [str(i) for i in next(iter(saved.values()))["ids"]]
     if any([str(i) for i in data["ids"]] != ids for data in saved.values()):
         raise SystemExit("the files hold different responses")
