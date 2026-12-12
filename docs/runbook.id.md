@@ -7,7 +7,7 @@ Panduan ini untuk tim wiki sendiri: orang yang mengurus server wiki, walaupun bu
 Satu putaran pengelompokan terdiri dari tiga langkah:
 
 1. **Ekspor.** Usulan-usulan untuk satu Wikithon diambil dari wiki, hanya yang boleh dipakai (lihat [Privasi](../mediawiki/README.md#privacy)), bersama pertanyaan Wikithon itu.
-2. **Pengelompokan.** Mesin Benang Merah mengelompokkan usulan menurut gagasannya, di server ini sendiri, tanpa layanan dari luar.
+2. **Pengelompokan.** Mesin Benang Merah menyarankan kelompok usulan yang mungkin berbagi gagasan, di server ini sendiri, tanpa layanan dari luar. Sisanya dikerjakan kurator di wiki.
 3. **Penyimpanan.** Hasilnya disimpan di wiki sebagai halaman `BenangMerah:<nama Wikithon>`. Kurator lalu meninjaunya di `Special:BenangMerah`: mengonfirmasi, memberi nama, dan menggabungkan kelompok, serta memindahkan usulan ke sebuah kelompok, keluar dari kelompok, atau ke kelompok baru.
 
 Satu perintah, `round.sh`, menjalankan ketiganya. Perintah ini berhenti di langkah pertama yang gagal dan bilang kenapa, tidak pernah menyimpan hasil setengah jadi, tidak mau berjalan dua kali bersamaan, dan mencatat apa yang dilakukannya di sebuah log pendek. Berkas-berkas putaran memuat kata-kata para penulis usulan, jadi hanya bisa dibaca pengguna yang menjalankannya, dan dihapus begitu putaran selesai, berhasil atau tidak.

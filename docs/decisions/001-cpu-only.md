@@ -7,6 +7,8 @@
 - **Date:** 2026-12
 - **Panel review:** not yet
 
+Since [#157](https://github.com/raulilma/benang-merah/pull/157), a wiki that needs the same groups on every CPU can use `e5-small-fp32`, the same model in its full precision file, for about twice the time, about 365 MB more memory and 3.6 times the download ([the same groups on any CPU](../../engine/README.md#the-same-groups-on-any-cpu)). The default stays `e5-small`.
+
 ## Context
 
 Benang Merah is meant to run on the community's own server ([principle 4](../principles.md#4-it-stays-at-home)), and a community should be able to keep running it without a GPU, a cloud account or a vendor ([principle 9](../principles.md#9-small-and-affordable)). Bigger models, or a paid service, might group some languages better, but they would put the tool out of reach of a small wiki, or send proposals off its server.

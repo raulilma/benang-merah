@@ -7,7 +7,7 @@ This guide is for the wiki's own team: the people who look after the wiki's serv
 A grouping round has three steps:
 
 1. **Export.** The proposals of one Wikithon are taken from the wiki, only those that may be used (see [Privacy](../mediawiki/README.md#privacy)), together with the Wikithon's question.
-2. **Grouping.** The Benang Merah engine groups the proposals by idea, on this server, with no outside service.
+2. **Grouping.** The Benang Merah engine suggests groups of proposals that may share an idea, on this server, with no outside service. Curators do the rest on the wiki.
 3. **Saving.** The result is saved on the wiki as the page `BenangMerah:<Wikithon name>`. Curators then review it on `Special:BenangMerah`, where they confirm, name and merge groups, and move proposals into a group, out of one, or into a new one.
 
 One command, `round.sh`, runs all three. It stops at the first step that fails and says why, never saves half a result, refuses to run twice at once, and keeps a short log of what it did. A round's files hold the words of the proposals' writers, so only the user who runs it can read them, and they are deleted as soon as the round ends, whether it succeeded or not.
