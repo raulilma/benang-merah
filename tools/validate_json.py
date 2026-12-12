@@ -30,7 +30,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 ROOT = Path(__file__).resolve().parent.parent
 # Flags that keep a proposal's words from being quoted (docs/data-format.md#flags).
-SCREENING = {"personal_data", "link", "needs_care", "unscreened_script"}
+SCREENING = {"personal_data", "link", "needs_care", "unscreened_script", "too_long"}
 
 
 def load_validator(name: str) -> Draft202012Validator:

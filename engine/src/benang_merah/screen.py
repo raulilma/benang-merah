@@ -45,6 +45,7 @@ from __future__ import annotations
 import hashlib
 import re
 import unicodedata
+from bisect import bisect_right
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from functools import cache, cached_property
@@ -100,7 +101,13 @@ def _seen(text: str) -> tuple[str, list[int] | None]:
 
 # Personal data -------------------------------------------------------------
 
-_EMAIL = re.compile(r"[\w.+-]+@(?:[^\W_][\w-]*\.)+[^\W\d_]{2,}(?![\w-])")
+# An email address is a run of these characters, then @, then a domain. The
+# whole pattern, [\w.+-]+@(?:[^\W_][\w-]*\.)+[^\W\d_]{2,}(?![\w-]), would try
+# a match at every letter of a long word and read on to its end each time,
+# which takes time that grows with the square of the word's length, so
+# :func:`_emails` starts from each @ instead.
+_LOCAL = re.compile(r"[\w.+-]")
+_DOMAIN_AFTER_AT = re.compile(r"(?:[^\W_][\w-]*\.)+[^\W\d_]{2,}(?![\w-])")
 _HANDLE = re.compile(r"(?<![\w@./])@[A-Za-z0-9_][A-Za-z0-9_.]{0,28}[A-Za-z0-9_]")
 # Javanese writes each number between two pada pangkat (꧇), so a phone
 # number in Javanese digits can be three numbers, each in its own pair.
@@ -159,8 +166,178 @@ _ADDRESS_PARTS = frozenset(
     ]
 )
 _TOKEN = re.compile(r"\S+")
-_NAME_BEFORE = re.compile(r"(?:^|(?<=\s))([^\W\d_][\w'\u2019-]*) $")
 _TRAILING = ".,;:!?)]}\"'\u201d\u2019"
+# A name before an address is a word of these characters that starts with a
+# letter, with a space before it (or the start of the text) and one space
+# after it, or one space and a line break.
+_NAME = re.compile(r"[\w'\u2019-]")
+_NAME_START = re.compile(r"[^\W\d_]")
+_SPACE = re.compile(r"\s")
+_LONGEST_WORD = max(map(len, ALL_STOPWORDS | _ADDRESS_PARTS | _ABBREVIATIONS))
+"""No word the address rule looks up is longer. Case folding never makes a
+word shorter, so a longer word is none of them and need not be folded."""
+
+
+def _emails(text: str) -> list[tuple[int, int]]:
+    """Where the email addresses in ``text`` start and end, in order.
+
+    The same places as ``[\\w.+-]+@(?:[^\\W_][\\w-]*\\.)+[^\\W\\d_]{2,}(?![\\w-])``
+    finds, in time that grows with the length of the text: from each @, the
+    address starts where the run of ``[\\w.+-]`` before it starts (or where
+    the address before it ended), and ends where the domain after it ends."""
+    found: list[tuple[int, int]] = []
+    done = 0
+    at = text.find("@")
+    while at != -1:
+        start = at
+        while start > done and _LOCAL.match(text, start - 1):
+            start -= 1
+        domain = _DOMAIN_AFTER_AT.match(text, at + 1) if start < at else None
+        if domain:
+            found.append((start, domain.end()))
+            done = domain.end()
+        at = text.find("@", max(at + 1, done))
+    return found
+
+
+def _inside(position: int, starts: Sequence[int], ends: Sequence[int]) -> bool:
+    """Whether ``position`` is in one of the spans ``starts[i]`` to ``ends[i]``,
+    which are in order and do not overlap."""
+    index = bisect_right(starts, position) - 1
+    return index >= 0 and position < ends[index]
+
+
+def _name_before(text: str, start: int) -> tuple[int, int] | None:
+    """Where the name right before ``start`` begins and ends, or None.
+
+    The word that ``(?:^|(?<=\\s))([^\\W\\d_][\\w'\\u2019-]*) $`` finds in
+    ``text[:start]``, read back from ``start`` rather than searched for from
+    the start of the text, so it takes as long as the word."""
+    if start >= 1 and text[start - 1] == " ":
+        end = start - 1
+    elif start >= 2 and text[start - 2 : start] == " \n":
+        end = start - 2
+    else:
+        return None
+    begin = end
+    while begin > 0 and _NAME.match(text, begin - 1):
+        begin -= 1
+    if begin == end or not _NAME_START.match(text, begin):
+        return None
+    if begin > 0 and not _SPACE.match(text, begin - 1):
+        return None
+    return begin, end
+
+
+@dataclass(frozen=True)
+class _Word:
+    """What the address rule asks of a word: where its trailing marks
+    (``_TRAILING``) start, its last digit before them (-1 for none), which
+    marks it ends with, and whether a line break follows it."""
+
+    stop: int
+    digit: int
+    ends_clause: bool
+    full_stop: bool
+    comma: bool
+    line_break: bool
+
+
+@dataclass(frozen=True)
+class _Reading:
+    """A word as the address rule reads it, from its start or from where a
+    marker inside it ends: where the clause ends if it ends after this word
+    (``stop``), whether the word is a function word that ends the clause
+    before it, whether it may follow a house number (a capitalised word, a
+    number or an address part), whether it holds a digit, and whether the
+    clause ends after it."""
+
+    stop: int
+    stop_word: bool
+    may_follow: bool
+    digit: bool
+    last: bool
+
+
+class _Words:
+    """The words of a text (runs of what is not a space), found once, and
+    what the address rule asks of each, worked out once. Every address reads
+    the ten words after it, and a long text can hold many addresses inside
+    one long word, so no word is read more than once."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.starts: list[int] = []
+        self.ends: list[int] = []
+        for match in _TOKEN.finditer(text):
+            self.starts.append(match.start())
+            self.ends.append(match.end())
+        self._read: dict[int, _Word] = {}
+        self._whole: dict[int, _Reading] = {}
+
+    def __len__(self) -> int:
+        return len(self.starts)
+
+    def first(self, position: int) -> int:
+        """The word that holds ``position``, or else the first one after it."""
+        index = bisect_right(self.starts, position) - 1
+        return index if index >= 0 and position < self.ends[index] else index + 1
+
+    def __getitem__(self, index: int) -> _Word:
+        if index not in self._read:
+            text, start, end = self.text, self.starts[index], self.ends[index]
+            stop = end
+            while stop > start and text[stop - 1] in _TRAILING:
+                stop -= 1
+            digit = stop - 1
+            while digit >= start and not text[digit].isdigit():
+                digit -= 1
+            marks = text[stop:end]
+            following = self.starts[index + 1] if index + 1 < len(self.starts) else end
+            self._read[index] = _Word(
+                stop=stop,
+                digit=digit,
+                ends_clause=any(mark in marks for mark in "!?;:"),
+                full_stop="." in marks,
+                comma="," in marks,
+                line_break="\n" in text[end:following],
+            )
+        return self._read[index]
+
+    def reading(self, index: int, begin: int) -> _Reading:
+        """The word ``index`` as read from ``begin``, its start or a place in it."""
+        whole = begin == self.starts[index]
+        if whole and index in self._whole:
+            return self._whole[index]
+        text, word = self.text, self[index]
+        marks = begin < word.stop
+        # The word without its trailing marks, unless it is nothing but marks.
+        stop = word.stop if marks else self.ends[index]
+        bare = text[begin:stop].casefold() if stop - begin <= _LONGEST_WORD else ""
+        initial = text[begin]
+        reading = _Reading(
+            stop=stop,
+            stop_word=bare in ALL_STOPWORDS and bare not in ("no", "nomor"),
+            may_follow=initial.isupper() or initial.isdigit() or bare in _ADDRESS_PARTS,
+            digit=marks and word.digit >= begin,
+            last=word.line_break
+            or (
+                marks
+                and (
+                    word.ends_clause
+                    or (word.full_stop and bare not in _ABBREVIATIONS)
+                    # A comma ends it unless a capitalised word follows. The
+                    # last word of a text ends the clause anyway.
+                    or (word.comma and not self._capitalised(index + 1))
+                )
+            ),
+        )
+        if whole:
+            self._whole[index] = reading
+        return reading
+
+    def _capitalised(self, index: int) -> bool:
+        return index < len(self.starts) and self.text[self.starts[index]].isupper()
 
 
 def _number_kind(candidate: str) -> str | None:
@@ -180,55 +357,54 @@ def _number_kind(candidate: str) -> str | None:
     return None
 
 
-def _address_span(text: str, start: int, end: int) -> Span:
+def _address_span(text: str, start: int, end: int, words: _Words) -> Span:
     """From an address marker to the end of its clause, together with up to
-    three capitalised names right before it ("Perumahan Griya Asri Blok C3")."""
+    three capitalised names right before it ("Perumahan Griya Asri Blok C3").
+
+    The clause is read word by word, at most ``_ADDRESS_WORDS`` of them,
+    starting where the marker ends (in the middle of a word, when the marker
+    is part of one)."""
     for _ in range(3):
-        before = _NAME_BEFORE.search(text, 0, start)
-        if (
-            not before
-            or not before.group(1)[0].isupper()
-            or before.group(1).casefold() in ALL_STOPWORDS
+        name = _name_before(text, start)
+        if name is None:
+            break
+        before = text[name[0] : name[1]]
+        if not before[0].isupper() or (
+            len(before) <= _LONGEST_WORD and before.casefold() in ALL_STOPWORDS
         ):
             break
-        start = before.start(1)
+        start = name[0]
     numbered = any(c.isdigit() for c in text[start:end])
-    tokens = list(_TOKEN.finditer(text, end))[:_ADDRESS_WORDS]
-    for position, token in enumerate(tokens):
-        surface = token.group()
-        core = surface.rstrip(_TRAILING) or surface
-        bare = core.casefold()
-        if bare in ALL_STOPWORDS and bare not in ("no", "nomor"):
+    after, first = end, words.first(end)
+    count = min(_ADDRESS_WORDS, len(words) - first)
+    for position in range(count):
+        index = first + position
+        word = words.reading(index, max(words.starts[index], after))
+        if word.stop_word or (numbered and not word.may_follow):
             break
-        if numbered and not (core[0].isupper() or core[0].isdigit() or bare in _ADDRESS_PARTS):
-            break
-        numbered = numbered or any(c.isdigit() for c in core)
-        end = token.start() + len(core)
-        trailing = surface[len(core) :]
-        following = tokens[position + 1] if position + 1 < len(tokens) else None
-        if following is None or "\n" in text[token.end() : following.start()]:
-            break
-        if any(mark in trailing for mark in "!?;:"):
-            break
-        if "." in trailing and bare not in _ABBREVIATIONS:
-            break
-        if "," in trailing and not following.group()[0].isupper():
+        numbered = numbered or word.digit
+        end = word.stop
+        if position + 1 == count or word.last:
             break
     return Span(start, end, "address")
 
 
 def find_personal_data(text: str) -> list[Span]:
-    spans = [Span(m.start(), m.end(), "email") for m in _EMAIL.finditer(text)]
-    emails = list(spans)
+    emails = _emails(text)
+    starts, ends = [start for start, _ in emails], [end for _, end in emails]
+    spans = [Span(start, end, "email") for start, end in emails]
     for match in _HANDLE.finditer(text):
-        if not any(e.start <= match.start() < e.end for e in emails):
+        if not _inside(match.start(), starts, ends):
             spans.append(Span(match.start(), match.end(), "handle"))
     for match in _NUMBER.finditer(text):
         kind = _number_kind(match.group())
         if kind:
             spans.append(Span(match.start(), match.end(), kind))
+    words: _Words | None = None
     for match in _ADDRESS.finditer(text):
-        spans.append(_address_span(text, match.start(), match.end()))
+        if words is None:
+            words = _Words(text)
+        spans.append(_address_span(text, match.start(), match.end(), words))
     return _merge(spans)
 
 
@@ -261,15 +437,23 @@ _DOMAIN = re.compile(
 
 
 def find_links(text: str) -> list[Span]:
-    emails = [m.span() for m in _EMAIL.finditer(text)]
+    """Web addresses that do not start inside an email address or inside a
+    link found before them: first those with ``https://`` or ``www.``, then
+    bare domains."""
+    emails = _emails(text)
+    # Spans in order that do not overlap: the emails, then the links of each pattern.
+    found = [([start for start, _ in emails], [end for _, end in emails])]
     spans: list[Span] = []
     for pattern in (_URL, _DOMAIN):
+        starts: list[int] = []
+        ends: list[int] = []
+        found.append((starts, ends))
         for match in pattern.finditer(text):
             start = match.start()
             end = start + len(match.group().rstrip(_TRAILING))
-            inside = any(a <= start < b for a, b in emails)
-            taken = any(s.start <= start < s.end for s in spans)
-            if end > start and not inside and not taken:
+            if end > start and not any(_inside(start, *where) for where in found):
+                starts.append(start)
+                ends.append(end)
                 spans.append(Span(start, end, "link"))
     return sorted(spans)
 
@@ -283,9 +467,20 @@ _WORD = re.compile(rf"{LETTERS}(?:['\u2019]{LETTERS})*")
 _ENTRY_WORD = re.compile(rf"{LETTERS}(?:['\u2019]{LETTERS})*\*?")
 
 
+_FOLD_WHOLE = 64
+"""Words up to this long are taken apart in one go; longer ones character by
+character, which gives the same: taking a word apart also puts each run of
+combining marks in order, which takes time that grows with the square of the
+run's length, and the order no longer matters once the marks are dropped."""
+
+
 def _fold(word: str) -> str:
     """Case folded and without accents, so "Bodóh" matches "bodoh"."""
-    decomposed = unicodedata.normalize("NFKD", word.casefold())
+    folded = word.casefold()
+    if len(folded) <= _FOLD_WHOLE:
+        decomposed = unicodedata.normalize("NFKD", folded)
+    else:
+        decomposed = "".join(unicodedata.normalize("NFKD", char) for char in folded)
     return "".join(c for c in decomposed if not unicodedata.combining(c))
 
 

@@ -26,6 +26,7 @@ Satu perintah, `round.sh`, menjalankan ketiganya. Perintah ini berhenti di langk
 - Server Linux tempat wiki berjalan, dan akun yang boleh memakai `sudo` di sana.
 - MediaWiki 1.43 dengan Semantic MediaWiki. Langkah ekspor membaca usulan lewat Semantic MediaWiki, yang belum mendukung MediaWiki 1.47; di 1.47 putaran berhenti di langkah 1 ([versi yang diuji](../mediawiki/README.md#tested-versions)).
 - PHP untuk baris perintah, yang sama dengan yang menjalankan skrip pemeliharaan wiki.
+- Perintah `flock` dan `timeout`, dari util-linux dan GNU coreutils, yang selalu ada di Debian, Ubuntu, dan kebanyakan sistem Linux lain.
 - Memori kosong sekitar 1 GB selama mesin berjalan, dan ruang disk untuk model mesin (135 MB) serta lingkungan Python-nya ([angka yang diukur](compatibility.id.md#server-terkecil-untuk-mesin)).
 - Internet sekali saja, waktu memasang: untuk mengambil kode, uv, paket Python mesin, dan modelnya. Sesudah itu putaran tidak memakai jaringan sama sekali.
 
@@ -107,6 +108,7 @@ Satu pengaturan per baris, ditulis `NAMA=nilai`. Baris yang diawali `#` hanya ca
 | `QUESTION` | Tidak wajib. Berkas pertanyaan yang ditulis tangan, dipakai sebagai ganti yang ditulis ekspor (lihat [Pertanyaan Wikithon](#pertanyaan-wikithon)). |
 | `DICTIONARY`, `NEEDS_CARE` | Tidak wajib. Daftar kata komunitas untuk bantuan membaca dan kata kunci, dan daftar kata yang perlu perhatian ([README mesin](../engine/README.md#group-responses)). |
 | `SAVE_AS` | Tidak wajib. Pengguna wiki yang tercatat menyimpan hasil. Bawaannya `Maintenance script`. |
+| `TIME_LIMIT` | Tidak wajib. Berapa lama tiap langkah putaran boleh berjalan sebelum dihentikan, bersama putarannya: dalam detik, atau dalam menit atau jam dengan `m` atau `h`, misalnya `45m`. Bawaannya `1h`. Unduhan pertama model ikut dihitung dalam langkah pengelompokan. |
 | `PHP`, `MODEL`, `MODELS` | Tidak wajib. Program PHP (bawaan `php`), model mesin (bawaan `e5-small`; `e5-small-fp32` memberi kelompok yang sama di komputer mana pun, dengan unduhan lebih besar dan memori lebih banyak, lihat [tempat mesin berjalan](compatibility.id.md#6-tempat-mesin-berjalan)), dan folder modelnya (bawaan `models` di dalam `WORK`). |
 
 ### 5. Siapkan folder kerja
@@ -218,6 +220,8 @@ Pengatur waktu ini menjalankan putaran pukul 02.30 menurut jam server. Ubah jamn
 | Membaca pesan-pesannya | `journalctl -u benang-merah-round.service`, atau log di folder kerja |
 | Menjalankan putaran sekarang | `sudo systemctl start benang-merah-round.service` |
 
+Di bawah layanan ini, putaran melihat seluruh sistem sebagai baca saja, kecuali folder kerja, tanpa folder rumah sama sekali, dan dihentikan setelah 4 jam apa pun yang terjadi (`TimeoutStartSec`), lebih lama dari tiga langkah dengan `TIME_LIMIT`. Kalau skrip pemeliharaan wiki menulis ke tempat lain, misalnya ke folder basis data wiki yang memakai SQLite, ke `$wgCacheDirectory` atau ke berkas lognya, atau kalau wiki atau kodenya ada di bawah `/home`, ubah layanannya seperti yang dijelaskan komentar di dalamnya.
+
 ### Atau dengan cron
 
 Tulis satu baris ini di berkas baru, `/etc/cron.d/benang-merah`:
@@ -227,6 +231,8 @@ Tulis satu baris ini di berkas baru, `/etc/cron.d/benang-merah`:
 ```
 
 Dengan `--quiet`, putaran tidak mencetak apa-apa kalau semuanya lancar, jadi cron hanya mengirim surel kalau ada masalah (kalau server bisa mengirim surel). Lognya tetap lengkap.
+
+Apa yang dicetak putaran bisa menyebut halaman usulan, dan semuanya masuk ke surel cron dan ke jurnal systemd, jadi keduanya hanya untuk administrator wiki: kirim surel cron ke administrator (baris `MAILTO=` di berkas cron), dan biarkan hanya administrator yang bisa membaca jurnal (di Debian dan Ubuntu, grup `adm` dan `systemd-journal`).
 
 ### Dengan tangan
 
@@ -257,7 +263,7 @@ Pesan dari `round.sh` sendiri dalam bahasa Inggris. Pesan dari langkah-langkahny
 | Kode | Artinya |
 |---|---|
 | 0 | Semua lancar. |
-| 1 | Sebuah langkah gagal, atau putaran dihentikan di tengah jalan. Wiki tetap menampilkan apa yang ditampilkannya sebelum putaran. |
+| 1 | Sebuah langkah gagal atau berjalan lebih lama dari `TIME_LIMIT`, atau putaran dihentikan di tengah jalan. Wiki tetap menampilkan apa yang ditampilkannya sebelum putaran. |
 | 2 | Ada pengaturan, berkas, atau program yang hilang atau salah. Belum ada yang dijalankan. |
 | 3 | Putaran lain sedang berjalan. Tidak ada yang dijalankan. |
 
@@ -276,16 +282,19 @@ Pesan dari `round.sh` sendiri dalam bahasa Inggris. Pesan dari langkah-langkahny
 | `Stopped after step 1 of 3 (export): there is no proposal of … to group.` | Belum ada usulan yang boleh dipakai: belum ada yang menulis, atau belum ada yang setuju. Baca laporan ekspor di log. |
 | `Stopped at step 2 of 3 (grouping), which ended with exit code 3. The engine's model files are missing or damaged …` | Model mesin belum ada atau rusak, dan tidak diunduh. Jalankan `--fetch-model` sekali (langkah 6 pemasangan). |
 | `Stopped at step 2 of 3 (grouping), which ended with exit code …` | Mesin gagal. Baris `benang-merah: error:` di atasnya menyebut sebab dan jalan keluarnya. |
+| `Stopped at step … of 3 (…): it ran longer than the time limit of …` | Langkah itu berjalan lebih lama dari `TIME_LIMIT` lalu dihentikan. Di langkah 2, unduhan pertama model lewat koneksi yang lambat bisa makan waktu lama: unduh lebih dulu dengan `--fetch-model` (langkah 6 pemasangan). Kalau bukan itu sebabnya, naikkan `TIME_LIMIT` di pengaturan. Tidak ada yang disimpan, kecuali langkah 3 sudah menyimpan seluruh hasilnya tepat sebelum dihentikan. |
 | `Stopped at step 3 of 3 (saving), which ended with exit code …` | Hasil tidak disimpan. Sebabnya ada di baris-baris menjorok di atasnya (lihat tabel berikutnya). |
 | `The round was stopped (TERM) before it ended.` | Putaran dihentikan, misalnya dengan Ctrl+C atau `systemctl stop`. Wiki tetap menampilkan apa yang ditampilkannya sebelum putaran, atau hasil baru kalau langkah 3 sudah menyimpannya. |
-| `Another round is still running (process …), so this one did not start.` | Putaran lain sedang berjalan; tunggu sampai selesai. Kalau ternyata tidak ada yang berjalan, misalnya setelah server dinyalakan ulang, hapus folder `round.lock` di folder kerja lalu coba lagi. |
-| `A round that stopped without cleaning up (process …) left its lock behind; it was removed.` | Putaran sebelumnya terputus, misalnya karena server mati, dan kuncinya sudah dibersihkan. Tidak perlu berbuat apa-apa. |
+| `Another round is still running (process …), so this one did not start.` | Putaran lain sedang berjalan; tunggu sampai selesai. Kuncinya berakhir bersama putarannya, bagaimanapun putaran itu berakhir, jadi putaran yang terputus karena server mati tidak menghalangi putaran berikutnya. |
+| `A round that stopped without cleaning up (process …) left its lock behind; it was removed.` | Putaran dari versi `round.sh` yang lebih lama terputus, misalnya karena server mati, dan folder kuncinya sudah dibersihkan. Tidak perlu berbuat apa-apa. |
+| `The lock … cannot be made` | `round.lock` di folder kerja bukan berkas yang boleh ditulisi `www-data`. Ulangi langkah 5 pemasangan. |
 | `Settings: …` | Ada yang salah di berkas pengaturan; pesannya menyebut baris dan pengaturan mana. Perbaiki di `/etc/benang-merah/round.conf`. |
 | `There is no maintenance/run.php in …` | `WIKI` bukan folder MediaWiki. Isi dengan folder yang memuat `LocalSettings.php`. |
 | `PHP is not found as "php".` | PHP untuk baris perintah belum terpasang, atau ada di tempat lain. Pasang, atau isi `PHP` dengan jalur lengkapnya. |
 | `The engine is not found at …` atau `The engine at … does not start.` | Mesin belum terpasang, atau perlu dipasang ulang. Ulangi langkah 3 pemasangan. |
 | `QUESTION is …, but that file cannot be read.` | Berkas itu tidak ada, atau `www-data` tidak boleh membacanya. Sama untuk `DICTIONARY` dan `NEEDS_CARE`. |
 | `The work folder … cannot be created or written to by this user.` | Ulangi langkah 5 pemasangan. |
+| `The command flock is not found.` atau `The command timeout is not found.` | Pasang util-linux (untuk `flock`) atau GNU coreutils (untuk `timeout`). |
 | `The model … is not downloaded in …, and OFFLINE is yes.` | Dari `--check`: jalankan `--fetch-model` sekali. |
 | `The model … could not be downloaded.` | Dari `--fetch-model`: periksa internetnya lalu coba lagi, atau salin modelnya dari komputer lain (langkah 6 pemasangan). |
 

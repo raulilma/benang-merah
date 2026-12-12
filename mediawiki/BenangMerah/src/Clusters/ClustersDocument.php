@@ -56,7 +56,7 @@ class ClustersDocument {
 	 * Flag reasons that keep a proposal's words from being quoted before a
 	 * person has read them (since schema 1.1). They do not judge anyone.
 	 */
-	public const SCREENING = [ 'personal_data', 'link', 'needs_care', 'unscreened_script' ];
+	public const SCREENING = [ 'personal_data', 'link', 'needs_care', 'unscreened_script', 'too_long' ];
 
 	/**
 	 * The ways a group can sit at the edge of the threshold (borderline, since
