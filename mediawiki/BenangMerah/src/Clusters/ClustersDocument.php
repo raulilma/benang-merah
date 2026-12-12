@@ -20,7 +20,10 @@ use stdClass;
  *
  * Since schema 1.1 a result can also list, for each proposal, its closest
  * proposals in other languages ("neighbours"). They are pointers too: id,
- * language and similarity, never words.
+ * language and similarity, never words. Each group can list its members'
+ * languages and how similar each is to the rest of the group
+ * ("member_details"), and each unique voice the group it is closest to
+ * ("closest_group").
  *
  * The groups are indexed once, when the document is made: by id, which groups
  * are not merged, and which groups are merged into each group. So every lookup
@@ -68,6 +71,12 @@ class ClustersDocument {
 	/** A language code as the schema takes it: two or three lowercase letters, and nothing after. */
 	public const LANGUAGE_CODE = '/^[a-z]{2,3}$/D';
 
+	/**
+	 * Where a proposal that is in no group is: among the unique voices. Group ids
+	 * start with g, so this never names a group.
+	 */
+	public const UNIQUE = 'unique';
+
 	private stdClass $data;
 
 	/** @var stdClass[] All groups, in stored order */
@@ -87,6 +96,9 @@ class ClustersDocument {
 
 	/** @var array<string,true>|null See getScreened() */
 	private ?array $screened = null;
+
+	/** @var array<string,string>|null See getPlace() */
+	private ?array $places = null;
 
 	/**
 	 * @param stdClass $data Decoded clusters.json
@@ -379,6 +391,99 @@ class ClustersDocument {
 	}
 
 	/**
+	 * @param string $responseId
+	 * @return string|null The id of the group the proposal is a member of, UNIQUE
+	 *  for a unique voice, or null when the result places it nowhere
+	 */
+	public function getPlace( string $responseId ): ?string {
+		if ( $this->places === null ) {
+			$this->places = [];
+			foreach ( $this->groups as $group ) {
+				foreach ( self::stringList( $group->members ?? [] ) as $member ) {
+					$this->places[$member] = (string)( $group->id ?? '' );
+				}
+			}
+			foreach ( $this->getUnique() as $excerpt ) {
+				if ( is_string( $excerpt->response_id ?? null ) ) {
+					$this->places[$excerpt->response_id] = self::UNIQUE;
+				}
+			}
+		}
+		return $this->places[$responseId] ?? null;
+	}
+
+	/**
+	 * The similarity the engine gave a proposal, where the result has one: for a
+	 * member, its mean similarity to the other members of its group, and for a
+	 * unique voice, to the members of the group it is closest to (since schema 1.1).
+	 *
+	 * @param string $responseId
+	 * @return float|null Null for a proposal the engine did not measure, such as
+	 *  one a curator moved, or a result without the fields
+	 */
+	public function getSimilarity( string $responseId ): ?float {
+		$place = $this->getPlace( $responseId );
+		if ( $place === self::UNIQUE ) {
+			$closest = $this->getClosestGroup( $responseId );
+			return $closest ? $closest[1] : null;
+		}
+		$group = $place === null ? null : $this->getGroup( $place );
+		$details = $group ? self::getMemberDetails( $group ) : [];
+		$similarity = isset( $details[$responseId] ) ? ( $details[$responseId]->similarity ?? null ) : null;
+		return is_int( $similarity ) || is_float( $similarity ) ? (float)$similarity : null;
+	}
+
+	/**
+	 * @param string $responseId A unique voice
+	 * @return array{0:string,1:float}|null The id of the group the engine found it
+	 *  closest to, and its mean similarity to that group's members (since schema
+	 *  1.1); null when the result says none, or names a group it does not have
+	 */
+	public function getClosestGroup( string $responseId ): ?array {
+		foreach ( $this->getUnique() as $excerpt ) {
+			if ( ( $excerpt->response_id ?? null ) !== $responseId ) {
+				continue;
+			}
+			$closest = $excerpt->closest_group ?? null;
+			$id = $closest instanceof stdClass ? ( $closest->id ?? null ) : null;
+			$similarity = $closest instanceof stdClass ? ( $closest->similarity ?? null ) : null;
+			if ( !is_string( $id ) || !$this->getGroup( $id )
+				|| !( is_int( $similarity ) || is_float( $similarity ) )
+			) {
+				return null;
+			}
+			return [ $id, (float)$similarity ];
+		}
+		return null;
+	}
+
+	/**
+	 * @return array<string,string> Where a curator moved each proposal they moved,
+	 *  by response id: a group id, or UNIQUE (curation.moved, since schema 1.1)
+	 */
+	public function getMoved(): array {
+		$moved = $this->data->curation->moved ?? null;
+		$out = [];
+		if ( $moved instanceof stdClass ) {
+			foreach ( get_object_vars( $moved ) as $responseId => $place ) {
+				if ( is_string( $place ) ) {
+					$out[(string)$responseId] = $place;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * @return float|null The similarity threshold the engine grouped at, from
+	 *  generator.settings, or null when the result does not say
+	 */
+	public function getThreshold(): ?float {
+		$value = $this->data->generator->settings->threshold->value ?? null;
+		return is_int( $value ) || is_float( $value ) ? (float)$value : null;
+	}
+
+	/**
 	 * @return stdClass[]
 	 */
 	public function getFlags(): array {
@@ -632,6 +737,25 @@ class ClustersDocument {
 			self::BORDERLINE,
 			static fn ( string $kind ): bool => ( $mark->$kind ?? false ) === true
 		) );
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return array<string,stdClass> The member details by response id (since
+	 *  schema 1.1): lang, and similarity where the engine measured it; empty
+	 *  for a group without them
+	 */
+	public static function getMemberDetails( stdClass $group ): array {
+		$details = $group->member_details ?? null;
+		$out = [];
+		if ( $details instanceof stdClass ) {
+			foreach ( get_object_vars( $details ) as $responseId => $detail ) {
+				if ( $detail instanceof stdClass ) {
+					$out[(string)$responseId] = $detail;
+				}
+			}
+		}
+		return $out;
 	}
 
 	/**

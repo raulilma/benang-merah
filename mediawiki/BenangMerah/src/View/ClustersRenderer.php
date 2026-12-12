@@ -345,16 +345,40 @@ class ClustersRenderer {
 	}
 
 	/**
-	 * Proposals of a group as a numbered list of links, for the page that lists them all.
+	 * Proposals of a group as a numbered list of links, for the page that lists
+	 * them all. For a curator, each proposal that is not withdrawn has a box to
+	 * choose it, named by its link, and a line on how close it is.
 	 *
 	 * @param string[] $responseIds
 	 * @param int $start Position of the first, counted from 1
+	 * @param array<string,string> $notes A line of HTML under some of them, by response id
+	 * @param array<string,true>|null $chosen The proposals whose box is checked, or
+	 *  null for a list without boxes
 	 * @return string HTML
 	 */
-	public function renderMemberList( array $responseIds, int $start = 1 ): string {
+	public function renderMemberList(
+		array $responseIds, int $start = 1, array $notes = [], ?array $chosen = null
+	): string {
 		$items = '';
+		$position = $start;
 		foreach ( $responseIds as $responseId ) {
-			$items .= Html::rawElement( 'li', [], $this->responseLink( $responseId ) );
+			$item = $this->responseLink( $responseId );
+			$boxId = 'bm-proposal-' . $position++;
+			if ( $chosen !== null && $this->proposals && $this->proposals->getPage( $responseId ) ) {
+				$item = Html::element( 'input', [
+					'type' => 'checkbox',
+					'name' => 'bm-proposals[]',
+					'value' => $responseId,
+					'id' => $boxId,
+					'class' => 'ext-benangmerah-choose-box',
+					'aria-labelledby' => "$boxId-name",
+				] + ( isset( $chosen[$responseId] ) ? [ 'checked' => '' ] : [] ) ) .
+					Html::rawElement( 'span', [ 'id' => "$boxId-name" ], $item );
+			}
+			if ( isset( $notes[$responseId] ) ) {
+				$item .= Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-member-note' ], $notes[$responseId] );
+			}
+			$items .= Html::rawElement( 'li', [], $item );
 		}
 		return Html::rawElement( 'ol', [ 'class' => 'ext-benangmerah-member-list' ] +
 			( $start > 1 ? [ 'start' => (string)$start ] : [] ), $items );

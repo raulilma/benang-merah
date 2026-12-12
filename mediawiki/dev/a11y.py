@@ -5,16 +5,19 @@ Wikithon of its own: thirteen proposals in Indonesian, Javanese and English,
 the Wikithon page, which embeds the result, and the result in
 a11y.clusters.json, which holds what is hardest to show: a curator's label
 with a long unbroken word, a note with a long address, keywords in two
-languages, a merged group, a rejected one, borderline marks, unique voices,
-an empty proposal and a duplicate with the engine's English notes, and close
-proposals in other languages. It turns the reading box on, then runs
+languages, a merged group, a rejected one, borderline marks, unique voices
+with their closest groups, members with their similarities and one a curator
+moved, an empty proposal and a duplicate with the engine's English notes, and
+close proposals in other languages. It turns the reading box on, then runs
 tools/site-check/wiki.mjs on
 
 - Special:BenangMerah, the list of results;
 - the result view on Special:BenangMerah, for a reader, and for a curator with
   the controls of the first group open and the notice of a saved action;
-- the page of one group's proposals;
-- the merge page of a group, and Special:BenangMerahConsent, for a curator;
+- the page of one group's proposals, for a reader, and for a curator, with a
+  box for each and the menu of where to move them;
+- the page of the unique voices, the merge page of a group, and
+  Special:BenangMerahConsent, for a curator;
 - the result page in the BenangMerah namespace;
 - the Wikithon page, which embeds the result;
 - a proposal page with the reading box,
@@ -178,6 +181,20 @@ def plan(result: dict, revision: int) -> list[dict]:
             "title": view,
             "params": {"bm-members": "g1"},
             "ready": ".ext-benangmerah-member-list",
+        },
+        {
+            "name": "proposals of a group, curator",
+            "title": view,
+            "params": {"bm-members": "g1"},
+            "curator": True,
+            "ready": ".ext-benangmerah-form--move",
+        },
+        {
+            "name": "unique voices, curator",
+            "title": view,
+            "params": {"bm-members": "unique"},
+            "curator": True,
+            "ready": ".ext-benangmerah-form--move",
         },
         {
             "name": "merge page",

@@ -42,8 +42,8 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 ### 4. FlaggedRevs or Approved Revs
 
 - **Why it matters.** A wiki where people under 18 write may review edits before readers see them. Then the words Benang Merah groups and quotes should be the reviewed ones.
-- **Without it.** Nothing changes: Benang Merah needs neither. With one of them, a proposal on a page it reviews is used only while the page says what a reviewer accepted. A proposal with an edit waiting for review is left out of the export and counted, and reads as withdrawn on `Special:BenangMerah` until the edit is accepted ([privacy](../mediawiki/README.md#privacy)). CI checks this with Approved Revs 2.4.2; FlaggedRevs is checked [by hand](../mediawiki/README.md#reviewed-revisions-with-flaggedrevs).
-- **Workaround.** None is needed. With Approved Revs and Semantic MediaWiki, rebuild a page's data after approving an edit that was saved earlier; until then the words approved before stay in use ([known limits](../mediawiki/README.md#known-limits)).
+- **Without it.** Nothing changes: Benang Merah needs neither. With one of them, a proposal on a page it reviews is read from the revision a reviewer accepted, its words and its consent. While an edit waits for review, the proposal is still exported and quoted with the accepted words, and the export report counts how many were; once a reviewer accepts the edit, the new words are used at once. A proposal that no reviewer has accepted yet is left out of the export and counted, and reads as withdrawn on `Special:BenangMerah`; an edit that says no counts at once, without a reviewer ([privacy](../mediawiki/README.md#privacy)). CI checks this with Approved Revs 2.4.2; FlaggedRevs is checked [by hand](../mediawiki/README.md#reviewed-revisions-with-flaggedrevs).
+- **Workaround.** None is needed. Benang Merah reads the accepted revision itself, so nothing has to be rebuilt after an approval.
 
 ### 5. Installing and running maintenance scripts
 
@@ -77,7 +77,7 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 
 ### 10. How many proposals
 
-- **Why it matters.** A result is one wiki page, of about 300 to 700 bytes per proposal, and MediaWiki caps a page at `$wgMaxArticleSize`, 2 MiB by default: roughly 3,000 to 7,500 proposals ([import the result](../mediawiki/README.md#3-import-the-result)). The export reads at most `$smwgQMaxLimit` proposals in one run, 10,000 by default. The wiki's views were measured up to 3,000 proposals and show long lists 50 at a time, apart from two lists: with 3,000 proposals, the flagged proposals on `Special:BenangMerah` take 375 rows and the table of groups on the result page 790 ([measured at scale](../mediawiki/README.md#measured-at-scale)). The engine was measured up to 1,000.
+- **Why it matters.** A result is one wiki page, of about 360 to 750 bytes per proposal, and MediaWiki caps a page at `$wgMaxArticleSize`, 2 MiB by default: roughly 2,800 to 5,700 proposals ([import the result](../mediawiki/README.md#3-import-the-result)). The export reads at most `$smwgQMaxLimit` proposals in one run, 10,000 by default. The wiki's views were measured up to 3,000 proposals and show long lists 50 at a time, apart from two lists: with 3,000 proposals, the flagged proposals on `Special:BenangMerah` take 375 rows and the table of groups on the result page 790 ([measured at scale](../mediawiki/README.md#measured-at-scale)). The engine was measured up to 1,000.
 - **Without it.** A result over the limit is refused, even with `--force`, and nothing is saved; the script says how large it would be and what the limit is. With more proposals than `$smwgQMaxLimit`, the export says so.
 - **Workaround.** Raise `$wgMaxArticleSize`, which raises it for every page of the wiki, or `$smwgQMaxLimit`.
 

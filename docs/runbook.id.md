@@ -8,7 +8,7 @@ Satu putaran pengelompokan terdiri dari tiga langkah:
 
 1. **Ekspor.** Usulan-usulan untuk satu Wikithon diambil dari wiki, hanya yang boleh dipakai (lihat [Privasi](../mediawiki/README.md#privacy)), bersama pertanyaan Wikithon itu.
 2. **Pengelompokan.** Mesin Benang Merah mengelompokkan usulan menurut gagasannya, di server ini sendiri, tanpa layanan dari luar.
-3. **Penyimpanan.** Hasilnya disimpan di wiki sebagai halaman `BenangMerah:<nama Wikithon>`. Kurator lalu meninjaunya di `Special:BenangMerah`.
+3. **Penyimpanan.** Hasilnya disimpan di wiki sebagai halaman `BenangMerah:<nama Wikithon>`. Kurator lalu meninjaunya di `Special:BenangMerah`: mengonfirmasi, memberi nama, dan menggabungkan kelompok, serta memindahkan usulan ke sebuah kelompok, keluar dari kelompok, atau ke kelompok baru.
 
 Satu perintah, `round.sh`, menjalankan ketiganya. Perintah ini berhenti di langkah pertama yang gagal dan bilang kenapa, tidak pernah menyimpan hasil setengah jadi, tidak mau berjalan dua kali bersamaan, dan mencatat apa yang dilakukannya di sebuah log pendek. Berkas-berkas putaran memuat kata-kata para penulis usulan, jadi hanya bisa dibaca pengguna yang menjalankannya, dan dihapus begitu putaran selesai, berhasil atau tidak.
 
@@ -234,7 +234,7 @@ Putaran bisa dijalankan kapan saja dengan perintah yang sama seperti di putaran 
 
 ### Saat kurator mulai meninjau
 
-Putaran baru menggantikan seluruh hasil dengan kelompok-kelompok baru dari mesin. Karena itu, begitu kurator mulai bekerja (mengonfirmasi, mengganti nama, menggabungkan kelompok, atau menulis catatan), putaran menolak menyimpan di atas pekerjaan mereka dan berhenti di langkah 3. Itu disengaja. Saat itu, hentikan jadwalnya:
+Putaran baru menggantikan seluruh hasil dengan kelompok-kelompok baru dari mesin. Karena itu, begitu kurator mulai bekerja (mengonfirmasi, mengganti nama, menggabungkan kelompok, memindahkan usulan, atau menulis catatan), putaran menolak menyimpan di atas pekerjaan mereka dan berhenti di langkah 3. Itu disengaja. Saat itu, hentikan jadwalnya:
 
 ```sh
 sudo systemctl disable --now benang-merah-round.timer
@@ -307,7 +307,7 @@ Pesan dari `round.sh` sendiri dalam bahasa Inggris. Pesan dari langkah-langkahny
 | `Created …` atau `Updated …, revision …` | Hasil tersimpan di wiki, dengan nomor revisinya. |
 | `… already holds this result; nothing to do.` | Wiki sudah menyimpan hasil yang persis sama. |
 | `The page keeps no copy of the words of the … quoted proposals …` | Biasa: halaman hasil hanya menunjuk ke usulan, tidak menyimpan kata-katanya. |
-| `… has curator decisions (labels, statuses, priorities, notes or merges).` | Kurator sudah mulai bekerja, jadi hasil baru tidak disimpan. Lihat [Saat kurator mulai meninjau](#saat-kurator-mulai-meninjau). |
+| `… has curator decisions (labels, statuses, priorities, notes, merges or moves).` | Kurator sudah mulai bekerja, jadi hasil baru tidak disimpan. Lihat [Saat kurator mulai meninjau](#saat-kurator-mulai-meninjau). |
 | `This result would take up …, more than the … that a page on this wiki may hold, so it was not saved.` | Hasilnya terlalu besar untuk satu halaman wiki. Pengurus wiki bisa menaikkan `$wgMaxArticleSize` ([jumlah usulan](compatibility.id.md#10-banyaknya-usulan)). |
 | `There is no user called "…".` | Nama di `SAVE_AS` bukan pengguna wiki. Perbaiki atau hapus pengaturannya. |
 

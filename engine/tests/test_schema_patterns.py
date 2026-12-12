@@ -22,10 +22,12 @@ from conftest import REPO
 ACCEPT = {
     "^[a-z]{2,3}$(?![\\s\\S])": ["id", "jv", "ace", "ban"],
     "^g[0-9]+$(?![\\s\\S])": ["g1", "g12", "g0"],
+    "^(g[0-9]+|unique)$(?![\\s\\S])": ["g1", "g12", "unique"],
 }
 REFUSE = {
     "^[a-z]{2,3}$(?![\\s\\S])": ["", "i", "abcd", "ID", "id-ID", " id", "id "],
     "^g[0-9]+$(?![\\s\\S])": ["", "g", "G1", "g1a", "1", "g\u0661"],
+    "^(g[0-9]+|unique)$(?![\\s\\S])": ["", "g", "Unique", "uniques", "g1unique", "unique "],
 }
 # Characters that some regex engine takes for the end of a line.
 LINE_ENDS = ["\n", "\n\n", "\r\n", "\r", "\x0b", "\x0c", "\x85", "\u2028", "\u2029", "\x00"]
