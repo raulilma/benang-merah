@@ -113,7 +113,7 @@ const STATIONS = [
     '<path class="hs-ink" d="M36 12v7h7"/>' +
     '<path class="hs-soft" d="M25 24h10M25 30h13"/>' +
     '<path class="hs-lang" d="M25 37h7v11"/>',
-  /* 2. The export: the proposal passes; a thread that opted out stops at the rim and stays on the wiki */
+  /* 2. The export: the proposal passes; a thread without its author's yes stops at the rim and stays on the wiki */
   '<circle class="hs-disc" cx="32" cy="32" r="30"/>' +
     '<path class="hs-lang" d="M32 2v60"/>' +
     '<path class="hs-a" d="M17 6c0 4 1 7 1 10"/>' +
