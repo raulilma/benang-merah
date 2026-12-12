@@ -325,7 +325,7 @@ function block(page, model) {
   const lines = [
     START,
     "<!-- Written by tools/site_reader.mjs from data/synthetic/responses.jsonl and the engine's synthetic result: change the tool or assets/reader-strings.js, then run it again. -->",
-    "<section class=\"reader\" aria-labelledby=\"reader-title\" data-reader>",
+    `<section class="reader" id="${esc(R.anchor)}" aria-labelledby="reader-title" data-reader>`,
     "  <div class=\"wrap\">",
     `    <h2 class="reader__title" id="reader-title"><span class="reader__kicker">${esc(R.kicker)}</span> ${esc(R.title)}</h2>`,
     `    <p class="reader__lede">${esc(R.lede)}</p>`,

@@ -1,7 +1,6 @@
 /*
-  Every text of the two evidence sections of the /next/ pages, Seberapa baik
-  hasilnya (How well it works) and Lintas bahasa (Across languages), in both
-  languages. tools/site_evidence.mjs reads it to write the charts, tables and
+  Every text of the two evidence sections of the /next/ pages, Evaluasi (The
+  evaluation) and Lintas bahasa (Across languages), in both languages. tools/site_evidence.mjs reads it to write the charts, tables and
   notes into both pages; assets/across.js reads it for the live explorer. A
   change here goes into both halves.
 

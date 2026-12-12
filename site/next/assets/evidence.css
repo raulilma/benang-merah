@@ -1,7 +1,7 @@
 /*
-  The evidence sections of the /next/ pages: Seberapa baik hasilnya (How well
-  it works), the results charts and their tables, and Lintas bahasa (Across
-  languages), the NusaX explorer. tools/site_evidence.mjs writes their static
+  The evidence sections of the /next/ pages: Evaluasi (The evaluation), the
+  results charts and their tables, and Lintas bahasa (Across languages), the
+  NusaX explorer. tools/site_evidence.mjs writes their static
   parts; assets/across.js draws the live explorer.
 
   The marks stay in the page's inks, never a language's dye: the model is a
