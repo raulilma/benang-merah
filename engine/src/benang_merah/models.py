@@ -382,6 +382,7 @@ MODELS: dict[str, ModelSpec] = {
             # compared with another is not one, so neither text gets it. The model
             # accepts 8192 tokens; 512 keeps memory bounded, as for BGE M3.
             max_tokens=512,
+            graph_optimization="basic",
         ),
         ModelSpec(
             name="qwen3-600m",

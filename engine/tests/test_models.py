@@ -32,10 +32,10 @@ def test_onnx_entries_are_pinned(spec):
     assert re.fullmatch(
         r"onnx/model(_quantized|_uint8|_int8|_fp16|_qint8_avx512_vnni)?\.onnx", spec.onnx.path
     )
-    # Only a 32-bit export, whose weights sit in a second file, may be larger
-    # than 1 GB: a model's authors publish nothing smaller for it.
+    # A 32-bit export keeps its weights in a second file, and only a model
+    # whose authors publish nothing smaller has one (2.25 GB, the largest).
     assert (spec.onnx_data is not None) == (spec.onnx.path == "onnx/model.onnx")
-    assert spec.download_size < 1_000_000_000 or spec.onnx_data is not None
+    assert spec.download_size < (2_500_000_000 if spec.onnx_data else 1_200_000_000)
     assert spec.tokenizer.path == "tokenizer.json"
     for file in spec.files:
         assert HEX40.match(file.revision), file
