@@ -22,7 +22,7 @@ whose 8-bit files all fall far short.
 (32-bit) export. The 8-bit file rounds a little differently on different
 CPUs, so the same proposals can form slightly different groups on another
 machine; the 32-bit file gave the same groups on every CPU measured, for
-about three and a half times the download, half as much memory again and
+about three and a half times the download, about 365 MB more memory and
 about twice the time (#69, engine README).
 
 The ``hash`` entry is not a language model. It is a deterministic character
