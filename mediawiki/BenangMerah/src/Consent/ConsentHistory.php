@@ -8,6 +8,7 @@ use MediaWiki\Extension\BenangMerah\ProposalRule;
 use MediaWiki\Revision\RevisionLookup;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\RevisionRenderer;
+use MediaWiki\User\UserNameUtils;
 use Psr\Log\LoggerInterface;
 use Wikimedia\IPUtils;
 use Wikimedia\ObjectCache\WANObjectCache;
@@ -48,6 +49,8 @@ class ConsentHistory {
 
 	private RevisionAnswers $answers;
 
+	private UserNameUtils $userNameUtils;
+
 	/**
 	 * @param IConnectionProvider $dbProvider
 	 * @param RevisionLookup $revisionLookup
@@ -55,6 +58,7 @@ class ConsentHistory {
 	 * @param WANObjectCache $cache
 	 * @param LoggerInterface $logger
 	 * @param RevisionAnswers $answers
+	 * @param UserNameUtils $userNameUtils
 	 */
 	public function __construct(
 		IConnectionProvider $dbProvider,
@@ -62,7 +66,8 @@ class ConsentHistory {
 		RevisionRenderer $revisionRenderer,
 		WANObjectCache $cache,
 		LoggerInterface $logger,
-		RevisionAnswers $answers
+		RevisionAnswers $answers,
+		UserNameUtils $userNameUtils
 	) {
 		$this->dbProvider = $dbProvider;
 		$this->revisionLookup = $revisionLookup;
@@ -70,13 +75,15 @@ class ConsentHistory {
 		$this->cache = $cache;
 		$this->logger = $logger;
 		$this->answers = $answers;
+		$this->userNameUtils = $userNameUtils;
 	}
 
 	/**
 	 * @param int[] $pageIds
 	 * @return array<int,array<int,array{id:int,actor:int,named:bool}>> The revisions of
 	 *  each page, oldest first, by page id. A revision is named when it was made by a
-	 *  user name rather than an IP address.
+	 *  user name, rather than an IP address or a temporary account, which ConsentRule
+	 *  treats alike on purpose (see ConsentRule::recordedByAuthor()).
 	 */
 	public function getRevisions( array $pageIds ): array {
 		$pageIds = array_values( array_unique( array_filter( $pageIds ) ) );
@@ -96,7 +103,8 @@ class ConsentHistory {
 			$revisions[(int)$row->rev_page][] = [
 				'id' => (int)$row->rev_id,
 				'actor' => (int)$row->rev_actor,
-				'named' => !IPUtils::isIPAddress( (string)$row->actor_name ),
+				'named' => !IPUtils::isIPAddress( (string)$row->actor_name )
+					&& !$this->userNameUtils->isTemp( (string)$row->actor_name ),
 			];
 		}
 		return $revisions;

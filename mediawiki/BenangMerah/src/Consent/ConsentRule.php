@@ -200,9 +200,12 @@ class ConsentRule {
 	 *
 	 * The author is whoever made the first revision, and only a named user
 	 * counts: an IP address can be shared, by a whole school for example, so
-	 * a yes recorded from one is never taken as the author's. A revision whose
-	 * text is hidden, or that was suppressed, is never read, so where the answer
-	 * depends on one, the yes is not confirmed.
+	 * a yes recorded from one is never taken as the author's. A temporary
+	 * account counts as an IP address, on purpose: it belongs to a browser,
+	 * which a whole class may share, not to a person, and once it expires
+	 * nobody can edit as it again. A revision whose text is hidden, or that
+	 * was suppressed, is never read, so where the answer depends on one, the
+	 * yes is not confirmed.
 	 *
 	 * @param array<int,array{id:int,actor:int,named:bool}> $revisions The page's
 	 *  revisions, oldest first

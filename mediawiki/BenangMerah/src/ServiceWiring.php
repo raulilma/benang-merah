@@ -37,7 +37,8 @@ return [
 			$services->getRevisionRenderer(),
 			$services->getMainWANObjectCache(),
 			LoggerFactory::getInstance( 'BenangMerah' ),
-			$services->get( 'BenangMerah.RevisionAnswers' )
+			$services->get( 'BenangMerah.RevisionAnswers' ),
+			$services->getUserNameUtils()
 		);
 	},
 
