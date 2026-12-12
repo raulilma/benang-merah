@@ -2891,6 +2891,10 @@ def check_chance(base: str, mw: Path, work: Path, credentials: dict[str, str]) -
             ({"available": False, "reason": "no_shares"}, "the check could not run"),
             (None, "the result records no check"),
         ):
+            # MediaWiki compares page and parser cache times in whole seconds, so
+            # an import in the same second as the last render of the embed could
+            # leave that render cached. Import a second later.
+            time.sleep(1.1)
             load(chance)
             views = {
                 "the result view": view(curator, special),
