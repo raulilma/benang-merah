@@ -286,8 +286,8 @@ CHANCE_CHECK = {
 CHANCE_NOTE = {
     "en": "These proposals are not more alike than unrelated texts would be by chance; read the"
     " suggested groups as weak hints.",
-    "id": "Usulan-usulan ini tidak lebih mirip daripada teks yang tidak berkaitan secara"
-    " kebetulan; baca kelompok yang disarankan sebagai petunjuk lemah.",
+    "id": "Usulan-usulan ini tidak lebih mirip daripada teks yang tidak berkaitan, yang hanya"
+    " mirip secara kebetulan; anggap kelompok yang disarankan sebagai petunjuk lemah.",
 }
 CHANCE_NUMBERS = (
     "33 of the 2,209 pairs of proposals that the engine compared are at least as similar as its"

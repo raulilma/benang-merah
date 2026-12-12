@@ -78,17 +78,18 @@ TEXT: dict[str, dict[str, Any]] = {
         "groups": "Kelompok",
         "no_groups": "Tidak ada kelompok.",
         "chance_unrelated": (
-            "Usulan-usulan ini tidak lebih mirip daripada teks yang tidak berkaitan secara "
-            "kebetulan, jadi baca kelompok yang disarankan sebagai petunjuk lemah: {observed} "
-            "dari {pairs} pasangannya punya kemiripan paling sedikit {floor}, batas bawah model, "
-            "padahal kalimat yang berbeda sudah memberi sekitar {expected}, dan kebetulan saja "
-            "memberi sebanyak itu atau lebih dalam {p} kasus."
+            "Usulan-usulan ini tidak lebih mirip daripada teks yang tidak berkaitan, yang hanya "
+            "mirip secara kebetulan, jadi anggap kelompok yang disarankan sebagai petunjuk "
+            "lemah: {observed} dari {pairs} pasangannya punya kemiripan paling sedikit {floor}, "
+            "batas bawah model, sementara kalimat yang berbeda sudah memberi sekitar {expected}, "
+            "dan peluang kebetulan saja memberi sebanyak itu atau lebih adalah {p}."
         ),
         "chance_related": (
-            "Usulan-usulan ini lebih mirip daripada teks yang tidak berkaitan secara kebetulan: "
-            "{observed} dari {pairs} pasangannya punya kemiripan paling sedikit {floor}, batas "
-            "bawah model, sementara kalimat yang berbeda hanya memberi sekitar {expected}, dan "
-            "kebetulan saja memberi sebanyak itu atau lebih dalam {p} kasus."
+            "Usulan-usulan ini lebih mirip daripada teks yang tidak berkaitan, yang hanya mirip "
+            "secara kebetulan: {observed} dari {pairs} pasangannya punya kemiripan paling "
+            "sedikit {floor}, batas bawah model, sementara kalimat yang berbeda hanya memberi "
+            "sekitar {expected}, dan peluang kebetulan saja memberi sebanyak itu atau lebih "
+            "adalah {p}."
         ),
         "chance_no_shares": (
             "Dengan model ini mesin belum bisa mengatakan apakah usulan-usulan ini lebih mirip "
