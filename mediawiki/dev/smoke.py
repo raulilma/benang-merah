@@ -843,6 +843,18 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
     before = latest_revision(curator, SYNTHETIC_RESULT_PAGE)
     data = before["data"]
     engine = json.loads((work / "synthetic.clusters.json").read_text(encoding="utf-8"))
+    imported = curator.api(
+        action="query", prop="revisions", titles=SYNTHETIC_RESULT_PAGE, rvdir="newer", rvlimit="1"
+    )["query"]["pages"][0]["revisions"][0]
+    unique = engine["summary"]["responses_unique"]
+    check(
+        imported["comment"].startswith("Benang Merah: imported a grouping result (")
+        and f" {unique} unique voice{'' if unique == 1 else 's'}, " in imported["comment"]
+        and re.search(r"made on \d\d:\d\d, \d+ \w+ \d{4} \(UTC\) by Benang Merah ", imported["comment"])
+        is not None,
+        "the import's edit summary counts in words and gives the date the result was made, in UTC",
+        imported["comment"],
+    )
     check(
         {g["id"]: g["members"] for g in data["groups"]}
         == {g["id"]: g["members"] for g in engine["groups"]}

@@ -291,13 +291,15 @@ class SpecialBenangMerah extends SpecialPage {
 		$revision = $result->revision;
 		$user = $revision->getUser( RevisionRecord::FOR_THIS_USER, $this->getAuthority() );
 		$when = $this->getLanguage()->userTimeAndDate( $revision->getTimestamp(), $this->getUser() );
-		return $this->msg( 'benangmerah-list-changed-by' )->rawParams(
+		$message = $this->msg( 'benangmerah-list-changed-by' )->rawParams(
 			htmlspecialchars( $when ),
 			$user ? Linker::userLink( $user->getId(), $user->getName() ) : $this->msg( 'rev-deleted-user' )->escaped(),
 			$this->getLinkRenderer()->makeKnownLink(
 				$result->title, $this->msg( 'benangmerah-history' )->text(), [], [ 'action' => 'history' ]
 			)
-		)->escaped();
+		);
+		// The user name too, for languages whose words change with the editor's gender.
+		return $message->params( $user ? $user->getName() : '' )->escaped();
 	}
 
 	/**

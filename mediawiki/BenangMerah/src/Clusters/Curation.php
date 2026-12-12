@@ -149,9 +149,8 @@ class Curation {
 		}
 		$group->label->text = (object)$labels;
 		$group->label->source = 'curator';
-		return new CurationChange(
-			$copy, true, 'benangmerah-editsummary-rename', [ (string)$group->id, implode( ' / ', $labels ) ]
-		);
+		return new CurationChange( $copy, true, 'benangmerah-editsummary-rename',
+			[ (string)$group->id, new TextList( TextList::SEMICOLON, array_values( $labels ) ) ] );
 	}
 
 	/**
@@ -221,7 +220,7 @@ class Curation {
 		$group->curation->merged_into = $into;
 		if ( $moved ) {
 			return new CurationChange( $copy, true, 'benangmerah-editsummary-merge-with',
-				[ $groupId, $into, count( $moved ), implode( ', ', $moved ) ] );
+				[ $groupId, $into, count( $moved ), new TextList( TextList::COMMA, $moved ) ] );
 		}
 		return new CurationChange( $copy, true, 'benangmerah-editsummary-merge', [ $groupId, $into ] );
 	}

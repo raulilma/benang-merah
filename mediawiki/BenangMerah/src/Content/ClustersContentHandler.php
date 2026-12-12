@@ -9,6 +9,7 @@ use MediaWiki\Content\Renderer\ContentParseParams;
 use MediaWiki\Content\ValidationParams;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
+use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Extension\BenangMerah\View\LanguageLocalizer;
 use MediaWiki\Extension\BenangMerah\WikithonPages;
@@ -70,7 +71,7 @@ class ClustersContentHandler extends JsonContentHandler {
 			if ( $words ) {
 				$status = StatusValue::newGood();
 				foreach ( $words as [ $key, $params ] ) {
-					$status->fatal( $key, ...$params );
+					$status->fatal( $key, ...CurationService::messageParams( $params ) );
 				}
 				return $status;
 			}
@@ -81,7 +82,7 @@ class ClustersContentHandler extends JsonContentHandler {
 		}
 		$data = $parsed->getValue();
 		foreach ( $this->validator->validate( $data ) as [ $key, $params ] ) {
-			$status->fatal( $key, ...$params );
+			$status->fatal( $key, ...CurationService::messageParams( $params ) );
 		}
 		if ( $status->isOK() ) {
 			$document = new ClustersDocument( $data );

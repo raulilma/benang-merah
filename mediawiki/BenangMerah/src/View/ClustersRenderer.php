@@ -591,7 +591,7 @@ class ClustersRenderer {
 			? Html::element( 'q', [ 'lang' => $question[0], 'dir' => 'auto' ], $question[1] )
 			: self::isolate( $doc->getWikithonId() );
 		if ( $wikithon ) {
-			$questionHtml = $this->link( $wikithon ) . ': ' . $questionHtml;
+			$questionHtml = $this->link( $wikithon ) . $this->msg( 'colon-separator' )->escaped() . $questionHtml;
 		}
 		$html = Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-embed-intro' ],
 			$this->msg( 'benangmerah-embed-intro' )->rawParams( $questionHtml )->escaped() );

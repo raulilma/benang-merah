@@ -3,6 +3,9 @@
 
 namespace MediaWiki\Extension\BenangMerah\Maintenance;
 
+use DateTimeImmutable;
+use DateTimeZone;
+use Exception;
 use InvalidArgumentException;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\CurationService;
@@ -66,7 +69,7 @@ class ImportClusters extends Maintenance {
 		$errors = $services->get( 'BenangMerah.ClustersValidator' )->validate( $doc->getData() );
 		if ( $errors ) {
 			foreach ( $errors as [ $key, $params ] ) {
-				$this->error( "$path: " . wfMessage( $key, ...$params )->text() );
+				$this->error( "$path: " . wfMessage( $key, ...CurationService::messageParams( $params ) )->text() );
 			}
 			$this->fatalError( 'This is not a valid grouping result, so nothing was saved.' );
 		}
@@ -127,7 +130,7 @@ class ImportClusters extends Maintenance {
 			count( $doc->getGroups() ),
 			$doc->getCount( 'responses_unique' ),
 			$doc->getCount( 'responses_flagged' ),
-			$doc->getGeneratedAt(),
+			$this->madeOn( $doc->getGeneratedAt() ),
 			(string)( $generator->version ?? '' ),
 			(string)( $generator->embedding ?? '' ),
 		] );
@@ -159,6 +162,23 @@ class ImportClusters extends Maintenance {
 			$this->fatalError( "There is no user called \"$name\"." );
 		}
 		return $user;
+	}
+
+	/**
+	 * @param string $iso When the engine made the result, as the file gives it
+	 * @return string That date and time in the wiki's language, in UTC and saying so,
+	 *  or the text as it is when it is not a date
+	 */
+	private function madeOn( string $iso ): string {
+		try {
+			$date = new DateTimeImmutable( $iso );
+		} catch ( Exception $e ) {
+			return $iso;
+		}
+		$utc = $date->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'YmdHis' );
+		$services = $this->getServiceContainer();
+		return $services->get( 'BenangMerah.CurationService' )->format( 'benangmerah-date-utc',
+			[ $services->getContentLanguage()->timeanddate( $utc, false ) ] );
 	}
 
 	/**

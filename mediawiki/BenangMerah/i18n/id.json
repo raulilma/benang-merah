@@ -240,7 +240,7 @@
 	"benangmerah-editsummary-merge": "Benang Merah: menggabungkan kelompok $1 ke kelompok $2",
 	"benangmerah-editsummary-merge-with": "Benang Merah: menggabungkan kelompok $1 ke kelompok $2, beserta $3 kelompok yang sudah digabungkan ke dalamnya ($4)",
 	"benangmerah-editsummary-unmerge": "Benang Merah: membatalkan penggabungan kelompok $1 ke kelompok $2",
-	"benangmerah-editsummary-import": "Benang Merah: mengimpor hasil pengelompokan ($1 usulan, $2 kelompok, $3 unik, $4 ditandai), dibuat pada $5 oleh Benang Merah $6 dengan $7",
+	"benangmerah-editsummary-import": "Benang Merah: mengimpor hasil pengelompokan ($1 usulan, $2 kelompok, $3 suara unik, $4 ditandai), dibuat pada $5 oleh Benang Merah $6 dengan $7",
 	"benangmerah-validation-schema": "Hasil ini tidak sesuai dengan skema clusters di $1: $2",
 	"benangmerah-validation-title": "Halaman ini untuk Wikithon \"$1\", tetapi hasilnya untuk \"$2\".",
 	"benangmerah-validation-group-id": "Ada dua kelompok yang memakai id \"$1\".",
