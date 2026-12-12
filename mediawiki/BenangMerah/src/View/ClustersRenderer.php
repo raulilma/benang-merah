@@ -205,6 +205,48 @@ class ClustersRenderer {
 	}
 
 	/**
+	 * The note, above the groups, that the proposals look no more alike than
+	 * unrelated texts would be by chance, so the groups are weak hints: one
+	 * sentence, and for curators the numbers behind it, in a fold. It hides,
+	 * moves or changes no group.
+	 *
+	 * @param ClustersDocument $doc
+	 * @param bool $numbers Whether to add the numbers, for curators
+	 * @return string HTML, empty unless the engine found the proposals no more
+	 *  alike than chance, as for a result without the field
+	 */
+	public function renderChance( ClustersDocument $doc, bool $numbers = false ): string {
+		$note = $doc->getChanceNote();
+		if ( $note === null ) {
+			return '';
+		}
+		$html = Html::element( 'p', [], $this->msg( 'benangmerah-chance-note' )->text() );
+		if ( $numbers ) {
+			// Whole from 10, with one decimal below, as "about" asks.
+			$expected = $note['expected'] >= 10 ? round( $note['expected'] ) : round( $note['expected'], 1 );
+			$items = Html::element( 'li', [], $this->msg( 'benangmerah-chance-observed' )
+					->numParams( $note['observed'], $note['pairs'] )->text() ) .
+				Html::element( 'li', [], $this->msg( 'benangmerah-chance-expected' )
+					->numParams( $expected )->text() ) .
+				Html::element( 'li', [], $this->msg( 'benangmerah-chance-p' )
+					->params( $this->percent( $note['p'] ), $this->percent( $note['alpha'] ) )->text() );
+			$html .= Html::rawElement( 'details', [ 'class' => 'ext-benangmerah-chance-numbers' ],
+				Html::element( 'summary', [], $this->msg( 'benangmerah-chance-numbers' )->text() ) .
+				Html::rawElement( 'ul', [], $items )
+			);
+		}
+		return Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-chance' ], $html );
+	}
+
+	/**
+	 * @param float $share Between 0 and 1
+	 * @return string The share as a whole percentage, in the output language
+	 */
+	private function percent( float $share ): string {
+		return $this->msg( 'percent', $this->language->formatNum( (int)round( 100 * $share ) ) )->text();
+	}
+
+	/**
 	 * @param array<string,int> $counts Responses per original language
 	 * @return string HTML
 	 */
@@ -529,7 +571,7 @@ class ClustersRenderer {
 		);
 		$html .= $this->renderIntro( $doc, $resultPage );
 		$html .= $this->heading( 'h2', 'benangmerah-heading-summary' ) . $this->renderSummary( $doc );
-		$html .= $this->heading( 'h2', 'benangmerah-heading-groups' );
+		$html .= $this->heading( 'h2', 'benangmerah-heading-groups' ) . $this->renderChance( $doc );
 		$groups = $doc->getTopLevelGroups();
 		$slice = new Slice( count( $groups ), 0, self::GROUPS_PER_PAGE );
 		$rows = '';
@@ -636,6 +678,7 @@ class ClustersRenderer {
 			$html .= Html::element( 'p', [ 'class' => 'ext-benangmerah-embed-source' ],
 				$this->msg( 'benangmerah-source-' . $doc->getSource() )->text() );
 		}
+		$html .= $this->renderChance( $doc );
 		$items = '';
 		foreach ( $doc->getPriorityGroups() as $group ) {
 			$languages = [];

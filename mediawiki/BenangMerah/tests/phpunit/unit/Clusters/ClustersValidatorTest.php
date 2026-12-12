@@ -147,6 +147,41 @@ class ClustersValidatorTest extends TestCase {
 		$this->assertStringContainsString( 'groups[0].borderline', $errors[0][1][0] );
 	}
 
+	public static function provideChance(): array {
+		$ran = [
+			'available' => true, 'pairs' => 2209, 'at_or_above_floor' => 33, 'by_chance' => 31.0312,
+			'p' => 0.3854, 'alpha' => 0.05, 'unrelated' => true,
+		];
+		return [
+			'the check ran' => [ $ran, true ],
+			'it found more alike than chance' => [ [ 'p' => 0, 'unrelated' => false ] + $ran, true ],
+			'it did not run' => [ [ 'available' => false, 'reason' => 'no_pairs' ], true ],
+			'a reason the schema does not know' => [ [ 'available' => false, 'reason' => 'tired' ], false ],
+			'counts without a verdict' => [ array_diff_key( $ran, [ 'unrelated' => true ] ), false ],
+			'a verdict without counts' => [ [ 'available' => true, 'unrelated' => true ], false ],
+			'a probability above 1' => [ [ 'p' => 1.5 ] + $ran, false ],
+			'no pair to count' => [ [ 'pairs' => 0, 'at_or_above_floor' => 0 ] + $ran, false ],
+			'words in the note' => [ [ 'text' => 'Usulan ini mirip.' ] + $ran, false ],
+		];
+	}
+
+	/**
+	 * @dataProvider provideChance
+	 */
+	public function testChanceFromSchemaOnePointOne( array $chance, bool $valid ) {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->chance = (object)$chance;
+		$errors = self::validate( $data );
+		if ( $valid ) {
+			$this->assertSame( [], $errors );
+			return;
+		}
+		$this->assertNotEmpty( $errors );
+		$this->assertSame( 'benangmerah-validation-schema', $errors[0][0] );
+		$this->assertStringContainsString( 'chance', $errors[0][1][0] );
+	}
+
 	public function testScreeningFromSchemaOnePointOne() {
 		$data = self::fixture();
 		$data->schema_version = '1.1';

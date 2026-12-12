@@ -505,6 +505,46 @@ class ClustersDocument {
 	}
 
 	/**
+	 * The engine's comparison of the proposals with chance (chance, since schema
+	 * 1.1), when it found them no more alike than unrelated texts would be by
+	 * chance, so that the groups are weak hints. It is a note on the grouping,
+	 * never a gate: it hides, moves or changes no group.
+	 *
+	 * @return array{pairs:int,observed:int,expected:float,p:float,alpha:float}|null The
+	 *  pairs the engine compared, those at its floor or above, how many chance would
+	 *  give, the probability of as many by chance and the bar below which the
+	 *  proposals count as more alike; null when the engine found them more alike
+	 *  than chance, could not compare them, or the result does not say, as in
+	 *  schema 1.0
+	 */
+	public function getChanceNote(): ?array {
+		$chance = $this->data->chance ?? null;
+		if ( !$chance instanceof stdClass || ( $chance->available ?? null ) !== true
+			|| ( $chance->unrelated ?? null ) !== true
+		) {
+			return null;
+		}
+		$pairs = $chance->pairs ?? null;
+		$observed = $chance->at_or_above_floor ?? null;
+		$numbers = [ $chance->by_chance ?? null, $chance->p ?? null, $chance->alpha ?? null ];
+		if ( !is_int( $pairs ) || !is_int( $observed ) ) {
+			return null;
+		}
+		foreach ( $numbers as $number ) {
+			if ( !is_int( $number ) && !is_float( $number ) ) {
+				return null;
+			}
+		}
+		return [
+			'pairs' => $pairs,
+			'observed' => $observed,
+			'expected' => (float)$numbers[0],
+			'p' => (float)$numbers[1],
+			'alpha' => (float)$numbers[2],
+		];
+	}
+
+	/**
 	 * @return stdClass[]
 	 */
 	public function getFlags(): array {

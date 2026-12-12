@@ -241,6 +241,42 @@ class ClustersDocumentTest extends TestCase {
 		}
 	}
 
+	public static function provideChance(): array {
+		$unrelated = [
+			'available' => true, 'pairs' => 2209, 'at_or_above_floor' => 33, 'by_chance' => 31.0312,
+			'p' => 0.3854, 'alpha' => 0.05, 'unrelated' => true,
+		];
+		return [
+			'no more alike than chance' => [
+				$unrelated,
+				[ 'pairs' => 2209, 'observed' => 33, 'expected' => 31.0312, 'p' => 0.3854, 'alpha' => 0.05 ],
+			],
+			'whole numbers where the schema allows any' => [
+				[ 'by_chance' => 31, 'p' => 1, 'alpha' => 0 ] + $unrelated,
+				[ 'pairs' => 2209, 'observed' => 33, 'expected' => 31.0, 'p' => 1.0, 'alpha' => 0.0 ],
+			],
+			'more alike than chance' => [ [ 'unrelated' => false, 'p' => 0.0 ] + $unrelated, null ],
+			'not available' => [ [ 'available' => false, 'reason' => 'no_shares' ], null ],
+			'a count that is not a number' => [ [ 'pairs' => '2209' ] + $unrelated, null ],
+			'a probability that is not a number' => [ [ 'p' => null ] + $unrelated, null ],
+			'a verdict that is not true' => [ [ 'unrelated' => 'yes' ] + $unrelated, null ],
+			'not an object' => [ 'unrelated', null ],
+		];
+	}
+
+	/**
+	 * @dataProvider provideChance
+	 */
+	public function testChanceNote( $chance, ?array $expected ) {
+		$data = self::fixture()->getData();
+		$data->chance = is_array( $chance ) ? (object)$chance : $chance;
+		$this->assertSame( $expected, ( new ClustersDocument( $data ) )->getChanceNote() );
+	}
+
+	public function testNoChanceNoteInSchema10() {
+		$this->assertNull( self::fixture()->getChanceNote(), 'a result without the field shows no note' );
+	}
+
 	public function testLabels() {
 		$g2 = self::fixture()->getGroup( 'g2' );
 		$this->assertSame( [ 'id' => 'teman sebaya', 'en' => 'peer listeners' ], ClustersDocument::getLabels( $g2 ) );

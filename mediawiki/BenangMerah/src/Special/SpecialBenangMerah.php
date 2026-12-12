@@ -547,6 +547,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$html .= $renderer->heading( 'h2', 'benangmerah-heading-groups', [ 'id' => 'ext-benangmerah-groups' ] ) .
 			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
 				$this->msg( 'benangmerah-groups-intro' )->text() ) .
+			$renderer->renderChance( $doc, $canCurate ) .
 			$groupsPager;
 		foreach ( $pageGroups as $group ) {
 			$html .= $renderer->renderGroup( $doc, $group, $forms, $openGroup === $group->id,
