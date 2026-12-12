@@ -106,6 +106,7 @@
 	"benangmerah-import-empty": "This result has no proposals, but $1 holds one with {{PLURAL:$2|$2 proposal|$2 proposals}}. An export that found nothing, for example under a misspelled Wikithon id, gives such a result.",
 	"benangmerah-import-force": "Importing would replace it. Run again with --force to do that; the page history keeps what was there.",
 	"benangmerah-import-forced": "It is replaced, as --force asks; the page history keeps what was there.",
+	"benangmerah-remove-reason": "Benang Merah is being removed from this wiki",
 	"benangmerah-export-mode-opt-in": "Consent mode: opt-in. A proposal is exported only with consent: its author's own yes in $1, or consent a curator recorded. A proposal in $2 never is.",
 	"benangmerah-export-mode-opt-out": "Consent mode: opt-out. Every proposal is exported unless it is in $1 or a curator recorded that its consent was withdrawn.",
 	"benangmerah-export-guardian-under18": "Guardian's record: needed for each proposal whose writer is under 18 or gave no age band.",

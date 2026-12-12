@@ -106,6 +106,7 @@
 	"benangmerah-import-empty": "Hasil ini tidak berisi usulan apa pun, padahal $1 berisi hasil dengan $2 usulan. Hasil seperti ini muncul dari ekspor yang tidak menemukan apa-apa, misalnya karena id Wikithon salah ketik.",
 	"benangmerah-import-force": "Impor akan menggantinya. Jalankan lagi dengan --force untuk melakukannya; riwayat halaman tetap menyimpan isi sebelumnya.",
 	"benangmerah-import-forced": "Isinya diganti, sesuai permintaan --force; riwayat halaman tetap menyimpan isi sebelumnya.",
+	"benangmerah-remove-reason": "Benang Merah sedang dilepas dari wiki ini",
 	"benangmerah-export-mode-opt-in": "Mode persetujuan: opt-in. Usulan hanya diekspor dengan persetujuan: \"ya\" dari penulisnya sendiri di $1, atau persetujuan yang dicatat kurator. Usulan di $2 tidak pernah diekspor.",
 	"benangmerah-export-mode-opt-out": "Mode persetujuan: opt-out. Semua usulan diekspor, kecuali yang ada di $1 atau yang menurut catatan kurator persetujuannya sudah ditarik.",
 	"benangmerah-export-guardian-under18": "Catatan wali: diperlukan untuk setiap usulan yang penulisnya belum 18 tahun atau tidak mengisi rentang usia.",
