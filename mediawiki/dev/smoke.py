@@ -2999,8 +2999,113 @@ def check_regrouping(base: str, mw: Path, work: Path, credentials: dict[str, str
             "undo takes the split back, like any edit",
             json.dumps(answer)[:300],
         )
+        check_regrouping_forms(base, curator, one, other, undone)
+        again = import_data(mw, work, data)
+        check(
+            again.returncode != 0 and "merges or moves" in again.stderr + again.stdout,
+            "importClusters.php replaces a result whose proposals curators moved only with --force",
+            (again.stderr + again.stdout)[-300:],
+        )
     finally:
         delete_pages(admin, REGROUP_RESULT_PAGE)
+
+
+def check_regrouping_forms(base: str, curator: Session, one: str, other: str, seen: dict) -> None:
+    """The same through the forms: the page that lists a group's proposals, or
+    the unique voices, gives a curator a box for each, a line on how close each
+    is, and one menu of where to move the chosen ones; readers see the list only."""
+    special = f"Special:BenangMerah/{REGROUP_WIKITHON}"
+
+    def post(form: dict, pairs: list[tuple[str, str]]) -> tuple[int, str, str]:
+        """Post a form with the chosen boxes, which share one name."""
+        fields = [
+            (name, value) for name, value in form["fields"].items() if name != "bm-proposals[]"
+        ]
+        action = urllib.parse.urljoin(base + "/", form["attrs"]["action"])
+        body = urllib.parse.urlencode(fields + pairs).encode("utf-8")
+        return curator._open(urllib.request.Request(action, data=body))
+
+    status, _, html = curator.get("index.php", title=special, uselang="en", **{"bm-members": one})
+    form = form_for(html, "move", one)
+    menu = form["menus"].get("bm-into", []) if form else []
+    check(
+        status == 200
+        and form is not None
+        and "bm-proposals[]" in form["fields"]
+        and {("bm-op", "move"), ("bm-op", "split")} <= set(form["buttons"])
+        and menu[:2] == ["", "unique"]
+        and other in menu
+        and one not in menu
+        and "similarity to the rest of the group the engine drew" in html
+        and "moved here by a curator, so the engine did not measure it" in html,
+        f"the list of {one}'s proposals gives a curator a box for each, how close each is, "
+        "and a menu that starts empty",
+    )
+    if form is None:
+        return
+    first, second, third = group(seen, one)["members"][:3]
+    status, url, html = post(form, [("bm-proposals[]", first), ("bm-into", ""), ("bm-op", "move")])
+    check(
+        status == 200
+        and "bm-saved=" not in url
+        and "Choose where to move the proposals" in html
+        and re.search(rf'value="{re.escape(first)}"[^>]*\bchecked', html) is not None
+        and latest_revision(curator, REGROUP_RESULT_PAGE)["revid"] == seen["revid"],
+        "a move without a place is refused on the list it came from, with the box still checked",
+        content_of(html)[:300],
+    )
+    status, url, html = post(
+        form, [("bm-proposals[]", first), ("bm-into", other), ("bm-op", "move")]
+    )
+    moved = latest_revision(curator, REGROUP_RESULT_PAGE)
+    check(
+        status == 200
+        and "bm-saved=" in url
+        and f"bm-members={one}" in url
+        and f"Benang Merah: moved 1 proposal from group {one} to group {other}" in html
+        and first in group(moved, other)["members"],
+        f"a move through the form saves, and the list of {one}'s proposals shows again",
+        content_of(html)[:300],
+    )
+    form = form_for(html, "move", one)
+    status, url, html = post(
+        form or {"fields": {}, "attrs": {"action": ""}},
+        [("bm-proposals[]", second), ("bm-proposals[]", third), ("bm-op", "split")],
+    )
+    split = latest_revision(curator, REGROUP_RESULT_PAGE)
+    check(
+        status == 200
+        and "bm-saved=" in url
+        and any(entry["members"] == [second, third] for entry in split["data"]["groups"])
+        and "made a new group" in split["comment"],
+        "the button for a new group makes one of the chosen proposals, with no place chosen",
+        split["comment"],
+    )
+
+    status, _, html = curator.get(
+        "index.php", title=special, uselang="en", **{"bm-members": "unique"}
+    )
+    voices = form_for(html, "move", "unique")
+    check(
+        status == 200
+        and voices is not None
+        and "unique" not in voices["menus"].get("bm-into", [])
+        and "closest group: " in html
+        and "below the grouping threshold of " in html,
+        "the list of unique voices gives a curator a box for each, and each one's closest group, "
+        "below the grouping threshold",
+        content_of(html)[:300],
+    )
+    status, _, html = Session(base).get(
+        "index.php", title=special, uselang="en", **{"bm-members": one}
+    )
+    check(
+        status == 200
+        and form_for(html, "move", one) is None
+        and 'name="bm-proposals[]"' not in html
+        and "similarity to the rest" not in html,
+        "a reader sees the list of proposals without boxes or similarities",
+    )
 
 
 def check_wikitext_in_ids(base: str, credentials: dict[str, str]) -> None:
