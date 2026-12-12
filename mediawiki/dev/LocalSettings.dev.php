@@ -92,7 +92,12 @@ if ( is_dir( "$IP/extensions/ApprovedRevs" ) ) {
 	};
 }
 
-wfLoadExtension( 'BenangMerah' );
+// smoke_removal.sh runs some scripts with BENANG_MERAH_DEV_REMOVED=1, to see
+// the wiki as it is once Benang Merah is out of LocalSettings.php, as the
+// runbook's removal says. The settings below do nothing without it.
+if ( getenv( 'BENANG_MERAH_DEV_REMOVED' ) !== '1' ) {
+	wfLoadExtension( 'BenangMerah' );
+}
 // Proposals are the pages in the WikithonResponse namespace.
 $wgBenangMerahProposalNamespaces = [ NS_WIKITHONRESPONSE ];
 // The synthetic answers, and the question of the synthetic Wikithon, include

@@ -87,7 +87,7 @@ jobs:
       - name: ShellCheck
         run: |
           shellcheck -s sh mediawiki/round/round.sh
-          (cd mediawiki/dev && shellcheck -x smoke_round.sh)
+          (cd mediawiki/dev && shellcheck -x smoke_round.sh smoke_removal.sh)
       - name: The example systemd units load
         run: systemd-analyze verify mediawiki/round/benang-merah-round.service mediawiki/round/benang-merah-round.timer
       - name: Tests under dash
@@ -156,6 +156,9 @@ jobs:
         run: bash mediawiki/dev/smoke.sh
       - name: One command for a grouping round (round.sh)
         run: bash mediawiki/dev/smoke_round.sh
+      # Last, since it removes what the steps before leave on the wiki.
+      - name: Removing everything, as the runbook says
+        run: bash mediawiki/dev/smoke_removal.sh
       - name: Logs
         if: failure()
         run: tail -n 40 mediawiki/dev/.work*/logs/*.log
