@@ -21,7 +21,7 @@ Di bawah keputusan ini ada satu baris [batas aman](../principles.id.md#batas-ama
 
 - Pengujian dan demo tidak membuka kata-kata siapa pun.
 - Wikithon sintetis memuat satu pertanyaan, dalam bahasa Indonesia, Jawa, dan Inggris, dan ditulis khusus untuk repositori ini. Apakah isinya terbaca seperti usulan asli, dari segi panjang, cara bahasa bercampur, atau gaya, belum diketahui.
-- Apa yang diukur darinya belum banyak menjelaskan bagaimana usulan asli terkelompok, dan ambang pengelompokan belum ditetapkan pada usulan yang menyuarakan gagasan sama dengan kata-kata berbeda. [Peta jalan](../roadmap.id.md#kuartal-1-juni-sampai-agustus-2027-memahami-dan-merancang-bersama) merencanakan set seperti itu, ditulis bersama penutur.
+- Apa yang diukur darinya belum banyak menjelaskan bagaimana usulan asli terkelompok, dan ambang pengelompokan belum ditetapkan pada usulan yang menyuarakan gagasan yang sama dalam kata-kata berbeda. [Peta jalan](../roadmap.id.md#kuartal-1-juni-sampai-agustus-2027-memahami-dan-merancang-bersama) merencanakan set seperti itu, ditulis bersama penutur.
 - Wikithon di demo belum memuat usulan berbahasa Bali, Banjar, Bugis, atau Sasak, dan baru bisa memuatnya setelah ada yang menulis usulan sintetis dalam bahasa-bahasa itu.
 
 ## Pertanyaan terbuka untuk panel

@@ -4,7 +4,7 @@
 
 Benang Merah dimulai oleh satu orang, dan sampai hari ini orang itu masih memutuskan hampir semua hal tentangnya. Keadaan ini tidak dimaksudkan untuk selamanya. Halaman ini menjelaskan siapa memutuskan apa sekarang, apa yang akan diputuskan wiki tuan rumah dan panel anak muda begitu mereka ikut serta, bagaimana anggota panel dipilih, dibayar, dan dijaga keamanannya, serta bagaimana setiap keputusan dicatat supaya siapa pun bisa memeriksanya.
 
-Halaman ini menggambarkan rencana per Desember 2026. Tidak ada isi halaman ini yang berbicara atas nama wiki, organisasi, atau anak muda yang belum menyetujuinya. Selama belum ada wiki tuan rumah yang bekerja sama dengan proyek ini, "wiki tuan rumah" di bawah ini menunjuk sebuah peran, bukan sebuah organisasi.
+Halaman ini menggambarkan rencana per Desember 2026. Tidak ada isi halaman ini yang berbicara atas nama wiki, organisasi, atau anak muda yang belum menyetujuinya. Selama belum ada wiki tuan rumah yang bekerja sama dengan proyek ini, "wiki tuan rumah" di bawah ini merujuk pada sebuah peran, bukan sebuah organisasi.
 
 ## Singkatnya
 
@@ -21,7 +21,7 @@ Tidak seorang pun, termasuk pengelola, boleh melonggarkan [batas aman](docs/prin
 
 Raul Ilma Rajasa ([@raulilma](https://github.com/raulilma)) mengelola kodenya. Pengelola meninjau dan menggabungkan pull request, menjaga pemeriksaan otomatis tetap berjalan, menanggapi [laporan keamanan](SECURITY.id.md) dan [laporan pelanggaran kode etik](CODE_OF_CONDUCT.id.md), dan menuliskan keputusan.
 
-Karena pengelolanya hanya satu, tidak ada orang lain yang meninjau perubahan buatan pengelola sendiri. Sampai ada pengelola kedua, pemeriksaan otomatis di setiap pull request, riwayat yang terbuka, dan tinjauan panel yang harus menggantikan peninjau kedua itu. Pada kuartal terakhir [peta jalan](docs/roadmap.id.md#kuartal-4-maret-sampai-mei-2028-serah-terima), dua pengelola dari komunitas dilatih. Di mana repositori ini disimpan sesudahnya, misalnya di bawah akun yang dipegang komunitas, disepakati bersama wiki tuan rumah pada kuartal itu.
+Karena pengelolanya hanya satu, tidak ada orang lain yang meninjau perubahan buatan pengelola sendiri. Sampai ada pengelola kedua, pemeriksaan otomatis di setiap pull request, riwayat yang terbuka, dan tinjauan panel harus menggantikan peninjau kedua itu. Pada kuartal terakhir [peta jalan](docs/roadmap.id.md#kuartal-4-maret-sampai-mei-2028-serah-terima), dua pengelola dari komunitas dilatih. Di mana repositori ini disimpan sesudahnya, misalnya di bawah akun yang dipegang komunitas, disepakati bersama wiki tuan rumah pada kuartal itu.
 
 Pengelola tidak memutuskan gagasan mana yang penting, apakah alat ini dipasang di sebuah wiki, atau pertanyaan-pertanyaan yang menjadi hak panel.
 
@@ -57,9 +57,9 @@ Begitu panel terbentuk, pull request berikut menunggu panel:
 
 - setiap perubahan pada prinsip: pada rancangannya, atau tambahan pada batas aman;
 - setiap perubahan pada apa yang dilihat kontributor: teks persetujuan dan pilihan keluar, serta cara usulan ditampilkan, dikutip, diberi label, dikelompokkan, atau dihitung, di ekstensi maupun di situs demo;
-- apa pun yang baru yang akan diminta dari kontributor.
+- hal baru apa pun yang akan diminta dari kontributor.
 
-Pull request seperti itu menyebutkan di baris pertamanya bahwa ia menunggu panel. Pengelola membawanya ke panel dalam bahasa Indonesia yang sederhana, dengan contoh dari data sintetis, bukan dalam bentuk diff, dan pull request itu baru digabungkan setelah jawaban panel ditulis sebagai catatan keputusan dan ditautkan dari pull request tersebut. Kalau panel menolak, perubahan itu tidak digabungkan, walaupun bisa diajukan lagi dalam bentuk lain. Sebuah perubahan tidak pernah masuk hanya karena panel belum sempat membahasnya.
+Pull request seperti itu menyebutkan di baris pertamanya bahwa pull request itu menunggu panel. Pengelola membawanya ke panel dalam bahasa Indonesia yang sederhana, dengan contoh dari data sintetis, bukan dalam bentuk diff, dan pull request itu baru digabungkan setelah jawaban panel ditulis sebagai catatan keputusan dan ditautkan dari pull request tersebut. Kalau panel menolak, perubahan itu tidak digabungkan, walaupun bisa diajukan lagi dalam bentuk lain. Sebuah perubahan tidak pernah masuk hanya karena panel belum sempat membahasnya.
 
 Satu pengecualian: perbaikan yang menutup celah keamanan atau kebocoran data pribadi boleh digabungkan lebih dulu, karena menunggu justru membahayakan orang. Perbaikan itu dibawa ke pertemuan panel berikutnya, dan panel bisa meminta agar caranya diubah.
 
@@ -90,17 +90,17 @@ Sebagian anggota panel kemungkinan besar belum berusia 18 tahun. Aturan berikut 
 - **Perjalanan.** Setiap perjalanan anggota yang belum 18 tahun, misalnya untuk mempresentasikan uji coba di sebuah acara, perlu persetujuan tertulis orang tua atau wali khusus untuk perjalanan itu, dan anggota itu didampingi orang dewasa yang disetujui orang tua atau walinya.
 - **Ada yang bisa dihubungi.** Sebelum pertemuan pertama, wiki tuan rumah menunjuk narahubung perlindungan yang bukan pengelola. Anggota dan orang tua atau wali bisa menyampaikan kekhawatiran apa pun kepadanya, termasuk kekhawatiran tentang pengelola. Laporan tentang perilaku orang dewasa terhadap anggota muda disampaikan kepada narahubung itu dan kepada orang tua atau wali, dan orang dewasa tersebut mundur dari kegiatan panel selama laporan itu ditangani.
 
-[Kode etik](CODE_OF_CONDUCT.id.md) berlaku di setiap ruang yang dipakai panel.
+[Kode Etik](CODE_OF_CONDUCT.id.md) berlaku di setiap ruang yang dipakai panel.
 
 ## Cara keputusan dicatat
 
-Setiap keputusan mendapat catatan pendek di [`docs/decisions/`](docs/decisions/README.id.md), dalam bahasa Inggris dan Indonesia, dibuat dari [templat](docs/decisions/template.id.md). Catatan itu menyebutkan apa pertanyaannya, apa yang diputuskan, apa akibatnya, siapa yang memutuskan dan kapan, dan apa yang masih terbuka untuk panel. Catatan tidak ditulis ulang belakangan: kalau sebuah keputusan berubah, catatan baru yang menyebutkannya, dan catatan lama menautkan ke catatan baru itu.
+Setiap keputusan mendapat catatan pendek di [`docs/decisions/`](docs/decisions/README.id.md), dalam bahasa Inggris dan Indonesia, dibuat dari [templat](docs/decisions/template.id.md). Catatan itu menyebutkan apa pertanyaannya, apa yang diputuskan, apa akibatnya, siapa yang memutuskan dan kapan, dan apa yang masih terbuka untuk panel. Catatan tidak ditulis ulang belakangan: kalau sebuah keputusan berubah, catatan baru menyebutkannya, dan catatan lama menautkan ke catatan baru itu.
 
 Setelah setiap pertemuan panel, pengelola, atau anggota yang mau, menuliskan apa yang diputuskan panel. Panel membaca catatan itu sebelum diterbitkan, dan catatan itu tetap diterbitkan walaupun bertentangan dengan pandangan pengelola. Anggota tidak pernah perlu memakai GitHub untuk semua ini.
 
 ## Yang berlaku sekarang, selama panel belum ada
 
-- Batas aman berlaku, seperti seterusnya.
+- Batas aman berlaku, sekarang dan seterusnya.
 - Pengelola memutuskan dan menggabungkan perubahan. Setiap keputusan penting dicatat sebagai keputusan pengelola yang terbuka untuk ditinjau panel; enam yang pertama ada di [`docs/decisions/`](docs/decisions/README.id.md).
 - Pengelola masih bisa mengubah rancangan prinsip dan apa yang akan dilihat kontributor. Setiap perubahan seperti itu dicatat dengan cara yang sama, dan pengelola membawa semua catatan itu ke pertemuan-pertemuan pertama panel.
 - Tidak ada usulan asli yang dipakai. Uji coba pertama proyek ini di Wikithon sungguhan tidak dimulai sebelum wiki tuan rumah menyetujuinya dan panel meninjau teks persetujuan dan pilihan keluar, seperti direncanakan di kuartal 1 dan 2 [peta jalan](docs/roadmap.id.md#rencana-per-kuartal).

@@ -9,7 +9,7 @@
 
 ## Latar belakang
 
-Usulan ditulis dalam bahasa daerah yang tidak dibaca oleh banyak pembacanya. Terjemahan mesin bisa membantu pembaca mengikuti sebuah usulan, tetapi bisa juga salah menangkap bahasa daerah tanpa terlihat oleh pembaca itu, dan kalau diletakkan di samping usulan seorang anak muda, terjemahan itu terbaca seperti kata-katanya sendiri. Mengirim usulan ke layanan terjemahan daring juga berarti membawanya keluar dari server komunitas.
+Usulan ditulis dalam bahasa daerah yang tidak bisa dibaca oleh banyak pembacanya. Terjemahan mesin bisa membantu pembaca mengikuti sebuah usulan, tetapi bisa juga salah menangkap bahasa daerah tanpa terlihat oleh pembaca itu, dan kalau diletakkan di samping usulan seorang anak muda, terjemahan itu terbaca seperti kata-katanya sendiri. Mengirim usulan ke layanan terjemahan daring juga berarti membawanya keluar dari server komunitas.
 
 ## Keputusan
 
@@ -18,7 +18,7 @@ Benang Merah tidak memakai terjemahan mesin. Alat bantu baca hanya ada dua: teks
 ## Akibatnya
 
 - Yang dilihat pembaca dalam bahasa yang tidak dikuasainya selalu kata-kata penulis sendiri, atau glosa yang menyebut dirinya glosa.
-- Pembaca yang tidak membaca bahasa sebuah usulan bergantung pada versi bahasa Indonesia dari penulisnya sendiri, kalau ada. Di wiki, hanya itu alat bantunya, karena glosa dari kamus hanya ditampilkan di laporan mesin dan di situs demo ([keterbatasan yang diketahui](../../mediawiki/README.md#known-limits), bahasa Inggris).
+- Pembaca yang tidak bisa membaca bahasa sebuah usulan bergantung pada versi bahasa Indonesia dari penulisnya sendiri, kalau ada. Di wiki, hanya itu alat bantunya, karena glosa dari kamus hanya ditampilkan di laporan mesin dan di situs demo ([keterbatasan yang diketahui](../../mediawiki/README.md#known-limits), bahasa Inggris).
 - Jadi sebagian usulan tetap sulit diikuti oleh sebagian pembaca. Tanda "selesai" yang pertama di [peta jalan](../roadmap.id.md#seperti-apa-selesai-setelah-dua-belas-bulan) adalah pembaca memahami usulan dalam bahasa yang tidak mereka baca, dan tanpa terjemahan mesin, hal itu bergantung pada alat bantu di atas dan pada manusia. Karena itulah pertanyaan ini tetap terbuka.
 
 ## Pertanyaan terbuka untuk panel
