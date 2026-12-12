@@ -29,6 +29,30 @@
 	}
 }
 
+// MediaWiki, in page content, and MinervaNeue, on every page, make each table
+// on a narrow screen a block that scrolls by itself, with no name and no tab
+// stop. In a scroll box the box scrolls instead, so the table stays a table.
+// The element name makes this rule win over theirs.
+div.ext-benangmerah-scroll > table {
+	display: table;
+	overflow: visible;
+}
+
+// A link in a paragraph is underlined, so that colour is not all that tells
+// it from the words around it (WCAG 1.4.1). Links in lists, tables and
+// headings keep the skin's style.
+.ext-benangmerah p a:not( .cdx-button ),
+.ext-benangmerah-optout-note a {
+	text-decoration: underline;
+}
+
+// On a group's pages the subtitle links back to the result by its page title,
+// which may have no space to break at on a narrow screen.
+.mw-special-BenangMerah #mw-content-subtitle,
+.mw-special-BenangMerah #contentSub {
+	overflow-wrap: break-word;
+}
+
 .ext-benangmerah-term {
 	font-weight: @font-weight-bold;
 }
@@ -295,6 +319,13 @@
 	summary {
 		cursor: pointer;
 	}
+}
+
+// Each proposal of a group is a link on a line of its own. The space between
+// the lines keeps each link a target of 24 px, as WCAG 2.5.8 asks.
+.ext-benangmerah-members li,
+.ext-benangmerah-member-list li {
+	margin: @spacing-25 0;
 }
 
 .ext-benangmerah-merged {
