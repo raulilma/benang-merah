@@ -852,8 +852,10 @@ class ClustersRenderer {
 	 * a proposal in a script it cannot check word by word. The wiki reads the
 	 * words from the page instead, so it does not quote such a proposal at all:
 	 * a note and a link to its page stand in for the words, so that a person
-	 * reads it there first. A long quote stops after LiveExcerpt::MAX_CHARS
-	 * characters, with a note.
+	 * reads it there first. A proposal whose page changed since the result was
+	 * made is not quoted either, since the engine has not screened its new words:
+	 * a note says so, next to a link to its page. A long quote stops after
+	 * LiveExcerpt::MAX_CHARS characters, with a note.
 	 *
 	 * @param stdClass $excerpt A pointer to a proposal
 	 * @param bool $screened Whether the engine flagged the proposal for words to read first
@@ -869,6 +871,11 @@ class ClustersRenderer {
 		if ( $screened ) {
 			return Html::element( 'p', [ 'class' => 'ext-benangmerah-screened' ],
 				$this->msg( 'benangmerah-excerpt-screened' )->text() ) .
+				$this->excerptSource( $lang, $page );
+		}
+		if ( $this->proposals->isChanged( $responseId ) ) {
+			return Html::element( 'p', [ 'class' => 'ext-benangmerah-changed' ],
+				$this->msg( 'benangmerah-excerpt-changed' )->text() ) .
 				$this->excerptSource( $lang, $page );
 		}
 		if ( !$this->proposals->canQuote() ) {

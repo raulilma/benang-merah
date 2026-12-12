@@ -193,6 +193,7 @@
 	"benangmerah-withdrawn": "Usulan ini sudah ditarik, jadi kata-katanya tidak ditampilkan.",
 	"benangmerah-withdrawn-short": "usulan yang sudah ditarik",
 	"benangmerah-excerpt-screened": "Tidak dikutip di sini: usulan ini perlu dibaca orang lebih dulu, misalnya karena mesin menemukan sesuatu yang tampak seperti data pribadi atau tautan, atau tidak bisa memeriksa aksaranya kata demi kata. Bacalah di halamannya.",
+	"benangmerah-excerpt-changed": "Tidak dikutip di sini: usulan ini berubah sejak putaran terakhir, dan mesin belum memeriksa kata-kata barunya. Bacalah di halamannya.",
 	"benangmerah-excerpt-truncated": "Dipendekkan di sini; usulan lengkapnya ada di halamannya.",
 	"benangmerah-merged-heading": "Digabungkan ke kelompok ini",
 	"benangmerah-merged-item": "Kelompok $1, $2 ($3 usulan)",

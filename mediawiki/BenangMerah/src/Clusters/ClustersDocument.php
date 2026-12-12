@@ -570,6 +570,27 @@ class ClustersDocument {
 	}
 
 	/**
+	 * @return array<string,array{0:int,1:int}> The page and the revision each
+	 *  proposal was read from, by response id: [ page id, revision id ]
+	 *  (revisions, since schema 1.1). A proposal that came without them, as in a
+	 *  result made before, has none.
+	 */
+	public function getRevisions(): array {
+		$revisions = $this->data->revisions ?? null;
+		$out = [];
+		if ( $revisions instanceof stdClass ) {
+			foreach ( get_object_vars( $revisions ) as $responseId => $read ) {
+				$pageId = $read->page_id ?? null;
+				$revisionId = $read->revision_id ?? null;
+				if ( is_int( $pageId ) && is_int( $revisionId ) && $pageId > 0 && $revisionId > 0 ) {
+					$out[(string)$responseId] = [ $pageId, $revisionId ];
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * @return float|null The similarity threshold the engine grouped at, from
 	 *  generator.settings, or null when the result does not say
 	 */

@@ -136,6 +136,19 @@
         }
       }
     },
+    "revisions": {
+      "type": "object",
+      "description": "The wiki page and the revision each response was read from, keyed by its response id, for the responses that came with them (page_id and revision_id in responses.jsonl). A wiki finds a proposal by its page, so a move keeps it and a page created again in its place is not it, and quotes it only while that revision is still the one it would read: these are the words the engine screened. Since 1.1.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["page_id", "revision_id"],
+        "additionalProperties": false,
+        "properties": {
+          "page_id": {"type": "integer", "minimum": 1},
+          "revision_id": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
     "curation": {
       "type": "object",
       "description": "What curators decided beyond single groups, which the wiki records and the engine never writes: where they moved proposals, the proposals new since the last import that carried their work over, and the decisions that import could not carry. Since 1.1.",

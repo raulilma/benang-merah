@@ -48,7 +48,7 @@ import sys
 from pathlib import Path
 
 from make_seed import wikithon_page
-from smoke import Session, notices_from_extension, other_settings, run_maintenance
+from smoke import Session, made_now, notices_from_extension, other_settings, run_maintenance
 
 FIXTURE = Path(__file__).with_name("a11y.clusters.json")
 PROPOSAL = "WikithonResponse:Accessibility_check_"
@@ -133,8 +133,9 @@ def write(session: Session, title: str, text: str, summary: str) -> None:
         raise SystemExit(f"FAILED: could not write {title}: {answer}")
 
 
-def prepare(base: str, mw: Path, credentials: dict[str, str]) -> tuple[dict, int]:
-    """Write the Wikithon and import its result; the result and its revision id."""
+def prepare(base: str, mw: Path, work: Path, credentials: dict[str, str]) -> tuple[dict, int]:
+    """Write the Wikithon and import its result, made after the proposals; the
+    result and its revision id."""
     result = json.loads(FIXTURE.read_text(encoding="utf-8"))
     wikithon = result["wikithon"]["id"]
     writer = Session(base)
@@ -151,7 +152,12 @@ def prepare(base: str, mw: Path, credentials: dict[str, str]) -> tuple[dict, int
         wikithon_page(result["wikithon"]["question"]),
         "Accessibility check: a synthetic Wikithon",
     )
-    run_maintenance(mw, "BenangMerah:importClusters", "--force", str(FIXTURE))
+    # A result counts only pages older than itself, unless it names their ids.
+    result["generated_at"] = made_now()
+    made = work / "a11y.clusters.json"
+    made.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+    run_maintenance(mw, "BenangMerah:importClusters", "--force", str(made))
+    made.unlink()
     run_maintenance(mw, "runJobs")
     page = admin.api(action="query", prop="revisions", titles=f"BenangMerah:{wikithon}")
     return result, int(page["query"]["pages"][0]["revisions"][0]["revid"])
@@ -242,7 +248,7 @@ def main() -> None:
         for line in (args.work / "credentials.env").read_text().splitlines()
         if "=" in line
     )
-    result, revision = prepare(args.base, args.mw, credentials)
+    result, revision = prepare(args.base, args.mw, args.work, credentials)
     targets = args.work / "a11y-targets.json"
     targets.write_text(json.dumps(plan(result, revision), indent=1), encoding="utf-8")
     other_settings(args.work, {"BenangMerahReadingBox": True})
