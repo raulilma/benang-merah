@@ -94,6 +94,8 @@ def model_table(results: Results) -> str:
         card = results["retrieval"][name]["model"]
         onnx = card.get("onnx")
         weights = f"`{onnx['path'].rsplit('/', 1)[-1]}`" if onnx else "none"
+        if onnx and "data" in onnx:
+            weights += f" and `{onnx['data']['path'].rsplit('/', 1)[-1]}`"
         rows.append(
             [
                 _label(results, name),
@@ -890,6 +892,11 @@ def stress_table(results: Results) -> str:
     return _table(header, rows, left=2)
 
 
+def _machine(entry: Mapping[str, Any]) -> str:
+    """The CPU a result was measured on, without the count of cores."""
+    return re.sub(r"\s+\d+-Core Processor$", "", str(entry["environment"]["machine"]["cpu"]))
+
+
 def cost_table(results: Results) -> str:
     rows = []
     for name in models(results):
@@ -905,6 +912,7 @@ def cost_table(results: Results) -> str:
                 _mb(threads["2"]["peak_memory_bytes"]),
                 _mb(paragraphs["1"]["peak_memory_bytes"]),
                 _mb(paragraphs["32"]["peak_memory_bytes"]),
+                _machine(results["cost"][name]),
             ]
         )
     header = [
@@ -915,8 +923,42 @@ def cost_table(results: Results) -> str:
         "Peak memory, 2 threads (MB)",
         "100 paragraphs, one at a time, peak (MB)",
         "In batches of 32, peak (MB)",
+        "Measured on",
     ]
     return _table(header, rows)
+
+
+def cost_beside_default_table(results: Results) -> str:
+    """Models whose cost was measured with the default model beside them, on one machine."""
+    rows = []
+    for name in models(results):
+        spent = results["cost"][name]["result"]
+        beside = spent.get("default_on_this_machine")
+        if beside is None:
+            continue
+        mine, theirs = spent["threads"]["2"], beside["threads"]["2"]
+        rows.append(
+            [
+                _label(results, name),
+                _machine(results["cost"][name]),
+                f"{mine['encode_seconds_median']:.1f}",
+                f"{theirs['encode_seconds_median']:.1f}",
+                f"{mine['encode_seconds_median'] / theirs['encode_seconds_median']:.1f}",
+                _mb(mine["peak_memory_bytes"]),
+                _mb(theirs["peak_memory_bytes"]),
+            ]
+        )
+    default = default_model()
+    header = [
+        "Model",
+        "Machine",
+        "1,000 sentences, 2 threads (s)",
+        f"`{default}` there (s)",
+        "Times as long",
+        "Peak memory, 2 threads (MB)",
+        f"`{default}` there (MB)",
+    ]
+    return _table(header, rows, left=2)
 
 
 def _variety(lang: str, data: Mapping[str, Any]) -> str:
@@ -1043,6 +1085,7 @@ TABLES: dict[str, Callable[[Results], str]] = {
     "stress": stress_table,
     "synthetic": synthetic_table,
     "cost": cost_table,
+    "cost_beside_default": cost_beside_default_table,
     "default": default_table,
     "loraxbench": loraxbench_table,
     "loraxbench_nusax": loraxbench_nusax_table,
