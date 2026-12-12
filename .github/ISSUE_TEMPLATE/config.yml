@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability or personal data, privately
+    url: https://github.com/raulilma/benang-merah/security/advisories/new
+    about: Never in a public issue. Only the maintainer sees a private report (see SECURITY.md).
+  - name: Take part without GitHub
+    url: https://github.com/raulilma/benang-merah/blob/main/CONTRIBUTING.md#without-github
+    about: Questions and feedback by other means, in Indonesian or English.

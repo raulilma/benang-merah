@@ -14,7 +14,7 @@
 
 **What works today.** On an ordinary CPU, the engine suggests a few groups and keeps every other proposal as a unique voice. On the synthetic Wikithon, 86% of the pairs it puts together share an idea, but it finds only 10% of such pairs, so curators do most of the grouping ([evaluation](docs/evaluation.md#choosing-the-grouping-rule)). How well it matches the same sentence across twelve languages, and in Sasak, and what that costs, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the result in the wiki, where curators confirm, reject, rename, merge and split groups and move proposals, each as an ordinary edit.
 
-**What does not, yet.** It has not run on a real Wikithon, and no threshold is tuned on real proposals. Its flags are guesses for a person to check. It never translates.
+**What does not, yet.** It has not run on a real Wikithon, and no threshold is tuned on real proposals. Its flags are guesses for a person to check. A proposal joins at most one group, so one that asks for several things counts toward only one of them. It never translates.
 
 **Try it in five minutes.** The [demo site](https://raulilma.github.io/benang-merah/en/) weaves a synthetic Wikithon, 72 invented proposals in Indonesian, Javanese and English, into a loom: each proposal is a thread, the red thread ties the groups the engine suggests, and every other proposal stays visible as a unique voice. It also shows how often those groups are right and how many shared ideas they miss, and lets you read a proposal next to the closest ones in other languages. Or run the engine on the synthetic Wikithon with [uv](https://docs.astral.sh/uv/); the first run downloads a 135 MB model:
 
