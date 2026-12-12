@@ -434,19 +434,27 @@ class ClustersRenderer {
 				// benangmerah-flag-unreadable_script
 				$reasons[] = Html::element( 'li', [], $this->msg( "benangmerah-flag-$reason" )->text() );
 			}
-			$details = [];
+			$details = '';
 			if ( isset( $flag->duplicate_of ) && is_string( $flag->duplicate_of ) ) {
-				$details[] = $this->msg( 'benangmerah-flag-duplicate-of' )
-					->rawParams( $this->responseLink( $flag->duplicate_of ) )->escaped();
+				$details .= Html::rawElement( 'p', [],
+					$this->msg( 'benangmerah-flag-duplicate-of' )
+						->rawParams( $this->responseLink( $flag->duplicate_of ) )->escaped()
+				);
 			}
-			if ( isset( $flag->detail ) && is_string( $flag->detail ) && $flag->detail !== '' ) {
-				$details[] = self::isolate( $flag->detail );
+			if ( isset( $flag->detail ) && is_string( $flag->detail ) && trim( $flag->detail ) !== '' ) {
+				// The reasons are translated; the engine writes its own note in English only,
+				// so it comes second, labelled, and marked as English.
+				$details .= Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-engine-note' ],
+					Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
+						$this->msg( 'benangmerah-flag-engine-note' )->text() ) . ' ' .
+					self::isolate( $flag->detail, 'en' )
+				);
 			}
 			$rows .= Html::rawElement( 'tr', [],
 				Html::rawElement( 'td', [], $this->responseLink( (string)$flag->response_id ) ) .
 				Html::rawElement( 'td', [], Html::rawElement( 'ul', [ 'class' => 'ext-benangmerah-reasons' ],
 					implode( '', $reasons ) ) ) .
-				Html::rawElement( 'td', [], implode( Html::element( 'br' ), $details ) )
+				Html::rawElement( 'td', [ 'class' => 'ext-benangmerah-flag-details' ], $details )
 			);
 		}
 		return Html::rawElement( 'table', [ 'class' => 'wikitable ext-benangmerah-flags' ],

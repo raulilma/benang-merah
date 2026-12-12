@@ -129,6 +129,7 @@
 	"benangmerah-flag-unscreened_script": "Memuat teks dengan aksara yang tidak bisa diperiksa mesin kata demi kata, misalnya Lontara atau aksara yang ditulis tanpa spasi, jadi tidak dikutip sebelum dibaca orang",
 	"benangmerah-flag-unreadable_script": "Ditulis dengan aksara yang tidak bisa dibaca model pengelompokan, jadi ditampilkan tersendiri untuk dibaca orang",
 	"benangmerah-flag-duplicate-of": "Sama dengan $1",
+	"benangmerah-flag-engine-note": "Catatan mesin sendiri, dalam bahasa Inggris:",
 	"benangmerah-question": "Pertanyaan:",
 	"benangmerah-in-language": "Dalam $1:",
 	"benangmerah-question-other": "Pertanyaan dalam bahasa lain",

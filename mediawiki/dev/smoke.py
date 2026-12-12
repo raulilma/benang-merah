@@ -4,7 +4,8 @@
 smoke.sh starts the web server and runs this script. It checks, over HTTP:
 
 - the list and result views, in English and Indonesian, for readers, and the
-  styles they load;
+  styles they load, with a flag's reasons in the reader's language and the
+  engine's own note, which is in English only, after them, labelled as such;
 - that each wide table of the extension, the list of results and the table of
   groups on a result page, sits in a box that scrolls on a narrow screen,
   with role="region", a tab stop and a name, and that this check fails when
@@ -601,6 +602,14 @@ def check_reader_views(anon: Session, smw: bool) -> None:
     check(
         status == 200 and "Ringkasan" in html and "Dengan kata-kata mereka sendiri" in html,
         "the result view speaks Indonesian with uselang=id",
+    )
+    engine_note = html.find(
+        'Catatan mesin sendiri, dalam bahasa Inggris:</span> <bdi lang="en">No text in any language'
+    )
+    check(
+        0 < html.find("Tidak ada teks dalam bahasa apa pun") < engine_note,
+        "a flag's reasons are in Indonesian, and the engine's own note, which is in English only,"
+        " follows them, labelled and marked as English",
     )
 
     status, _, _ = anon.get("index.php", title="Special:BenangMerah/Wikithon:Tidak_Ada")
@@ -2103,7 +2112,7 @@ def check_direction_controls(
             "the label": f'<span lang="id" dir="auto">{label}</span>',
             "the keyword": f"<bdi>{keyword}</bdi>",
             "the note": f'<span class="ext-benangmerah-note-text" dir="auto">{note}</span>',
-            "the flag's detail": f"<bdi>{detail}</bdi>",
+            "the flag's detail": f'<bdi lang="en">{detail}</bdi>',
         }
         missing = [what for what, value in isolated.items() if value not in reader]
         if not re.search(rf'<a [^>]*dir="auto"[^>]*>{re.escape(shown_title)}</a>', reader):

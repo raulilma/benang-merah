@@ -129,6 +129,7 @@
 	"benangmerah-flag-unscreened_script": "Has text in a script the engine cannot check word by word, such as Lontara or script written without spaces, so it is not quoted until a person has read it",
 	"benangmerah-flag-unreadable_script": "Written in a script the grouping model cannot read, so it is listed on its own for a person to read",
 	"benangmerah-flag-duplicate-of": "Same as $1",
+	"benangmerah-flag-engine-note": "The engine's own note, in English:",
 	"benangmerah-question": "Question:",
 	"benangmerah-in-language": "In $1:",
 	"benangmerah-question-other": "The question in other languages",

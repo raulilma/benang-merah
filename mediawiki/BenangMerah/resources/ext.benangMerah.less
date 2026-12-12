@@ -299,6 +299,21 @@
 	margin: 0 0 0 @spacing-100;
 }
 
+// What the engine says about a flag, after the translated reasons: a
+// duplicate's original, then the engine's own note, which is in English only.
+.ext-benangmerah-flag-details p {
+	margin: 0;
+
+	& + p {
+		margin-top: @spacing-25;
+	}
+}
+
+.ext-benangmerah-engine-note {
+	color: @color-subtle;
+	font-size: @font-size-small;
+}
+
 // Curator controls.
 .ext-benangmerah-curate {
 	margin-top: @spacing-100;
