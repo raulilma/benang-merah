@@ -10,13 +10,28 @@
 
 > **Status: early prototype, started December 2026.** This is an independent open source project. It is not affiliated with or endorsed by any wiki, organisation or funder named here. The repository holds no real policy proposals from young people: tests and demos use a synthetic dataset written for this project, and the evaluation uses an openly licensed research corpus.
 
-**Who it is for.** The staff, juries and fellow contributors who read the policy proposals of a Wikithon, on a community wiki that runs MediaWiki.
+**Who it is for.** First, the young people who write policy proposals for a *Wikithon*: their ideas should count whatever language they write in. In a Wikithon, a community wiki posts a civic question or topic, and young people answer it in writing. Next, the staff, juries and fellow contributors who read those proposals, on a community wiki that runs MediaWiki. Among them are the curators: the staff and jurors the wiki trusts to review groups.
 
-**What works today.** On an ordinary CPU, the engine suggests a few groups and keeps every other proposal as a unique voice. On the synthetic Wikithon, 86% of the pairs it puts together share an idea, but it finds only 10% of such pairs, so curators do most of the grouping ([evaluation](docs/evaluation.md#choosing-the-grouping-rule)). How well it matches the same sentence across twelve languages, and in Sasak, and what that costs, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the result in the wiki, where curators confirm, reject, rename, merge and split groups and move proposals, each as an ordinary edit.
+**Consent and child safety.**
+
+- By default, a proposal is used only with its writer's yes (opt-in), given on the wiki or recorded by a curator. A writer can take the yes back at any time, and a no always wins.
+- By default, a proposal also waits for a curator's record: that a parent or guardian agreed, for a writer under 18, or that the writer is 18 or over.
+- The tool never guesses anyone's mood and detects no crisis: a person still reads every proposal.
+- What the host and the wiki's team decide and set before any real proposal is in [docs/before-real-data.md](docs/before-real-data.md).
+
+**What works today.**
+
+- On an ordinary CPU, the engine suggests a few groups and keeps every other proposal as a unique voice.
+- On the synthetic Wikithon, 86% of the pairs the engine puts together share an idea, but it finds only 10% of such pairs, so curators do most of the grouping ([evaluation](docs/evaluation.md#choosing-the-grouping-rule)).
+- How well the engine matches the same sentence across twelve languages, and in Sasak, and what that costs, is in [docs/evaluation.md](docs/evaluation.md).
+- The [MediaWiki extension](mediawiki/) keeps the result in the wiki, where curators confirm, reject, rename, merge and split groups and move proposals, each as an ordinary edit.
+- The extension is tested on the long-term support releases 1.43 and 1.47. It runs in full on 1.43 with Semantic MediaWiki; on 1.47, which Semantic MediaWiki does not support yet, everything runs but exporting proposals, quoting them (`Special:BenangMerah` links to each one instead) and reading age bands from pages ([tested versions](mediawiki/README.md#tested-versions)).
 
 **What does not, yet.** It has not run on a real Wikithon, and no threshold is tuned on real proposals. Its flags are guesses for a person to check. A proposal joins at most one group, so one that asks for several things counts toward only one of them. It counts proposals, not people: someone who writes several proposals with one idea counts once for each. It never translates.
 
-**Try it in five minutes.** The [demo site](https://raulilma.github.io/benang-merah/en/) weaves a synthetic Wikithon, 72 invented proposals in Indonesian, Javanese and English, into a loom: each proposal is a thread, the red thread ties the groups the engine suggests, and every other proposal stays visible as a unique voice. It also shows how often those groups are right and how many shared ideas they miss, and lets you read a proposal next to the closest ones in other languages. Or run the engine on the synthetic Wikithon with [uv](https://docs.astral.sh/uv/); the first run downloads a 135 MB model:
+**Try it in five minutes.** The [demo site](https://raulilma.github.io/benang-merah/en/) weaves a synthetic Wikithon, 72 invented proposals in Indonesian, Javanese and English, into a loom: each proposal is a thread, the red thread ties the groups the engine suggests, and every other proposal stays visible as a unique voice. It also shows how often those groups are right and how many shared ideas they miss, and lets you read a proposal next to the closest ones in other languages.
+
+Or run the engine on the synthetic Wikithon with [uv](https://docs.astral.sh/uv/); the first run downloads a 135 MB model:
 
 ```sh
 git clone https://github.com/raulilma/benang-merah
