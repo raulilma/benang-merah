@@ -43,7 +43,7 @@ use Wikimedia\Rdbms\IConnectionProvider;
  * result. A result made before, which names its proposals by title, is
  * decided at each view, as are all results on a wiki where a page's review
  * can change on its own (see ServiceWiring). Only web requests keep what they
- * decide (see mayKeep()).
+ * decide (see mayKeep()), and only in their first seconds (see isYoung()).
  *
  * It is kept in the database's object cache, whatever $wgMainCacheType is, so
  * that a change made by a maintenance script or a job reaches what web
@@ -81,6 +81,14 @@ class DecisionCache {
 	/** A result is purged again for the same process's next change after this many seconds. */
 	private const PURGE_EVERY = 1.0;
 
+	/**
+	 * For how many seconds from its start a web request keeps what it decides: the
+	 * hold-off of a purge (WANObjectCache::HOLDOFF_TTL, 11 seconds), less one second,
+	 * since the object cache keeps the time of a purge in whole seconds, and less
+	 * PURGE_EVERY, since a change can come that long after the purge that covers it.
+	 */
+	private const KEEP_FOR = 9.0;
+
 	private ?WANObjectCache $cache;
 
 	private ReadingIndex $index;
@@ -95,6 +103,9 @@ class DecisionCache {
 
 	private bool $keep;
 
+	/** When this request began, in seconds since the epoch */
+	private float $requestStarted;
+
 	/** @var array<int,float> When this process last purged each result, by page id */
 	private array $purged = [];
 
@@ -108,6 +119,9 @@ class DecisionCache {
 	 *  them, so that decisions made under others are never used
 	 * @param bool $keep Whether this process keeps what it decides, as mayKeep() says;
 	 *  when not, it uses what web requests kept, and decides the rest at each view
+	 * @param float $requestStarted When this request began, as PHP gives it
+	 *  ($_SERVER['REQUEST_TIME_FLOAT']): it keeps what it decides only while it is
+	 *  young, as isYoung() says
 	 */
 	public function __construct(
 		?WANObjectCache $cache,
@@ -116,7 +130,8 @@ class DecisionCache {
 		JobQueueGroup $jobs,
 		LoggerInterface $logger,
 		string $settings,
-		bool $keep
+		bool $keep,
+		float $requestStarted
 	) {
 		$this->cache = $cache;
 		$this->index = $index;
@@ -125,6 +140,7 @@ class DecisionCache {
 		$this->logger = $logger;
 		$this->settings = $settings;
 		$this->keep = $keep;
+		$this->requestStarted = $requestStarted;
 	}
 
 	/**
@@ -134,7 +150,8 @@ class DecisionCache {
 	 * after a reviewer took an approval back could decide from the old approval. So a
 	 * job runner or a maintenance script, told apart from a web request as MediaWiki
 	 * tells them apart, keeps nothing it decides: it uses what web requests kept, and
-	 * decides the rest each time.
+	 * decides the rest each time. A web request keeps only while it is young (see
+	 * isYoung()).
 	 *
 	 * @param string $entryPoint MW_ENTRY_POINT, which is "cli" for every maintenance
 	 *  script, runJobs.php included
@@ -145,6 +162,28 @@ class DecisionCache {
 	 */
 	public static function mayKeep( string $entryPoint, bool $jobRunner, string $sapi ): bool {
 		return !$jobRunner && $entryPoint !== 'cli' && $sapi !== 'cli' && $sapi !== 'phpdbg';
+	}
+
+	/**
+	 * Whether a web request is still young enough to keep what it decides. What
+	 * Approved Revs and FlaggedRevs read of a page's review lasts as long as the
+	 * request does, and a request can run for a while: MediaWiki runs jobs at the end
+	 * of one ($wgJobRunRate), or through Special:RunJobs for up to 30 seconds, and a
+	 * slow view takes long too. MediaWiki gives no sure way to tell a job there from
+	 * the rest of the request: no hook runs around a job, and a refreshLinks job
+	 * parses a page with the reason of the change that queued it, such as an edit.
+	 * A request that keeps only in its first KEEP_FOR seconds keeps whatever it read
+	 * before a change while the purge for that change holds what is kept off, and
+	 * the views use nothing kept then (see isFresh()). So a job at the end of a young
+	 * request keeps what it decides as a view would, and once the request has run for
+	 * longer, nothing that runs in it keeps anything.
+	 *
+	 * @param float $requestStarted When the request began
+	 * @param float $now
+	 * @return bool
+	 */
+	public static function isYoung( float $requestStarted, float $now ): bool {
+		return $now - $requestStarted < self::KEEP_FOR;
 	}
 
 	/**
@@ -256,20 +295,23 @@ class DecisionCache {
 		if ( self::isFresh( $kept, $curTTL ) ) {
 			return $kept;
 		}
-		if ( !$this->keep ) {
+		if ( !$this->keep || !self::isYoung( $this->requestStarted, microtime( true ) ) ) {
 			return array_values( array_map( 'strval', $decide() ) );
 		}
 		$lag = $this->dbProvider->getReplicaDatabase()->getSessionLagStatus();
 		// Asked first, from the same database as the decisions: once the index
 		// holds the result's pages, a later change to one of them finds it.
 		$indexed = $this->index->has( $resultPageId, $marker );
-		$started = microtime( true );
+		$deciding = microtime( true );
 		$used = array_values( array_map( 'strval', $decide() ) );
-		if ( $indexed ) {
+		$decided = microtime( true );
+		// Asked again once it is decided: what the request read before a change is
+		// held off only while the request is young.
+		if ( $indexed && self::isYoung( $this->requestStarted, $decided ) ) {
 			$this->cache->set( $key, $used, self::TTL, [
 				'lag' => $lag['lag'],
 				'since' => $lag['since'],
-				'walltime' => microtime( true ) - $started,
+				'walltime' => $decided - $deciding,
 				'creating' => $kept === false,
 			] );
 		}

@@ -1626,6 +1626,36 @@ def check_withdrawal(
         " decides again; once the purge holds nothing off, a view keeps and the next uses it",
         json.dumps(views) + errors[-400:],
     )
+    # MediaWiki can run jobs at the end of a web request ($wgJobRunRate), in that
+    # request. Such a job keeps what it decides, as a view does, while the request
+    # is young, and keeps nothing once the request has run for 9 seconds (#258).
+    for delay, said in (
+        (
+            0,
+            "a refreshLinks job that MediaWiki runs at the end of a web request makes"
+            " the result page again and keeps what it decides, as a view does",
+        ),
+        (
+            10,
+            "the same job at the end of a web request that began 10 seconds before"
+            " keeps nothing it decides",
+        ),
+    ):
+        run_maintenance(mw, "runJobs")
+        forget_decisions(work)
+        queued = queue_refresh_links(mw, CACHED_RESULT_PAGE)
+        with jobs_at_the_end_of_requests(work, delay):
+            anon.get("index.php", title="Special:BlankPage")
+        # The development server takes the next request once the last one ended,
+        # with the job at its end.
+        anon.get("api.php", action="query", meta="siteinfo", format="json")
+        waiting = jobs_waiting(mw)
+        kept = kept_decisions(work, cached_page)
+        check(
+            queued == 1 and waiting == 0 and bool(kept) == (delay == 0),
+            said,
+            f"{queued} job(s) queued, {waiting} left after the request, kept: {kept}",
+        )
 
     def view(lang: str = "en") -> str:
         status, _, html = anon.get("index.php", title=path, uselang=lang)
@@ -1880,7 +1910,8 @@ def views_across_a_purge(mw: Path, result_page: str) -> tuple[list | None, str]:
         "$bmDecisions = fn () => new MediaWiki\\Extension\\BenangMerah\\DecisionCache( $bmCache,"
         " $bmServices->get( 'BenangMerah.ReadingIndex' ), $bmServices->getConnectionProvider(),"
         " $bmServices->getJobQueueGroup(),"
-        " MediaWiki\\Logger\\LoggerFactory::getInstance( 'BenangMerah' ), 'smoke', true )",
+        " MediaWiki\\Logger\\LoggerFactory::getInstance( 'BenangMerah' ), 'smoke', true,"
+        " microtime( true ) )",
         "$bmView = fn ( string $name ) => $bmDecisions()->getUsed("
         " $bmId, $bmResult->document, fn () => [ $name ] )",
         "$bmViews = [ $bmView( 'first' ) ]",
@@ -1907,6 +1938,52 @@ def views_across_a_purge(mw: Path, result_page: str) -> tuple[list | None, str]:
         (json.loads(line) for line in answer.stdout.splitlines() if line.startswith("[")), None
     )
     return views, answer.stderr
+
+
+def queue_refresh_links(mw: Path, title: str) -> int:
+    """Queue a refreshLinks job for one page, as an edit to a template that it
+    uses would, and give how many jobs then wait in the queue."""
+    php = [
+        "$bmServices = MediaWiki\\MediaWikiServices::getInstance()",
+        f"$bmTitle = $bmServices->getTitleFactory()->newFromText( '{title}' )",
+        "$bmServices->getJobQueueGroup()->push( $bmServices->getJobFactory()->newJob("
+        " 'refreshLinks', [ 'namespace' => $bmTitle->getNamespace(),"
+        " 'title' => $bmTitle->getDBkey() ] ) )",
+    ]
+    subprocess.run(
+        ["php", "maintenance/run.php", "eval"],
+        cwd=mw,
+        input="\n".join(php) + "\n",
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return jobs_waiting(mw)
+
+
+def jobs_waiting(mw: Path) -> int:
+    """How many jobs wait in the development wiki's queue."""
+    return int(run_maintenance(mw, "showJobs").stdout.strip() or 0)
+
+
+@contextlib.contextmanager
+def jobs_at_the_end_of_requests(work: Path, delay: int) -> Iterator[None]:
+    """For a while, MediaWiki runs a job at the end of each web request
+    ($wgJobRunRate), in that request, and each web request waits this many
+    seconds before MediaWiki starts on it, so that its job runs that long after
+    the request began. The settings that decide stay as they were."""
+    path = work / CONSENT_SETTINGS
+    before = path.read_text(encoding="utf-8") if path.exists() else None
+    values = json.loads(before) if before else {}
+    values |= {"BenangMerahDevJobRunRate": 1, "BenangMerahDevRequestDelay": delay}
+    path.write_text(json.dumps(values), encoding="utf-8")
+    try:
+        yield
+    finally:
+        if before is None:
+            path.unlink(missing_ok=True)
+        else:
+            path.write_text(before, encoding="utf-8")
 
 
 @contextlib.contextmanager
