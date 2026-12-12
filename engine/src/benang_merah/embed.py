@@ -179,6 +179,8 @@ class HashEmbedder(Embedder):
 # ONNX backend
 
 _ONNX_INT_TYPES = {"tensor(int64)": np.int64, "tensor(int32)": np.int32}
+_ONNX_FLOAT_TYPES = {"tensor(float)": np.float32, "tensor(float16)": np.float16}
+_TEXT_INPUTS = ("input_ids", "attention_mask", "token_type_ids", "position_ids")
 
 
 def read_safetensors(path: Path) -> dict[str, np.ndarray]:
@@ -212,7 +214,7 @@ def _pad_id(tokenizer: tokenizers.Tokenizer) -> int:
     padding = tokenizer.padding
     if padding and padding.get("pad_id") is not None:
         return int(padding["pad_id"])
-    for token in ("<pad>", "[PAD]"):
+    for token in ("<pad>", "[PAD]", "<|endoftext|>"):
         token_id = tokenizer.token_to_id(token)
         if token_id is not None:
             return token_id
@@ -227,8 +229,12 @@ class OnnxEmbedder(Embedder):
     in batches padded only to the longest text in each batch; the dynamic
     8-bit quantisation then takes one scale per batch, so a vector depends
     slightly on its batch mates. The output is pooled (mean over real
-    tokens, or the first token), passed through the optional dense layer,
-    and normalised.
+    tokens, the first token, or the last real one), passed through the
+    optional dense layer, and normalised.
+
+    A decoder exported with a key and value cache (Qwen3) gets an empty
+    cache and the position of each token, so it reads each text from the
+    start, as it was trained to.
     """
 
     def __init__(
@@ -254,8 +260,25 @@ class OnnxEmbedder(Embedder):
             str(paths["onnx"]), sess_options=options, providers=["CPUExecutionProvider"]
         )
         self._inputs = {
-            i.name: _ONNX_INT_TYPES.get(i.type, np.int64) for i in self._session.get_inputs()
+            i.name: _ONNX_INT_TYPES.get(i.type, np.int64)
+            for i in self._session.get_inputs()
+            if i.name in _TEXT_INPUTS
         }
+        # An empty cache for each layer of a decoder: (batch, heads, 0, size).
+        self._cache = {
+            i.name: (_ONNX_FLOAT_TYPES[i.type], [d if isinstance(d, int) else 0 for d in i.shape])
+            for i in self._session.get_inputs()
+            if i.name.startswith("past_key_values")
+        }
+        unknown_inputs = {i.name for i in self._session.get_inputs()} - {
+            *self._inputs,
+            *self._cache,
+        }
+        if unknown_inputs:
+            raise ValueError(
+                f"{spec.name}: the model takes inputs the engine cannot give: "
+                f"{', '.join(sorted(unknown_inputs))}"
+            )
         outputs = [o.name for o in self._session.get_outputs()]
         self._output = "last_hidden_state" if "last_hidden_state" in outputs else outputs[0]
 
@@ -298,6 +321,9 @@ class OnnxEmbedder(Embedder):
     def _pool(self, hidden: np.ndarray, mask: np.ndarray) -> np.ndarray:
         if self.spec.pooling == "cls":
             pooled = hidden[:, 0, :]
+        elif self.spec.pooling == "last":
+            last = np.maximum(mask.sum(axis=1) - 1, 0)
+            pooled = hidden[np.arange(len(hidden)), last, :]
         else:
             weights = mask[:, :, None].astype(np.float32)
             pooled = (hidden * weights).sum(axis=1) / np.maximum(weights.sum(axis=1), 1e-9)
@@ -324,8 +350,11 @@ class OnnxEmbedder(Embedder):
                 "input_ids": ids,
                 "attention_mask": mask,
                 "token_type_ids": np.zeros_like(ids),
+                "position_ids": np.maximum(np.cumsum(mask, axis=1) - 1, 0),
             }
             feeds = {k: v.astype(self._inputs[k]) for k, v in feeds.items() if k in self._inputs}
+            for name, (dtype, shape) in self._cache.items():
+                feeds[name] = np.zeros([len(rows), *shape[1:]], dtype=dtype)
             hidden = np.asarray(self._session.run([self._output], feeds)[0], dtype=np.float32)
             out[rows] = self._pool(hidden, mask)
         return out

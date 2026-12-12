@@ -210,6 +210,14 @@ def _measure_in_new_process(
     return result
 
 
+def _onnx_bytes(card: dict[str, Any]) -> int | None:
+    """The size of the ONNX export, with the weights file beside it if it has one."""
+    found = card.get("onnx")
+    if found is None:
+        return None
+    return int(found["bytes"]) + int(found.get("data", {}).get("bytes", 0))
+
+
 def run(model: str, cache_dir: str | None, seed: int, repeats: int = REPEATS) -> dict[str, Any]:
     """Measure ``model`` per thread setting, and on paragraphs per batch size, in new processes."""
     from benang_merah_eval import engine
@@ -224,7 +232,7 @@ def run(model: str, cache_dir: str | None, seed: int, repeats: int = REPEATS) ->
         for size in PARAGRAPH_BATCH_SIZES
     }
     return {
-        "onnx_bytes": card.get("onnx", {}).get("bytes"),
+        "onnx_bytes": _onnx_bytes(card),
         "download_bytes": card["download_bytes"],
         "threads": threads,
         "paragraphs": paragraphs,

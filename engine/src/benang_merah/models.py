@@ -5,18 +5,22 @@ the commit it is pinned to, and the size and SHA-256 of each file the engine
 downloads, so a run can be repeated byte for byte and a changed file is
 caught before it is used.
 
-The ONNX repositories (Xenova/...) are conversions of upstream models. The
-licence recorded here is the licence the upstream model card declares; the
-upstream repository and commit are kept next to it so the claim can be
-checked, and so the reference vectors in the tests can be made from the same
-weights.
+The ONNX files of the first five models are conversions (Xenova/...) of
+upstream models; those of the large models of issue #147 come from the
+model's authors (E5 large, E5 large instruct, Arctic Embed) or from
+onnx-community (Qwen3). The licence recorded here is the licence the upstream
+model card declares; the upstream repository and commit are kept next to it
+so the claim can be checked, and so the reference vectors in the tests can be
+made from the same weights.
 
 Each model uses the smallest export whose output still matches the upstream
 model run through sentence-transformers (cosine 0.98 or more on every test
 sentence, see ``tests/test_onnx_parity.py``). That is the default 8-bit file
-(``model_quantized.onnx``) for E5 and BGE M3, the unsigned 8-bit file for
-MiniLM, whose default 8-bit file falls short, and the 16-bit file for LaBSE,
-whose 8-bit files all fall far short.
+(``model_quantized.onnx``) for E5, BGE M3, Arctic Embed and Qwen3, the
+authors' 8-bit file for E5 large, the unsigned 8-bit file for MiniLM, whose
+default 8-bit file falls short, and the 16-bit file for LaBSE, whose 8-bit
+files all fall far short. The authors of E5 large instruct publish only a
+32-bit export, with its weights in a second file.
 
 ``e5-small-fp32`` is the same model as ``e5-small`` in its full precision
 (32-bit) export. The 8-bit file rounds a little differently on different
@@ -41,13 +45,21 @@ from dataclasses import dataclass
 from typing import Literal
 
 Backend = Literal["onnx", "hash"]
-Pooling = Literal["mean", "cls"]
+Pooling = Literal["mean", "cls", "last"]
 GraphOptimization = Literal["all", "basic"]
 
 DEFAULT_MODEL = "e5-small"
 """Model used when none is named. The evaluation in issue #2 kept it: no other
 model in the registry fits a 2 vCPU server and beats it both on NusaX retrieval
 and on the synthetic Wikithon (see docs/evaluation.md)."""
+
+
+INSTRUCTION = (
+    "Given a proposal that a young person wrote for their region, "
+    "find other proposals that put forward the same idea"
+)
+"""The task instruction for the models that take one, fixed in issue #147 before
+any run, and put before both texts of every pair in each model's own format."""
 
 
 @dataclass(frozen=True)
@@ -92,12 +104,18 @@ class ModelSpec:
     """Hugging Face repository of the original model, where the licence is declared."""
     upstream_revision: str = ""
     onnx: RemoteFile | None = None
+    onnx_data: RemoteFile | None = None
+    """The weights of an ONNX export kept beside it in a second file, as exports of
+    more than 2 GB must be; ONNX Runtime reads it from the same folder."""
     tokenizer: RemoteFile | None = None
     dense: RemoteFile | None = None
     """Optional linear layer with tanh applied after pooling (LaBSE)."""
     pooling: Pooling = "mean"
+    """Mean over the real tokens, the first token, or the last one (the end of text
+    token that the tokenizer adds, for a decoder that reads left to right)."""
     prefix: str = ""
-    """Text put before every input, as the model's authors recommend."""
+    """Text put before every input, as the model's authors recommend: a prefix, or a
+    task instruction (:data:`INSTRUCTION`) in the model's format."""
     max_tokens: int = 512
     """Inputs are truncated to this many tokens, special tokens included."""
     graph_optimization: GraphOptimization = "all"
@@ -141,7 +159,8 @@ class ModelSpec:
     @property
     def files(self) -> tuple[RemoteFile, ...]:
         """Files to download, in a stable order."""
-        return tuple(f for f in (self.onnx, self.tokenizer, self.dense) if f is not None)
+        found = (self.onnx, self.onnx_data, self.tokenizer, self.dense)
+        return tuple(f for f in found if f is not None)
 
     @property
     def download_size(self) -> int:
@@ -172,6 +191,14 @@ _MINILM = (
 _LABSE = ("Xenova/LaBSE", "147002d501fc76ecd313c631999ea796520fea74")
 _LABSE_UPSTREAM = ("sentence-transformers/LaBSE", "836121a0533e5664b21c7aacc5d22951f2b8b25b")
 _BGE_M3 = ("Xenova/bge-m3", "4de13258303883538bd53b696b452bf8099f0858")
+_E5_LARGE = ("intfloat/multilingual-e5-large", "3d7cfbdacd47fdda877c5cd8a79fbcc4f2a574f3")
+_E5_LARGE_INSTRUCT = (
+    "intfloat/multilingual-e5-large-instruct",
+    "274baa43b0e13e37fafa6428dbc7938e62e5c439",
+)
+_ARCTIC_L = ("Snowflake/snowflake-arctic-embed-l-v2.0", "ac6544c8a46e00af67e330e85a9028c66b8cfd9a")
+_QWEN3 = ("onnx-community/Qwen3-Embedding-0.6B-ONNX", "c25a394dd583836952667c12f008335071b3f43d")
+_QWEN3_UPSTREAM = ("Qwen/Qwen3-Embedding-0.6B", "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3")
 
 MODELS: dict[str, ModelSpec] = {
     spec.name: spec
@@ -253,6 +280,8 @@ MODELS: dict[str, ModelSpec] = {
             max_tokens=128,
             group_floor=0.41,
             raw_group_floor=0.69,
+            chance_shares=ChanceShares(same_language=0.0177, cross_language=0.0096),
+            raw_chance_shares=ChanceShares(same_language=0.0324, cross_language=0.0093),
             neighbour_floor=0.41,
         ),
         ModelSpec(
@@ -287,6 +316,8 @@ MODELS: dict[str, ModelSpec] = {
             graph_optimization="basic",
             group_floor=0.28,
             raw_group_floor=0.48,
+            chance_shares=ChanceShares(same_language=0.0177, cross_language=0.0100),
+            raw_chance_shares=ChanceShares(same_language=0.0393, cross_language=0.0102),
             neighbour_floor=0.28,
         ),
         ModelSpec(
@@ -312,6 +343,8 @@ MODELS: dict[str, ModelSpec] = {
             max_tokens=512,
             group_floor=0.25,
             raw_group_floor=0.89,
+            chance_shares=ChanceShares(same_language=0.0283, cross_language=0.0101),
+            raw_chance_shares=ChanceShares(same_language=0.0779, cross_language=0.0125),
             neighbour_floor=0.25,
         ),
         ModelSpec(
@@ -338,7 +371,148 @@ MODELS: dict[str, ModelSpec] = {
             max_tokens=512,
             group_floor=0.23,
             raw_group_floor=0.64,
+            chance_shares=ChanceShares(same_language=0.0203, cross_language=0.0109),
+            raw_chance_shares=ChanceShares(same_language=0.0438, cross_language=0.0115),
             neighbour_floor=0.23,
+        ),
+        ModelSpec(
+            name="e5-large",
+            backend="onnx",
+            dim=1024,
+            description="Multilingual E5 large: 24 layers, 1024 dimensions, mean pooling.",
+            licence="MIT",
+            upstream=_E5_LARGE[0],
+            upstream_revision=_E5_LARGE[1],
+            onnx=_onnx(
+                *_E5_LARGE,
+                561845741,
+                "46f5d13dba7ade0160c67d346087d870162950882be17ff9319f873cf6fedff1",
+                path="onnx/model_qint8_avx512_vnni.onnx",
+            ),
+            tokenizer=_tokenizer(
+                *_E5_LARGE,
+                17082660,
+                "62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626",
+            ),
+            pooling="mean",
+            prefix="query: ",
+            max_tokens=512,
+            group_floor=0.26,
+            raw_group_floor=0.90,
+            chance_shares=ChanceShares(same_language=0.0227, cross_language=0.0091),
+            raw_chance_shares=ChanceShares(same_language=0.0405, cross_language=0.0050),
+            neighbour_floor=0.26,
+        ),
+        ModelSpec(
+            name="e5-large-instruct",
+            backend="onnx",
+            dim=1024,
+            description=(
+                "Multilingual E5 large instruct: 24 layers, 1024 dimensions, mean pooling, "
+                "with a task instruction."
+            ),
+            licence="MIT",
+            upstream=_E5_LARGE_INSTRUCT[0],
+            upstream_revision=_E5_LARGE_INSTRUCT[1],
+            onnx=_onnx(
+                *_E5_LARGE_INSTRUCT,
+                686499,
+                "e3aeea5355352d826bd952a9a96fab206c6c72d1a429c8773c9da5ac16e44af5",
+                path="onnx/model.onnx",
+            ),
+            onnx_data=RemoteFile(
+                *_E5_LARGE_INSTRUCT,
+                "onnx/model.onnx_data",
+                2235367440,
+                "4c13ca44e40a7ee86b461398cdee003d656e39f3fa87e1b3152fbada3e61b506",
+            ),
+            tokenizer=_tokenizer(
+                *_E5_LARGE_INSTRUCT,
+                17082756,
+                "f59925fcb90c92b894cb93e51bb9b4a6105c5c249fe54ce1c704420ac39b81af",
+            ),
+            pooling="mean",
+            prefix=f"Instruct: {INSTRUCTION}\nQuery: ",
+            max_tokens=512,
+            group_floor=0.26,
+            raw_group_floor=0.90,
+            chance_shares=ChanceShares(same_language=0.0184, cross_language=0.0100),
+            raw_chance_shares=ChanceShares(same_language=0.0654, cross_language=0.0117),
+            neighbour_floor=0.26,
+        ),
+        ModelSpec(
+            name="arctic-l-v2",
+            backend="onnx",
+            dim=1024,
+            description="Snowflake Arctic Embed L 2.0: 24 layers, 1024 dimensions, CLS pooling.",
+            licence="Apache-2.0",
+            upstream=_ARCTIC_L[0],
+            upstream_revision=_ARCTIC_L[1],
+            # The 8-bit exports reach a cosine of only 0.973 (signed) and 0.976
+            # (unsigned) with the upstream model, so this one keeps 16-bit weights.
+            onnx=_onnx(
+                *_ARCTIC_L,
+                1134153607,
+                "0b6846bcf4c0d9e53fdfc70d6dc1bbe3bb40fd205ebb7f0365da5b07064ddccc",
+                "onnx/model_fp16.onnx",
+            ),
+            tokenizer=_tokenizer(
+                *_ARCTIC_L,
+                17083074,
+                "39feb9863a378165ab9c5c689047203d789422966c0c58721c5309fd039a8edc",
+            ),
+            pooling="cls",
+            # The model card asks for a prefix on search queries only; a proposal
+            # compared with another is not one, so neither text gets it. The model
+            # accepts 8192 tokens; 512 keeps memory bounded, as for BGE M3.
+            max_tokens=512,
+            graph_optimization="basic",
+            group_floor=0.23,
+            raw_group_floor=0.54,
+            neighbour_floor=0.23,
+            chance_shares=ChanceShares(same_language=0.0223, cross_language=0.0097),
+            raw_chance_shares=ChanceShares(same_language=0.0935, cross_language=0.0114),
+        ),
+        ModelSpec(
+            name="qwen3-600m",
+            backend="onnx",
+            dim=1024,
+            description=(
+                "Qwen3 Embedding 0.6B: a 28 layer decoder, 1024 dimensions, last token "
+                "pooling, with a task instruction."
+            ),
+            licence="Apache-2.0",
+            upstream=_QWEN3_UPSTREAM[0],
+            upstream_revision=_QWEN3_UPSTREAM[1],
+            # The 8-bit export reaches a cosine of only 0.58 with the upstream
+            # model, so this one keeps 16-bit weights, in a second file.
+            onnx=_onnx(
+                *_QWEN3,
+                583522,
+                "f376cf065d912675dd559270e19361367ebc28c938b9811dd61d5834c78d0834",
+                "onnx/model_fp16.onnx",
+            ),
+            onnx_data=RemoteFile(
+                *_QWEN3,
+                "onnx/model_fp16.onnx_data",
+                1199927296,
+                "06fbfded30166e3a33fe5252d7002ed1c370a4ec1bf45aba778cdf6cf7d31439",
+            ),
+            tokenizer=_tokenizer(
+                *_QWEN3,
+                11423705,
+                "def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a",
+            ),
+            pooling="last",
+            prefix=f"Instruct: {INSTRUCTION}\nQuery:",
+            # The model accepts 32768 tokens; 512 keeps memory bounded.
+            max_tokens=512,
+            graph_optimization="basic",
+            group_floor=0.27,
+            raw_group_floor=0.59,
+            neighbour_floor=0.27,
+            chance_shares=ChanceShares(same_language=0.0168, cross_language=0.0101),
+            raw_chance_shares=ChanceShares(same_language=0.0397, cross_language=0.0111),
         ),
         ModelSpec(
             name="hash",

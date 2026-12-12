@@ -553,6 +553,324 @@
           }
         }
       }
+    },
+    "e5-large": {
+      "model": {
+        "name": "e5-large",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Multilingual E5 large: 24 layers, 1024 dimensions, mean pooling.",
+        "licence": "MIT",
+        "upstream": "intfloat/multilingual-e5-large",
+        "upstream_revision": "3d7cfbdacd47fdda877c5cd8a79fbcc4f2a574f3",
+        "dim": 1024,
+        "pooling": "mean",
+        "prefix": "query: ",
+        "max_tokens": 512,
+        "download_bytes": 578928401,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "intfloat/multilingual-e5-large",
+          "revision": "3d7cfbdacd47fdda877c5cd8a79fbcc4f2a574f3",
+          "path": "onnx/model_qint8_avx512_vnni.onnx",
+          "bytes": 561845741,
+          "sha256": "46f5d13dba7ade0160c67d346087d870162950882be17ff9319f873cf6fedff1"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-12T01:36:14+00:00",
+        "repository_commit": "06edcfd8b7abe061761450015ab3579bd1aea3d6",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 9V45 96-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759431168,
+          "system": "Linux 7.0.0-1020-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.26,
+            "prior": 0.2033,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 13,
+            "grouped_responses": 40,
+            "unique": 30,
+            "ari": 0.2363,
+            "nmi": 0.7404,
+            "pair_recall": 0.1611,
+            "pair_precision": 0.7073
+          },
+          "translation_threshold": {
+            "threshold": 0.39,
+            "prior": 0.37,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 11,
+            "grouped_responses": 24,
+            "unique": 46,
+            "ari": 0.0646,
+            "nmi": 0.729,
+            "pair_recall": 0.0389,
+            "pair_precision": 0.7
+          }
+        }
+      }
+    },
+    "e5-large-instruct": {
+      "model": {
+        "name": "e5-large-instruct",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Multilingual E5 large instruct: 24 layers, 1024 dimensions, mean pooling, with a task instruction.",
+        "licence": "MIT",
+        "upstream": "intfloat/multilingual-e5-large-instruct",
+        "upstream_revision": "274baa43b0e13e37fafa6428dbc7938e62e5c439",
+        "dim": 1024,
+        "pooling": "mean",
+        "prefix": "Instruct: Given a proposal that a young person wrote for their region, find other proposals that put forward the same idea\nQuery: ",
+        "max_tokens": 512,
+        "download_bytes": 2253136695,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "intfloat/multilingual-e5-large-instruct",
+          "revision": "274baa43b0e13e37fafa6428dbc7938e62e5c439",
+          "path": "onnx/model.onnx",
+          "bytes": 686499,
+          "sha256": "e3aeea5355352d826bd952a9a96fab206c6c72d1a429c8773c9da5ac16e44af5",
+          "data": {
+            "path": "onnx/model.onnx_data",
+            "bytes": 2235367440,
+            "sha256": "4c13ca44e40a7ee86b461398cdee003d656e39f3fa87e1b3152fbada3e61b506"
+          }
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-12T01:59:12+00:00",
+        "repository_commit": "06edcfd8b7abe061761450015ab3579bd1aea3d6",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "Intel(R) Xeon(R) 6975P-C",
+          "logical_cpus": 4,
+          "memory_bytes": 16463376384,
+          "system": "Linux 7.0.0-1018-aws",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.26,
+            "prior": 0.2434,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 17,
+            "grouped_responses": 53,
+            "unique": 17,
+            "ari": 0.4105,
+            "nmi": 0.8135,
+            "pair_recall": 0.2889,
+            "pair_precision": 0.8966
+          },
+          "translation_threshold": {
+            "threshold": 0.36,
+            "prior": 0.35,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 13,
+            "grouped_responses": 35,
+            "unique": 35,
+            "ari": 0.2309,
+            "nmi": 0.7709,
+            "pair_recall": 0.1444,
+            "pair_precision": 0.9286
+          }
+        }
+      }
+    },
+    "arctic-l-v2": {
+      "model": {
+        "name": "arctic-l-v2",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Snowflake Arctic Embed L 2.0: 24 layers, 1024 dimensions, CLS pooling.",
+        "licence": "Apache-2.0",
+        "upstream": "Snowflake/snowflake-arctic-embed-l-v2.0",
+        "upstream_revision": "ac6544c8a46e00af67e330e85a9028c66b8cfd9a",
+        "dim": 1024,
+        "pooling": "cls",
+        "prefix": "",
+        "max_tokens": 512,
+        "download_bytes": 1151236681,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "Snowflake/snowflake-arctic-embed-l-v2.0",
+          "revision": "ac6544c8a46e00af67e330e85a9028c66b8cfd9a",
+          "path": "onnx/model_fp16.onnx",
+          "bytes": 1134153607,
+          "sha256": "0b6846bcf4c0d9e53fdfc70d6dc1bbe3bb40fd205ebb7f0365da5b07064ddccc"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-12T03:59:26+00:00",
+        "repository_commit": "6d9b7ce1e18d1a9d5b25e4667f7350d202cd4014",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759431168,
+          "system": "Linux 7.0.0-1020-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.26,
+            "prior": 0.2138,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 18,
+            "grouped_responses": 46,
+            "unique": 24,
+            "ari": 0.2358,
+            "nmi": 0.7553,
+            "pair_recall": 0.1556,
+            "pair_precision": 0.7778
+          },
+          "translation_threshold": {
+            "threshold": 0.29,
+            "prior": 0.29,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 14,
+            "grouped_responses": 37,
+            "unique": 33,
+            "ari": 0.2193,
+            "nmi": 0.759,
+            "pair_recall": 0.1389,
+            "pair_precision": 0.8621
+          }
+        }
+      }
+    },
+    "qwen3-600m": {
+      "model": {
+        "name": "qwen3-600m",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Qwen3 Embedding 0.6B: a 28 layer decoder, 1024 dimensions, last token pooling, with a task instruction.",
+        "licence": "Apache-2.0",
+        "upstream": "Qwen/Qwen3-Embedding-0.6B",
+        "upstream_revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+        "dim": 1024,
+        "pooling": "last",
+        "prefix": "Instruct: Given a proposal that a young person wrote for their region, find other proposals that put forward the same idea\nQuery:",
+        "max_tokens": 512,
+        "download_bytes": 1211934523,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "onnx-community/Qwen3-Embedding-0.6B-ONNX",
+          "revision": "c25a394dd583836952667c12f008335071b3f43d",
+          "path": "onnx/model_fp16.onnx",
+          "bytes": 583522,
+          "sha256": "f376cf065d912675dd559270e19361367ebc28c938b9811dd61d5834c78d0834",
+          "data": {
+            "path": "onnx/model_fp16.onnx_data",
+            "bytes": 1199927296,
+            "sha256": "06fbfded30166e3a33fe5252d7002ed1c370a4ec1bf45aba778cdf6cf7d31439"
+          }
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-12T06:18:22+00:00",
+        "repository_commit": "a7f87f3fe0916b62c4a658126275bce202e46365",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759431168,
+          "system": "Linux 7.0.0-1020-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.28,
+            "prior": 0.2448,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 20,
+            "grouped_responses": 52,
+            "unique": 18,
+            "ari": 0.2093,
+            "nmi": 0.7297,
+            "pair_recall": 0.15,
+            "pair_precision": 0.587
+          },
+          "translation_threshold": {
+            "threshold": 0.28,
+            "prior": 0.33,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 20,
+            "grouped_responses": 52,
+            "unique": 18,
+            "ari": 0.2093,
+            "nmi": 0.7297,
+            "pair_recall": 0.15,
+            "pair_precision": 0.587
+          }
+        }
+      }
     }
   }
 }

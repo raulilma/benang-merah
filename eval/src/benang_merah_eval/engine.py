@@ -80,6 +80,12 @@ def model_card(name: str) -> dict[str, Any]:
             "bytes": spec.onnx.size,
             "sha256": spec.onnx.sha256,
         }
+        if spec.onnx_data is not None:
+            card["onnx"]["data"] = {
+                "path": spec.onnx_data.path,
+                "bytes": spec.onnx_data.size,
+                "sha256": spec.onnx_data.sha256,
+            }
     return card
 
 
