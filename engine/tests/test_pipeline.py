@@ -282,6 +282,23 @@ def test_the_closest_group_is_the_one_most_similar_on_average():
     assert closest_groups([4], [], sims) == {}
 
 
+def test_a_proposal_with_a_script_in_its_language_key_passes_the_schema(
+    tmp_path, hash_embedder, clusters_validator
+):
+    # Synthetic: the Balinese is "Basa Bali" in Balinese script, coded ban-bali as MediaWiki does.
+    records = [
+        {"id": "a", "wikithon": "W", "text": {"id": "Ruang BK harus nyaman", "ban-bali": "ᬩᬲᬩᬮᬶ"}},
+        {"id": "b", "wikithon": "W", "text": {"id": "Ruang BK harus nyaman dan tenang"}},
+    ]
+    path = tmp_path / "responses.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+    wikithon = {"id": "W", "question": {"id": "Apa usulmu?", "ban-bali": "ᬩᬲᬩᬮᬶ"}}
+    out = build_document(load_responses(path), wikithon, hash_embedder, Options(threshold=0.3))
+    clusters_validator.validate(out)
+    assert out["summary"]["languages"] == {"ban-bali": 1, "id": 1}
+    assert out["wikithon"]["question"]["ban-bali"] == "ᬩᬲᬩᬮᬶ"
+
+
 def test_a_real_answer_under_a_default_title_is_still_grouped(hash_embedder):
     wikithon = {"id": "W", "question": {"id": "Apa usulmu?"}}
     responses = [

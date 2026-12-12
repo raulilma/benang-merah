@@ -22,7 +22,12 @@
     its budget: 250 KB in all and 40 KB of scripts, gzipped as GitHub Pages
     serves them, or
   - an address the pages had while they were built, /next/ and /next/en/,
-    no longer leads to the page now at / or /en/.
+    no longer leads to the page now at / or /en/, or
+  - in the explorer's picture, at any of its sentences and at any of the
+    widths phones and screens commonly have, a language's name comes closer
+    than 1 px to another name, a dot, the centre or a value of the scale,
+    either as drawn or with every name in bold, as a name is when its
+    language is chosen.
 
   axe-core leaves the contrast of text over the decorative layers (the thread
   lines and dots) for review, so the check measures the contrast of all text
@@ -55,6 +60,8 @@ const BUDGET = { total: 250, scripts: 40 };
 const SCHEMES = ["light", "dark"];
 const WIDTHS = [320, 1280];
 const HEIGHT = 900;
+/* The explorer's picture changes size up to 480 px, so its names are checked at the widths of common phones as well. */
+const LABEL_WIDTHS = [320, 360, 375, 390, 414, 768, 1280];
 
 /* Serve site/ on a free port of 127.0.0.1, and resolve once the server listens. */
 function serve(root) {
@@ -240,6 +247,92 @@ async function checkMoved(browser, origin, from, to) {
   return problems;
 }
 
+/*
+  Runs in the page: in the explorer's picture as drawn, the places where a
+  language's name comes closer than 1 px to another name, a dot, the centre or
+  a value of the scale, with every name as drawn or in bold. A dot and the
+  centre count with the paper around them, as the reader sees them; a box
+  counts as text's own box from getBBox, so this asks for more room than the
+  letters' ink needs. Also returns the closest such gap.
+*/
+function measureExplorerLabels() {
+  const art = document.querySelector("[data-across] .across-art");
+  if (!art) return { clashes: ["the explorer drew no picture"], closest: null };
+  const where = document.querySelector("[data-across] .across__number")?.textContent.trim() ?? "";
+  const shown = (el) => el.getAttribute("visibility") !== "hidden" && !el.closest("[visibility='hidden']") && getComputedStyle(el).display !== "none";
+  const box = (el) => {
+    const b = el.getBBox();
+    return [b.x, b.y, b.x + b.width, b.y + b.height];
+  };
+  const disc = (circle) => {
+    const stroke = parseFloat(getComputedStyle(circle).strokeWidth) || 0;
+    return { x: circle.cx.baseVal.value, y: circle.cy.baseVal.value, r: circle.r.baseVal.value + stroke / 2 };
+  };
+  const boxGap = (a, b) => {
+    const dx = Math.max(a[0] - b[2], b[0] - a[2]);
+    const dy = Math.max(a[1] - b[3], b[1] - a[3]);
+    return dx < 0 && dy < 0 ? Math.max(dx, dy) : Math.hypot(Math.max(dx, 0), Math.max(dy, 0));
+  };
+  const discGap = (a, d) => Math.hypot(Math.max(a[0] - d.x, 0, d.x - a[2]), Math.max(a[1] - d.y, 0, d.y - a[3])) - d.r;
+  const labels = [...art.querySelectorAll(".across-label")].filter(shown);
+  const discs = [...art.querySelectorAll(".across-dot, .across-centre")].filter(shown).map(disc);
+  const values = [...art.querySelectorAll(".across-ring__label")].map(box);
+  const clashes = [];
+  let closest = Infinity;
+  for (const bold of [false, true]) {
+    for (const label of labels) label.style.fontWeight = bold ? "700" : "";
+    const boxes = labels.map(box);
+    const name = (i) => labels[i].textContent;
+    const note = (gap, what) => {
+      closest = Math.min(closest, gap);
+      if (gap < 1) clashes.push(`${where}: ${what}, ${gap < 0 ? `overlapping by ${(-gap).toFixed(1)}` : `${gap.toFixed(1)}`} px${bold ? ", in bold" : ""}`);
+    };
+    boxes.forEach((a, i) => {
+      for (const d of discs) note(discGap(a, d), `"${name(i)}" against a dot`);
+      for (const v of values) note(boxGap(a, v), `"${name(i)}" against a value of the scale`);
+      for (let j = i + 1; j < boxes.length; j += 1) note(boxGap(a, boxes[j]), `"${name(i)}" against "${name(j)}"`);
+    });
+    for (const label of labels) label.style.fontWeight = "";
+  }
+  return { clashes, closest };
+}
+
+/*
+  The explorer's picture at one width: every sentence in turn, with the
+  names measured as drawn, after a step, with less motion so nothing is
+  still on its way. Returns the problems and the closest gap found.
+*/
+async function checkExplorerLabels(browser, origin, path, width) {
+  const context = await browser.newContext({ viewport: { width, height: HEIGHT }, reducedMotion: "reduce" });
+  await context.route((url) => url.origin !== origin, (route) => route.abort("blockedbyclient"));
+  const page = await context.newPage();
+  const problems = [];
+  let closest = Infinity;
+  let sentences = 0;
+  try {
+    await page.goto(origin + path, { waitUntil: "load" });
+    await page.evaluate(() => document.querySelector("[data-across]").scrollIntoView({ block: "center" }));
+    await page.waitForFunction(() => document.querySelector("[data-across]")?.dataset.lazy === "ready", null, { timeout: 10000 });
+    const count = await page.evaluate(() => {
+      const total = document.querySelector("[data-across] .across__count")?.textContent.match(/(\d+)\D*$/);
+      return total ? Number(total[1]) : 0;
+    });
+    for (let i = 0; i < Math.max(count, 1); i += 1) {
+      await settle(page);
+      const found = await page.evaluate(measureExplorerLabels);
+      problems.push(...found.clashes);
+      if (found.closest !== null) closest = Math.min(closest, found.closest);
+      sentences += 1;
+      await page.click("[data-across] [data-across-next]");
+    }
+  } catch (error) {
+    problems.push(`could not check: ${error.message.split("\n")[0]}`);
+  } finally {
+    await context.close();
+  }
+  return { problems, closest, sentences };
+}
+
 function report(run) {
   const where = `${run.path.padEnd(9)} ${run.scheme.padEnd(5)} ${String(run.width).padStart(4)} px  ${run.state.padEnd(9)}`;
   const lowest = run.lowest ? `  lowest contrast ${lowestOf(run.lowest)}` : "";
@@ -257,7 +350,8 @@ async function main() {
     console.log(`Checking site/ at ${server.origin}/ in Chromium ${browser.version()} with axe-core ${axe.version}`);
     console.log("(axe for WCAG 2.0, 2.1 and 2.2 at levels A and AA, and the contrast of all text;");
     console.log("each page as loaded, then scrolled through, with its disclosures open and a toggle pressed;");
-    console.log(`also no noindex, a first load under ${BUDGET.total} KB, ${BUDGET.scripts} KB of it scripts, gzipped, and the old /next/ addresses leading on)\n`);
+    console.log(`also no noindex, a first load under ${BUDGET.total} KB, ${BUDGET.scripts} KB of it scripts, gzipped, the old /next/ addresses leading on,`);
+    console.log(`and in the explorer's picture, every sentence at ${LABEL_WIDTHS.join(", ")} px, no name closer than 1 px to another name, a dot or the scale)\n`);
     let runs = 0;
     let failed = 0;
     let problems = 0;
@@ -283,6 +377,17 @@ async function main() {
       runs += 1;
       if (moved.length) failed += 1;
       problems += moved.length;
+    }
+    for (const path of PAGES) {
+      for (const width of LABEL_WIDTHS) {
+        const labels = await checkExplorerLabels(browser, server.origin, path, width);
+        const closest = Number.isFinite(labels.closest) ? `, closest gap ${labels.closest.toFixed(1)} px` : "";
+        console.log(`${labels.problems.length ? "FAIL" : "ok  "}  ${path.padEnd(9)} explorer names at ${String(width).padStart(4)} px: ${labels.sentences} sentences${closest}`);
+        for (const problem of labels.problems) console.log(`      ${problem}`);
+        runs += 1;
+        if (labels.problems.length) failed += 1;
+        problems += labels.problems.length;
+      }
     }
     const schemes = SCHEMES.filter((scheme) => lowest[scheme]).map((scheme) => `${lowestOf(lowest[scheme])} in ${scheme}`);
     console.log("");

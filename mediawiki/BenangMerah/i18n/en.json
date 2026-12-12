@@ -44,7 +44,7 @@
 	"benangmerah-error-merged": "Group $1 is merged into group $2. Undo the merge first.",
 	"benangmerah-error-not-merged": "Group $1 is not merged into another group.",
 	"benangmerah-error-priority-rejected": "Group $1 is rejected, so it cannot be a priority.",
-	"benangmerah-error-label-lang": "\"$1\" is not a language code. Use two or three lowercase letters, such as id or jv.",
+	"benangmerah-error-label-lang": "\"$1\" is not a language code. Use two or three lowercase letters, such as id or jv. For a script, add a hyphen and four letters, as in ban-bali.",
 	"benangmerah-error-label-long": "A label can be at most {{PLURAL:$1|one character|$1 characters}} long.",
 	"benangmerah-error-label-empty": "Write a label in at least one language.",
 	"benangmerah-error-note-long": "A note can be at most {{PLURAL:$1|one character|$1 characters}} long.",
@@ -418,5 +418,6 @@
 	"benangmerah-lang-mad": "Madurese",
 	"benangmerah-lang-min": "Minangkabau",
 	"benangmerah-lang-nij": "Ngaju",
+	"benangmerah-lang-script": "$1 ($2)",
 	"benangmerah-lang-su": "Sundanese"
 }

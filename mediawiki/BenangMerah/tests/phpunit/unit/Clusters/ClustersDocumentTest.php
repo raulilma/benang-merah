@@ -5,6 +5,7 @@ namespace MediaWiki\Extension\BenangMerah\Tests\Unit\Clusters;
 
 use InvalidArgumentException;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
+use MediaWiki\Extension\BenangMerah\Export\FieldMap;
 use MediaWiki\Extension\BenangMerah\View\Slice;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -54,6 +55,9 @@ class ClustersDocumentTest extends TestCase {
 		$data->groups[1]->keyword_langs = [ 'id', "jv\n" ];
 		$this->assertSame( [ [ 'teman', 'id' ], [ 'dengar', null ] ],
 			ClustersDocument::getKeywordLanguages( $data->groups[1] ), 'a code the schema refuses is no language' );
+		$data->groups[1]->keyword_langs = [ 'ban-bali', 'ban-Bali' ];
+		$this->assertSame( [ [ 'teman', 'ban-bali' ], [ 'dengar', null ] ],
+			ClustersDocument::getKeywordLanguages( $data->groups[1] ), 'a script as MediaWiki writes it, and only so' );
 		$data->groups[1]->keywords = [ '2026', 'dengar' ];
 		$this->assertSame( [ '2026', 'dengar' ], $doc->getCombinedKeywords( $data->groups[1] ),
 			'a keyword made of digits stays a string' );
@@ -367,11 +371,45 @@ class ClustersDocumentTest extends TestCase {
 		$this->assertFalse( ClustersDocument::isCuratorLabel( $g2 ) );
 	}
 
+	/**
+	 * The extension takes exactly the language codes that both schemas take:
+	 * with a script as MediaWiki writes it, and without a region.
+	 */
+	public function testLanguageCodesAreTheOnesTheSchemasTake() {
+		$schema = static fn ( string $name ) => json_decode(
+			file_get_contents( dirname( __DIR__, 4 ) . "/schema/$name.schema.json" ), false, 512, JSON_THROW_ON_ERROR
+		);
+		$patterns = [
+			$schema( 'clusters' )->{'$defs'}->lang->pattern,
+			$schema( 'responses' )->{'$defs'}->multitext->propertyNames->pattern,
+		];
+		$codes = [
+			'id', 'jv', 'ace', 'ban-bali', 'ms-arab', 'bbc-latn', '', 'i', 'abcd', 'ID', 'id-ID', 'ban-Bali',
+			'ban_bali', 'ban-bal', 'ban-balii', 'en-gb', 'ban-', '-bali', 'ban-bali-x', "id\n", "ban-bali\n",
+		];
+		foreach ( $codes as $code ) {
+			$taken = preg_match( ClustersDocument::LANGUAGE_CODE, $code );
+			foreach ( $patterns as $pattern ) {
+				$this->assertSame( preg_match( "~$pattern~u", $code ), $taken, json_encode( $code ) );
+			}
+			$this->assertSame( $taken, preg_match( FieldMap::LANGUAGE_PATTERN, $code ), json_encode( $code ) );
+		}
+	}
+
 	public function testPickPrefersTheGivenLanguages() {
 		$texts = [ 'jv' => 'Jawa', 'id' => 'Indonesia', 'en' => '' ];
 		$this->assertSame( [ 'id', 'Indonesia' ], ClustersDocument::pick( $texts, [ 'en', 'id' ] ) );
 		$this->assertSame( [ 'jv', 'Jawa' ], ClustersDocument::pick( $texts, [ 'ban' ] ) );
 		$this->assertNull( ClustersDocument::pick( [ 'en' => ' ' ], [ 'en' ] ) );
+
+		// Along MediaWiki's fallbacks for a reader of Balinese script: ban-bali, ban, id.
+		$chain = [ 'ban-bali', 'ban', 'id', 'en' ];
+		$labels = [ 'en' => 'peer listeners', 'id' => 'teman sebaya', 'ban' => 'pangrungu', 'ban-bali' => 'ᬧᬗ᭄ᬭᬸᬗᬸ' ];
+		$this->assertSame( [ 'ban-bali', 'ᬧᬗ᭄ᬭᬸᬗᬸ' ], ClustersDocument::pick( $labels, $chain ) );
+		unset( $labels['ban-bali'] );
+		$this->assertSame( [ 'ban', 'pangrungu' ], ClustersDocument::pick( $labels, $chain ) );
+		unset( $labels['ban'] );
+		$this->assertSame( [ 'id', 'teman sebaya' ], ClustersDocument::pick( $labels, $chain ) );
 	}
 
 	public function testResponseIds() {

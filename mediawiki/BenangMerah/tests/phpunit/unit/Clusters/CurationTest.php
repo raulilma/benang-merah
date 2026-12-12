@@ -137,6 +137,17 @@ class CurationTest extends TestCase {
 			static fn () => Curation::apply( self::fixture(), 'rename', 'g2', [ 'label' => 'x' ] ) );
 	}
 
+	public function testALabelCanBeInAScriptAsMediaWikiCodesIt() {
+		// Synthetic: "pangrungu" in Balinese script, ban-bali for MediaWiki, next to Latin Balinese.
+		$change = Curation::apply( self::fixture(), 'rename', 'g2', [ 'lang' => 'ban-bali', 'label' => 'ᬧᬗ᭄ᬭᬸᬗᬸ' ] );
+		$change = Curation::apply( $change->data, 'rename', 'g2', [ 'lang' => 'ban', 'label' => 'pangrungu' ] );
+		$this->assertSame(
+			[ 'id' => 'teman sebaya', 'en' => 'peer listeners', 'ban-bali' => 'ᬧᬗ᭄ᬭᬸᬗᬸ', 'ban' => 'pangrungu' ],
+			(array)$change->data->groups[1]->label->text
+		);
+		self::assertStillValid( $change );
+	}
+
 	public function testAcceptingTheSuggestedLabelMarksItAsTheCurators() {
 		$change = Curation::apply( self::fixture(), 'rename', 'g1', [ 'labels' => [ 'id' => 'ruang BK yang aman' ] ] );
 		$this->assertTrue( $change->changed );
@@ -148,6 +159,11 @@ class CurationTest extends TestCase {
 			static fn () => Curation::apply( self::fixture(), 'rename', 'g1', [ 'labels' => [ 'JV' => 'x' ] ] ) );
 		self::assertFails( 'benangmerah-error-label-lang', [ "jv\n" ],
 			static fn () => Curation::apply( self::fixture(), 'rename', 'g1', [ 'labels' => [ "jv\n" => 'x' ] ] ) );
+		// A script as BCP 47 writes it, a script cut short, and a region.
+		foreach ( [ 'ban-Bali', 'ban-bal', 'en-gb', "ban-bali\n" ] as $code ) {
+			self::assertFails( 'benangmerah-error-label-lang', [ $code ],
+				static fn () => Curation::apply( self::fixture(), 'rename', 'g1', [ 'labels' => [ $code => 'x' ] ] ) );
+		}
 		self::assertFails( 'benangmerah-error-label-long', [ Curation::MAX_LABEL_LENGTH ],
 			static fn () => Curation::apply( self::fixture(), 'rename', 'g1', [
 				'labels' => [ 'id' => str_repeat( 'a', Curation::MAX_LABEL_LENGTH + 1 ) ],
