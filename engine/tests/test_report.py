@@ -7,7 +7,7 @@ from conftest import FIXTURES
 
 from benang_merah.embed import load_embedder
 from benang_merah.pipeline import build_document
-from benang_merah.report import LANGUAGES, TEXT, _code, _link, _md, render
+from benang_merah.report import LANGUAGES, TEXT, _code, _lang, _link, _md, render
 from benang_merah.responses import Response
 from benang_merah.textutil import DIRECTION_CONTROLS
 
@@ -67,6 +67,19 @@ def test_empty_sections_and_unknown_language(doc):
     assert text.count("Tidak ada.") == 2
     with pytest.raises(ValueError, match="id or en"):
         render(doc, "jv")
+
+
+@pytest.mark.parametrize(
+    ("code", "ui", "name"),
+    [
+        ("ban-bali", "id", "Bali (ban-bali)"),
+        ("ban-bali", "en", "Balinese (ban-bali)"),
+        ("ban", "en", "Balinese"),
+        ("zzz-bali", "en", "zzz-bali"),
+    ],
+)
+def test_a_language_with_a_script_is_named_with_its_code(code, ui, name):
+    assert _lang(code, ui) == name
 
 
 def hostile(doc):

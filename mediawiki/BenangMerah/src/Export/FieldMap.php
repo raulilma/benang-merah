@@ -21,8 +21,11 @@ use InvalidArgumentException;
  */
 class FieldMap {
 
-	/** Language codes as the responses schema accepts them. */
-	public const LANGUAGE_PATTERN = '/^[a-z]{2,3}$/D';
+	/**
+	 * Language codes as the responses schema accepts them: two or three lowercase
+	 * letters, optionally a script of four as MediaWiki writes it, such as ban-bali.
+	 */
+	public const LANGUAGE_PATTERN = '/^[a-z]{2,3}(-[a-z]{4})?$/D';
 
 	private const KEYS = [ 'wikithon', 'created', 'title', 'text', 'meta', 'question' ];
 
@@ -152,7 +155,8 @@ class FieldMap {
 		foreach ( array_keys( $map ) as $language ) {
 			if ( !preg_match( self::LANGUAGE_PATTERN, $language ) ) {
 				throw new InvalidArgumentException( "\"$where\" uses \"$language\", which is not a language " .
-					'code of two or three lowercase letters.' );
+					'code of two or three lowercase letters, with a script of four after a hyphen if any, ' .
+					'such as ban-bali.' );
 			}
 		}
 		return $map;

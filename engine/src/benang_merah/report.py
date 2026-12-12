@@ -269,7 +269,14 @@ def _link(text: object, url: object) -> str | None:
 
 
 def _lang(code: object, ui: str) -> str:
-    return LANGUAGES[ui].get(code, _md(code)) if isinstance(code, str) else _md(code)
+    if not isinstance(code, str):
+        return _md(code)
+    names = LANGUAGES[ui]
+    language, dash, _ = code.partition("-")
+    if code not in names and dash and language in names:
+        # A code with a script, such as ban-bali: the language, then the code.
+        return f"{names[language]} ({_md(code)})"
+    return names.get(code, _md(code))
 
 
 def _langs(counts: object, ui: str) -> str:

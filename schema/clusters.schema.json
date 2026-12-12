@@ -10,7 +10,7 @@
   "properties": {
     "schema_version": {
       "enum": ["1.0", "1.1"],
-      "description": "1.1 adds borderline, keyword_langs and member_details to groups, the flag reasons personal_data, link, needs_care, unscreened_script, too_long and unreadable_script, and read_first, which only a wiki writes, masked, truncated and closest_group to excerpts, chance, neighbours, glosses, the curation of the result as a whole, and the suggested proposals of a group. A reader of 1.1 also reads 1.0, where none of them appear."
+      "description": "1.1 adds borderline, keyword_langs and member_details to groups, the flag reasons personal_data, link, needs_care, unscreened_script, too_long and unreadable_script, and read_first, which only a wiki writes, masked, truncated and closest_group to excerpts, chance, neighbours, glosses, the curation of the result as a whole, the suggested proposals of a group, and language codes with a script, such as ban-bali. A reader of 1.1 also reads 1.0, where none of them appear."
     },
     "generated_at": {
       "type": "string",
@@ -261,13 +261,14 @@
   },
   "$defs": {
     "lang": {
+      "description": "A language code as MediaWiki writes it: two or three lowercase letters, such as id or jv, and since 1.1 optionally a script of four, such as ban-bali for Balinese in Balinese script. There is no region, since MediaWiki has no code with a region for a language of Indonesia.",
       "type": "string",
-      "pattern": "^[a-z]{2,3}$(?![\\s\\S])"
+      "pattern": "^[a-z]{2,3}(-[a-z]{4})?$(?![\\s\\S])"
     },
     "multitext": {
       "type": "object",
       "propertyNames": {
-        "pattern": "^[a-z]{2,3}$(?![\\s\\S])"
+        "pattern": "^[a-z]{2,3}(-[a-z]{4})?$(?![\\s\\S])"
       },
       "additionalProperties": {
         "type": "string"
@@ -276,7 +277,7 @@
     "langcounts": {
       "type": "object",
       "propertyNames": {
-        "pattern": "^[a-z]{2,3}$(?![\\s\\S])"
+        "pattern": "^[a-z]{2,3}(-[a-z]{4})?$(?![\\s\\S])"
       },
       "additionalProperties": {
         "type": "integer",

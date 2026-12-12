@@ -44,7 +44,7 @@
 	"benangmerah-error-merged": "Error when a curator acts on a group that is merged into another.\n\nParameters:\n* $1: id of the merged group\n* $2: id of the group it is merged into",
 	"benangmerah-error-not-merged": "Error when a curator undoes a merge that does not exist.\n\nParameters:\n* $1: the group id",
 	"benangmerah-error-priority-rejected": "Error when a curator marks a rejected group as a priority.\n\nParameters:\n* $1: the group id",
-	"benangmerah-error-label-lang": "Error for a label language code that is not two or three lowercase letters. \"id\" and \"jv\" are language codes; keep them as they are.\n\nParameters:\n* $1: the code that was given",
+	"benangmerah-error-label-lang": "Error for a label language code that is not two or three lowercase letters, optionally followed by a hyphen and a script of four letters. \"id\", \"jv\" and \"ban-bali\" are language codes; keep them as they are.\n\nParameters:\n* $1: the code that was given",
 	"benangmerah-error-label-long": "Error for a label that is too long.\n\nParameters:\n* $1: the largest number of characters allowed, a number",
 	"benangmerah-error-label-empty": "Error when a curator removes the label in every language.",
 	"benangmerah-error-note-long": "Error for a note that is too long.\n\nParameters:\n* $1: the largest number of characters allowed, a number",
@@ -418,5 +418,6 @@
 	"benangmerah-lang-mad": "Name of the Madurese language (code mad). See {{msg-mw|benangmerah-lang-ace}}.",
 	"benangmerah-lang-min": "Name of the Minangkabau language (code min). See {{msg-mw|benangmerah-lang-ace}}.",
 	"benangmerah-lang-nij": "Name of the Ngaju language (code nij). See {{msg-mw|benangmerah-lang-ace}}.",
+	"benangmerah-lang-script": "The name of a language whose code adds a script, such as ban-bali for Balinese in Balinese script, in the label form and the views.\n\nParameters:\n* $1: the name of the language, such as {{msg-mw|benangmerah-lang-ban}}\n* $2: the language code with its script, such as ban-bali; keep it as it is",
 	"benangmerah-lang-su": "Name of the Sundanese language (code su). See {{msg-mw|benangmerah-lang-ace}}."
 }
