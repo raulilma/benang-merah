@@ -1,5 +1,7 @@
 # Security policy
 
+[Bahasa Indonesia](SECURITY.id.md)
+
 Benang Merah is designed to run on servers that hold writing by young people, many of them under 18. Security problems and privacy leaks are taken seriously.
 
 ## Reporting a problem
