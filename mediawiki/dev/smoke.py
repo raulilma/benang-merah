@@ -694,6 +694,13 @@ def stats(html: str) -> dict[str, str]:
     )
 
 
+def cache_control(session: Session, title: str) -> str:
+    """The Cache-Control header a view of a page answers with."""
+    url = f"{session.base}/index.php?" + urllib.parse.urlencode({"title": title, "uselang": "en"})
+    with session.opener.open(urllib.request.Request(url), timeout=session.timeout) as response:
+        return response.headers.get("Cache-Control", "")
+
+
 def embed_facts(html: str) -> list[str]:
     """What the embed on a page says of each priority group: its size and languages."""
     return re.findall(r'<span class="ext-benangmerah-embed-facts">([^<]*)</span>', html)
@@ -1005,6 +1012,12 @@ def check_curation(base: str, mw: Path, credentials: dict[str, str]) -> None:
     _, _, html = anon.get("index.php", title=ISSUE_PAGE)
     embed = html[html.find("ext-benangmerah-embed-list") :]
     check(GROUP_LABEL in embed, "the issue page shows g1 at once after the curator's decision")
+    check(
+        "no-store" in cache_control(anon, ISSUE_PAGE)
+        and "no-store" in cache_control(anon, RESULT_PAGE),
+        "the page that embeds the result and the result page tell browsers and caches not to keep"
+        " them",
+    )
 
     # A decision through the API, then undone like any edit.
     note = f"Smoke test note {int(time.time())}"
@@ -5161,11 +5174,6 @@ def check_reading_box(
             raise SystemExit(f"FAILED: {title} answered {status}")
         return reading_box(html)
 
-    def cache_control(title: str) -> str:
-        url = f"{base}/index.php?" + urllib.parse.urlencode({"title": title, "uselang": "en"})
-        with anon.opener.open(urllib.request.Request(url), timeout=anon.timeout) as response:
-            return response.headers.get("Cache-Control", "")
-
     clean_up()
     try:
         write(
@@ -5263,7 +5271,7 @@ def check_reading_box(
             "the reading box speaks Indonesian with uselang=id",
         )
         check(
-            "no-store" in cache_control(READING_PAGE),
+            "no-store" in cache_control(anon, READING_PAGE),
             "a page with the reading box tells browsers and caches not to keep it",
         )
         check(
