@@ -435,10 +435,19 @@ MODELS: dict[str, ModelSpec] = {
             licence="Apache-2.0",
             upstream=_QWEN3_UPSTREAM[0],
             upstream_revision=_QWEN3_UPSTREAM[1],
+            # The 8-bit export reaches a cosine of only 0.58 with the upstream
+            # model, so this one keeps 16-bit weights, in a second file.
             onnx=_onnx(
                 *_QWEN3,
-                613527631,
-                "87cd124e0ef1fd1f223ebc283efccbaeac386d0b08344701c46975d0657b591f",
+                583522,
+                "f376cf065d912675dd559270e19361367ebc28c938b9811dd61d5834c78d0834",
+                "onnx/model_fp16.onnx",
+            ),
+            onnx_data=RemoteFile(
+                *_QWEN3,
+                "onnx/model_fp16.onnx_data",
+                1199927296,
+                "06fbfded30166e3a33fe5252d7002ed1c370a4ec1bf45aba778cdf6cf7d31439",
             ),
             tokenizer=_tokenizer(
                 *_QWEN3,
@@ -449,6 +458,7 @@ MODELS: dict[str, ModelSpec] = {
             prefix=f"Instruct: {INSTRUCTION}\nQuery:",
             # The model accepts 32768 tokens; 512 keeps memory bounded.
             max_tokens=512,
+            graph_optimization="basic",
         ),
         ModelSpec(
             name="hash",
