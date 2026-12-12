@@ -56,9 +56,12 @@ class ApiBenangMerah extends ApiBase {
 				$this->dieWithError( [ 'apierror-missingparam', 'note' ] );
 			}
 			$args['note'] = $params['note'];
-		} elseif ( $op === 'merge' ) {
+		} elseif ( $op === 'merge' || $op === 'give' ) {
 			$this->requireAtLeastOneParameter( $params, 'into' );
 			$args['into'] = $params['into'];
+		} elseif ( $op === 'take' || $op === 'decline' ) {
+			$this->requireAtLeastOneParameter( $params, 'proposals' );
+			$args['proposals'] = $params['proposals'];
 		} elseif ( $op === 'move' || $op === 'split' ) {
 			$this->requireAtLeastOneParameter( $params, 'proposals' );
 			$args['proposals'] = $params['proposals'];
@@ -168,6 +171,11 @@ class ApiBenangMerah extends ApiBase {
 				. '&proposals=WikithonResponse:Contoh_ruang_curhat|WikithonResponse:Contoh_konselor_teman'
 				. '&token=123ABC'
 				=> 'apihelp-benangmerah-example-split',
+			"action=benangmerah&$wikithon&op=give&group=g5&into=g2&token=123ABC"
+				=> 'apihelp-benangmerah-example-give',
+			"action=benangmerah&$wikithon&op=decline&group=g1"
+				. '&proposals=WikithonResponse:Contoh_ruang_curhat&token=123ABC'
+				=> 'apihelp-benangmerah-example-decline',
 		];
 	}
 

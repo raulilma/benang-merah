@@ -504,11 +504,35 @@ class ClustersDocument {
 	}
 
 	/**
+	 * @param string $groupId
+	 * @return stdClass|null The entry on the list of decisions an import could
+	 *  not carry over that gives this group id, if there is one
+	 */
+	public function getUncarriedEntry( string $groupId ): ?stdClass {
+		foreach ( $this->getUncarried() as $entry ) {
+			if ( $entry->group === $groupId ) {
+				return $entry;
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * @param stdClass $group
 	 * @return string[] Proposals suggested for the group (curation.suggested, since schema 1.1)
 	 */
 	public static function getSuggested( stdClass $group ): array {
 		return self::stringList( $group->curation->suggested ?? [] );
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return string[] Proposals curators turned down as suggestions for the
+	 *  group, which an import does not suggest for it again (curation.declined,
+	 *  since schema 1.1)
+	 */
+	public static function getDeclined( stdClass $group ): array {
+		return self::stringList( $group->curation->declined ?? [] );
 	}
 
 	/**

@@ -52,7 +52,10 @@ use stdClass;
  * see one line that says some proposals are not quoted.
  * Merging a group (bm-merge) has a page of its own too. A curator moves
  * proposals on the page that lists a group's proposals, or the unique voices
- * (bm-members=unique), where each has a box to choose it.
+ * (bm-members=unique), where each has a box to choose it. The proposals an
+ * import suggested for a group are on the page of its proposals too, to move
+ * in or turn down, and the decisions it could not carry over are at the top
+ * of the result, each to give to a group or take off the list.
  *
  * A curator action that is refused, for example because another curator
  * changed the same group in the meantime, shows the result as it is now with
@@ -61,6 +64,9 @@ use stdClass;
 class SpecialBenangMerah extends SpecialPage {
 
 	private const HELP_URL = 'https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md';
+
+	/** Curator actions that act on proposals chosen with their boxes. */
+	private const CHOOSING_OPS = [ 'move', 'split', 'take', 'decline' ];
 
 	/** Unique voices on one page of a result. */
 	private const UNIQUE_PER_PAGE = 50;
@@ -183,9 +189,9 @@ class SpecialBenangMerah extends SpecialPage {
 			$args['labels'] = $request->getArray( 'bm-label' ) ?? [];
 		} elseif ( $op === 'note' ) {
 			$args['note'] = $request->getCheck( 'bm-note' ) ? $request->getText( 'bm-note' ) : null;
-		} elseif ( $op === 'merge' ) {
+		} elseif ( $op === 'merge' || $op === 'give' ) {
 			$args['into'] = (string)$request->getRawVal( 'bm-into' );
-		} elseif ( $op === 'move' || $op === 'split' ) {
+		} elseif ( in_array( $op, self::CHOOSING_OPS, true ) ) {
 			$args['proposals'] = $request->getArray( 'bm-proposals' ) ?? [];
 			if ( $op === 'move' ) {
 				$args['into'] = (string)$request->getRawVal( 'bm-into' );
@@ -220,8 +226,24 @@ class SpecialBenangMerah extends SpecialPage {
 			}
 			$groupId = $args['into'];
 		}
-		if ( $op === 'merge' && $revision ) {
-			// The merged group now shows inside the group it joined, next to Undo merge.
+		if ( ( $op === 'take' || $op === 'decline' ) && $revision ) {
+			// Back to the group's proposals, where the suggestions are.
+			$this->getOutput()->redirect( $this->getPageTitle( $wikithonId )->getFullURL( [
+				'bm-members' => $groupId,
+				'bm-saved' => $revision->getId(),
+			] ) );
+			return null;
+		}
+		if ( $op === 'dismiss' && $revision ) {
+			// The entry names no group of the result, so the notice shows at the top.
+			$this->getOutput()->redirect( $this->getPageTitle( $wikithonId )->getFullURL( [
+				'bm-saved' => $revision->getId(),
+			] ) );
+			return null;
+		}
+		if ( ( $op === 'merge' || $op === 'give' ) && $revision ) {
+			// The merged group now shows inside the group it joined, next to Undo merge;
+			// the decisions given show on the group that took them.
 			$groupId = $args['into'];
 		}
 		$query = [ 'bm-group' => $groupId ];
@@ -451,7 +473,7 @@ class SpecialBenangMerah extends SpecialPage {
 			$error ??= $this->noSuchGroup( $doc, $mergeId );
 		}
 		// A move that failed goes back to the list it was sent from.
-		$membersId = $error && in_array( $request->getRawVal( 'bm-op' ), [ 'move', 'split' ], true )
+		$membersId = $error && in_array( $request->getRawVal( 'bm-op' ), self::CHOOSING_OPS, true )
 			? (string)$request->getRawVal( 'bm-group' )
 			: (string)$request->getRawVal( 'bm-members' );
 		if ( $membersId === ClustersDocument::UNIQUE ) {
@@ -551,8 +573,12 @@ class SpecialBenangMerah extends SpecialPage {
 
 		$html = $renderer->renderSourceNotice( $doc ) . $renderer->renderIntro( $doc, $result->title );
 		$html .= $renderer->heading( 'h2', 'benangmerah-heading-summary' ) . $renderer->renderSummary( $doc );
-		if ( $canCurate ) {
-			$html .= $this->uncarried( $doc, $renderer, $wikithonId );
+		if ( $forms ) {
+			// After a refused action, the group chosen for an entry stays chosen.
+			$given = $error && $request->getRawVal( 'bm-op' ) === 'give'
+				? [ (string)$request->getRawVal( 'bm-group' ) => (string)$request->getRawVal( 'bm-into' ) ]
+				: [];
+			$html .= $this->uncarried( $doc, $renderer, $wikithonId, $forms, $given );
 		}
 
 		$page = $this->getPageTitle( $wikithonId );
@@ -683,10 +709,12 @@ class SpecialBenangMerah extends SpecialPage {
 			[ 'bm-members' => $id ], 'bm-offset' );
 		$chosen = null;
 		$notes = [];
+		// After a refused action, the proposals chosen stay chosen, in the list they were chosen in.
+		$sent = $error ? ( $request->getArray( 'bm-proposals' ) ?? [] ) : [];
+		$sent = array_fill_keys( array_filter( $sent, 'is_string' ), true );
+		$suggestionAction = in_array( $request->getRawVal( 'bm-op' ), [ 'take', 'decline' ], true );
 		if ( $canCurate ) {
-			// After a refused move, the proposals chosen stay chosen.
-			$sent = $error ? ( $request->getArray( 'bm-proposals' ) ?? [] ) : [];
-			$chosen = array_fill_keys( array_filter( $sent, 'is_string' ), true );
+			$chosen = $suggestionAction ? [] : $sent;
 			$notes = $this->closeness( $doc, $proposals, $shown, $wikithonId );
 		}
 		$new = $canCurate ? array_fill_keys( $doc->getNew(), true ) : [];
@@ -705,7 +733,9 @@ class SpecialBenangMerah extends SpecialPage {
 			Html::element( 'p', [], $count ) .
 			( $group ? $renderer->renderBorderline( $group ) : '' ) .
 			$list .
-			( $canCurate && $group ? $this->suggestions( $doc, $group, $wikithonId, $new ) : '' ) .
+			( $canCurate && $group
+				? $this->suggestions( $result, $group, $wikithonId, $new, $suggestionAction ? $sent : [] )
+				: '' ) .
 			$this->optOutNote()
 		) );
 	}
@@ -713,15 +743,19 @@ class SpecialBenangMerah extends SpecialPage {
 	/**
 	 * For a curator, the proposals the last import suggested for a group, as
 	 * the engine put them with its proposals, each with a link to the list it
-	 * is in now, where it can be moved here.
+	 * is in now and a box to choose it, to move it here or turn it down.
 	 *
-	 * @param ClustersDocument $doc
+	 * @param LoadedResult $result
 	 * @param stdClass $group
 	 * @param string $wikithonId
 	 * @param array<string,true> $new The proposals new since the last import
+	 * @param array<string,true> $chosen The proposals whose box is checked
 	 * @return string HTML, empty when there are none to show
 	 */
-	private function suggestions( ClustersDocument $doc, stdClass $group, string $wikithonId, array $new ): string {
+	private function suggestions(
+		LoadedResult $result, stdClass $group, string $wikithonId, array $new, array $chosen
+	): string {
+		$doc = $result->document;
 		$suggested = $doc->getOpenSuggestions( $group );
 		if ( !$suggested ) {
 			return '';
@@ -749,20 +783,26 @@ class SpecialBenangMerah extends SpecialPage {
 		return $renderer->heading( 'h2', 'benangmerah-suggested-heading', [ 'id' => 'ext-benangmerah-suggested' ] ) .
 			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
 				$this->msg( 'benangmerah-suggested-intro' )->text() ) .
-			$renderer->renderMemberList( $shown, 1, $notes, null, $new );
+			$this->newForms( $result, $renderer )->suggestionsForm( $group,
+				$renderer->renderMemberList( $shown, 1, $notes, $chosen, $new, 'bm-suggested-' ) );
 	}
 
 	/**
 	 * For a curator, the decisions an import could not carry over to a group
 	 * of the new result without guessing, each with where the proposals of its
-	 * group are now.
+	 * group are now, and a form to give them to a group or take them off the list.
 	 *
 	 * @param ClustersDocument $doc
 	 * @param ClustersRenderer $renderer
 	 * @param string $wikithonId
+	 * @param CurationForms $forms
+	 * @param array<string,string> $given The group chosen for an entry, by its id,
+	 *  when giving its decisions was refused
 	 * @return string HTML, empty when the list is
 	 */
-	private function uncarried( ClustersDocument $doc, ClustersRenderer $renderer, string $wikithonId ): string {
+	private function uncarried(
+		ClustersDocument $doc, ClustersRenderer $renderer, string $wikithonId, CurationForms $forms, array $given
+	): string {
 		$entries = $doc->getUncarried();
 		if ( !$entries ) {
 			return '';
@@ -815,11 +855,13 @@ class SpecialBenangMerah extends SpecialPage {
 			$where = $places
 				? $this->msg( 'benangmerah-uncarried-places' )->rawParams( $language->commaList( $places ) )->escaped()
 				: $this->msg( 'benangmerah-uncarried-gone' )->escaped();
+			$nameId = 'ext-benangmerah-entry-' . $entry->group;
 			$items .= Html::rawElement( 'li', [],
-				Html::element( 'strong', [],
+				Html::element( 'strong', [ 'id' => $nameId ],
 					$this->msg( 'benangmerah-uncarried-group' )->plaintextParams( (string)$entry->group )->text() ) .
 				( $parts ? $this->msg( 'colon-separator' )->escaped() . $language->semicolonList( $parts ) : '' ) .
-				Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-member-note' ], $where )
+				Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-member-note' ], $where ) .
+				$forms->listForm( $doc, $entry, $nameId, $given[$entry->group] ?? '' )
 			);
 		}
 		return $renderer->heading( 'h2', 'benangmerah-uncarried-heading', [ 'id' => 'ext-benangmerah-uncarried' ] ) .

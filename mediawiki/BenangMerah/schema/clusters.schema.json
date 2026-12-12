@@ -225,7 +225,7 @@
         },
         "uncarried": {
           "type": "array",
-          "description": "Decisions about groups that an import could not give to a group of the new result without guessing, kept for curators until they act on them: the group's id, which no group of the result has, its status when curators confirmed or rejected it, its label, note and priority, and its proposals that are still in the result.",
+          "description": "Decisions about groups that an import could not give to a group of the new result without guessing, kept for curators until they give them to a group or take them off the list: the group's id, which no group of the result has and no other entry gives, its status when curators confirmed or rejected it, its label, note and priority, and its proposals that are still in the result.",
           "items": {
             "type": "object",
             "required": ["group", "proposals"],
@@ -465,6 +465,13 @@
             "suggested": {
               "type": "array",
               "description": "Proposals placed elsewhere that the engine put together with this group's proposals, at the latest import that kept the group as curators left it, for curators to move in or leave where they are. Since 1.1.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "declined": {
+              "type": "array",
+              "description": "Proposals placed elsewhere that curators turned down as suggestions for this group, so that an import does not suggest them for it again. Moving one into the group takes it off this list. Since 1.1.",
               "items": {
                 "type": "string"
               }

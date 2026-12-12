@@ -22,7 +22,10 @@ use stdClass;
  * result has: each group has a link to a page of its own, where one menu lists
  * the groups it can be merged into. Moving proposals takes two steps as well:
  * the page that lists a group's proposals, or the unique voices, has a box to
- * choose each one, and one menu of where to move them.
+ * choose each one, and one menu of where to move them. The proposals an import
+ * suggested for a group are listed on that page too, each with a box, to move
+ * them in or turn them down; each entry on the list of decisions an import
+ * could not carry over has one menu of the groups to give them to.
  */
 class CurationForms {
 
@@ -357,6 +360,85 @@ class CurationForms {
 				// A new group needs no place, so the menu need not be chosen for it.
 				$this->button( $this->msg( 'benangmerah-split-button' )->text(),
 					[ 'name' => 'bm-op', 'value' => 'split', 'formnovalidate' => '' ] )
+			)
+		);
+	}
+
+	/**
+	 * Around the list of proposals an import suggested for a group, each with
+	 * a box to choose it: a button that moves the chosen ones into the group,
+	 * unless no proposal can be moved into it, and one that turns them down.
+	 *
+	 * @param stdClass $group
+	 * @param string $list HTML list of the proposals, with their boxes
+	 * @return string HTML
+	 */
+	public function suggestionsForm( stdClass $group, string $list ): string {
+		$buttons = '';
+		if ( !in_array( ClustersDocument::getStatus( $group ), [ 'merged', 'rejected' ], true ) ) {
+			$buttons .= $this->button( $this->msg( 'benangmerah-suggested-take' )->text(),
+				[ 'name' => 'bm-op', 'value' => 'take' ],
+				'cdx-button--action-progressive cdx-button--weight-primary' );
+		}
+		$buttons .= $this->button( $this->msg( 'benangmerah-suggested-decline' )->text(),
+			[ 'name' => 'bm-op', 'value' => 'decline' ] );
+		return $this->form( 'suggested', (string)$group->id,
+			Html::rawElement( 'fieldset', [ 'class' => 'ext-benangmerah-choose' ],
+				Html::element( 'legend', [], $this->msg( 'benangmerah-suggested-legend' )->text() ) . $list
+			) .
+			Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ],
+				$this->msg( 'benangmerah-suggested-help' )->text() ) .
+			Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-buttons' ], $buttons )
+		);
+	}
+
+	/**
+	 * Under an entry on the list of decisions an import could not carry over:
+	 * one required menu of the groups to give them to, with an empty first
+	 * choice, so that nothing is given until a curator picks a group, and a
+	 * button that takes the entry off the list instead.
+	 *
+	 * @param ClustersDocument $doc
+	 * @param stdClass $entry
+	 * @param string $describedBy The id of the entry's name, which tells the
+	 *  buttons of one entry from those of the others
+	 * @param string $into The group chosen before, when the action was refused
+	 * @return string HTML
+	 */
+	public function listForm( ClustersDocument $doc, stdClass $entry, string $describedBy, string $into = '' ): string {
+		$id = (string)$entry->group;
+		$options = Html::element( 'option', [ 'value' => '' ], $this->msg( 'benangmerah-merge-choose' )->text() );
+		foreach ( $doc->getTopLevelGroups() as $target ) {
+			$value = (string)$target->id;
+			$options .= Html::element( 'option', [ 'value' => $value ] +
+				( $value === $into ? [ 'selected' => '' ] : [] ), $this->groupOption( $doc, $target ) );
+		}
+		$inputId = "bm-give-$id";
+		return $this->form( 'give', $id,
+			$this->field(
+				$inputId,
+				$this->msg( 'benangmerah-uncarried-field' )->plaintextParams( $id )->text(),
+				Html::rawElement( 'select', [
+					'id' => $inputId,
+					'name' => 'bm-into',
+					'class' => 'cdx-select',
+					'required' => '',
+					'aria-describedby' => "$inputId-help",
+				], $options ),
+				$this->msg( 'benangmerah-uncarried-help' )->text(),
+				"$inputId-help"
+			) .
+			Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-buttons' ],
+				$this->button( $this->msg( 'benangmerah-uncarried-give' )->text(),
+					[ 'name' => 'bm-op', 'value' => 'give', 'aria-describedby' => $describedBy ],
+					'cdx-button--action-progressive' ) .
+				// Taking the entry off the list needs no group, so the menu need not be chosen for it.
+				$this->button( $this->msg( 'benangmerah-uncarried-dismiss' )->text(), [
+					'name' => 'bm-op',
+					'value' => 'dismiss',
+					'formnovalidate' => '',
+					'aria-describedby' => $describedBy,
+				] )
 			)
 		);
 	}

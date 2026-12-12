@@ -14,11 +14,13 @@ group that gives its keywords' languages gives one per keyword. A group's
 member details name exactly its members, a unique voice's closest group is a
 group of the result, the record of proposals curators moved says where
 each one is, the proposals marked as new and those a group suggests are
-placed (and a suggested one not in that group), and the list of decisions an
-import could not carry over names no group of the result and only placed
-proposals. The chance check gives its counts exactly when it ran, and its
-reason exactly when it did not; it counts no more pairs than the proposals the
-result places make, and no more of them at the floor than it counts.
+placed (and a suggested one not in that group), those a group turned down are
+placed elsewhere and not suggested for it too, and the list of decisions an
+import could not carry over names no group of the result, no group twice and
+only placed proposals. The chance check gives its counts exactly when it ran,
+and its reason exactly when it did not; it counts no more pairs than the
+proposals the result places make, and no more of them at the floor than it
+counts.
 
 Usage: uv run --with jsonschema --with rfc3339-validator python tools/validate_json.py
 """
@@ -99,12 +101,22 @@ def accounting_errors(doc: dict) -> list[str]:
         if rid not in seen:
             errors.append(f"{rid} is marked as new, but the result does not place it")
     for group in doc["groups"]:
-        for rid in group["curation"].get("suggested", []):
+        suggested = group["curation"].get("suggested", [])
+        for rid in suggested:
             if rid not in seen or seen[rid] == f"group {group['id']}":
                 errors.append(f"group {group['id']} suggests {rid}, which it holds or no one places")
+        for rid in group["curation"].get("declined", []):
+            if rid not in seen or seen[rid] == f"group {group['id']}" or rid in suggested:
+                errors.append(
+                    f"group {group['id']} turned down {rid}, which it holds, suggests or no one places"
+                )
+    listed: set[str] = set()
     for entry in doc.get("curation", {}).get("uncarried", []):
         if entry["group"] in group_ids:
             errors.append(f"the list of decisions names {entry['group']}, a group of the result")
+        if entry["group"] in listed:
+            errors.append(f"the list of decisions names {entry['group']} more than once")
+        listed.add(entry["group"])
         for rid in entry["proposals"]:
             if rid not in seen:
                 errors.append(f"the list of decisions gives {rid} for {entry['group']}, but it is not placed")

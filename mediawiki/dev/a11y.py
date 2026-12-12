@@ -17,9 +17,11 @@ curators. It turns the reading box on, then runs tools/site-check/wiki.mjs on
 
 - Special:BenangMerah, the list of results;
 - the result view on Special:BenangMerah, for a reader, and for a curator with
-  the controls of the first group open and the notice of a saved action;
+  the controls of the first group open, the notice of a saved action and a
+  menu for each decision an import could not carry over;
 - the page of one group's proposals, for a reader, and for a curator, with a
-  box for each and the menu of where to move them;
+  box for each and the menu of where to move them, and a box for each proposal
+  suggested for the group;
 - the page of the unique voices, the merge page of a group, and
   Special:BenangMerahConsent, for a curator;
 - the result page in the BenangMerah namespace;

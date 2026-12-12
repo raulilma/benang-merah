@@ -107,9 +107,9 @@ class CurationService {
 	 * between (see Curation::changedGroups()): a change to another group, by
 	 * another curator, is kept.
 	 *
-	 * A curator moves only proposals they may see in the views: a proposal that
-	 * is withdrawn (see ProposalLookup), or one they may not read, is not moved,
-	 * and the message does not name it.
+	 * A curator moves, takes in or turns down only proposals they may see in
+	 * the views: a proposal that is withdrawn (see ProposalLookup), or one they
+	 * may not read, is left as it is, and the message does not name it.
 	 *
 	 * @param Authority $performer
 	 * @param Title $title Page in the BenangMerah namespace
@@ -161,10 +161,13 @@ class CurationService {
 				);
 			}
 		}
-		if ( $op === 'move' || $op === 'split' ) {
+		if ( in_array( $op, [ 'move', 'split', 'take', 'decline' ], true ) ) {
 			$withdrawn = $this->countWithdrawn( $performer, $current->document, $args['proposals'] ?? [] );
 			if ( $withdrawn ) {
-				return StatusValue::newFatal( 'benangmerah-error-move-withdrawn', Message::numParam( $withdrawn ) );
+				return StatusValue::newFatal(
+					$op === 'decline' ? 'benangmerah-error-decline-withdrawn' : 'benangmerah-error-move-withdrawn',
+					Message::numParam( $withdrawn )
+				);
 			}
 		}
 		try {
@@ -200,10 +203,7 @@ class CurationService {
 	 * @return int How many of them are withdrawn, or not for the curator to read
 	 */
 	private function countWithdrawn( Authority $performer, ClustersDocument $result, $proposals ): int {
-		$ids = array_values( array_unique( array_filter(
-			is_array( $proposals ) ? $proposals : [],
-			static fn ( $id ) => is_string( $id ) && $id !== ''
-		) ) );
+		$ids = Curation::chosenIds( $proposals );
 		if ( !$ids || count( $ids ) > Curation::MAX_PROPOSALS ) {
 			// Curation::apply() says what is wrong with the choice.
 			return 0;
