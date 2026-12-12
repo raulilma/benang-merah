@@ -417,7 +417,7 @@ Since an XML import checks nothing but the words, a result page can hold JSON th
 bash mediawiki/dev/setup.sh      # build the wiki in mediawiki/dev/.work
 bash mediawiki/dev/smoke.sh      # check it end to end
 bash mediawiki/dev/smoke_round.sh   # check the one command for a round on it
-php -S 127.0.0.1:8080 -t mediawiki/dev/.work/mediawiki   # browse it
+php -d opcache.jit=disable -S 127.0.0.1:8080 -t mediawiki/dev/.work/mediawiki   # browse it
 ```
 
 These build MediaWiki 1.43. To build and check MediaWiki 1.47 instead, in `mediawiki/dev/.work-1.47` next to the 1.43 wiki, set `BENANG_MERAH_MEDIAWIKI=1.47` for each script, on PHP 8.3 or newer:
@@ -425,8 +425,10 @@ These build MediaWiki 1.43. To build and check MediaWiki 1.47 instead, in `media
 ```sh
 BENANG_MERAH_MEDIAWIKI=1.47 bash mediawiki/dev/setup.sh
 BENANG_MERAH_MEDIAWIKI=1.47 bash mediawiki/dev/smoke.sh
-php -S 127.0.0.1:8080 -t mediawiki/dev/.work-1.47/mediawiki
+php -d opcache.jit=disable -S 127.0.0.1:8080 -t mediawiki/dev/.work-1.47/mediawiki
 ```
+
+The JIT stays off because on PHP 8.1 it crashes the built-in server partway through serving MediaWiki's ResourceLoader, a PHP bug found in [#162](https://github.com/raulilma/benang-merah/issues/162).
 
 [`dev/versions.sh`](dev/versions.sh) holds the versions and checksums for each release. The 1.47 wiki has no Semantic MediaWiki (see [Tested versions](#tested-versions)), so its seed leaves out the property pages, and the template and pages that use Semantic MediaWiki call it only where `Special:Ask` exists.
 
