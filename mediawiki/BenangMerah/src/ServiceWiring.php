@@ -104,40 +104,22 @@ return [
 	'BenangMerah.DecisionCache' => static function ( MediaWikiServices $services ): DecisionCache {
 		$config = $services->getMainConfig();
 		$registry = ExtensionRegistry::getInstance();
-		// What decides, besides the wiki's pages: this version of Benang Merah and its
-		// settings, the extensions that review pages and theirs, the namespaces, and
-		// $wgCacheEpoch, which MediaWiki raises when LocalSettings.php changes.
-		$settings = [
-			'version' => $registry->getAllThings()['BenangMerah']['version'] ?? '',
-			'loaded' => array_values( array_filter(
-				[ ...ReviewedRevisions::EXTENSIONS, 'SemanticMediaWiki' ], [ $registry, 'isLoaded' ]
-			) ),
-		];
-		foreach ( [
-			'BenangMerahProposalNamespaces', 'BenangMerahProposalCategory', 'BenangMerahConsentMode',
-			'BenangMerahConsentCategory', 'BenangMerahOptOutCategory', 'BenangMerahGuardianRecord',
-			'BenangMerahAgeBandProperty', 'BenangMerahSubobjects', MainConfigNames::CacheEpoch,
-			MainConfigNames::ExtraNamespaces, 'FlaggedRevsNamespaces', 'FlaggedRevsProtection',
-		] as $name ) {
-			$settings[$name] = $config->has( $name ) ? $config->get( $name ) : null;
-		}
-		foreach ( [ 'egApprovedRevsEnabledNamespaces', 'egApprovedRevsNamespaces' ] as $name ) {
-			$settings[$name] = $GLOBALS[$name] ?? null;
-		}
+		$logger = LoggerFactory::getInstance( 'BenangMerah' );
+		$setting = static fn ( string $name ) => $config->has( $name ) ? $config->get( $name ) : null;
 		// Where FlaggedRevs reviews only the pages a reviewer protected
 		// ($wgFlaggedRevsProtection), that protection can expire and let a page's
 		// latest revision be used, and nothing tells of it: nothing is kept there.
 		$cache = null;
-		if ( !( $registry->isLoaded( 'FlaggedRevs' ) && $settings['FlaggedRevsProtection'] ) ) {
+		if ( !( $registry->isLoaded( 'FlaggedRevs' ) && $setting( 'FlaggedRevsProtection' ) ) ) {
 			try {
 				// The database, whatever $wgMainCacheType is, so that what a maintenance
 				// script or a job purges is what web requests read.
 				$cache = new WANObjectCache( [
 					'cache' => $services->getObjectCacheFactory()->getInstance( CACHE_DB ),
-					'logger' => LoggerFactory::getInstance( 'BenangMerah' ),
+					'logger' => $logger,
 				] );
 			} catch ( InvalidArgumentException $e ) {
-				LoggerFactory::getInstance( 'BenangMerah' )->warning(
+				$logger->warning(
 					'No database cache to keep decisions in: {message}', [ 'message' => $e->getMessage() ]
 				);
 			}
@@ -146,7 +128,22 @@ return [
 			$cache,
 			$services->get( 'BenangMerah.ReadingIndex' ),
 			$services->getConnectionProvider(),
-			sha1( serialize( $settings ) )
+			$services->getJobQueueGroup(),
+			$logger,
+			// What decides, besides the wiki's pages: this version of Benang Merah, the
+			// extensions that review pages and Semantic MediaWiki, and the settings of
+			// all of them and of MediaWiki that decide (see DecisionCache::SETTINGS).
+			DecisionCache::settingsHash(
+				$setting,
+				static fn ( string $name ) => $GLOBALS[$name] ?? null,
+				$registry->getAllThings()['BenangMerah']['version'] ?? '',
+				array_values( array_filter(
+					[ ...ReviewedRevisions::EXTENSIONS, 'SemanticMediaWiki' ], [ $registry, 'isLoaded' ]
+				) )
+			),
+			// Only a web request keeps what it decides, told from a job runner or a
+			// maintenance script as MediaWiki tells them apart.
+			DecisionCache::mayKeep( MW_ENTRY_POINT, defined( 'MEDIAWIKI_JOB_RUNNER' ), PHP_SAPI )
 		);
 	},
 

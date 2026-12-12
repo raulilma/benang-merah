@@ -3,9 +3,11 @@
 
 namespace MediaWiki\Extension\BenangMerah;
 
+use JobQueueGroup;
 use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\ReadingKeys;
+use Psr\Log\LoggerInterface;
 use Wikimedia\ObjectCache\WANObjectCache;
 use Wikimedia\Rdbms\IConnectionProvider;
 
@@ -20,23 +22,27 @@ use Wikimedia\Rdbms\IConnectionProvider;
  * What is kept for a result is found by the proposals it names and their
  * pages, so every revision of a result that names the same proposals, as
  * after a curator action, finds the same entry, and by the settings that
- * decide, so that a change to one of them takes effect at once. It is kept
- * for an hour at most, and dropped at once when anything it was decided from
- * changes: a proposal's page is saved, imported, moved, merged, deleted or
- * restored, a revision of it is hidden, its categories or page properties
- * change, a reviewer accepts or rejects a revision of it, a curator records
- * consent, a guardian's agreement or that its writer is 18 or over, or the
- * answers of one of its revisions are recorded. The reading index tells which
- * results pin a proposal to the page that changed (see ReadingIndex). A block
- * that hides a user's name, or its end, hides or shows every revision they
- * made, so it drops what is kept for every result.
+ * decide (see settingsHash()), so that a change to one of them takes effect
+ * at once. It is kept for an hour at most, and dropped at once when anything
+ * it was decided from changes: a proposal's page is saved, imported, moved,
+ * merged, deleted or restored, a revision of it is hidden, its categories or
+ * page properties change, a reviewer accepts or rejects a revision of it, a
+ * curator records consent, a guardian's agreement or that its writer is 18 or
+ * over, or the answers of one of its revisions are recorded. The reading
+ * index tells which results pin a proposal to the page that changed (see
+ * ReadingIndex). A block that hides a user's name, or its end, hides or shows
+ * every revision they made, so it drops what is kept for every result. When
+ * the object cache does not take such a purge, for example because its
+ * database is busy, the purge is logged and made again from a job
+ * (DecisionPurgeJob).
  *
  * So it is kept only for a result that pins every proposal it names to a
  * page (revisions, since schema 1.1), and only once the reading index holds
  * all of those pages: until then, a change to one of them could not find the
  * result. A result made before, which names its proposals by title, is
  * decided at each view, as are all results on a wiki where a page's review
- * can change on its own (see ServiceWiring).
+ * can change on its own (see ServiceWiring). Only web requests keep what they
+ * decide (see mayKeep()).
  *
  * It is kept in the database's object cache, whatever $wgMainCacheType is, so
  * that a change made by a maintenance script or a job reaches what web
@@ -47,10 +53,31 @@ class DecisionCache {
 	/** How long a result's decisions are kept at most, in seconds */
 	public const TTL = 3600;
 
+	/**
+	 * MediaWiki's settings that decide which proposals are used, by their names in
+	 * its configuration: Benang Merah's own; which namespaces there are and which
+	 * names lead to them (the content language's, $wgExtraNamespaces and
+	 * $wgNamespaceAliases); which accounts are temporary, whose yes does not count
+	 * ($wgAutoCreateTempUser); FlaggedRevs' settings; and $wgCacheEpoch, which
+	 * MediaWiki raises when LocalSettings.php changes. A setting changed in a file
+	 * that LocalSettings.php includes leaves $wgCacheEpoch as it was, so each
+	 * setting that decides is named here.
+	 */
+	public const SETTINGS = [
+		'BenangMerahProposalNamespaces', 'BenangMerahProposalCategory', 'BenangMerahConsentMode',
+		'BenangMerahConsentCategory', 'BenangMerahOptOutCategory', 'BenangMerahGuardianRecord',
+		'BenangMerahAgeBandProperty', 'BenangMerahSubobjects', 'LanguageCode', 'ExtraNamespaces',
+		'NamespaceAliases', 'AutoCreateTempUser', 'FlaggedRevsNamespaces', 'FlaggedRevsProtection',
+		'CacheEpoch',
+	];
+
+	/** Approved Revs' settings that decide which pages it reviews, which it reads as globals */
+	public const GLOBALS = [ 'egApprovedRevsEnabledNamespaces', 'egApprovedRevsNamespaces' ];
+
 	/** Raised whenever what is kept, or how it is decided, changes. */
 	private const VERSION = 1;
 
-	/** A result is purged again for the same request's next change after this many seconds. */
+	/** A result is purged again for the same process's next change after this many seconds. */
 	private const PURGE_EVERY = 1.0;
 
 	private ?WANObjectCache $cache;
@@ -59,25 +86,134 @@ class DecisionCache {
 
 	private IConnectionProvider $dbProvider;
 
+	private JobQueueGroup $jobs;
+
+	private LoggerInterface $logger;
+
 	private string $settings;
 
-	/** @var array<int,float> When this request last purged each result, by page id */
+	private bool $keep;
+
+	/** @var array<int,float> When this process last purged each result, by page id */
 	private array $purged = [];
 
 	/**
 	 * @param WANObjectCache|null $cache Where decisions are kept, or null to keep none
 	 * @param ReadingIndex $index Which results pin a proposal to which page
 	 * @param IConnectionProvider $dbProvider
-	 * @param string $settings What the settings that decide are, as a hash, so that
-	 *  decisions made under others are never used
+	 * @param JobQueueGroup $jobs Where a purge that failed goes, to be made again
+	 * @param LoggerInterface $logger
+	 * @param string $settings What the settings that decide are, as settingsHash() gives
+	 *  them, so that decisions made under others are never used
+	 * @param bool $keep Whether this process keeps what it decides, as mayKeep() says;
+	 *  when not, it uses what web requests kept, and decides the rest at each view
 	 */
 	public function __construct(
-		?WANObjectCache $cache, ReadingIndex $index, IConnectionProvider $dbProvider, string $settings
+		?WANObjectCache $cache,
+		ReadingIndex $index,
+		IConnectionProvider $dbProvider,
+		JobQueueGroup $jobs,
+		LoggerInterface $logger,
+		string $settings,
+		bool $keep
 	) {
 		$this->cache = $cache;
 		$this->index = $index;
 		$this->dbProvider = $dbProvider;
+		$this->jobs = $jobs;
+		$this->logger = $logger;
 		$this->settings = $settings;
+		$this->keep = $keep;
+	}
+
+	/**
+	 * Whether a process may keep what it decides. Approved Revs and FlaggedRevs keep
+	 * which revision of a page a reviewer accepted, as they read it, for as long as a
+	 * process runs, and a job runner can run for hours: a job that counts a result
+	 * after a reviewer took an approval back could decide from the old approval. So a
+	 * job runner or a maintenance script, told apart from a web request as MediaWiki
+	 * tells them apart, keeps nothing it decides: it uses what web requests kept, and
+	 * decides the rest each time.
+	 *
+	 * @param string $entryPoint MW_ENTRY_POINT, which is "cli" for every maintenance
+	 *  script, runJobs.php included
+	 * @param bool $jobRunner Whether MEDIAWIKI_JOB_RUNNER is defined, as runJobs.php and a
+	 *  job runner that runs jobs over HTTP define it
+	 * @param string $sapi PHP_SAPI
+	 * @return bool
+	 */
+	public static function mayKeep( string $entryPoint, bool $jobRunner, string $sapi ): bool {
+		return !$jobRunner && $entryPoint !== 'cli' && $sapi !== 'cli' && $sapi !== 'phpdbg';
+	}
+
+	/**
+	 * @param callable(string):mixed $setting The value of one of SETTINGS, or null when
+	 *  the wiki has no such setting
+	 * @param callable(string):mixed $global The value of one of GLOBALS, or null
+	 * @param string $version This version of Benang Merah
+	 * @param string[] $loaded The extensions that decide, besides Benang Merah, that the
+	 *  wiki runs: those that review pages, and Semantic MediaWiki
+	 * @return string A hash of what decides which proposals are used, besides the wiki's
+	 *  pages, so that what was decided under other settings is never used
+	 */
+	public static function settingsHash(
+		callable $setting, callable $global, string $version, array $loaded
+	): string {
+		$settings = [ 'version' => $version, 'loaded' => array_values( $loaded ) ];
+		foreach ( self::SETTINGS as $name ) {
+			$settings[$name] = $setting( $name );
+		}
+		foreach ( self::GLOBALS as $name ) {
+			$settings[$name] = $global( $name );
+		}
+		return sha1( serialize( $settings ) );
+	}
+
+	/**
+	 * @param array $pageIds Page ids, as a list or as the keys of an array whose values
+	 *  are true: MediaWiki 1.43 and 1.47 give the pages that an undelete restored as
+	 *  [ page id => true ] (PageUndeleteComplete), though the hook's documentation
+	 *  says a list
+	 * @return int[] Each id once, without those below 1
+	 */
+	public static function pageIds( array $pageIds ): array {
+		$ids = [];
+		foreach ( $pageIds as $key => $value ) {
+			$id = (int)( $value === true ? $key : $value );
+			if ( $id > 0 ) {
+				$ids[$id] = $id;
+			}
+		}
+		return array_values( $ids );
+	}
+
+	/**
+	 * Purge each of these results with $touch, except one that this process purged
+	 * less than PURGE_EVERY seconds ago, so that a maintenance script that records
+	 * many answers purges each result about once a second, not once for each answer.
+	 * The views use nothing decided during the hold-off of a purge (HOLDOFF_TTL,
+	 * 11 seconds), so that purge covers the change too. A purge that failed holds
+	 * nothing off, so it is not counted: the next change purges again.
+	 *
+	 * @param int[] $resultPageIds
+	 * @param array<int,float> &$purged When this process last purged each result, by page id
+	 * @param float $now
+	 * @param callable(int):bool $touch Purges one result, by page id; false when that failed
+	 * @return int[] The results whose purge failed
+	 */
+	public static function touchEach( array $resultPageIds, array &$purged, float $now, callable $touch ): array {
+		$failed = [];
+		foreach ( self::pageIds( $resultPageIds ) as $id ) {
+			if ( $now - ( $purged[$id] ?? -INF ) < self::PURGE_EVERY ) {
+				continue;
+			}
+			if ( $touch( $id ) ) {
+				$purged[$id] = $now;
+			} else {
+				$failed[] = $id;
+			}
+		}
+		return $failed;
 	}
 
 	/**
@@ -97,14 +233,18 @@ class DecisionCache {
 			$this->valueKey( $resultPageId, $marker ),
 			self::TTL,
 			function ( $old, &$ttl, array &$setOpts ) use ( $resultPageId, $marker, $decide ) {
-				$dbr = $this->dbProvider->getReplicaDatabase();
-				$lag = $dbr->getSessionLagStatus();
-				$setOpts['lag'] = $lag['lag'];
-				$setOpts['since'] = $lag['since'];
-				// Asked first, from the same database as the decisions: once the index
-				// holds the result's pages, a later change to one of them finds it.
-				if ( !$this->index->has( $resultPageId, $marker ) ) {
+				if ( !$this->keep ) {
 					$ttl = WANObjectCache::TTL_UNCACHEABLE;
+				} else {
+					$dbr = $this->dbProvider->getReplicaDatabase();
+					$lag = $dbr->getSessionLagStatus();
+					$setOpts['lag'] = $lag['lag'];
+					$setOpts['since'] = $lag['since'];
+					// Asked first, from the same database as the decisions: once the index
+					// holds the result's pages, a later change to one of them finds it.
+					if ( !$this->index->has( $resultPageId, $marker ) ) {
+						$ttl = WANObjectCache::TTL_UNCACHEABLE;
+					}
 				}
 				return array_values( array_map( 'strval', $decide() ) );
 			},
@@ -139,17 +279,15 @@ class DecisionCache {
 	 * Drop what is kept for every result that pins a proposal to one of these
 	 * pages, once the change to them is saved.
 	 *
-	 * @param int[] $pageIds Pages of proposals that changed
+	 * @param array $pageIds Pages of proposals that changed, as pageIds() takes them
 	 */
 	public function purgePages( array $pageIds ): void {
-		$pageIds = array_values( array_unique( array_filter(
-			array_map( 'intval', $pageIds ), static fn ( int $id ) => $id > 0
-		) ) );
+		$pageIds = self::pageIds( $pageIds );
 		if ( !$this->cache || !$pageIds ) {
 			return;
 		}
 		DeferredUpdates::addCallableUpdate( function () use ( $pageIds ) {
-			$this->touch( $this->index->resultsNaming( $pageIds ) );
+			$this->purgeNow( $this->index->resultsNaming( $pageIds ), false );
 		}, DeferredUpdates::PRESEND );
 	}
 
@@ -163,7 +301,7 @@ class DecisionCache {
 			return;
 		}
 		DeferredUpdates::addCallableUpdate( function () use ( $resultPageIds ) {
-			$this->touch( $resultPageIds );
+			$this->purgeNow( $resultPageIds, false );
 		}, DeferredUpdates::PRESEND );
 	}
 
@@ -175,26 +313,82 @@ class DecisionCache {
 			return;
 		}
 		DeferredUpdates::addCallableUpdate( function () {
-			$this->cache->touchCheckKey( $this->cache->makeKey( 'benangmerah-used-all' ) );
+			$this->purgeNow( [], true );
 		}, DeferredUpdates::PRESEND );
 	}
 
 	/**
+	 * Purge again what a purge that failed left, as DecisionPurgeJob does.
+	 *
 	 * @param int[] $resultPageIds
+	 * @param bool $all Whether to purge what is kept for every result
+	 * @return bool Whether the object cache took the purge; if not, the job queue
+	 *  runs the job again later
 	 */
-	private function touch( array $resultPageIds ): void {
-		$now = microtime( true );
-		foreach ( $resultPageIds as $resultPageId ) {
-			$resultPageId = (int)$resultPageId;
-			// A purge holds off what is kept for some seconds after it (HOLDOFF_TTL), so
-			// a maintenance script that records many answers purges each result about once
-			// a second, not once for each answer.
-			if ( $resultPageId <= 0 || $now - ( $this->purged[$resultPageId] ?? 0.0 ) < self::PURGE_EVERY ) {
-				continue;
-			}
-			$this->purged[$resultPageId] = $now;
-			$this->cache->touchCheckKey( $this->checkKey( $resultPageId ) );
+	public function retry( array $resultPageIds, bool $all ): bool {
+		if ( !$this->cache ) {
+			// Nothing is kept any more, as after a change to $wgFlaggedRevsProtection.
+			return true;
 		}
+		[ $failed, $allFailed ] = $this->touch( $resultPageIds, $all );
+		if ( !$failed && !$allFailed ) {
+			return true;
+		}
+		$this->logger->warning(
+			'The object cache did not take the purge of what the views keep of {what} from a job either;' .
+				' the job queue will run it again',
+			[ 'what' => self::what( $failed, $allFailed ) ]
+		);
+		return false;
+	}
+
+	/**
+	 * Purge these results, or every result, now. A purge the object cache does not
+	 * take is logged and made again from a job, which runs once the database that
+	 * holds the job queue takes it.
+	 *
+	 * @param int[] $resultPageIds
+	 * @param bool $all Whether to purge what is kept for every result
+	 */
+	private function purgeNow( array $resultPageIds, bool $all ): void {
+		[ $failed, $allFailed ] = $this->touch( $resultPageIds, $all );
+		if ( !$failed && !$allFailed ) {
+			return;
+		}
+		$this->logger->warning(
+			'The object cache did not take the purge of what the views keep of {what}; a job will purge it again',
+			[ 'what' => self::what( $failed, $allFailed ) ]
+		);
+		$this->jobs->lazyPush( new DecisionPurgeJob( [ 'results' => $failed, 'all' => $allFailed ], $this ) );
+	}
+
+	/**
+	 * @param int[] $resultPageIds
+	 * @param bool $all Whether to purge what is kept for every result
+	 * @return array{0:int[],1:bool} The results whose purge failed, and whether the purge
+	 *  of every result failed
+	 */
+	private function touch( array $resultPageIds, bool $all ): array {
+		$failed = self::touchEach(
+			$resultPageIds,
+			$this->purged,
+			microtime( true ),
+			fn ( int $id ): bool => $this->cache->touchCheckKey( $this->checkKey( $id ) )
+		);
+		return [ $failed, $all && !$this->cache->touchCheckKey( $this->allKey() ) ];
+	}
+
+	/**
+	 * @param int[] $failed
+	 * @param bool $all
+	 * @return string What a purge that failed was for, for the log
+	 */
+	private static function what( array $failed, bool $all ): string {
+		if ( $all ) {
+			return 'every result';
+		}
+		return ( count( $failed ) === 1 ? 'the result on page ' : 'the results on pages ' ) .
+			implode( ', ', $failed );
 	}
 
 	/**
@@ -217,11 +411,18 @@ class DecisionCache {
 	}
 
 	/**
+	 * @return string The key that, touched, drops what is kept for every result
+	 */
+	private function allKey(): string {
+		return $this->cache->makeKey( 'benangmerah-used-all' );
+	}
+
+	/**
 	 * @param int $resultPageId
 	 * @return string[] The keys that, touched, drop what is kept for the result: its own,
 	 *  and the one for every result
 	 */
 	private function checkKeys( int $resultPageId ): array {
-		return [ $this->checkKey( $resultPageId ), $this->cache->makeKey( 'benangmerah-used-all' ) ];
+		return [ $this->checkKey( $resultPageId ), $this->allKey() ];
 	}
 }

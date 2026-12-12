@@ -101,6 +101,15 @@
 			]
 		}
 	},
+	"JobClasses": {
+		"benangMerahPurgeDecisions": {
+			"class": "MediaWiki\\Extension\\BenangMerah\\DecisionPurgeJob",
+			"services": [
+				"BenangMerah.DecisionCache"
+			],
+			"needsPage": false
+		}
+	},
 	"HookHandlers": {
 		"main": {
 			"class": "MediaWiki\\Extension\\BenangMerah\\Hooks",

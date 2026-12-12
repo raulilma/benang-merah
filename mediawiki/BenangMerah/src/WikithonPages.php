@@ -250,60 +250,43 @@ class WikithonPages {
 	}
 
 	/**
-	 * @return int[] The size of each page in the BenangMerah namespace, in bytes,
-	 *  ordered by title as listPages() lists them
-	 */
-	public function listSizes(): array {
-		return array_map( 'intval', $this->dbProvider->getReplicaDatabase()->newSelectQueryBuilder()
-			->select( 'page_len' )
-			->from( 'page' )
-			->where( [ 'page_namespace' => NS_BENANGMERAH ] )
-			->orderBy( 'page_title' )
-			->caller( __METHOD__ )
-			->fetchFieldValues() );
-	}
-
-	/**
-	 * One page of the pages in the BenangMerah namespace, ordered by title, each
-	 * as read. Each page is read when the caller asks for the next one, so only
-	 * one result is held at a time.
+	 * Every page in the BenangMerah namespace, ordered by title, as the page table
+	 * has it: no revision is read.
 	 *
-	 * @param int $offset How many pages come before this page of them
-	 * @param int $limit How many pages this page of them has at most
-	 * @return iterable<array{0:Title,1:RevisionRecord,2:StatusValue}> Each page, its
-	 *  current revision, and what read() says about that revision
+	 * @return array<int,array{0:Title,1:int}> Each page, with its current revision as
+	 *  the page table names it, and its size in bytes
 	 */
-	public function listPages( int $offset = 0, int $limit = self::LIST_LIMIT ): iterable {
+	public function listAll(): array {
 		$rows = $this->dbProvider->getReplicaDatabase()->newSelectQueryBuilder()
-			->select( [ 'page_latest' ] )
+			->select( [
+				'page_id', 'page_namespace', 'page_title', 'page_len', 'page_latest', 'page_is_redirect',
+				'page_content_model', 'page_lang',
+			] )
 			->from( 'page' )
 			->where( [ 'page_namespace' => NS_BENANGMERAH ] )
 			->orderBy( 'page_title' )
-			->offset( max( 0, $offset ) )
-			->limit( $limit )
 			->caller( __METHOD__ )
-			->fetchFieldValues();
-		foreach ( $rows as $revId ) {
-			$revision = $this->revisionLookup->getRevisionById( (int)$revId );
-			if ( $revision ) {
-				$title = $this->titleFactory->newFromPageIdentity( $revision->getPage() );
-				yield [ $title, $revision, $this->read( $revision ) ];
-			}
+			->fetchResultSet();
+		$pages = [];
+		foreach ( $rows as $row ) {
+			$pages[] = [ $this->titleFactory->newFromRow( $row ), (int)$row->page_len ];
 		}
+		return $pages;
 	}
 
 	/**
-	 * One page of the results on the wiki, ordered by title. Each result is read
-	 * when the caller asks for the next one, so only one is held at a time.
+	 * Read these pages of the BenangMerah namespace, each when the caller asks for
+	 * the next one, so that only one result is held at a time.
 	 *
-	 * @param int $offset How many results come before this page
-	 * @param int $limit How many results this page has at most
-	 * @return iterable<LoadedResult> Pages that do not hold a readable result are left out
+	 * @param Title[] $titles Pages as listAll() gives them
+	 * @return iterable<array{0:Title,1:RevisionRecord,2:StatusValue}> Each page whose
+	 *  current revision is still there, that revision, and what read() says about it
 	 */
-	public function listResults( int $offset = 0, int $limit = self::LIST_LIMIT ): iterable {
-		foreach ( $this->listPages( $offset, $limit ) as [ , , $status ] ) {
-			if ( $status->isOK() ) {
-				yield $status->getValue();
+	public function readPages( array $titles ): iterable {
+		foreach ( $titles as $title ) {
+			$revision = $this->revisionLookup->getRevisionById( $title->getLatestRevID() );
+			if ( $revision ) {
+				yield [ $title, $revision, $this->read( $revision ) ];
 			}
 		}
 	}
