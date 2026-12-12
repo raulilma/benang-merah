@@ -203,9 +203,13 @@ class WikithonPages {
 		foreach ( array_slice( $this->problems( $content->getText(), $data->getValue() ), 0, self::MAX_PROBLEMS )
 			as [ $key, $params ]
 		) {
-			// The parameters come from the page: show them as text, never as wikitext.
+			// The parameters come from the page: show them as text, never as wikitext,
+			// and each number as the reader's language writes it.
 			$status->fatal( $key, ...array_map(
-				static fn ( $param ) => is_string( $param ) ? Message::plaintextParam( $param ) : $param, $params
+				static fn ( $param ) => is_string( $param )
+					? Message::plaintextParam( $param )
+					: Message::numParam( $param ),
+				$params
 			) );
 		}
 		if ( !$status->isOK() ) {

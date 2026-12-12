@@ -8,8 +8,9 @@ group member, a unique voice, or flagged empty, exactly once. Neighbours, too,
 point only to responses placed in a group or among the unique voices, never to
 the response itself, and to each one once. Dictionary glosses are only for
 responses placed that way that no screening flag keeps from being quoted. A
-group's member details name exactly its members, and a unique voice's closest
-group is a group of the result.
+group that gives its keywords' languages gives one per keyword. A group's
+member details name exactly its members, and a unique voice's closest group
+is a group of the result.
 
 Usage: uv run --with jsonschema --with rfc3339-validator python tools/validate_json.py
 """
@@ -57,6 +58,10 @@ def accounting_errors(doc: dict) -> list[str]:
             errors.append(f"group {group['id']}: size {group['size']} but {len(group['members'])} members")
         if "member_details" in group and set(group["member_details"]) != set(group["members"]):
             errors.append(f"group {group['id']}: member_details do not name exactly its members")
+        if "keyword_langs" in group and len(group["keyword_langs"]) != len(group["keywords"]):
+            errors.append(
+                f"group {group['id']}: {len(group['keywords'])} keywords but {len(group['keyword_langs'])} keyword_langs"
+            )
         for rid in group["members"]:
             if rid in seen:
                 errors.append(f"response {rid} appears in {seen[rid]} and in group {group['id']}")

@@ -68,6 +68,9 @@ class ClustersDocument {
 	/** The reading box on a proposal's page lists at most this many close proposals. */
 	public const READING_LIST = 3;
 
+	/** A language code as the schema takes it: two or three lowercase letters, and nothing after. */
+	public const LANGUAGE_CODE = '/^[a-z]{2,3}$/D';
+
 	/**
 	 * Where a proposal that is in no group is: among the unique voices. Group ids
 	 * start with g, so this never names a group.
@@ -321,11 +324,51 @@ class ClustersDocument {
 	 * @return string[] Keywords of the group, then new ones from merged groups
 	 */
 	public function getCombinedKeywords( stdClass $group ): array {
-		$keywords = self::stringList( $group->keywords ?? [] );
+		return array_column( $this->getCombinedKeywordLanguages( $group ), 0 );
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return array<int,array{0:string,1:?string}> The keywords of the group, then new
+	 *  ones from merged groups, each with the language the result gives it, or null
+	 */
+	public function getCombinedKeywordLanguages( stdClass $group ): array {
+		$keywords = self::getKeywordLanguages( $group );
 		foreach ( $this->getMergedInto( (string)$group->id ) as $merged ) {
-			$keywords = array_merge( $keywords, self::stringList( $merged->keywords ?? [] ) );
+			$keywords = array_merge( $keywords, self::getKeywordLanguages( $merged ) );
 		}
-		return array_values( array_unique( $keywords ) );
+		$seen = [];
+		$out = [];
+		foreach ( $keywords as [ $keyword, $lang ] ) {
+			if ( !isset( $seen["k$keyword"] ) ) {
+				$seen["k$keyword"] = true;
+				$out[] = [ $keyword, $lang ];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The keywords of one group, each with its language from keyword_langs
+	 * (schema 1.1). A result that gives no languages, or not one per keyword,
+	 * gives the keywords none: a wrong language would be worse than none.
+	 *
+	 * @param stdClass $group
+	 * @return array<int,array{0:string,1:?string}> Each keyword with its language code, or null
+	 */
+	public static function getKeywordLanguages( stdClass $group ): array {
+		$keywords = is_array( $group->keywords ?? null ) ? array_values( $group->keywords ) : [];
+		$langs = is_array( $group->keyword_langs ?? null ) ? array_values( $group->keyword_langs ) : [];
+		$aligned = count( $langs ) === count( $keywords );
+		$out = [];
+		foreach ( $keywords as $i => $keyword ) {
+			if ( !is_string( $keyword ) ) {
+				continue;
+			}
+			$lang = $aligned ? $langs[$i] : null;
+			$out[] = [ $keyword, is_string( $lang ) && preg_match( self::LANGUAGE_CODE, $lang ) ? $lang : null ];
+		}
+		return $out;
 	}
 
 	/**

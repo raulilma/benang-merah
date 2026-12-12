@@ -8,6 +8,7 @@ use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\Curation;
 use MediaWiki\Extension\BenangMerah\Clusters\CurationException;
 use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
+use MediaWiki\Extension\BenangMerah\Clusters\TextList;
 use MediaWiki\Extension\BenangMerah\Content\ClustersContent;
 use MediaWiki\Json\FormatJson;
 use MediaWiki\Message\Message;
@@ -21,8 +22,12 @@ use MediaWiki\User\UserIdentity;
 use StatusValue;
 use stdClass;
 use Wikimedia\Message\ITextFormatter;
+use Wikimedia\Message\ListParam;
+use Wikimedia\Message\ListType;
 use Wikimedia\Message\MessageParam;
 use Wikimedia\Message\MessageValue;
+use Wikimedia\Message\ParamType;
+use Wikimedia\Message\ScalarParam;
 use Wikimedia\Rdbms\ReadOnlyMode;
 
 /**
@@ -290,16 +295,26 @@ class CurationService {
 	/**
 	 * An edit summary, whose parameters, such as a label or the engine's
 	 * version from a result, are given without direction controls, so that
-	 * the page history shows them in the order they are stored.
+	 * the page history shows them in the order they are stored. A number is
+	 * written the way the wiki's language writes numbers, and a list is joined
+	 * the way it joins lists.
 	 *
 	 * @param string $key
-	 * @param array $params
+	 * @param array<int,string|int|TextList> $params
 	 * @return string Message text in the wiki's language
 	 */
 	public function format( string $key, array $params ): string {
-		$params = array_map(
-			static fn ( $param ) => is_string( $param ) ? DirectionControls::strip( $param ) : $param, $params
-		);
+		$params = array_map( static function ( $param ) {
+			if ( $param instanceof TextList ) {
+				// ListType's constants, which MediaWiki 1.45 made the cases of an enum.
+				return new ListParam( $param->type === TextList::SEMICOLON ? ListType::SEMICOLON : ListType::COMMA,
+					array_map( [ DirectionControls::class, 'strip' ], $param->items ) );
+			}
+			if ( is_int( $param ) ) {
+				return new ScalarParam( ParamType::NUM, $param );
+			}
+			return is_string( $param ) ? DirectionControls::strip( $param ) : $param;
+		}, $params );
 		return $this->contentLanguageFormatter->format( MessageValue::new( $key, $params ) );
 	}
 
@@ -308,14 +323,19 @@ class CurationService {
 	 * as Curation or ClustersValidator, made ready for a message that may be
 	 * parsed as wikitext. A string, such as a group id as the curator sent it or
 	 * a proposal id from a page, is a plain text parameter, so it shows as the
-	 * text it is and never as a link or a template.
+	 * text it is and never as a link or a template. A number is a number
+	 * parameter, so the message writes it the way its language writes numbers,
+	 * and PLURAL sees a number.
 	 *
 	 * @param array<int,string|int> $params
-	 * @return array<int,int|MessageParam>
+	 * @return array<int,MessageParam>
 	 */
 	public static function messageParams( array $params ): array {
-		return array_map(
-			static fn ( $param ) => is_string( $param ) ? Message::plaintextParam( $param ) : $param, $params
-		);
+		return array_map( static function ( $param ) {
+			if ( is_string( $param ) ) {
+				return Message::plaintextParam( $param );
+			}
+			return is_int( $param ) ? Message::numParam( $param ) : $param;
+		}, $params );
 	}
 }

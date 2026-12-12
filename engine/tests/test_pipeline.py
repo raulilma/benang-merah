@@ -14,7 +14,7 @@ from benang_merah.aksara import write
 from benang_merah.dictionary import Dictionary, load_dictionary
 from benang_merah.embed import load_embedder
 from benang_merah.flags import SCREENING
-from benang_merah.keywords import stems, terms
+from benang_merah.keywords import majority_language, stems, terms
 from benang_merah.machine import cpu_features, cpu_name
 from benang_merah.models import MODELS
 from benang_merah.pipeline import (
@@ -735,6 +735,34 @@ def test_every_keyword_is_used_by_two_members_that_may_give_words(which, request
             assert supporters(term, texts, mapping) >= 2, (group["id"], term)
         if group["size"] < 3:
             assert group["label"]["text"] == {}
+
+
+@pytest.mark.parametrize("which", ["doc", "probe"])
+def test_each_keyword_has_the_language_most_of_its_supporters_wrote_in(which, request):
+    """keyword_langs gives one language per keyword, for screen readers."""
+    out = request.getfixturevalue(which)
+    responses = (
+        {r.id: r for r in request.getfixturevalue("synthetic")[0]}
+        if which == "doc"
+        else {r.id: r for r in proposals(*BK, *SPAM, *NAME, *PAIR, *COPY)}
+    )
+    dictionary = request.getfixturevalue("synthetic")[2] if which == "doc" else None
+    silent = {
+        f["response_id"] for f in out["flags"] if {"duplicate", *SCREENING} & set(f["reasons"])
+    }
+    speaking = [r for r in responses.values() if r.id not in silent and not r.is_empty]
+    mapping = stems({w for r in speaking for w in word_list(keyword_text(r, dictionary)[0])})
+    for group in out["groups"]:
+        assert len(group["keyword_langs"]) == len(group["keywords"]), group["id"]
+        inputs = [keyword_text(responses[m], dictionary) for m in group["members"]]
+        inputs = [pair for m, pair in zip(group["members"], inputs, strict=True) if m not in silent]
+        for term, lang in zip(group["keywords"], group["keyword_langs"], strict=True):
+            votes = Counter(
+                text_lang
+                for text, text_lang in inputs
+                if term.casefold() in {t for t, _ in terms(text, mapping)}
+            )
+            assert lang == majority_language(votes), (group["id"], term, votes)
 
 
 def test_quotes_mask_what_the_screen_found_and_say_so():
