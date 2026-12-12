@@ -1,0 +1,49 @@
+name: Something is wrong
+description: The engine, the evaluation, the extension, the demo site or the docs do something they should not.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste a real policy proposal written by a young person**, not even paraphrased, and no personal data. To show a problem, use the synthetic data in [`data/synthetic/`](https://github.com/raulilma/benang-merah/tree/main/data/synthetic) or write a new example marked as synthetic. A vulnerability goes in a [private report](https://github.com/raulilma/benang-merah/security/advisories/new), not here.
+
+        Boleh menulis dalam bahasa Indonesia.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part
+      options:
+        - Engine (engine/)
+        - Evaluation (eval/)
+        - MediaWiki extension (mediawiki/)
+        - Demo site (site/)
+        - Docs
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How to see it
+      description: Steps or commands, and the version or commit. For the extension, also the MediaWiki and PHP versions.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or logs
+      description: Check that they hold no proposal text and no personal data before you paste them.
+      render: text
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Before you send it
+      options:
+        - label: This issue holds no real proposal by a young person and no personal data.
+          required: true
