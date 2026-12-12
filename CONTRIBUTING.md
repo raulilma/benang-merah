@@ -42,7 +42,7 @@ Each part has its own workflow, which runs when a pull request touches that part
 
 - `engine/`: lint, type checks and tests on Python 3.11 and 3.13;
 - `eval/`: lint, type checks, the offline tests and the checksums of the NusaX files;
-- `mediawiki/`: the extension's checks on PHP 8.1 and 8.3, and the development wiki's smoke test;
+- `mediawiki/`: the extension's checks on PHP 8.1 and 8.3, and on the development wiki the smoke test and a check of the extension's views in Vector 2022 and MinervaNeue at 320 px and 1280 px, with axe-core for WCAG 2.2 A and AA and a contrast measurement of their text;
 - `site/`: both pages in a headless browser, with axe-core for WCAG 2.2 A and AA, a contrast measurement of all text, and no console errors, requests outside the site or sideways scrolling; [`site/README.md`](site/README.md#check-it) says how to run it yourself.
 
 Every pull request also runs these two checks, so run them locally before you push:
