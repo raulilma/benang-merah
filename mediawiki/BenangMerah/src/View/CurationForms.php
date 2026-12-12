@@ -24,9 +24,10 @@ use stdClass;
  * the page that lists a group's proposals, or the unique voices, has a box to
  * choose each one, and one menu of where to move them. The proposals an import
  * suggested for a group are listed on that page too, each with a box, to move
- * them in or turn them down; each entry on the list of decisions an import
- * could not carry over has one menu of the groups to give them to. Every count
- * leaves out the proposals the curator may not see.
+ * them in or turn them down, and so are those curators turned down, to take
+ * the decline back; each entry on the list of decisions an import could not
+ * carry over has one menu of the groups to give them to. Every count leaves
+ * out the proposals the curator may not see.
  */
 class CurationForms {
 
@@ -111,7 +112,8 @@ class CurationForms {
 		if ( $open ) {
 			$attribs['open'] = '';
 		}
-		return $this->suggestionsLink( $doc, $group ) . Html::rawElement( 'details', $attribs,
+		return $this->suggestionsLink( $doc, $group ) . $this->declinedLink( $doc, $group ) .
+			Html::rawElement( 'details', $attribs,
 			Html::element( 'summary', [], $this->msg( 'benangmerah-curate-summary' )->plaintextParams( $id )->text() ) .
 			Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-curate-body' ], $body )
 		);
@@ -133,6 +135,25 @@ class CurationForms {
 			Html::element( 'a', [
 				'href' => $this->action->getLocalURL( [ 'bm-members' => $id ] ) . '#ext-benangmerah-suggested',
 			], $this->msg( 'benangmerah-suggested-link' )->numParams( $count )->params( $id )->text() )
+		);
+	}
+
+	/**
+	 * @param ClustersDocument $doc
+	 * @param stdClass $group
+	 * @return string HTML link to the proposals curators turned down as
+	 *  suggestions for the group, next to the link to its suggestions, or nothing
+	 */
+	private function declinedLink( ClustersDocument $doc, stdClass $group ): string {
+		$count = count( $this->renderer->shownCounts( $doc )->filter( $doc->getOpenDeclined( $group ) ) );
+		if ( !$count ) {
+			return '';
+		}
+		$id = (string)$group->id;
+		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-merge-link' ],
+			Html::element( 'a', [
+				'href' => $this->action->getLocalURL( [ 'bm-members' => $id ] ) . '#ext-benangmerah-declined',
+			], $this->msg( 'benangmerah-declined-link' )->numParams( $count )->params( $id )->text() )
 		);
 	}
 
@@ -390,6 +411,29 @@ class CurationForms {
 			Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ],
 				$this->msg( 'benangmerah-suggested-help' )->text() ) .
 			Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-buttons' ], $buttons )
+		);
+	}
+
+	/**
+	 * Around the list of proposals curators turned down as suggestions for a
+	 * group, each with a box to choose it: a button that takes the decline back,
+	 * so that an import may suggest them for the group again.
+	 *
+	 * @param stdClass $group
+	 * @param string $list HTML list of the proposals, with their boxes
+	 * @return string HTML
+	 */
+	public function declinedForm( stdClass $group, string $list ): string {
+		return $this->form( 'declined', (string)$group->id,
+			Html::rawElement( 'fieldset', [ 'class' => 'ext-benangmerah-choose' ],
+				Html::element( 'legend', [], $this->msg( 'benangmerah-declined-legend' )->text() ) . $list
+			) .
+			Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ],
+				$this->msg( 'benangmerah-declined-help' )->text() ) .
+			Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-buttons' ],
+				$this->button( $this->msg( 'benangmerah-declined-undecline' )->text(),
+					[ 'name' => 'bm-op', 'value' => 'undecline' ] )
+			)
 		);
 	}
 

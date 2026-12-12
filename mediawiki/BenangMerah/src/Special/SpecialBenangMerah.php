@@ -56,8 +56,9 @@ use stdClass;
  * proposals on the page that lists a group's proposals, or the unique voices
  * (bm-members=unique), where each has a box to choose it. The proposals an
  * import suggested for a group are on the page of its proposals too, to move
- * in or turn down, and the decisions it could not carry over are at the top
- * of the result, each to give to a group or take off the list.
+ * in or turn down, and so are those curators turned down, to take the decline
+ * back; the decisions an import could not carry over are at the top of the
+ * result, each to give to a group or take off the list.
  *
  * A curator action that is refused, for example because another curator
  * changed the same group in the meantime, shows the result as it is now with
@@ -68,7 +69,7 @@ class SpecialBenangMerah extends SpecialPage {
 	private const HELP_URL = 'https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md';
 
 	/** Curator actions that act on proposals chosen with their boxes. */
-	private const CHOOSING_OPS = [ 'move', 'split', 'take', 'decline' ];
+	private const CHOOSING_OPS = [ 'move', 'split', 'take', 'decline', 'undecline' ];
 
 	/** Unique voices on one page of a result. */
 	private const UNIQUE_PER_PAGE = 50;
@@ -228,8 +229,8 @@ class SpecialBenangMerah extends SpecialPage {
 			}
 			$groupId = $args['into'];
 		}
-		if ( ( $op === 'take' || $op === 'decline' ) && $revision ) {
-			// Back to the group's proposals, where the suggestions are.
+		if ( in_array( $op, [ 'take', 'decline', 'undecline' ], true ) && $revision ) {
+			// Back to the group's proposals, where the suggestions and the declines are.
 			$this->getOutput()->redirect( $this->getPageTitle( $wikithonId )->getFullURL( [
 				'bm-members' => $groupId,
 				'bm-saved' => $revision->getId(),
@@ -677,7 +678,7 @@ class SpecialBenangMerah extends SpecialPage {
 	 * unique voice, that the reader may see, a page at a time. A curator can
 	 * choose some of them, to move them or make a new group of them, and sees
 	 * how close each one is, and under them the proposals suggested for the
-	 * group.
+	 * group and those turned down for it.
 	 *
 	 * @param LoadedResult $result
 	 * @param stdClass|null $group The group, or null for the unique voices
@@ -710,10 +711,13 @@ class SpecialBenangMerah extends SpecialPage {
 		if ( $error ) {
 			$out->addHTML( Html::errorBox( $this->statusHtml( $error ) ) );
 		}
-		// What a curator acts on under the list: the suggestions for the group.
+		// What a curator acts on under the list: the suggestions for the group and,
+		// unless it is merged into another, which shows them, what was turned down.
 		$suggested = $canCurate && $group ? $doc->getOpenSuggestions( $group ) : [];
+		$declined = $canCurate && $group && ClustersDocument::getStatus( $group ) !== 'merged'
+			? $doc->getOpenDeclined( $group ) : [];
 		$proposals = $this->proposalLookup->load(
-			$this->getAuthority(), $doc, array_merge( $members, $suggested ), []
+			$this->getAuthority(), $doc, array_merge( $members, $suggested, $declined ), []
 		);
 		$counts = new ShownCounts( $doc, $proposals->getShownIds() );
 		$members = $counts->filter( $members );
@@ -727,9 +731,11 @@ class SpecialBenangMerah extends SpecialPage {
 		// After a refused action, the proposals chosen stay chosen, in the list they were chosen in.
 		$sent = $error ? ( $request->getArray( 'bm-proposals' ) ?? [] ) : [];
 		$sent = array_fill_keys( array_filter( $sent, 'is_string' ), true );
-		$suggestionAction = in_array( $request->getRawVal( 'bm-op' ), [ 'take', 'decline' ], true );
+		$op = $request->getRawVal( 'bm-op' );
+		$suggestionAction = in_array( $op, [ 'take', 'decline' ], true );
+		$declineAction = $op === 'undecline';
 		if ( $canCurate ) {
-			$chosen = $suggestionAction ? [] : $sent;
+			$chosen = $suggestionAction || $declineAction ? [] : $sent;
 			$notes = $this->closeness( $doc, $proposals, $shown, $wikithonId );
 		}
 		$new = $canCurate ? array_fill_keys( $doc->getNew(), true ) : [];
@@ -751,6 +757,10 @@ class SpecialBenangMerah extends SpecialPage {
 			( $canCurate && $group
 				? $this->suggestions( $result, $group, $renderer, $counts->filter( $suggested ), $wikithonId, $new,
 					$suggestionAction ? $sent : [] )
+				: '' ) .
+			( $group && $declined
+				? $this->declined( $result, $group, $renderer, $counts->filter( $declined ), $wikithonId,
+					$declineAction ? $sent : [] )
 				: '' ) .
 			$this->optOutNote()
 		) );
@@ -783,6 +793,34 @@ class SpecialBenangMerah extends SpecialPage {
 				$this->msg( 'benangmerah-suggested-intro' )->text() ) .
 			$this->newForms( $result, $renderer )->suggestionsForm( $group,
 				$renderer->renderMemberList( $shown, 1, $notes, $chosen, $new, 'bm-suggested-' ) );
+	}
+
+	/**
+	 * For a curator, the proposals curators turned down as suggestions for a
+	 * group, or for a group merged into it, each with a link to the list it is
+	 * in now and a box to choose it, to take the decline back.
+	 *
+	 * @param LoadedResult $result
+	 * @param stdClass $group A group that is not merged into another
+	 * @param ClustersRenderer $renderer
+	 * @param string[] $shown The proposals turned down that the curator may see
+	 * @param string $wikithonId
+	 * @param array<string,true> $chosen The proposals whose box is checked
+	 * @return string HTML, empty when there are none to show
+	 */
+	private function declined(
+		LoadedResult $result, stdClass $group, ClustersRenderer $renderer, array $shown, string $wikithonId,
+		array $chosen
+	): string {
+		if ( !$shown ) {
+			return '';
+		}
+		$notes = $this->placeNotes( $result->document, $shown, $wikithonId );
+		return $renderer->heading( 'h2', 'benangmerah-declined-heading', [ 'id' => 'ext-benangmerah-declined' ] ) .
+			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
+				$this->msg( 'benangmerah-declined-intro' )->text() ) .
+			$this->newForms( $result, $renderer )->declinedForm( $group,
+				$renderer->renderMemberList( $shown, 1, $notes, $chosen, [], 'bm-declined-' ) );
 	}
 
 	/**
