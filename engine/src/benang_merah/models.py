@@ -188,7 +188,8 @@ MODELS: dict[str, ModelSpec] = {
             pooling="mean",
             prefix="query: ",
             max_tokens=512,
-            # The floors of e5-small until this export's own are measured (#69).
+            # Measured like those of e5-small (#69): the 99th percentiles,
+            # 0.2771 centred and 0.8965 raw, round to the same floors.
             group_floor=0.28,
             raw_group_floor=0.90,
             neighbour_floor=0.28,
