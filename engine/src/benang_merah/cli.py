@@ -30,7 +30,7 @@ from .download import DownloadError, ensure_model, is_cached, remove_model, reso
 from .embed import DEFAULT_BATCH_SIZE, load_embedder
 from .flags import FlagRules
 from .models import DEFAULT_MODEL, MODELS, get_model
-from .report import render
+from .report import render, without_text
 from .responses import InputError, check_responses, load_responses, load_wikithon, read_json
 from .screen import load_word_list
 
@@ -244,13 +244,15 @@ def cmd_group(args: argparse.Namespace) -> int:
         )
     summary = doc["summary"]
     borderline = sum(1 for g in doc["groups"] if any(g["borderline"].values()))
+    empty = without_text(doc)
     log.info(
-        "%d proposals: %d in %d groups (%d borderline), %d unique, %d flagged (threshold %s)",
+        "%d proposals: %d in %d groups (%d borderline), %d unique%s, %d flagged (threshold %s)",
         summary["responses_total"],
         summary["responses_grouped"],
         len(doc["groups"]),
         borderline,
         summary["responses_unique"],
+        f", {empty} with no text" if empty else "",
         summary["responses_flagged"],
         doc["generator"]["settings"]["threshold"].get("value"),
     )

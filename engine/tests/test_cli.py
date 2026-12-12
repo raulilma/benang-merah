@@ -87,6 +87,23 @@ def test_the_run_says_when_proposals_look_no_more_alike_than_chance(tmp_path, ca
     ) in caplog.text
 
 
+def test_the_run_says_how_many_proposals_have_no_text(tmp_path, caplog):
+    caplog.set_level(logging.INFO, logger="benang_merah")
+    assert group(tmp_path)[0] == 0
+    assert " unique, 2 with no text, 9 flagged (threshold " in caplog.text
+    caplog.clear()
+    lines = (SYNTHETIC / "responses.jsonl").read_text(encoding="utf-8").splitlines()
+    texted = tmp_path / "texted.jsonl"
+    # The two proposals with no text have text fields that are empty or only spaces.
+    kept = [line for line in lines if "".join(json.loads(line)["text"].values()).strip()]
+    texted.write_text("".join(line + "\n" for line in kept), encoding="utf-8")
+    out = tmp_path / "texted.clusters.json"
+    args = ["group", str(texted), "--wikithon", WIKITHON, "--model", "hash", "-o", str(out)]
+    assert main(args) == 0
+    assert " unique, " in caplog.text
+    assert "with no text" not in caplog.text
+
+
 def test_each_text_is_encoded_on_its_own_by_default(tmp_path):
     code, out = group(tmp_path)
     assert code == 0
