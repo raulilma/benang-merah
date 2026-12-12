@@ -82,14 +82,15 @@ class ClustersContentHandler extends JsonContentHandler {
 		$data = $parsed->getValue();
 		// Through WikithonPages, which keeps the answer for the first view after the save.
 		foreach ( $this->pages->problems( $content->getText(), $data ) as [ $key, $params ] ) {
+			// The parameters come from the page: show them as text, never as wikitext.
 			$status->fatal( $key, ...CurationService::messageParams( $params ) );
 		}
 		if ( $status->isOK() ) {
 			$document = new ClustersDocument( $data );
 			$page = $validationParams->getPageIdentity();
 			if ( !$this->pages->belongsOn( $page, $document ) ) {
-				$status->fatal( 'benangmerah-validation-title',
-					$this->pages->getWikithonId( $page ), $document->getWikithonId() );
+				$status->fatal( 'benangmerah-validation-title', ...CurationService::messageParams(
+					[ $this->pages->getWikithonId( $page ), $document->getWikithonId() ] ) );
 			}
 		}
 		return $status;

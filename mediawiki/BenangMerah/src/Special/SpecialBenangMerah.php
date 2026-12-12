@@ -19,6 +19,7 @@ use MediaWiki\Extension\BenangMerah\WikithonPages;
 use MediaWiki\Html\Html;
 use MediaWiki\Languages\LanguageNameUtils;
 use MediaWiki\Linker\Linker;
+use MediaWiki\Message\Message;
 use MediaWiki\Permissions\PermissionStatus;
 use MediaWiki\Revision\RevisionLookup;
 use MediaWiki\Revision\RevisionRecord;
@@ -424,11 +425,11 @@ class SpecialBenangMerah extends SpecialPage {
 	 */
 	private function noSuchGroup( ClustersDocument $doc, string $groupId ): StatusValue {
 		$group = $doc->getGroup( $groupId );
+		// The id is as the request gave it, so it goes in as plain text, never as wikitext.
 		return $group
-			? StatusValue::newFatal(
-				'benangmerah-error-merged', $groupId, (string)( $group->curation->merged_into ?? '' )
-			)
-			: StatusValue::newFatal( 'benangmerah-error-nogroup', $groupId );
+			? StatusValue::newFatal( 'benangmerah-error-merged', Message::plaintextParam( $groupId ),
+				Message::plaintextParam( (string)( $group->curation->merged_into ?? '' ) ) )
+			: StatusValue::newFatal( 'benangmerah-error-nogroup', Message::plaintextParam( $groupId ) );
 	}
 
 	/**

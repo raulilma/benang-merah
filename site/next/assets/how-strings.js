@@ -52,7 +52,7 @@ const id = {
       {
         zone: "server",
         title: "Dikelompokkan di server milik organisasi sendiri",
-        body: "Mesin membaca berkas itu di CPU biasa, tanpa GPU dan tanpa layanan AI dari luar. Model multibahasa yang kecil mengubah setiap usulan menjadi angka, setiap bahasa dipusatkan seperti tampak di lensa di atas, lalu usulan dikelompokkan menurut gagasannya. Usulan yang tidak masuk kelompok mana pun tetap tampil sebagai suara unik, dan entri yang perlu dilihat orang diberi tanda.",
+        body: "Mesin membaca berkas itu di CPU biasa, tanpa GPU dan tanpa layanan AI dari luar. Model multibahasa yang kecil mengubah setiap usulan menjadi angka, setiap bahasa dipusatkan seperti tampak di lensa di atas, lalu mesin menyarankan kelompok, hanya untuk usulan yang maknanya cukup berdekatan. Usulan yang tidak masuk kelompok mana pun tetap tampil sebagai suara unik, dan entri yang perlu dilihat orang diberi tanda.",
         gate: {
           in: ["Masuk, sekali saja:", "modelnya. Model diunduh dari sumber publik, dikunci pada satu versi, dan diperiksa sebelum dipakai; setelah itu mesin bisa berjalan tanpa internet sama sekali."],
           out: ["Keluar ke layanan lain:", "tidak ada. Tidak ada usulan yang dikirim ke layanan luar, dan telemetri ONNX Runtime dimatikan sebelum runtime itu berjalan."],
@@ -155,7 +155,7 @@ const id = {
       authorVersion: "Versi bahasa Indonesia dari penulisnya sendiri",
       dictionary: "Glosa kata per kata dari kamus komunitas, bukan kata-kata penulis",
       readAll: (n) => `Baca ${n} usulan di kelompok ini`,
-      unique: (n) => `Ada juga ${n} suara unik: gagasan yang hanya diangkat satu orang.`,
+      unique: (n) => `Ada juga ${n} suara unik di luar kelompok: gagasan yang hanya diangkat satu orang, atau yang tidak dicocokkan mesin dengan usulan lain.`,
       readUnique: "Baca semuanya",
       questions: [
         "Siapa yang menentukan apa yang menjadi prioritas: banyaknya orang yang mengangkat sebuah gagasan, kurator, atau kontributor yang berkata “ini prioritasku juga”?",
@@ -166,7 +166,7 @@ const id = {
       unknowns: [
         "Apakah juri bisa menangkap apa yang diminta sebuah usulan dari versi penulisnya sendiri dan glosa kata per kata, dalam bahasa yang tidak mereka baca. Peta jalan berencana memeriksanya dalam uji coba.",
         "Bagaimana juri membaca usulan saat ini. Jalur yang biasa dari Wikithon ke policy brief masih berupa dugaan, yang akan dipetakan bersama staf, fasilitator, dan juri.",
-        "Apakah menampilkan besar kelompok membuat juri menganggap kelompok besar sebagai gagasan yang lebih baik. Besar kelompok hanya menunjukkan berapa banyak orang yang mengangkatnya.",
+        "Apakah menampilkan besar kelompok membuat juri menganggap kelompok besar sebagai gagasan yang lebih baik. Besar kelompok hanya menunjukkan berapa banyak usulan yang disatukan, bukan mutu gagasannya, dan mesin hanya menyatukan sebagian kecil usulan yang berbagi gagasan.",
         "Seberapa sering penulis sungguhan menulis versi bahasa Indonesianya sendiri. Di wiki, saat ini itulah satu-satunya alat bantu baca; glosa kata per kata hanya ada di laporan mesin dan di situs demo.",
       ],
     },
@@ -215,7 +215,7 @@ const en = {
       {
         zone: "server",
         title: "Grouped on the organisation's own server",
-        body: "The engine reads that file on an ordinary CPU, with no GPU and no outside AI service. A small multilingual model turns each proposal into numbers, each language is centred as the lens above shows, and then proposals are grouped by idea. Those that join no group stay visible as unique voices, and entries a person should look at are flagged.",
+        body: "The engine reads that file on an ordinary CPU, with no GPU and no outside AI service. A small multilingual model turns each proposal into numbers, each language is centred as the lens above shows, and then the engine suggests groups, only for proposals that come close enough in meaning. Those that join no group stay visible as unique voices, and entries a person should look at are flagged.",
         gate: {
           in: ["In, once:", "the model. It comes from a public source, pinned to one version and checked before use; after that the engine can run with no network at all."],
           out: ["Out, to any other service:", "nothing. No proposal is sent to an outside service, and ONNX Runtime's telemetry is switched off before the runtime starts."],
@@ -315,7 +315,7 @@ const en = {
       authorVersion: "The author's own Indonesian version",
       dictionary: "Word by word glosses from a community dictionary, not the author's words",
       readAll: (n) => `Read all ${n} proposals`,
-      unique: (n) => `Also ${n} unique voices: ideas only one person raised.`,
+      unique: (n) => `Also ${n} unique voices, in no group: an idea only one person raised, or one the engine did not match with others.`,
       readUnique: "Read them all",
       questions: [
         "Who decides what counts as a priority: how many people raised an idea, the curators, or contributors who say “this is my priority too”?",
@@ -326,7 +326,7 @@ const en = {
       unknowns: [
         "Whether jurors can tell what a proposal asks for from its author's own version and word by word glosses, in a language they do not read. The roadmap plans to check this in a pilot.",
         "How juries read proposals today. The usual path from a Wikithon to a policy brief is still an assumption, to be mapped with staff, facilitators and juries.",
-        "Whether showing the size of a group leads juries to treat a large group as a better idea. Size only says how many people raised it.",
+        "Whether showing the size of a group leads juries to treat a large group as a better idea. Size only says how many proposals were put together, not how good the idea is, and the engine puts together only a few of the proposals that share an idea.",
         "How often real authors write their own Indonesian version. On the wiki it is the only reading aid today; word by word glosses are only in the engine's report and on the demo site.",
       ],
     },

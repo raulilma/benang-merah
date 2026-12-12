@@ -36,12 +36,15 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   to the title its result names; that of two curators who opened a result at
   the same revision, the second is refused only for a group the first one
   changed, and keeps the note typed; that the API needs a note for op=note,
-  and an empty one removes it; that while the wiki is read-only, the form,
-  the API, importClusters.php and the consent page say so, with the reason,
-  and save nothing; that with Semantic MediaWiki, an export for a misspelt
-  Wikithon id stops and writes nothing; and that a result without proposals
-  replaces one with proposals only with --force, and its views say that it
-  holds none;
+  and an empty one removes it; that a group id, an operation or a language
+  code with wikitext in it, sent to the API or the form, and a proposal id
+  with wikitext in it, in a result page a curator saves, show in the error as
+  the text they are, never as a link or a template; that while the wiki is
+  read-only, the form, the API, importClusters.php and the consent page say
+  so, with the reason, and save nothing; that with Semantic MediaWiki, an
+  export for a misspelt Wikithon id stops and writes nothing; and that a
+  result without proposals replaces one with proposals only with --force, and
+  its views say that it holds none;
 - that once a quoted proposal is opted out, and once its page is deleted,
   Special:BenangMerah shows that it was withdrawn, without its words or its
   name, and that no new revision, raw view, diff or API answer carries the
@@ -280,6 +283,9 @@ READ_ONLY_WIKITHON = "Wikithon:Smoke_test_read_only"
 EMPTY_WIKITHON = "Wikithon:Smoke_test_empty_result"
 EMPTY_RESULT_PAGE = f"BenangMerah:{EMPTY_WIKITHON}"
 MISSPELT = EXAMPLE[:-1]
+# A group id, an operation or a language code as someone might send it, with a
+# link, a template and bold type in it, none of which an error should render.
+WIKITEXT_ID = "[[Special:Version|a link]] {{SITENAME}} '''bold'''"
 
 checks = 0
 
@@ -2822,6 +2828,95 @@ def check_two_curators(base: str, mw: Path, work: Path, credentials: dict[str, s
         delete_pages(admin, CURATORS_RESULT_PAGE)
 
 
+def check_wikitext_in_ids(base: str, credentials: dict[str, str]) -> None:
+    """What a curator sends, and a proposal id in a page a curator saves, shows
+    in an error as the text it is: never as a link, a template or bold type."""
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    before = latest_revision(curator, RESULT_PAGE)
+
+    def said(answer: dict, code: str) -> str:
+        """The HTML of the API's error with this code, or "" without one."""
+        return next(
+            (
+                str(error.get("html", ""))
+                for error in answer.get("errors", [])
+                if error.get("code") == code
+            ),
+            "",
+        )
+
+    def as_text(html: str) -> bool:
+        return WIKITEXT_ID in unescape(html) and 'title="Special:Version"' not in html
+
+    calls = {
+        "a group id": ({"op": "confirm", "group": WIKITEXT_ID}, "nogroup"),
+        "the group to merge into": (
+            {"op": "merge", "group": "g1", "into": WIKITEXT_ID},
+            "nogroup",
+        ),
+        "a language code": (
+            {"op": "rename", "group": "g1", "lang": WIKITEXT_ID, "label": "Smoke test"},
+            "label-lang",
+        ),
+        "a group id with a revision of another page": (
+            {"op": "confirm", "group": WIKITEXT_ID, "baserevid": "1"},
+            "conflict",
+        ),
+    }
+    for what, (params, code) in calls.items():
+        answer = curator.api(
+            action="benangmerah",
+            wikithon=EXAMPLE,
+            errorformat="html",
+            token=curator.token(),
+            **params,
+        )
+        check(
+            as_text(said(answer, f"benangmerah-error-{code}")),
+            f"the API's error shows {what} with wikitext in it as text",
+            json.dumps(answer)[:300],
+        )
+
+    path = f"Special:BenangMerah/{EXAMPLE}"
+    _, _, html = curator.get("index.php", title=path, uselang="en")
+    review = form_for(html, "review", "g1")
+    check(review is not None, "a curator sees the form that confirms g1")
+    for what, values in (
+        ("a group id", {"bm-group": WIKITEXT_ID, "bm-op": "confirm"}),
+        ("an operation", {"bm-op": WIKITEXT_ID}),
+    ):
+        status, url, page = submit(curator, base, review, **values)
+        check(
+            status == 200 and "bm-saved=" not in url and as_text(content_of(page)),
+            f"the form's error shows {what} with wikitext in it as text",
+            content_of(page)[:300],
+        )
+    _, _, page = curator.get("index.php", title=path, uselang="en", **{"bm-members": WIKITEXT_ID})
+    check(
+        as_text(content_of(page)),
+        "asked for the proposals of a group id with wikitext in it, the view shows the id as text",
+    )
+
+    data = json.loads(json.dumps(before["data"]))
+    data["groups"][0]["members"] = [WIKITEXT_ID] * len(data["groups"][0]["members"])
+    answer = curator.api(
+        action="edit",
+        title=RESULT_PAGE,
+        text=json.dumps(data, ensure_ascii=False, indent="\t"),
+        summary="Smoke test: a proposal id with wikitext in it, listed twice",
+        errorformat="html",
+        token=curator.token(),
+    )
+    check(
+        as_text(said(answer, "benangmerah-validation-repeated"))
+        and latest_revision(curator, RESULT_PAGE)["revid"] == before["revid"],
+        "an edit that lists a proposal id with wikitext in it twice is refused, and the error"
+        " shows the id as text",
+        json.dumps(answer)[:300],
+    )
+
+
 def check_read_only(
     base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str]
 ) -> None:
@@ -3793,6 +3888,7 @@ def main() -> None:
     check_unreadable_pages(args.base, args.mw, args.root, args.work, credentials)
     check_moves(args.base, args.mw, args.root, args.work, credentials)
     check_two_curators(args.base, args.mw, args.work, credentials)
+    check_wikitext_in_ids(args.base, credentials)
     check_read_only(args.base, args.mw, args.root, args.work, credentials)
     check_empty_results(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_withdrawal(args.base, args.mw, credentials, args.smw)
