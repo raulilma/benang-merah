@@ -107,6 +107,31 @@ class DecisionCacheTest extends TestCase {
 		$this->assertSame( $keeps, DecisionCache::mayKeep( $entryPoint, $jobRunner, $sapi ) );
 	}
 
+	public static function provideAges(): array {
+		return [
+			'a view, a moment after the request began' => [ 0.3, true ],
+			'a job at the end of a request, in its first seconds' => [ 2.5, true ],
+			'just under 9 seconds in' => [ 8.999, true ],
+			// A purge holds off for 11 seconds, from the whole second it came in, and a
+			// change can follow the purge that covers it by up to a second.
+			'9 seconds in' => [ 9.0, false ],
+			'a slow view' => [ 12.0, false ],
+			'a job 25 seconds into Special:RunJobs' => [ 25.0, false ],
+		];
+	}
+
+	/**
+	 * A web request keeps what it decides only in its first 9 seconds, so that what it
+	 * read before a change is kept, if at all, while the purge for that change holds
+	 * it off, whether a view or a job decided it.
+	 *
+	 * @dataProvider provideAges
+	 */
+	public function testAWebRequestKeepsOnlyWhileItIsYoung( float $age, bool $keeps ) {
+		$started = 1765530000.25;
+		$this->assertSame( $keeps, DecisionCache::isYoung( $started, $started + $age ) );
+	}
+
 	/**
 	 * @param array $changes Settings that differ from those of a wiki with defaults
 	 * @param array $globals Globals that differ

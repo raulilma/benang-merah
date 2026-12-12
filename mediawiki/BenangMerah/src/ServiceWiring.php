@@ -142,8 +142,10 @@ return [
 				) )
 			),
 			// Only a web request keeps what it decides, told from a job runner or a
-			// maintenance script as MediaWiki tells them apart.
-			DecisionCache::mayKeep( MW_ENTRY_POINT, defined( 'MEDIAWIKI_JOB_RUNNER' ), PHP_SAPI )
+			// maintenance script as MediaWiki tells them apart, and only while it is
+			// young, which PHP tells from when the request began.
+			DecisionCache::mayKeep( MW_ENTRY_POINT, defined( 'MEDIAWIKI_JOB_RUNNER' ), PHP_SAPI ),
+			(float)( $_SERVER['REQUEST_TIME_FLOAT'] ?? microtime( true ) )
 		);
 	},
 
