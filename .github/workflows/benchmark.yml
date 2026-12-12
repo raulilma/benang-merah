@@ -12,7 +12,8 @@ name: benchmark
 # Each job runs on one machine and measures every model named, so the models
 # meet the same CPU. GitHub's x86 runners do not all have the same CPU, so name
 # ubuntu-latest several times to meet more of them, and macos-latest for Apple
-# silicon. Started by hand only; each job keeps its outputs as an artifact.
+# silicon. A model that fails a step still gets the later ones. Started by hand
+# only; each job keeps its outputs as an artifact.
 
 on:
   workflow_dispatch:
@@ -112,6 +113,7 @@ jobs:
               -o "$RUNNER_TEMP/out/$run.synthetic.clusters.json"
           done
       - name: Save the response vectors the engine groups
+        if: ${{ !cancelled() }}
         run: |
           for run in $MODELS; do
             model="${run%%+*}"
@@ -127,6 +129,7 @@ jobs:
               --input 1000 -o "$RUNNER_TEMP/out/$name.recombined-1000.vectors.npz"
           done
       - name: Run the benchmark
+        if: ${{ !cancelled() }}
         run: |
           for run in $MODELS; do
             case "$run" in *+*) continue ;; esac
@@ -134,6 +137,7 @@ jobs:
               --output "$RUNNER_TEMP/out/$run.benchmark.json"
           done
       - name: Summarise
+        if: ${{ !cancelled() }}
         run: |
           uv run python - "$RUNNER_TEMP"/out/*.benchmark.json >> "$GITHUB_STEP_SUMMARY" <<'EOF'
           import json
@@ -156,6 +160,7 @@ jobs:
               print()
           EOF
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
         with:
           name: benchmark-${{ matrix.copy }}-${{ matrix.runner }}
           path: ${{ runner.temp }}/out/
