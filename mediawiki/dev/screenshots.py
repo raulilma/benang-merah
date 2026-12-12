@@ -33,7 +33,7 @@ GROUP = "section.ext-benangmerah-group"
 MENUS = ("vector-page-tools", "vector-appearance")
 # How many groups the picture of a result shows.
 GROUPS_SHOWN = 3
-# Space kept below the last group a picture shows.
+# Space kept below the last part a picture shows.
 MARGIN = 16
 LIMIT = 300 * 1024
 
@@ -184,7 +184,7 @@ def main() -> None:
                 view(curator, f"Special:BenangMerah/{RESULT}", lang, **{"bm-merge": borderline})
                 unpin_menus(curator)
                 shots.append(
-                    (f"mediawiki-merge-{lang}", picture(curator, content, content, content))
+                    (f"mediawiki-merge-{lang}", picture(curator, content, content, content, MARGIN))
                 )
         finally:
             browser.close()
