@@ -253,6 +253,11 @@ a:hover {
   font-weight: 650;
 }
 
+/* What the prototype is, then how consent works: two short paragraphs on one rule. */
+.status p + p {
+  margin-top: var(--space-2xs);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
