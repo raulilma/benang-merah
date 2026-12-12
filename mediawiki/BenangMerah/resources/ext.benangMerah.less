@@ -33,6 +33,12 @@
 	font-weight: @font-weight-bold;
 }
 
+// A fold's summary is something to press, so it is at least 24 px high, as
+// WCAG 2.5.8 asks of a target that is not part of a sentence.
+.ext-benangmerah summary {
+	padding: @spacing-25 0;
+}
+
 .ext-benangmerah-none,
 .ext-benangmerah-section-intro,
 .ext-benangmerah-help,
