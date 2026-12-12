@@ -7,7 +7,7 @@
 - **Tanggal:** 2026-12
 - **Tinjauan panel:** belum
 
-Sejak [#163](https://github.com/raulilma/benang-merah/pull/163), kurator juga bisa memindahkan usulan antarkelompok, juga dari dan ke suara unik, dan membuat kelompok baru dari sebagian usulan. Sejak [#176](https://github.com/raulilma/benang-merah/pull/176), impor baru membawa serta kerja kurator, usulan demi usulan, dan hanya `--force` yang memulai lagi dari kelompok buatan mesin ([saat mesin berjalan lagi](../../mediawiki/README.md#when-the-engine-runs-again), bahasa Inggris). Jadi akibat ketiga di bawah tidak berlaku lagi.
+Sejak [#163](https://github.com/raulilma/benang-merah/pull/163), kurator juga bisa memindahkan usulan antarkelompok serta dari dan ke suara unik, dan membuat kelompok baru dari sebagian usulan. Sejak [#176](https://github.com/raulilma/benang-merah/pull/176), impor baru membawa serta kerja kurator, usulan demi usulan, dan hanya `--force` yang memulai lagi dari kelompok buatan mesin ([saat mesin berjalan lagi](../../mediawiki/README.md#when-the-engine-runs-again), bahasa Inggris). Jadi akibat ketiga di bawah tidak berlaku lagi.
 
 ## Latar belakang
 

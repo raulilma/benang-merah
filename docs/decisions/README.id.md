@@ -17,7 +17,7 @@ Enam catatan pertama diputuskan pengelola seorang diri, sebelum ada panel anak m
 
 ## Menambah catatan
 
-Salin [templat](template.id.md), beri catatan itu nomor berikutnya yang belum terpakai, tulis dalam bahasa Indonesia dan Inggris, lalu tambahkan ke tabel ini dan ke [daftar berbahasa Inggris](README.md). Catatan yang sudah diputuskan tidak ditulis ulang: kalau sebuah keputusan berubah, catatan baru yang menyebutkannya, dan catatan lama diberi satu baris yang menautkan ke catatan baru itu.
+Salin [templat](template.id.md), beri catatan itu nomor berikutnya yang belum terpakai, tulis dalam bahasa Indonesia dan Inggris, lalu tambahkan ke tabel ini dan ke [daftar berbahasa Inggris](README.md). Catatan yang sudah diputuskan tidak ditulis ulang: kalau sebuah keputusan berubah, catatan baru menyebutkannya, dan catatan lama diberi satu baris yang menautkan ke catatan baru itu.
 
 Tidak perlu GitHub untuk mengusulkan keputusan atau menjawab pertanyaan terbuka. [CONTRIBUTING.id.md](../../CONTRIBUTING.id.md#tanpa-github) menjelaskan cara menghubungi pengelola.
 

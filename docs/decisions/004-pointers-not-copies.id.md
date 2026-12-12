@@ -17,7 +17,7 @@ Versi ekstensi sebelumnya menyimpan salinan kata-kata setiap usulan yang dikutip
 
 Halaman hasil hanya menyimpan penunjuk ke setiap usulan: id-nya dan bahasa tempat usulan itu ditulis. `Special:BenangMerah` membaca kata-katanya dari halaman usulan itu sendiri setiap kali menampilkannya, dan hanya selama halaman itu ada, teksnya tidak disembunyikan, pembaca boleh membacanya, dan usulan itu tidak memilih keluar. Kalau tidak, tampilan itu menyebutkan bahwa usulan sudah ditarik, tanpa kata-kata dan tanpa namanya. Sejak [#81](https://github.com/raulilma/benang-merah/pull/81), usulan yang diberi tanda oleh mesin untuk dibaca manusia ditautkan, bukan dikutip. Penyimpanan yang akan memasukkan kembali kata-kata itu ditolak ([#73](https://github.com/raulilma/benang-merah/pull/73), [privasi](../../mediawiki/README.md#privacy), bahasa Inggris).
 
-Keputusan ini sekarang bagian dari [batas aman](../principles.id.md#batas-aman-yang-tetap), jadi panel bisa memperketatnya, tetapi tidak membatalkannya.
+Keputusan ini sekarang bagian dari [batas aman](../principles.id.md#batas-aman-yang-tetap), jadi panel bisa memperketatnya, tetapi tidak bisa membatalkannya.
 
 ## Akibatnya
 
