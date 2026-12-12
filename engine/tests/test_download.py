@@ -6,6 +6,7 @@ import hashlib
 import os
 import threading
 from collections.abc import Iterator
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -214,6 +215,13 @@ def test_ensure_is_cached_and_remove(server, tmp_path):
     assert not is_cached(spec, tmp_path)
     paths = ensure_model(spec, tmp_path)
     assert sorted(paths) == ["dense", "onnx", "tokenizer"]
+    # The weights of a large export sit beside its graph, where ONNX Runtime looks.
+    weights = remote(path="onnx/model.onnx_data")
+    large = replace(spec, onnx=remote(path="onnx/model.onnx"), onnx_data=weights, dense=None)
+    found = ensure_model(large, tmp_path)
+    assert sorted(found) == ["onnx", "onnx_data", "tokenizer"]
+    assert found["onnx_data"].parent == found["onnx"].parent
+    assert large.download_size == 3 * len(PAYLOAD)
     assert is_cached(spec, tmp_path)
     keep = tmp_path / "Keep--me" / REVISION / "tokenizer.json"
     keep.parent.mkdir(parents=True)

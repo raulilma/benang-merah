@@ -3,7 +3,9 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -12,6 +14,7 @@ from benang_merah.download import OfflineError
 from benang_merah.embed import (
     DEFAULT_BATCH_SIZE,
     HashEmbedder,
+    OnnxEmbedder,
     hash_features,
     load_embedder,
     read_safetensors,
@@ -174,3 +177,64 @@ def test_importing_downloads_nothing(tmp_path):
     code = "import benang_merah, benang_merah.embed, benang_merah.models, benang_merah.download"
     subprocess.run([sys.executable, "-c", code], env=env, check=True)
     assert list(Path(tmp_path).iterdir()) == []
+
+
+class RecordingSession:
+    """Stands in for ONNX Runtime: each token's state holds its id and position."""
+
+    def __init__(self) -> None:
+        self.feeds: list[dict[str, np.ndarray]] = []
+
+    def run(self, outputs: list[str], feeds: dict[str, np.ndarray]) -> list[np.ndarray]:
+        self.feeds.append(feeds)
+        ids = feeds["input_ids"]
+        hidden = np.zeros((*ids.shape, 4), dtype=np.float32)
+        hidden[..., 0] = ids
+        hidden[..., 1] = np.arange(ids.shape[1])
+        hidden[..., 2] = 1.0
+        return [hidden]
+
+
+def decoder(pooling: str) -> tuple[OnnxEmbedder, RecordingSession]:
+    """An ONNX embedder around a session that records what it is given, like a
+    decoder with a key and value cache, and a tokenizer of one token per word."""
+    session = RecordingSession()
+    embedder = object.__new__(OnnxEmbedder)
+    embedder.spec = replace(MODELS["e5-small"], pooling=pooling, dim=4, prefix="")
+    embedder._session = session
+    embedder._inputs = {name: np.int64 for name in ("input_ids", "attention_mask", "position_ids")}
+    embedder._cache = {"past_key_values.0.key": (np.float32, [0, 2, 0, 3])}
+    embedder._output = "last_hidden_state"
+    embedder._pad = 0
+    embedder._dense = None
+    embedder._tokenizer = SimpleNamespace(
+        encode_batch=lambda texts: [
+            SimpleNamespace(ids=[len(word) for word in text.split()]) for text in texts
+        ]
+    )
+    return embedder, session
+
+
+def test_a_decoder_gets_positions_and_an_empty_cache_and_pools_its_last_token():
+    embedder, session = decoder("last")
+    vectors = embedder.encode(["a bbb cc", "dddd"], batch_size=2)
+    feeds = session.feeds[0]
+    assert feeds["position_ids"].tolist() == [[0, 1, 2], [0, 0, 0]]
+    assert feeds["attention_mask"].tolist() == [[1, 1, 1], [1, 0, 0]]
+    assert feeds["past_key_values.0.key"].shape == (2, 2, 0, 3)
+    # The last real token: "cc" at position 2, and "dddd" at position 0, not a pad.
+    for vector, state in zip(vectors, ([2, 2, 1, 0], [4, 0, 1, 0]), strict=True):
+        expected = np.array(state, dtype=np.float32)
+        assert np.allclose(vector, expected / np.linalg.norm(expected))
+    # One text at a time gives the same vectors.
+    assert np.allclose(embedder.encode(["a bbb cc", "dddd"]), vectors)
+
+
+def test_the_first_token_and_the_mean_are_pooled_as_before():
+    embedder, _ = decoder("cls")
+    first = embedder.encode(["a bbb cc"])[0]
+    assert np.allclose(first, np.array([1, 0, 1, 0]) / np.sqrt(2))
+    embedder, _ = decoder("mean")
+    mean = embedder.encode(["a bbb cc"])[0]
+    expected = np.array([2, 1, 1, 0], dtype=np.float32)
+    assert np.allclose(mean, expected / np.linalg.norm(expected))

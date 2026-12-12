@@ -254,7 +254,7 @@ def ensure_model(
 ) -> dict[str, Path]:
     """Download whatever ``spec`` still needs and return its files by role."""
     paths: dict[str, Path] = {}
-    for role in ("onnx", "tokenizer", "dense"):
+    for role in ("onnx", "onnx_data", "tokenizer", "dense"):
         file = getattr(spec, role)
         if file is not None:
             paths[role] = fetch(file, cache_dir, verify=verify, model=spec.name)
