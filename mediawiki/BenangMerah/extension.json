@@ -164,7 +164,9 @@
 		"PageUndeleteComplete": "decisions",
 		"FlaggedRevsRevisionReviewFormAfterDoSubmit": "decisions",
 		"ApprovedRevsRevisionApproved": "decisions",
-		"ApprovedRevsRevisionUnapproved": "decisions"
+		"ApprovedRevsRevisionUnapproved": "decisions",
+		"BlockIpComplete": "decisions",
+		"UnblockUserComplete": "decisions"
 	},
 	"MessagesDirs": {
 		"BenangMerah": [

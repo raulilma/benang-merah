@@ -22,7 +22,8 @@ use MediaWiki\Title\Title;
  *
  * LinksUpdateComplete, ArticleRevisionVisibilitySet and AfterImportPage are
  * handled without their interfaces, which MediaWiki 1.47 moved to other
- * namespaces.
+ * namespaces, and so are BlockIpComplete and UnblockUserComplete, whose
+ * interfaces live with the special pages.
  */
 class DecisionPurges implements
 	ArticleMergeCompleteHook,
@@ -190,5 +191,41 @@ class DecisionPurges implements
 	 */
 	public function onApprovedRevsRevisionUnapproved( $output, $title, $content ) {
 		$this->decisions->purgePages( [ $title->getArticleID() ] );
+	}
+
+	/**
+	 * A block was placed or changed. One that hides the user's name suppresses
+	 * every revision they made, and one that stops hiding it shows them again,
+	 * with no other hook, so every result is purged.
+	 *
+	 * @param mixed $block The block, a MediaWiki\Block\DatabaseBlock
+	 * @param mixed $user Who placed it
+	 * @param mixed $priorBlock The block it replaced, if any
+	 */
+	public function onBlockIpComplete( $block, $user, $priorBlock ) {
+		if ( self::hidesName( $block ) || self::hidesName( $priorBlock ) ) {
+			$this->decisions->purgeAll();
+		}
+	}
+
+	/**
+	 * A block was taken off. When it hid the user's name, their revisions are
+	 * shown again.
+	 *
+	 * @param mixed $block The block, a MediaWiki\Block\DatabaseBlock
+	 * @param mixed $user Who took it off
+	 */
+	public function onUnblockUserComplete( $block, $user ) {
+		if ( self::hidesName( $block ) ) {
+			$this->decisions->purgeAll();
+		}
+	}
+
+	/**
+	 * @param mixed $block
+	 * @return bool Whether it is a block that hides the user's name
+	 */
+	private static function hidesName( $block ): bool {
+		return is_object( $block ) && method_exists( $block, 'getHideName' ) && $block->getHideName();
 	}
 }

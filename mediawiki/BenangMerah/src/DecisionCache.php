@@ -27,7 +27,9 @@ use Wikimedia\Rdbms\IConnectionProvider;
  * change, a reviewer accepts or rejects a revision of it, a curator records
  * consent, a guardian's agreement or that its writer is 18 or over, or the
  * answers of one of its revisions are recorded. The reading index tells which
- * results pin a proposal to the page that changed (see ReadingIndex).
+ * results pin a proposal to the page that changed (see ReadingIndex). A block
+ * that hides a user's name, or its end, hides or shows every revision they
+ * made, so it drops what is kept for every result.
  *
  * So it is kept only for a result that pins every proposal it names to a
  * page (revisions, since schema 1.1), and only once the reading index holds
@@ -106,7 +108,7 @@ class DecisionCache {
 				}
 				return array_values( array_map( 'strval', $decide() ) );
 			},
-			[ 'checkKeys' => [ $this->checkKey( $resultPageId ) ] ]
+			[ 'checkKeys' => $this->checkKeys( $resultPageId ) ]
 		);
 		return is_array( $used ) ? $used : null;
 	}
@@ -127,7 +129,7 @@ class DecisionCache {
 		}
 		$ttl = null;
 		$used = $this->cache->get(
-			$this->valueKey( $resultPageId, $marker ), $ttl, [ $this->checkKey( $resultPageId ) ]
+			$this->valueKey( $resultPageId, $marker ), $ttl, $this->checkKeys( $resultPageId )
 		);
 		// A negative time to live: purged or expired since it was kept.
 		return is_array( $used ) && $ttl !== null && $ttl > 0 ? $used : null;
@@ -166,6 +168,18 @@ class DecisionCache {
 	}
 
 	/**
+	 * Drop what is kept for every result, once the change is saved.
+	 */
+	public function purgeAll(): void {
+		if ( !$this->cache ) {
+			return;
+		}
+		DeferredUpdates::addCallableUpdate( function () {
+			$this->cache->touchCheckKey( $this->cache->makeKey( 'benangmerah-used-all' ) );
+		}, DeferredUpdates::PRESEND );
+	}
+
+	/**
 	 * @param int[] $resultPageIds
 	 */
 	private function touch( array $resultPageIds ): void {
@@ -200,5 +214,14 @@ class DecisionCache {
 	 */
 	private function checkKey( int $resultPageId ): string {
 		return $this->cache->makeKey( 'benangmerah-used-result', $resultPageId );
+	}
+
+	/**
+	 * @param int $resultPageId
+	 * @return string[] The keys that, touched, drop what is kept for the result: its own,
+	 *  and the one for every result
+	 */
+	private function checkKeys( int $resultPageId ): array {
+		return [ $this->checkKey( $resultPageId ), $this->cache->makeKey( 'benangmerah-used-all' ) ];
 	}
 }
