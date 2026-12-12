@@ -193,7 +193,7 @@ jobs:
         working-directory: tools/site-check
         run: |
           npm ci
-          npx playwright-core install --with-deps --only-shell chromium
+          sh install-chromium.sh
       - name: Build the dev wiki
         run: bash mediawiki/dev/setup.sh
       - name: axe-core, contrast and width at 320 and 1280 px
