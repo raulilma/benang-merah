@@ -2364,7 +2364,8 @@ def check_guardian(
             young_out(view()),
             "an age band of 18 or over that another account saves on the page spares nothing",
         )
-        write(YOUNG_PAGE, YOUNG_WORDS, "18 or over")
+        # Another value, since saving the same text again makes no revision.
+        write(YOUNG_PAGE, YOUNG_WORDS, "18+")
         check(
             young_out(view()),
             "nor does one the writer saves later, once the page gave a band under 18",
