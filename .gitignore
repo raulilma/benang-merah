@@ -18,7 +18,6 @@ eval/.work/
 
 # PHP and the local dev wiki
 vendor/
-mediawiki/BenangMerah/composer.lock
 mediawiki/dev/.work/
 mediawiki/dev/.work-1.47/
 *.sqlite
