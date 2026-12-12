@@ -793,6 +793,54 @@ def rules_models_synthetic_table(results: Results) -> str:
     return _table(header, rows)
 
 
+CHECKED = "floor_check"
+"""The candidate rule that keeps to the floor after a check against chance (#119)."""
+
+
+def _chance(check: Mapping[str, Any]) -> str:
+    """Pairs at or above the floor against what chance brings, and the check's answer."""
+    said = "no more than chance" if check["unrelated"] else "structure"
+    return f"{check['at_or_above_floor']} against {check['by_chance']:.1f}: {said}"
+
+
+def rules_models_chance_table(results: Results) -> str:
+    """How often different NusaX sentences reach each model's floor, and what a check
+    against those shares (#119) finds in the sets that share nothing and in the
+    synthetic Wikithon."""
+    rows = []
+    for name, found, _ in _models_ruled(results):
+        shares = found["calibration"]["centred"]
+        inputs = found["no_structure"]
+
+        def alike(key: str, inputs: Mapping[str, Any] = inputs) -> bool:
+            return bool(inputs[key]["rules"][CHECKED]["check"]["unrelated"])
+
+        shuffled = [key for key in inputs if key.startswith(("words_", "order_"))]
+        found_in = [not alike(key) for key in shuffled]
+        small = [size for size in (10, 19) if not alike(f"first_{size}")]
+        rows.append(
+            [
+                _model_label(name),
+                f"{shares['same_language_at_or_above_floor']:.2%}",
+                f"{shares['cross_language_at_or_above_floor']:.2%}",
+                _chance(inputs["unrelated"]["rules"][CHECKED]["check"]),
+                f"{found_in.count(True)} of {len(shuffled)}",
+                "both" if len(small) == 2 else f"the {small[0]}" if small else "neither",
+                _chance(found["synthetic"]["rules"][CHECKED]["check"]),
+            ]
+        )
+    header = [
+        "Model",
+        "Different sentences at the floor, one language",
+        "In two languages",
+        "40 unrelated proposals: pairs at the floor",
+        "Shuffled versions with structure",
+        "First 10 and 19, not centred, with structure",
+        "Synthetic Wikithon: pairs at the floor",
+    ]
+    return _table(header, rows, left=len(header))
+
+
 RULE_SWEEP = (0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40)
 """Thresholds shown in the sweep table, with those where a rule lands and the best ARI."""
 
@@ -989,8 +1037,13 @@ def stress_table(results: Results) -> str:
 
 
 def _machine(entry: Mapping[str, Any]) -> str:
-    """The CPU a result was measured on, without the count of cores."""
-    return re.sub(r"\s+\d+-Core Processor$", "", str(entry["environment"]["machine"]["cpu"]))
+    """The CPU a result was measured on, without the count of cores or the
+    trademark signs. Some Intel CPUs give their name in capitals
+    (``INTEL(R) XEON(R) PLATINUM 8573C``); it is written as Intel writes it."""
+    cpu = re.sub(r"\s+\d+-Core Processor$", "", str(entry["environment"]["machine"]["cpu"]))
+    if cpu.startswith("INTEL(R)"):
+        cpu = " ".join(w if any(c.isdigit() for c in w) else w.title() for w in cpu.split())
+    return re.sub(r"\((R|TM)\)", "", cpu, flags=re.IGNORECASE)
 
 
 def cost_table(results: Results) -> str:
@@ -1198,6 +1251,7 @@ TABLES: dict[str, Callable[[Results], str]] = {
     "rules_thresholds": rules_threshold_table,
     "rules_models_criteria": rules_models_criteria_table,
     "rules_models_synthetic": rules_models_synthetic_table,
+    "rules_models_chance": rules_models_chance_table,
     "aksara": aksara_table,
     "aksara_words": aksara_words_table,
 }
