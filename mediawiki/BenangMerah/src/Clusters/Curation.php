@@ -22,7 +22,8 @@ use stdClass;
  * what it left them: they give the decisions on the list of those it could
  * not carry over to a group, or take them off the list, and they move the
  * proposals it suggested for a group into it, or turn them down, so that the
- * next import does not suggest them for that group again.
+ * next import does not suggest them for that group again. A curator can take
+ * a decline back, so that an import may suggest the proposal again.
  *
  * When two curators work on one result, an action only conflicts with a change
  * to a group it acts on (see changedGroups()); a change to any other group is
@@ -34,7 +35,7 @@ class Curation {
 
 	public const OPERATIONS = [
 		'rename', 'confirm', 'reject', 'setpriority', 'clearpriority', 'note', 'merge', 'unmerge', 'move', 'split',
-		'give', 'dismiss', 'take', 'decline',
+		'give', 'dismiss', 'take', 'decline', 'undecline',
 	];
 
 	/** The most proposals one action takes: as many as the list of a group's proposals shows at once. */
@@ -54,8 +55,8 @@ class Curation {
 	 *  replace every label, or 'lang' and 'label', which set the label in one language
 	 *  and keep the others as the result has them; 'note' for note, where an empty
 	 *  note removes it; 'into' (target group id) for merge and give; 'proposals'
-	 *  (response ids) for move, split, take and decline, and 'into' for move, a group
-	 *  id or ClustersDocument::UNIQUE
+	 *  (response ids) for move, split, take, decline and undecline, and 'into' for
+	 *  move, a group id or ClustersDocument::UNIQUE
 	 * @phan-param array{labels?:array<string,string>,lang?:string,label?:string,note?:string|null,into?:string,
 	 *  proposals?:string[]} $args
 	 * @return CurationChange
@@ -153,6 +154,10 @@ class Curation {
 
 			case 'decline':
 				return self::decline( $copy, $doc, $group, $args['proposals'] ?? [] );
+
+			case 'undecline':
+				self::assertNotMerged( $group );
+				return self::undecline( $copy, $doc, $group, $args['proposals'] ?? [] );
 		}
 		// @codeCoverageIgnoreStart
 		throw new CurationException( 'benangmerah-error-op', [ $op ] );
@@ -170,7 +175,8 @@ class Curation {
 	 * group that holds one of them in either result. Giving the decisions of an
 	 * entry on the list to a group acts on the entry and on that group, taking an
 	 * entry off the list on the entry, and turning suggestions down on the group
-	 * they were suggested for.
+	 * they were suggested for. Taking a decline back acts on the group and on the
+	 * groups merged into it, whose records it may change too.
 	 * When none of them changed, the action means the same on the result as it is
 	 * now, so it can be applied there; otherwise it conflicts with the other change.
 	 *
@@ -198,7 +204,7 @@ class Curation {
 		if ( $op === 'merge' || $op === 'move' ) {
 			$ids[] = (string)( $args['into'] ?? '' );
 		}
-		if ( $op === 'merge' || $op === 'move' || $op === 'split' ) {
+		if ( $op === 'merge' || $op === 'move' || $op === 'split' || $op === 'undecline' ) {
 			foreach ( [ $seen, $now ] as $doc ) {
 				foreach ( $doc->getMergedInto( $groupId ) as $merged ) {
 					$ids[] = (string)$merged->id;
@@ -464,6 +470,50 @@ class Curation {
 			array_merge( ClustersDocument::getDeclined( $group ), $ids )
 		) );
 		return new CurationChange( $copy, true, 'benangmerah-editsummary-decline', [ count( $ids ), $groupId ] );
+	}
+
+	/**
+	 * Take back turning down proposals for a group: the group, or the group
+	 * merged into it that holds them, no longer records them, so that an import
+	 * may suggest them for it again. They stay where they are.
+	 *
+	 * @param stdClass $copy
+	 * @param ClustersDocument $doc
+	 * @param stdClass $group A group that is not merged into another
+	 * @param mixed $proposals Response ids
+	 * @return CurationChange
+	 */
+	private static function undecline(
+		stdClass $copy, ClustersDocument $doc, stdClass $group, $proposals
+	): CurationChange {
+		$groupId = (string)$group->id;
+		$ids = self::chosenIds( $proposals );
+		if ( !$ids ) {
+			throw new CurationException( 'benangmerah-error-declined-choose' );
+		}
+		if ( count( $ids ) > self::MAX_PROPOSALS ) {
+			throw new CurationException( 'benangmerah-error-undecline-many', [ self::MAX_PROPOSALS ] );
+		}
+		$open = array_flip( $doc->getOpenDeclined( $group ) );
+		$holders = $doc->getCombinedDeclined( $group );
+		$taken = [];
+		foreach ( $ids as $responseId ) {
+			if ( !isset( $open[$responseId] ) ) {
+				throw new CurationException( 'benangmerah-error-notdeclined', [ $responseId, $groupId ] );
+			}
+			$taken[$holders[$responseId]][] = $responseId;
+		}
+		foreach ( $taken as $holderId => $responseIds ) {
+			$holder = $doc->getGroup( (string)$holderId );
+			'@phan-var stdClass $holder';
+			$declined = array_values( array_diff( ClustersDocument::getDeclined( $holder ), $responseIds ) );
+			if ( $declined ) {
+				$holder->curation->declined = $declined;
+			} else {
+				unset( $holder->curation->declined );
+			}
+		}
+		return new CurationChange( $copy, true, 'benangmerah-editsummary-undecline', [ count( $ids ), $groupId ] );
 	}
 
 	/**

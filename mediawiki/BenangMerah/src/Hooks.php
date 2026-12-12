@@ -14,23 +14,33 @@ use MediaWiki\Hook\ParserFirstCallInitHook;
 use MediaWiki\Html\Html;
 use MediaWiki\Languages\LanguageNameUtils;
 use MediaWiki\Message\Message;
+use MediaWiki\Output\Hook\OutputPageParserOutputHook;
 use MediaWiki\Parser\Parser;
+use MediaWiki\Parser\ParserOutput;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\User\UserFactory;
 
 /**
  * Hook handlers: the {{#benangmerah:}} parser function, the content model of
- * the BenangMerah namespace, moves in it, and the change tags on Benang Merah
- * edits.
+ * the BenangMerah namespace, moves in it, the change tags on Benang Merah
+ * edits, and pages whose counts must be made again at each view.
  */
 class Hooks implements
 	ParserFirstCallInitHook,
 	ContentModelCanBeUsedOnHook,
 	MovePageIsValidMoveHook,
 	ListDefinedTagsHook,
-	ChangeTagsListActiveHook
+	ChangeTagsListActiveHook,
+	OutputPageParserOutputHook
 {
+
+	/**
+	 * Marks the output of a page that counts proposals, the result page or a
+	 * page that embeds one: no cache may keep it, so that a proposal withdrawn
+	 * since leaves its counts at once.
+	 */
+	public const LIVE_COUNTS = 'benangmerah-live-counts';
 
 	private WikithonPages $pages;
 
@@ -38,17 +48,46 @@ class Hooks implements
 
 	private UserFactory $userFactory;
 
+	private ProposalLookup $proposalLookup;
+
 	/**
 	 * @param WikithonPages $pages
 	 * @param LanguageNameUtils $languageNameUtils
 	 * @param UserFactory $userFactory
+	 * @param ProposalLookup $proposalLookup
 	 */
 	public function __construct(
-		WikithonPages $pages, LanguageNameUtils $languageNameUtils, UserFactory $userFactory
+		WikithonPages $pages, LanguageNameUtils $languageNameUtils, UserFactory $userFactory,
+		ProposalLookup $proposalLookup
 	) {
 		$this->pages = $pages;
 		$this->languageNameUtils = $languageNameUtils;
 		$this->userFactory = $userFactory;
+		$this->proposalLookup = $proposalLookup;
+	}
+
+	/**
+	 * Output that counts proposals as they are now goes into no parser cache
+	 * (see markLive()); this keeps it out of the browser's and the CDN's too.
+	 *
+	 * @inheritDoc
+	 */
+	public function onOutputPageParserOutput( $outputPage, $parserOutput ): void {
+		if ( $parserOutput->getExtensionData( self::LIVE_COUNTS ) ) {
+			$outputPage->disableClientCache();
+			$outputPage->lowerCdnMaxage( 0 );
+		}
+	}
+
+	/**
+	 * Keep output that counts proposals out of every cache: it is made again
+	 * at each view, so that it counts only the proposals that may be seen then.
+	 *
+	 * @param ParserOutput $output
+	 */
+	public static function markLive( ParserOutput $output ): void {
+		$output->updateCacheExpiry( 0 );
+		$output->setExtensionData( self::LIVE_COUNTS, true );
 	}
 
 	/** @inheritDoc */
@@ -63,12 +102,14 @@ class Hooks implements
 	 * so an edit to the result (a curator action or a new import) purges and
 	 * re-renders every page that embeds it, as an edit to a template does.
 	 *
-	 * The page that embeds a result is rendered once for all its readers, so it
-	 * shows the groups only when a reader who is not logged in may read the
-	 * result page, and otherwise a link to the result, which Special:BenangMerah
-	 * shows to those who may read it. A wiki that keeps results out of some
-	 * readers' reach changes nothing for them by embedding one. (Transclusion
-	 * in MediaWiki has the same limit, and no such check.)
+	 * The page that embeds a result shows the same groups to all its readers, so
+	 * it shows them only when a reader who is not logged in may read the result
+	 * page, and otherwise a link to the result, which Special:BenangMerah shows
+	 * to those who may read it. A wiki that keeps results out of some readers'
+	 * reach changes nothing for them by embedding one. (Transclusion in
+	 * MediaWiki has the same limit, and no such check.) Its sizes and languages
+	 * count the proposals a reader who is not logged in may see, so the page is
+	 * made again at each view, as a page that embeds a special page is.
 	 *
 	 * @param Parser $parser
 	 * @param string $wikithon
@@ -136,13 +177,21 @@ class Hooks implements
 			];
 		}
 		$result = $read->getValue();
+		$doc = $result->document;
+		$members = [];
+		foreach ( $doc->getPriorityGroups() as $group ) {
+			array_push( $members, ...$doc->getCombinedMembers( $group ) );
+		}
 		$renderer = new ClustersRenderer(
 			$localizer,
 			$parser->getTargetLanguage(),
 			$parser->getLinkRenderer(),
-			$this->languageNameUtils
+			$this->languageNameUtils,
+			null,
+			$this->proposalLookup->count( $this->userFactory->newAnonymous(), $doc, $members )
 		);
-		$html = $renderer->renderEmbed( $result->document );
+		self::markLive( $parser->getOutput() );
+		$html = $renderer->renderEmbed( $doc );
 		foreach ( $renderer->getLinkedTitles() as $linked ) {
 			$parser->getOutput()->addLink( $linked );
 		}

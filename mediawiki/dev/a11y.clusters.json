@@ -111,6 +111,9 @@
         "suggested": [
           "WikithonResponse:Accessibility_check_10",
           "WikithonResponse:Accessibility_check_06"
+        ],
+        "declined": [
+          "WikithonResponse:Accessibility_check_11"
         ]
       }
     },

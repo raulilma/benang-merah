@@ -32,8 +32,8 @@ The form for a Wikithon response, as a Wikithon wiki would have it: each respons
 ! Proposal in English:
 | {{{field|text_en|input type=textarea|rows=5|cols=60}}}
 |-
-! Age band (optional):
-| {{{field|age_band|size=10}}}
+! Age band (optional, and anyone can read it on this page):
+| {{{field|age_band|input type=radiobutton|values=under 18,18 or over}}}
 |-
 ! Consent:
 | {{{field|consent|input type=radiobutton|values=yes,no}}}

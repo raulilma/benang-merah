@@ -68,7 +68,7 @@ wfLoadExtension( 'BenangMerah' );
 
 Sebelum ekspor pertama, atur di `LocalSettings.php` juga di ruang nama mana usulan berada, properti mana yang memuat setiap kolom usulan, mode persetujuannya, dan siapa yang memerlukan [catatan wali](#catatan-wali). Semua itu dijelaskan di [README ekstensi](../mediawiki/README.md#configuration), termasuk bagian [Privasi](../mediawiki/README.md#privacy), yang wajib dibaca dulu.
 
-Lalu jalankan `update.php`, yang membuat tabel tempat Benang Merah mencatat jawaban setiap revisi baru sebuah usulan saat revisi itu disimpan, dan catat jawaban revisi yang disimpan sebelumnya, sekali saja, sebelum ada yang mengubah templat tanggapan:
+Lalu jalankan `update.php`, yang membuat tiga tabel ekstensi: satu tempat Benang Merah mencatat jawaban setiap revisi baru sebuah usulan saat revisi itu disimpan, satu untuk temuan pemeriksaan mesin, yang hanya dilihat kurator, dan satu yang memberi tahu kotak bacaan hasil mana saja yang menyebut sebuah usulan. Setelah itu, catat jawaban revisi yang disimpan sebelumnya, sekali saja, sebelum ada yang mengubah templat tanggapan:
 
 ```sh
 cd /var/www/mediawiki
@@ -76,7 +76,9 @@ sudo -u www-data php maintenance/run.php update --quick
 sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers
 ```
 
-Perintah kedua membaca setiap revisi lama halaman usulan dengan templat seperti sekarang, lalu menyimpan jawabannya, supaya perubahan templat kelak tidak bisa mengubahnya. Di wiki yang belum punya usulan, perintah ini tidak mengerjakan apa pun.
+Perintah kedua membaca setiap revisi lama halaman usulan dengan templat seperti sekarang, lalu menyimpan jawabannya, supaya perubahan templat kelak tidak bisa mengubahnya. Revisi yang disimpan setelah perintah pertama dilewati: jawabannya sudah dicatat saat disimpan, atau revisi itu dihitung tidak terbaca. Di wiki yang belum punya usulan, perintah ini tidak mengerjakan apa pun.
+
+Setelah impor XML berisi usulan, atau setelah `$wgBenangMerahProposalNamespaces` mendapat ruang nama yang sudah berisi usulan, sebutkan halaman-halaman itu, satu judul per baris dalam sebuah berkas, saat itu juga dan sebelum ada yang mengubah templat: `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers --pages judul.txt`. Perintah ini memperingatkan bahwa jawabannya diambil dari templat seperti sekarang.
 
 ### 3. Pasang mesinnya
 
@@ -188,13 +190,13 @@ Banyak penulis dalam sebuah Wikithon belum berusia 18 tahun. Bagi mereka, "ya" d
 
 Tentukan bersama tuan rumah usulan mana yang memerlukan catatan itu, dengan `$wgBenangMerahGuardianRecord` di `LocalSettings.php`:
 
-- `'under18'`, bawaannya: setiap usulan yang penulisnya mengisi rentang usia di bawah 18 tahun, atau tidak mengisinya. Untuk ini formulirnya perlu menanyakan rentang usia, dalam properti yang disebut `$wgBenangMerahAgeBandProperty` (bawaannya `Response age band`), dan Semantic MediaWiki perlu ada untuk membacanya.
+- `'under18'`, bawaannya: setiap usulan yang halamannya pernah memuat rentang usia di bawah 18 tahun, atau tidak memuatnya. Bila `$wgBenangMerahAgeBandProperty` tidak diisi, seperti bawaannya, itu berarti setiap usulan.
 - `'all'`: setiap usulan. Pilih ini untuk Wikithon pelajar sekolah.
 - `'none'`: tidak ada usulan. Pilih ini hanya untuk Wikithon yang semua penulisnya sudah 18 tahun atau lebih, atau bila proses tuan rumah sendiri sudah mendapat persetujuan setiap wali sebelum ada yang menulis.
 
-**Bila formulirnya tidak menanyakan usia.** Dengan `'under18'`, usulan tanpa rentang usia dihitung sebagai di bawah 18 tahun, jadi setiap usulan menunggu catatan wali, sama seperti `'all'`. Ini disengaja: tidak ada yang dipakai berdasarkan tebakan. Tambahkan kolom rentang usia ke formulir sebelum Wikithon dimulai (formulir wiki pengembangan punya satu, `age_band`), atau tetap pakai bawaannya dan catat persetujuan setiap wali, atau, untuk Wikithon yang semua penulisnya dewasa, pakai `'none'`.
+**Jauhkan usia dari wiki.** Rentang usia di formulir bersifat publik: siapa pun bisa membacanya di teks halaman, riwayatnya, kueri Semantic MediaWiki, dan API. Untuk Wikithon apa pun yang terbuka bagi pelajar sekolah, jangan taruh di halaman: biarkan `$wgBenangMerahAgeBandProperty` tidak diisi, seperti bawaannya, dan ambil usia setiap penulis dari pendaftaran tuan rumah sendiri. Setiap usulan lalu menunggu salah satu dari dua catatan kurator: bahwa orang tua atau wali setuju, atau bahwa penulisnya sudah berusia 18 tahun ke atas. Ini disengaja: tidak ada yang dipakai berdasarkan tebakan. Bila rentang usia tetap ada di halaman, sebutkan propertinya di `$wgBenangMerahAgeBandProperty` (Semantic MediaWiki yang membacanya) dan tanyakan hanya "di bawah 18" atau "18 ke atas". Itu pun, rentang usia hanya dihitung bila pembuat halaman mengisi 18 ke atas di setiap revisi: satu revisi saja yang di bawah 18, atau kosong, termasuk suntingan orang lain, membuat usulan itu tetap menunggu sampai kurator mencatatnya.
 
-**Mencatatnya.** Di `Special:BenangMerahConsent`, kurator memilih "Orang tua atau wali setuju, di luar wiki", menulis halaman usulannya, atau beberapa sekaligus, satu per baris (paling banyak 100, misalnya untuk satu kelas yang formulirnya kembali bersamaan), dan alasan yang menyebut di mana persetujuan itu disimpan, tanpa nama, kontak, atau usia. Setiap halaman mendapat catatannya sendiri di log persetujuan, beserta siapa yang mencatat dan kapan. Bila wali menarik persetujuannya, catat "Persetujuan orang tua atau wali ditarik": usulan itu tidak dipakai lagi sejak tampilan dan ekspor berikutnya. `exportResponses.php --verbose` mendaftar usulan yang masih menunggu, sebagai "belum ada catatan persetujuan orang tua atau wali".
+**Mencatatnya.** Di `Special:BenangMerahConsent`, kurator memilih "Orang tua atau wali setuju, di luar wiki", atau "Penulis sudah berusia 18 tahun ke atas, sesuai pendaftaran tuan rumah sendiri", menulis halaman usulannya, atau beberapa sekaligus, satu per baris (paling banyak 100, misalnya untuk satu kelas yang formulirnya kembali bersamaan), dan alasan yang menyebut di mana persetujuan atau pendaftaran itu disimpan, tanpa nama, kontak, atau usia. Setiap halaman mendapat catatannya sendiri di log persetujuan, beserta siapa yang mencatat dan kapan. Judul yang tidak menunjuk halaman yang boleh dibaca kurator dilewati, dan halamannya menyebutkan hal itu. Bila wali menarik persetujuannya, atau catatan 18 tahun ke atas ternyata keliru, catat "Persetujuan orang tua atau wali, atau catatan bahwa penulis sudah berusia 18 tahun ke atas, ditarik": usulan itu tidak dipakai lagi sejak tampilan dan ekspor berikutnya. `exportResponses.php --verbose` mendaftar usulan yang masih menunggu, sebagai "belum ada catatan persetujuan orang tua atau wali".
 
 ## Putaran pertama
 
@@ -366,11 +368,13 @@ sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
 
 - `git pull` memperbarui ekstensi, mesin, dan `round.sh` sekaligus, karena wiki memakai ekstensi lewat tautan ke folder ini. Baca dulu perubahan di [README ekstensi](../mediawiki/README.md), terutama bagian Pengaturan dan Privasi.
 - `uv sync --locked` menyamakan paket Python mesin dengan versi barunya.
-- Jalankan `update.php` setiap kali memperbarui, seperti untuk ekstensi apa pun: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. Pembaruan yang pertama kali mencatat jawaban persetujuan setiap revisi saat disimpan membuat tabel untuk itu; tepat setelah pembaruan tersebut, jalankan `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` sekali, sebelum ada yang mengubah templat tanggapan. Kalau dijalankan lagi, perintah ini hanya mencatat yang masih kurang.
+- Jalankan `update.php` setiap kali memperbarui, seperti untuk ekstensi apa pun: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. Pembaruan yang pertama kali mencatat jawaban persetujuan setiap revisi saat disimpan membuat tabel untuk itu; tepat setelah pembaruan tersebut, jalankan `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` sekali, sebelum ada yang mengubah templat tanggapan. Jalankan lagi tepat setelah pembaruan yang pertama kali mencatat rentang usia setiap revisi, yang menambah satu kolom ke tabel itu: perintah ini mengisi rentang usia revisi yang dicatat sebelumnya. Kalau dijalankan lagi, perintah ini hanya mencatat yang masih kurang, dan tidak pernah membaca sekarang revisi yang disimpan sejak jawaban dicatat, kecuali revisi itu disebut dengan `--pages` atau `--revisions`.
 - Kalau `--check` bilang modelnya belum diunduh, berarti versi baru memakai model lain: jalankan `--fetch-model` sekali lagi.
 - Kalau `benang-merah-round.service` atau `.timer` di folder `mediawiki/round` berubah, salin lagi ke `/etc/systemd/system/` dan jalankan `sudo systemctl daemon-reload`.
 
 ## Menghapus semuanya
+
+Benang Merah menyimpan lebih dari sekadar halamannya di wiki: tiga tabel, log yang hanya bisa dibaca kurator, tag perubahan, entri daftar pantauan, dan satu kelompok pengguna. Langkah-langkah ini menghapus semuanya, dengan urutan ini: `removeData.php` membutuhkan ekstensi yang masih terpasang, dan tabelnya baru boleh dihapus setelah ekstensi keluar dari `LocalSettings.php`. [README ekstensi](../mediawiki/README.md#removing-it) (berbahasa Inggris) mendaftar semua yang disimpannya dan di mana.
 
 1. **Hentikan jadwalnya.**
 
@@ -382,25 +386,51 @@ sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
 
    Dengan cron: `sudo rm /etc/cron.d/benang-merah`.
 
-2. **Putuskan nasib halaman hasil.** Halaman `BenangMerah:<nama Wikithon>` tidak menyimpan kata-kata usulan, hanya penunjuk ke usulan dan keputusan kurator. Putuskan bersama kurator apakah halaman itu dipertahankan. Kalau akan dihapus, hapus sebelum ekstensinya dilepas, karena tanpa ekstensi wiki tidak bisa menampilkannya lagi.
+2. **Putuskan dua hal bersama tuan rumah dan kurator.** Keduanya tidak bisa dibatalkan.
 
-3. **Lepas ekstensinya.** Hapus `wfLoadExtension( 'BenangMerah' );` dan pengaturan `$wgBenangMerah...` dari `LocalSettings.php`, lalu tautannya:
+   - **Halaman hasil.** Langkah 4 menghapus setiap halaman `BenangMerah:<nama Wikithon>` beserta halaman pembicaraannya, dan membuang setiap revisinya untuk selamanya, termasuk yang sudah dihapus sebelumnya: dari basis data, bukan hanya dari tampilan. Revisi terbaru sebuah hasil menyimpan penunjuk ke usulan serta keputusan, label, dan catatan kurator; revisi yang disimpan versi-versi sebelumnya juga memuat kata-kata usulan yang dikutipnya dan alasan tanda ([hasil yang disimpan versi sebelumnya](../mediawiki/README.md#results-saved-by-earlier-versions)). Untuk menyimpan keputusan kurator, simpan dulu revisi terbaru setiap halaman hasil, dari folder wiki: `sudo -u www-data php maintenance/run.php dumpBackup --current --filter=namespace:2440 > results.xml`, dengan nomor ruang nama milik wiki itu kalau memilih nomor lain, lalu jaga berkas itu sehati-hati cadangan. Wiki tidak bisa menampilkan hasil tanpa ekstensinya, jadi tuan rumah yang ingin hasilnya tetap ada di wiki sebaiknya mempertahankan ekstensinya dan cukup menyembunyikan revisi-revisi lamanya.
+   - **Log persetujuan.** Catatan kurator tentang persetujuan, penarikan, dan persetujuan wali, masing-masing dengan alasan dari kuratornya. Ekstensi ini hanya membolehkan kurator membacanya. Begitu ekstensinya dilepas, MediaWiki menampilkan log itu kepada siapa pun yang bisa membaca wiki, padahal catatan wali menunjukkan bahwa penulisnya berusia di bawah 18 tahun. Hapus log itu di langkah 4 dengan `--consent-log`, atau simpan dengan `--keep-consent-log` dan tambahkan baris ini ke `LocalSettings.php` sebelum langkah 5, supaya hanya pengurus yang bisa membacanya:
+
+     ```php
+     $wgLogRestrictions['benangmerah'] = 'deletelogentry';
+     ```
+
+3. **Lihat apa saja yang ada, dan lepaskan hasil dari halaman lain.**
 
    ```sh
+   cd /var/www/mediawiki
+   sudo -u www-data php maintenance/run.php BenangMerah:removeData
+   ```
+
+   Perintah ini tidak mengubah apa pun. Ia menghitung halaman hasil dan halaman pembicaraannya beserta revisinya, revisi yang sudah dihapus, entri daftar pantauan, entri log persetujuan, tag perubahan, dan tabelnya, lalu mendaftar halaman yang menampilkan hasil dengan `{{#benangmerah:}}`, misalnya halaman isu sebuah Wikithon. Tanpa ekstensinya, halaman-halaman itu menampilkan kode tersebut sebagai teks biasa, jadi suntinglah sesuai keinginan komunitas.
+
+4. **Hapus yang disimpan ekstensinya**, selagi ekstensinya masih terpasang:
+
+   ```sh
+   sudo -u www-data php maintenance/run.php BenangMerah:removeData --remove --consent-log
+   ```
+
+   Atau `--keep-consent-log`, sesuai keputusan di langkah 2. Tanpa salah satunya, perintah ini menolak berjalan selama log itu masih berisi. Ia menghapus setiap halaman hasil dan halaman pembicaraannya seperti MediaWiki menghapus halaman, sehingga tautan, entri pencarian, dan baris yang disimpan ekstensi untuk halaman itu ikut hilang, dan log penghapusan mendapat satu entri untuk setiap halaman, dengan alasan "Benang Merah sedang dilepas dari wiki ini", dalam bahasa wiki itu (`--reason` memberi alasan lain). Lalu ia membuang setiap revisinya untuk selamanya, beserta teksnya dan ringkasan suntingan yang tidak dipakai di tempat lain, mencabutnya dari setiap daftar pantauan, menghapus tag perubahan `benangmerah-import` dan `benangmerah-curation`, dan, dengan `--consent-log`, log persetujuan beserta alasan para kurator. Halaman usulan tidak pernah diubahnya. Terakhir, ia menampilkan apa yang tersisa, yang semestinya tinggal tabel-tabelnya saja. Bila ada halaman yang gagal dihapus, ia menyebut halaman mana dan sebabnya; jalankan lagi setelah masalahnya beres. Bila wiki menyimpan teks revisinya di penyimpanan eksternal, ia menyebut berapa teks yang ada di sana, untuk dihapus oleh administrator basis data. `deleteArchivedRevisions.php` bawaan MediaWiki tidak cukup: skrip itu mengosongkan arsip seluruh wiki dan membiarkan teksnya tetap di basis data.
+
+5. **Lepas ekstensinya.** Hapus `wfLoadExtension( 'BenangMerah' );`, pengaturan `$wgBenangMerah...`, dan baris apa pun yang memberi hak `benangmerah-curate` dari `LocalSettings.php`. Lalu:
+
+   ```sh
+   sudo -u www-data php maintenance/run.php sql /opt/benang-merah/mediawiki/BenangMerah/sql/drop-tables.sql
+   sudo -u www-data php maintenance/run.php emptyUserGroup benangmerah-curator
    sudo rm /var/www/mediawiki/extensions/BenangMerah
    ```
 
-   Lalu hapus tabelnya, yang hanya memuat, untuk setiap revisi halaman usulan, apakah revisi itu berkata ya atau tidak saat disimpan: `DROP TABLE benangmerah_answer;` di basis data wiki, dengan awalan tabel wiki di depan namanya kalau ada (`sudo -u www-data php maintenance/run.php sql` membuka prompt untuk itu).
+   Perintah pertama menghapus ketiga tabelnya, dengan awalan tabel wiki kalau ada, di MySQL, MariaDB, SQLite, atau PostgreSQL: `benangmerah_answer`, jawaban setiap revisi halaman usulan saat disimpan, misalnya apakah revisi itu berkata ya atau tidak, dan apakah rentang usianya 18 tahun ke atas; `benangmerah_screening`, alasan tanda dari mesin beserta catatannya, untuk kurator; dan `benangmerah_reading`, hasil mana yang menyebut usulan mana. Setiap tabel dihapus utuh, apa pun isinya yang masih tersisa. Perintah itu juga menghapus catatan yang disimpan `update.php` tentang kapan ekstensi mulai mencatat jawaban, supaya pemasangan berikutnya mulai dari awal. Perintah kedua mengeluarkan semua orang dari kelompok kurator.
 
-4. **Hapus pengaturan, folder kerja, dan kodenya.** Folder kerja memuat log dan model.
+6. **Hapus pengaturan, folder kerja, dan kodenya.** Folder kerja memuat log dan model.
 
    ```sh
    sudo rm -r /etc/benang-merah /var/lib/benang-merah /opt/benang-merah
    ```
 
-5. **Hapus cache uv**, dengan akun yang memasangnya: `uv cache clean`. Untuk menghapus uv sendiri, ikuti [panduannya](https://docs.astral.sh/uv/getting-started/installation/#uninstallation).
+7. **Hapus cache uv**, dengan akun yang memasangnya: `uv cache clean`. Untuk menghapus uv sendiri, ikuti [panduannya](https://docs.astral.sh/uv/getting-started/installation/#uninstallation).
 
-Yang tetap ada di wiki: halaman-halaman usulan, persis seperti ditulis penulisnya, kategori persetujuan, dan log persetujuan.
+Yang tetap ada di wiki: halaman-halaman usulan, persis seperti ditulis penulisnya, beserta kategori persetujuan dan pilihan keluar; log MediaWiki sendiri tentang halaman hasil, yang menyebut nama Wikithon dan siapa yang membuat, mengimpor, memindahkan, melindungi, atau menghapus setiap halaman, seperti untuk halaman apa pun; log persetujuan, kalau tuan rumah menyimpannya; ringkasan suntingan dan alasan yang juga dipakai di tempat lain di wiki, karena MediaWiki menyimpan setiap teks sekali saja untuk semua yang memakainya; dan catatan MediaWiki tentang siapa yang pernah menjadi kurator. Cache MediaWiki melepas isinya tentang hasil begitu kedaluwarsa, dan entri milik ekstensi di sana kedaluwarsa dalam seminggu. Cadangan yang dibuat sebelumnya masih memuat semuanya: hapuslah sesuai aturan tuan rumah tentang cadangan.
 
 ## Lisensi
 
