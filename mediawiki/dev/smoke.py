@@ -182,10 +182,12 @@ engine's own neighbours, a synthetic proposal's page lists some of them.
 Then it measures the result views at scale: make_scale.py writes 3,000
 synthetic proposal pages and results for 72, 1,000 and 3,000 of them, which
 are imported; the reader and curator views of each, the page that merges a
-group, the result page, one curator action, the list of results, and an
-import above the page size limit are timed on a web server of their own, and
-the table is printed, kept as bench.md in the work folder and added to the
-summary of a GitHub Actions run. With those results it checks that the
+group, the page of a group's proposals, the result page, one curator action,
+the Wikithon's page that embeds the result, the list of results, the first
+page of a list of 50 results of 1,000 proposals each, and an import above the
+page size limit are timed on a web server of their own, and the table is
+printed, kept as bench.md in the work folder and added to the summary of a
+GitHub Actions run. With those results it checks that the
 groups, the unique voices and the flagged proposals of a result (which only
 curators see), the table of
 groups on its result page, the proposals of a long group and the list of
@@ -5465,6 +5467,11 @@ def check_notices(mw: Path, work: Path) -> None:
 # one more whose result is larger than MediaWiki's default page size limit.
 SCALE_SIZES = (72, 1000, 3000)
 SCALE_OVER_LIMIT = 8000
+# A list of many large results: how many, and how many proposals each names.
+# Their Wikithons sort first, so they fill the first page of the list.
+LARGE_RESULTS = 50
+LARGE_RESULT_SIZE = 1000
+LARGE_PREFIX = "Wikithon:Besar_"
 # PHP stops a request of the measurements after this many seconds.
 BENCH_TIME_LIMIT = 120
 
@@ -5527,7 +5534,8 @@ def php_problem(body: str) -> str:
 
 def measure(session: Session, title: str, **params: str) -> dict:
     """Status, size and time of one view: the median of three runs, or one run
-    when it fails or takes more than ten seconds."""
+    when it fails or takes more than ten seconds. The time of the first run is
+    kept too, for a view that is faster once something is cached."""
     times: list[float] = []
     status, body = 0, ""
     for _ in range(3):
@@ -5540,8 +5548,10 @@ def measure(session: Session, title: str, **params: str) -> dict:
                 "status": 0,
                 "bytes": 0,
                 "seconds": seconds,
+                "first": seconds,
                 "problem": "no answer",
                 "quotes": 0,
+                "listed": 0,
             }
         times.append(time.perf_counter() - start)
         if status != 200 or times[-1] > 10:
@@ -5550,8 +5560,10 @@ def measure(session: Session, title: str, **params: str) -> dict:
         "status": status,
         "bytes": len(body.encode("utf-8")),
         "seconds": statistics.median(times),
+        "first": times[0],
         "problem": "" if status == 200 else php_problem(body) or f"HTTP {status}",
         "quotes": body.count('class="ext-benangmerah-original"'),
+        "listed": body.count('class="ext-benangmerah-list-name"'),
     }
 
 
@@ -5607,10 +5619,13 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
 
     The proposals are pages on the wiki, so the views link to them and quote
     them as on a real Wikithon. Each size is imported with importClusters.php,
-    then viewed by a reader and by a curator, the page that merges a group and
-    the result page are viewed, and one curator action is timed. Then the list of results, and an
-    import of a result above the page size limit. The table is printed, kept as
-    bench.md in the work folder, and added to the summary of a GitHub Actions run.
+    then viewed by a reader and by a curator, the page that merges a group, the
+    page of a group's proposals and the result page are viewed, and one curator
+    action is timed; then g1 becomes a priority, and the Wikithon's own page,
+    which embeds the result, is viewed. Then the list of results, the first page
+    of a list of 50 results of 1,000 proposals each, and an import of a result
+    above the page size limit. The table is printed, kept as bench.md in the work
+    folder, and added to the summary of a GitHub Actions run.
     """
     scale = work / "scale"
     scale.mkdir(exist_ok=True)
@@ -5665,6 +5680,7 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
                 )
             curating = measure(curator, view)
             merging = measure(curator, view, **{"bm-merge": "g2"})
+            members = measure(curator, view, **{"bm-members": "g1"})
             result_page = measure(anon, f"BenangMerah:{wikithon}")
             length = page_info(anon, f"BenangMerah:{wikithon}")[0]["length"]
             token = curator.token()
@@ -5682,6 +5698,7 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
             )
             action_seconds = time.perf_counter() - start
             acted = status == 200 and '"result":"Success"' in body.replace(" ", "")
+            embed = measure_embed(curator, anon, wikithon, check_it=proposals == SCALE_SIZES[0])
             rows.append(
                 {
                     "proposals": proposals,
@@ -5692,11 +5709,14 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
                     "reader": reader,
                     "curator": curating,
                     "merge": merging,
+                    "members": members,
                     "page": result_page,
                     "action_seconds": action_seconds if acted else None,
+                    "embed": embed,
                 }
             )
         listing = measure(anon, "Special:BenangMerah")
+        large = measure_large_list(mw, scale, anon)
 
         over = make_scale.result(SCALE_OVER_LIMIT)
         over_page = f"BenangMerah:{over['wikithon']['id']}"
@@ -5711,16 +5731,31 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
             check=False,
         )
         refused = answer.returncode != 0
-        report(work, general, smw, rows, listing, over, "refused it" if refused else "saved anyway")
+        report(
+            work,
+            general,
+            smw,
+            rows,
+            listing,
+            large,
+            over,
+            "refused it" if refused else "saved anyway",
+        )
 
         check(
             all(
                 row[name]["status"] == 200 and row[name]["bytes"] < 1e6
                 for row in rows
-                for name in ("reader", "curator", "merge", "page")
+                for name in ("reader", "curator", "merge", "members", "page", "embed")
             ),
-            f"the reader, curator and merge views and the result page answer, under 1 MB,"
-            f" up to {largest:,} proposals",
+            "the reader, curator and merge views, the page of a group's proposals, the result"
+            f" page and the page that embeds it answer, under 1 MB, up to {largest:,} proposals",
+        )
+        check(
+            large["status"] == 200 and large["listed"] > 0,
+            f"the first page of a list of {LARGE_RESULTS} results of {LARGE_RESULT_SIZE:,}"
+            " proposals each answers",
+            view_cell(large),
         )
         check(
             refused
@@ -5734,12 +5769,59 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
         check_action_size_limit(mw, curator, over)
 
 
+def measure_embed(curator: Session, anon: Session, wikithon: str, check_it: bool) -> dict:
+    """Make g1 a priority, have the Wikithon's own page embed the result, and
+    measure that page as a reader sees it."""
+    answer = curator.api(
+        action="benangmerah",
+        wikithon=wikithon,
+        op="setpriority",
+        group="g1",
+        token=curator.token(),
+    )
+    if answer.get("benangmerah", {}).get("result") != "Success":
+        raise SystemExit(f"FAILED: could not mark g1 of {wikithon} as a priority: {answer}")
+    edit = curator.api(
+        action="edit",
+        title=wikithon,
+        text=f"{{{{#benangmerah:{wikithon}}}}}",
+        summary="Smoke test: embed the result",
+        token=curator.token(),
+    )
+    if edit.get("edit", {}).get("result") != "Success":
+        raise SystemExit(f"FAILED: could not embed the result of {wikithon}: {edit}")
+    if check_it:
+        _, _, html = anon.get("index.php", title=wikithon, uselang="en")
+        check(
+            len(embed_facts(html)) == 1,
+            f"{wikithon}, which embeds its result, lists its one priority group",
+        )
+    return measure(anon, wikithon)
+
+
+def measure_large_list(mw: Path, scale: Path, anon: Session) -> dict:
+    """Import LARGE_RESULTS results of LARGE_RESULT_SIZE proposals each, whose
+    Wikithons sort first, and measure the first page of the list of results."""
+    results = []
+    for number in range(1, LARGE_RESULTS + 1):
+        entry = make_scale.result(LARGE_RESULT_SIZE)
+        entry["wikithon"]["id"] = f"{LARGE_PREFIX}{number:02d}"
+        results.append((f"BenangMerah:{entry['wikithon']['id']}", entry))
+    dump = scale / "large-results.xml"
+    dump.write_text(result_dump(results, "Smoke test: one of many large results"), encoding="utf-8")
+    run_maintenance(mw, "importDump", "--username-prefix=smoke", str(dump))
+    run_maintenance(mw, "runJobs")
+    dump.unlink()
+    return measure(anon, "Special:BenangMerah")
+
+
 def report(
     work: Path,
     general: dict,
     smw: bool,
     rows: list[dict],
     listing: dict,
+    large: dict,
     over: dict,
     outcome: str,
 ) -> None:
@@ -5751,9 +5833,10 @@ def report(
         "",
         (
             "| Proposals | Groups | Unique voices | Stored result | Import | Reader view "
-            "| Curator view | Merge page | Result page view | Curator action |"
+            "| Curator view | Merge page | Group page | Result page view | Curator action "
+            "| Embed |"
         ),
-        "|---:|---:|---:|---:|---:|---|---|---|---|---:|",
+        "|---:|---:|---:|---:|---:|---|---|---|---|---|---:|---|",
     ]
     for row in rows:
         action = duration(row["action_seconds"]) if row["action_seconds"] is not None else "failed"
@@ -5761,11 +5844,33 @@ def report(
             f"| {row['proposals']:,} | {row['groups']:,} | {row['unique']:,} "
             f"| {amount(row['stored'])} | {duration(row['import_seconds'])} "
             f"| {view_cell(row['reader'])} | {view_cell(row['curator'])} "
-            f"| {view_cell(row['merge'])} | {view_cell(row['page'])} | {action} |"
+            f"| {view_cell(row['merge'])} | {view_cell(row['members'])} "
+            f"| {view_cell(row['page'])} | {action} | {view_cell(row['embed'])} |"
+        )
+    views = ("reader", "curator", "merge", "members", "page", "embed")
+    lines += [
+        "",
+        "The first of the three runs of each view:",
+        "",
+        "| Proposals | Reader view | Curator view | Merge page | Group page | Result page view "
+        "| Embed |",
+        "|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for row in rows:
+        lines.append(
+            f"| {row['proposals']:,} | "
+            + " | ".join(duration(row[name]["first"]) for name in views)
+            + " |"
         )
     lines += [
         "",
-        f"List of results (Special:BenangMerah): {view_cell(listing)}.",
+        f"List of results (Special:BenangMerah): {view_cell(listing)}, first run"
+        f" {duration(listing['first'])}.",
+        (
+            f"First page of a list of {LARGE_RESULTS} results of {LARGE_RESULT_SIZE:,}"
+            f" proposals each: {view_cell(large)}, first run {duration(large['first'])},"
+            f" {large['listed']} results on the page."
+        ),
         (
             f"A result of {SCALE_OVER_LIMIT:,} proposals ({amount(stored(over))}, above the "
             f"default limit of 2 MiB): importClusters.php {outcome}."
@@ -5776,7 +5881,10 @@ def report(
     print(table)
     (work / "bench.md").write_text(table, encoding="utf-8")
     (work / "bench.json").write_text(
-        json.dumps({"rows": rows, "list": listing, "over_limit": outcome}, indent=1),
+        json.dumps(
+            {"rows": rows, "list": listing, "large_list": large, "over_limit": outcome},
+            indent=1,
+        ),
         encoding="utf-8",
     )
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
