@@ -3283,6 +3283,7 @@ def without_proposal(data: dict, rid: str) -> None:
     for key in neighbours:
         neighbours[key] = [n for n in neighbours[key] if n["response_id"] != rid]
     data.get("glosses", {}).pop(rid, None)
+    data.get("revisions", {}).pop(rid, None)
 
 
 def check_carry_over(base: str, mw: Path, work: Path, credentials: dict[str, str]) -> None:
