@@ -25,7 +25,7 @@
     "responses_total": 13,
     "responses_grouped": 10,
     "responses_unique": 2,
-    "responses_flagged": 2,
+    "responses_flagged": 3,
     "languages": {
       "id": 6,
       "jv": 3,
@@ -204,7 +204,8 @@
         },
         {
           "response_id": "WikithonResponse:Accessibility_check_07",
-          "lang": "id"
+          "lang": "id",
+          "masked": true
         }
       ],
       "members": [
@@ -309,6 +310,13 @@
       ],
       "duplicate_of": "WikithonResponse:Accessibility_check_01",
       "detail": "The same words as an earlier proposal, apart from capitals and spaces."
+    },
+    {
+      "response_id": "WikithonResponse:Accessibility_check_07",
+      "reasons": [
+        "link"
+      ],
+      "detail": "Has 1 link, masked in quotes."
     }
   ],
   "neighbours": {

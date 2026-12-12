@@ -24,5 +24,51 @@
 		],
 		"indexes": [],
 		"pk": [ "bma_rev", "bma_category" ]
+	},
+	{
+		"name": "benangmerah_reading",
+		"comment": "Which results list close proposals in other languages for which proposal, so that the reading box on a proposal's page reads only the results that name it. Made again from a result page each time a revision of it is saved.",
+		"columns": [
+			{
+				"name": "bmrd_key",
+				"comment": "The proposal: p and the id of its page, for a proposal the result pins to its page, or t and the SHA-1 of its id in hexadecimal, for one it does not",
+				"type": "binary",
+				"options": { "length": 41, "notnull": true }
+			},
+			{
+				"name": "bmrd_result",
+				"comment": "The result page (page_id)",
+				"type": "integer",
+				"options": { "unsigned": true, "notnull": true }
+			}
+		],
+		"indexes": [
+			{
+				"name": "bmrd_result",
+				"columns": [ "bmrd_result" ],
+				"unique": false
+			}
+		],
+		"pk": [ "bmrd_key", "bmrd_result" ]
+	},
+	{
+		"name": "benangmerah_screening",
+		"comment": "Why the engine held proposals of a result back from quotes, for curators only: the result page keeps read_first in place of these reasons. Written by importClusters.php.",
+		"columns": [
+			{
+				"name": "bms_page",
+				"comment": "The result page (page_id)",
+				"type": "integer",
+				"options": { "unsigned": true, "notnull": true }
+			},
+			{
+				"name": "bms_flags",
+				"comment": "JSON: for each proposal flagged with a screening reason, by its id, its reasons and the engine's note",
+				"type": "blob",
+				"options": { "length": 16777215, "notnull": true }
+			}
+		],
+		"indexes": [],
+		"pk": [ "bms_page" ]
 	}
 ]

@@ -339,6 +339,33 @@ class CarryTest extends TestCase {
 		self::assertValid( $carried );
 	}
 
+	public function testTheNeutralMarkerHoldsBackAQuoteAsTheReasonsDid() {
+		$worked = self::result( [ 'g1' => [ 'ABC', [ 'status' => 'confirmed' ] ], 'g2' => [ 'DE' ] ], 'F' );
+		// A is withdrawn, so g1 needs another proposal to quote, and the engine
+		// flagged both that are left. The import gives read_first in place of
+		// what its screening found in B, before the curators' work is carried over.
+		$next = self::result( [ 'g1' => [ 'BC' ], 'g2' => [ 'DE' ] ], 'F' );
+		$next->flags = [
+			(object)[
+				'response_id' => self::P . 'B',
+				'reasons' => [ 'personal_data' ],
+				'detail' => 'Has what looks like a phone number, masked in quotes.',
+			],
+			(object)[ 'response_id' => self::P . 'C', 'reasons' => [ 'too_short' ] ],
+		];
+		$next->summary->responses_flagged = 2;
+		$next = ClustersDocument::withoutReasons( $next );
+		$carried = Carry::carry( $worked, $next );
+		$this->assertSame( [ 'g1' => 'BC', 'g2' => 'DE' ], self::groups( $carried ) );
+		$this->assertSame( self::ids( 'C' ),
+			array_column( self::group( $carried, 'g1' )->representatives, 'response_id' ),
+			'the proposal a person has to read first is not quoted' );
+		$this->assertEquals( (object)[ 'response_id' => self::P . 'B', 'reasons' => [ 'read_first' ] ],
+			$carried->data->flags[0] );
+		self::assertValid( $carried );
+		self::assertSameAgain( $carried, $next );
+	}
+
 	public function testGroupsMergedIntoARemovedGroupAreLetGo() {
 		$worked = self::result( [
 			'g1' => [ 'AB', [ 'status' => 'confirmed' ] ],

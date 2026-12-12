@@ -10,7 +10,7 @@
   "properties": {
     "schema_version": {
       "enum": ["1.0", "1.1"],
-      "description": "1.1 adds borderline, keyword_langs and member_details to groups, the flag reasons personal_data, link, needs_care, unscreened_script, too_long and unreadable_script, masked, truncated and closest_group to excerpts, chance, neighbours, glosses, the curation of the result as a whole, and the suggested proposals of a group. A reader of 1.1 also reads 1.0, where none of them appear."
+      "description": "1.1 adds borderline, keyword_langs and member_details to groups, the flag reasons personal_data, link, needs_care, unscreened_script, too_long and unreadable_script, and read_first, which only a wiki writes, masked, truncated and closest_group to excerpts, chance, neighbours, glosses, the curation of the result as a whole, and the suggested proposals of a group. A reader of 1.1 also reads 1.0, where none of them appear."
     },
     "generated_at": {
       "type": "string",
@@ -504,9 +504,9 @@
           "type": "array",
           "minItems": 1,
           "items": {
-            "enum": ["empty", "too_short", "placeholder", "duplicate", "field_mismatch", "personal_data", "link", "needs_care", "unscreened_script", "too_long", "unreadable_script"]
+            "enum": ["empty", "too_short", "placeholder", "duplicate", "field_mismatch", "personal_data", "link", "needs_care", "unscreened_script", "too_long", "unreadable_script", "read_first"]
           },
-          "description": "personal_data, link, needs_care, unscreened_script and too_long (since schema 1.1) do not judge anyone: they keep words from being quoted before a person has read the proposal. unscreened_script marks text in a script that screening cannot read word by word, such as Lontara, Makasar, or Balinese or Javanese written without spaces. too_long marks a text or title longer than the 20,000 characters the engine reads of each; it read and screened only their start. unreadable_script (since 1.1) marks a proposal written in a script the model cannot read; a person reads it instead."
+          "description": "personal_data, link, needs_care, unscreened_script and too_long (since schema 1.1) do not judge anyone: they keep words from being quoted before a person has read the proposal. unscreened_script marks text in a script that screening cannot read word by word, such as Lontara, Makasar, or Balinese or Javanese written without spaces. too_long marks a text or title longer than the 20,000 characters the engine reads of each; it read and screened only their start. unreadable_script (since 1.1) marks a proposal written in a script the model cannot read; a person reads it instead. read_first (since 1.1) is written by a wiki, never by the engine: the copy of a result a wiki keeps, which anyone who reads the wiki can read, gives it in place of those five reasons, after the flag's other reasons, and drops the flag's detail and the masked mark of excerpts, which say what screening found. The wiki keeps the reasons for curators only. A flag with read_first gives none of the five and no detail."
         },
         "duplicate_of": {
           "type": "string"

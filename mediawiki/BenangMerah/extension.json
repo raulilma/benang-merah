@@ -47,7 +47,9 @@
 		"BenangMerahClusters": {
 			"class": "MediaWiki\\Extension\\BenangMerah\\Content\\ClustersContentHandler",
 			"services": [
-				"BenangMerah.WikithonPages"
+				"BenangMerah.WikithonPages",
+				"BenangMerah.ReadingIndex",
+				"BenangMerah.ScreeningReasons"
 			]
 		}
 	},
@@ -59,6 +61,7 @@
 				"BenangMerah.CurationService",
 				"BenangMerah.ProposalPolicy",
 				"BenangMerah.ProposalLookup",
+				"BenangMerah.ScreeningReasons",
 				"LanguageNameUtils",
 				"RevisionLookup"
 			]
@@ -94,7 +97,8 @@
 			"class": "MediaWiki\\Extension\\BenangMerah\\Hooks",
 			"services": [
 				"BenangMerah.WikithonPages",
-				"LanguageNameUtils"
+				"LanguageNameUtils",
+				"UserFactory"
 			]
 		},
 		"answers": {
@@ -113,6 +117,7 @@
 				"BenangMerah.ProposalLookup",
 				"BenangMerah.WikithonPages",
 				"BenangMerah.MovedPages",
+				"BenangMerah.ReadingIndex",
 				"LinkRenderer",
 				"LanguageNameUtils"
 			]

@@ -9,9 +9,11 @@ languages, a merged group, a rejected one, borderline marks, unique voices
 with their closest groups, members with their similarities and one a curator
 moved, proposals new since the last import, suggestions for a group, decisions
 an import could not carry over, an empty proposal and a duplicate with the
-engine's English notes, close proposals in other languages, and the note that
-its proposals look no more alike than chance, with its numbers for curators.
-It turns the reading box on, then runs tools/site-check/wiki.mjs on
+engine's English notes, a proposal held back from quotes for a link, which a
+reader sees only as a line saying that some proposals are not quoted and a
+curator sees with its reason, close proposals in other languages, and the note
+that its proposals look no more alike than chance, with its numbers for
+curators. It turns the reading box on, then runs tools/site-check/wiki.mjs on
 
 - Special:BenangMerah, the list of results;
 - the result view on Special:BenangMerah, for a reader, and for a curator with

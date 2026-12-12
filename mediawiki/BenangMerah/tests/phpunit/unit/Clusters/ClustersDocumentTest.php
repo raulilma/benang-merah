@@ -7,6 +7,7 @@ use InvalidArgumentException;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\View\Slice;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 
 /**
  * @covers \MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument
@@ -67,12 +68,95 @@ class ClustersDocumentTest extends TestCase {
 		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_05', 'reasons' => [ 'personal_data' ] ];
 		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_06', 'reasons' => [ 'placeholder' ] ];
 		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_07', 'reasons' => [ 'unscreened_script' ] ];
+		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_02', 'reasons' => [ 'read_first' ] ];
 		$this->assertSame( [
 			'WikithonResponse:Uji_08' => true,
 			'WikithonResponse:Uji_04' => true,
 			'WikithonResponse:Uji_05' => true,
 			'WikithonResponse:Uji_07' => true,
-		], ( new ClustersDocument( $data ) )->getScreened() );
+			'WikithonResponse:Uji_02' => true,
+		], ( new ClustersDocument( $data ) )->getScreened(), 'read_first holds back a quote as the reasons do' );
+	}
+
+	/**
+	 * The fixture with flags of each kind, as the engine writes them: screening
+	 * reasons with a note, alone and next to another reason, and a flag of
+	 * another kind with a note; and an excerpt the engine masked.
+	 */
+	private static function screened(): stdClass {
+		$data = self::fixture()->getData();
+		$data->schema_version = '1.1';
+		$data->flags[] = (object)[
+			'response_id' => 'WikithonResponse:Uji_08',
+			'reasons' => [ 'too_short', 'personal_data', 'link' ],
+			'detail' => 'The longest text has 2 word(s), fewer than 4. Has what looks like a phone number, ' .
+				'masked in quotes. Has 1 link, masked in quotes.',
+		];
+		$data->flags[] = (object)[
+			'response_id' => 'WikithonResponse:Uji_04',
+			'reasons' => [ 'needs_care', 'unscreened_script' ],
+		];
+		$data->flags[] = (object)[
+			'response_id' => 'WikithonResponse:Uji_02',
+			'reasons' => [ 'too_long' ],
+			'detail' => 'The text is longer than the engine reads; only its start was screened.',
+		];
+		$data->flags[] = (object)[
+			'response_id' => 'WikithonResponse:Uji_06',
+			'reasons' => [ 'unreadable_script' ],
+			'detail' => 'Written in a script the model cannot read.',
+		];
+		$data->unique[0]->masked = true;
+		$data->groups[0]->representatives[0]->truncated = true;
+		return $data;
+	}
+
+	public function testWithoutReasons() {
+		$data = self::screened();
+		$before = json_encode( $data );
+		$copy = ClustersDocument::withoutReasons( $data );
+		$this->assertSame( $before, json_encode( $data ), 'the data given is not changed' );
+
+		$flags = array_column( array_map( 'get_object_vars', $copy->flags ), null, 'response_id' );
+		$this->assertSame( [ 'response_id' => 'WikithonResponse:Uji_08', 'reasons' => [ 'too_short', 'read_first' ] ],
+			$flags['WikithonResponse:Uji_08'], 'the other reasons stay, before read_first, and the note goes' );
+		$this->assertSame( [ 'read_first' ], $flags['WikithonResponse:Uji_04']['reasons'],
+			'two screening reasons make one read_first' );
+		$this->assertSame( [ 'response_id' => 'WikithonResponse:Uji_02', 'reasons' => [ 'read_first' ] ],
+			$flags['WikithonResponse:Uji_02'], 'too_long is one of them' );
+		$this->assertSame( 'Written in a script the model cannot read.', $flags['WikithonResponse:Uji_06']['detail'],
+			'a flag without a screening reason keeps its note' );
+		$this->assertSame( [ 'empty' ], $flags['WikithonResponse:Uji_09']['reasons'] );
+		$this->assertObjectNotHasProperty( 'masked', $copy->unique[0], 'no excerpt says the engine masked it' );
+		$this->assertTrue( $copy->groups[0]->representatives[0]->truncated );
+
+		$doc = new ClustersDocument( $copy );
+		$this->assertSame( [], $doc->getReasonPaths() );
+		$this->assertSame( [], $doc->getScreeningReasons(), 'the copy says nothing of what was found' );
+		$this->assertSame( ( new ClustersDocument( $data ) )->getScreened(), $doc->getScreened(),
+			'and holds back the same proposals' );
+		$this->assertSame( json_encode( $copy ), json_encode( ClustersDocument::withoutReasons( $copy ) ),
+			'a copy stays as it is' );
+	}
+
+	public function testScreeningReasons() {
+		$doc = new ClustersDocument( self::screened() );
+		$this->assertEquals( [
+			'WikithonResponse:Uji_08' => (object)[
+				'reasons' => [ 'too_short', 'personal_data', 'link' ],
+				'detail' => 'The longest text has 2 word(s), fewer than 4. Has what looks like a phone number, ' .
+					'masked in quotes. Has 1 link, masked in quotes.',
+			],
+			'WikithonResponse:Uji_04' => (object)[ 'reasons' => [ 'needs_care', 'unscreened_script' ] ],
+			'WikithonResponse:Uji_02' => (object)[
+				'reasons' => [ 'too_long' ],
+				'detail' => 'The text is longer than the engine reads; only its start was screened.',
+			],
+		], $doc->getScreeningReasons(), 'only flags with a screening reason, with all their reasons and the note' );
+		$this->assertSame( [
+			'/unique/0/masked', '/flags/2/reasons', '/flags/2/detail', '/flags/3/reasons', '/flags/4/reasons',
+			'/flags/4/detail',
+		], $doc->getReasonPaths() );
 	}
 
 	public function testRevisions() {
@@ -384,6 +468,7 @@ class ClustersDocumentTest extends TestCase {
 		];
 		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_05', 'reasons' => [ 'personal_data' ] ];
 		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_06', 'reasons' => [ 'too_short' ] ];
+		$data->flags[] = (object)[ 'response_id' => 'WikithonResponse:Uji_03', 'reasons' => [ 'read_first' ] ];
 		$data->neighbours = (object)[
 			'WikithonResponse:Uji_01' => [
 				$pointer( 'Uji_05', 'en', 0.61 ),
@@ -402,10 +487,11 @@ class ClustersDocumentTest extends TestCase {
 
 		$list = $doc->getReadingList( 'WikithonResponse:Uji_01' );
 		$this->assertSame(
-			[ 'WikithonResponse:Uji_02', 'WikithonResponse:Uji_06', 'WikithonResponse:Uji_03' ],
+			[ 'WikithonResponse:Uji_02', 'WikithonResponse:Uji_06', 'WikithonResponse:Uji_04' ],
 			array_map( static fn ( object $p ): string => $p->response_id, $list ),
-			'closest first, at most three, without the one flagged personal_data, the proposal itself,'
-				. ' a pointer without a language or a repeat; a flag that does not hold back words keeps it'
+			'closest first, at most three, without the one flagged personal_data, the one with read_first,'
+				. ' the proposal itself, a pointer without a language or a repeat; a flag that does not hold'
+				. ' back words keeps it'
 		);
 		$this->assertSame( 'jv', $list[0]->lang );
 		$this->assertSame( [], $doc->getReadingList( 'WikithonResponse:Uji_08' ), 'compared, but none close' );

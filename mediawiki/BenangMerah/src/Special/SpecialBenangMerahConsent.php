@@ -9,6 +9,7 @@ use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Html\Html;
 use MediaWiki\HTMLForm\HTMLForm;
+use MediaWiki\Message\Message;
 use MediaWiki\SpecialPage\FormSpecialPage;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Title\Title;
@@ -114,11 +115,12 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 	public function onSubmit( array $data ) {
 		$page = $this->titleFactory->newFromText( (string)$data['Page'] );
 		if ( !$page || !$page->exists() ) {
-			return [ [ 'benangmerah-consent-error-page', (string)$data['Page'] ] ];
+			// HTMLForm parses the message as wikitext: what was typed is plain text in it.
+			return [ [ 'benangmerah-consent-error-page', Message::plaintextParam( (string)$data['Page'] ) ] ];
 		}
 		if ( $page->isRedirect() ) {
 			// A record belongs to a page; a moved proposal's old title is only a redirect.
-			return [ [ 'benangmerah-consent-error-redirect', $page->getPrefixedText() ] ];
+			return [ [ 'benangmerah-consent-error-redirect', Message::plaintextParam( $page->getPrefixedText() ) ] ];
 		}
 		$record = (string)$data['Record'];
 		if ( !in_array( $record, [ ConsentRule::RECORD_CONSENT, ConsentRule::RECORD_WITHDRAW ], true ) ) {
