@@ -244,10 +244,13 @@ class ClustersRenderer {
 	 * @param stdClass $group A group that is not merged into another
 	 * @param CurationForms|null $forms Curator controls, or null for readers
 	 * @param bool $open Whether the curator controls start open
+	 * @param string $notice HTML of a notice about this group, such as what a curator
+	 *  action saved, shown under its heading, where the page opens after the action
 	 * @return string HTML
 	 */
 	public function renderGroup(
-		ClustersDocument $doc, stdClass $group, ?CurationForms $forms = null, bool $open = false
+		ClustersDocument $doc, stdClass $group, ?CurationForms $forms = null, bool $open = false,
+		string $notice = ''
 	): string {
 		$id = (string)$group->id;
 		$status = ClustersDocument::getStatus( $group );
@@ -317,7 +320,7 @@ class ClustersRenderer {
 			'class' => "ext-benangmerah-group ext-benangmerah-group--$status",
 			'id' => $anchor,
 			'aria-labelledby' => "$anchor-label",
-		], Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-group-head' ], $head ) . $body );
+		], Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-group-head' ], $head ) . $notice . $body );
 	}
 
 	/**
@@ -1048,6 +1051,8 @@ class ClustersRenderer {
 	 * A box around a table with too many columns for a narrow screen. On such
 	 * a screen the box scrolls sideways instead of the page. The box takes
 	 * keyboard focus and has a name, so it can be scrolled without a mouse.
+	 * The ext.benangMerah.scroll module, which the views that show one load,
+	 * keeps the tab stop only while the box can scroll.
 	 *
 	 * @param string $table HTML of the table
 	 * @param array<string,string> $name [ 'aria-labelledby' => id ] or [ 'aria-label' => text ]

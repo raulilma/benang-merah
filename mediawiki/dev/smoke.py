@@ -9,7 +9,8 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
 - that each wide table of the extension, the list of results and the table of
   groups on a result page, sits in a box that scrolls on a narrow screen,
   with role="region", a tab stop and a name, and that this check fails when
-  the box loses any of them;
+  the box loses any of them; and that the page loads the script that keeps
+  the tab stop only while the box can scroll;
 - curator actions with login and CSRF token, through the API and through the
   form on Special:BenangMerah: each makes a new revision with the right edit
   summary, user and tag, a stale base revision is refused as a conflict, an
@@ -654,6 +655,11 @@ def check_scroll_boxes(anon: Session) -> None:
                 f"{what} ({lang}): its wide table scrolls in a named box that takes focus",
                 "; ".join(problems),
             )
+            check(
+                "ext.benangMerah.scroll" in html,
+                f"{what} ({lang}) loads the script that keeps the tab stop only while the box"
+                " scrolls",
+            )
             pages[table] = html
 
     # The check must be able to fail: take the role, the tab stop or the
@@ -734,7 +740,12 @@ def check_curation(base: str, mw: Path, credentials: dict[str, str]) -> None:
     check(
         group(after, "g1")["curation"]["priority"] is True, "g1 is a priority in the saved result"
     )
-    check("Saved, with the edit summary" in html, "the result view confirms the save")
+    saved = section(html, "g1")
+    check(
+        "Saved, with the edit summary" in saved and 'role="status"' in saved,
+        "the result view confirms the save as a status, in the group it acted on, where the page"
+        " opens",
+    )
 
     # The embed follows once the job queue has run.
     run_maintenance(mw, "runJobs")

@@ -156,6 +156,11 @@
 			"styles": [
 				"ext.benangMerah.less"
 			]
+		},
+		"ext.benangMerah.scroll": {
+			"scripts": [
+				"ext.benangMerah.scroll.js"
+			]
 		}
 	},
 	"config": {

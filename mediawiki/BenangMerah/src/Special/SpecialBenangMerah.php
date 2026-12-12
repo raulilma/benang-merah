@@ -213,6 +213,7 @@ class SpecialBenangMerah extends SpecialPage {
 			return;
 		}
 		$pager = $renderer->pager( $slice, 'results', $this->getPageTitle(), [], 'bm-offset' );
+		$out->addModules( [ 'ext.benangMerah.scroll' ] );
 		$headers = '';
 		foreach ( [ 'wikithon', 'responses', 'groups', 'unique', 'flagged', 'priority', 'changed' ] as $column ) {
 			// Messages: benangmerah-list-wikithon, benangmerah-list-responses, benangmerah-list-groups,
@@ -384,10 +385,13 @@ class SpecialBenangMerah extends SpecialPage {
 		$doc = $result->document;
 		$wikithonId = $this->pages->getWikithonId( $result->title );
 		$out->addBacklinkSubtitle( $this->getPageTitle() );
+		// A failed action shows at the top, where the page opens. After a saved one
+		// the page opens at the group it acted on, so the notice is there too.
+		$notice = '';
 		if ( $error ) {
 			$out->addHTML( Html::errorBox( $this->statusHtml( $error ) ) );
 		} else {
-			$out->addHTML( $this->savedNotice( $result ) );
+			$notice = $this->savedNotice( $result );
 		}
 
 		$groups = $doc->getTopLevelGroups();
@@ -402,6 +406,10 @@ class SpecialBenangMerah extends SpecialPage {
 		$flags = $doc->getFlags();
 		$flagSlice = new Slice( count( $flags ), $request->getInt( 'bm-flags' ), self::FLAGS_PER_PAGE );
 		$pageGroups = $groupSlice->items( $groups );
+		if ( $notice !== '' && !in_array( $shown, $pageGroups, true ) ) {
+			$out->addHTML( $notice );
+			$notice = '';
+		}
 
 		// Only the proposals this page names or quotes are looked up.
 		$named = $doc->getFlaggedIds( $flagSlice->items( $flags ) );
@@ -436,7 +444,8 @@ class SpecialBenangMerah extends SpecialPage {
 				$this->msg( 'benangmerah-groups-intro' )->text() ) .
 			$groupsPager;
 		foreach ( $pageGroups as $group ) {
-			$html .= $renderer->renderGroup( $doc, $group, $forms, $openGroup === $group->id );
+			$html .= $renderer->renderGroup( $doc, $group, $forms, $openGroup === $group->id,
+				$group === $shown ? $notice : '' );
 		}
 		$html .= $groupsPager;
 		if ( !$groups ) {
@@ -558,12 +567,24 @@ class SpecialBenangMerah extends SpecialPage {
 
 	/**
 	 * After a redirect from a curator action: what was saved, with links to
-	 * the change and to undo it.
+	 * the change and to undo it, as a status that screen readers can find.
 	 *
 	 * @param LoadedResult $result
-	 * @return string HTML
+	 * @return string HTML, empty when there is nothing to report
 	 */
 	private function savedNotice( LoadedResult $result ): string {
+		$notice = $this->savedBox( $result );
+		return $notice === '' ? '' : Html::rawElement( 'div', [
+			'class' => 'ext-benangmerah-notice',
+			'role' => 'status',
+		], $notice );
+	}
+
+	/**
+	 * @param LoadedResult $result
+	 * @return string HTML message box, or an empty string
+	 */
+	private function savedBox( LoadedResult $result ): string {
 		$request = $this->getRequest();
 		if ( $request->getCheck( 'bm-nochange' ) ) {
 			return Html::noticeBox( $this->msg( 'benangmerah-nochange' )->escaped(), 'ext-benangmerah-saved' );
