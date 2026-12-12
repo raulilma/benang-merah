@@ -5806,8 +5806,11 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
         curator = Session(base, timeout=BENCH_TIME_LIMIT + 60)
         curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
         general = anon.api(action="query", meta="siteinfo", siprop="general")["query"]["general"]
+        # The results name the page and revision of each proposal, as one the
+        # engine makes from proposals exported from this wiki does.
+        pins = scale_pins(anon)
         for proposals in SCALE_SIZES:
-            data = make_scale.result(proposals)
+            data = make_scale.result(proposals, pins)
             path = scale / f"clusters-{proposals}.json"
             path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
             wikithon = data["wikithon"]["id"]
@@ -5875,7 +5878,7 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
                 }
             )
         listing = measure(anon, "Special:BenangMerah")
-        large = measure_large_list(mw, scale, anon)
+        large = measure_large_list(mw, scale, anon, pins)
 
         over = make_scale.result(SCALE_OVER_LIMIT)
         over_page = f"BenangMerah:{over['wikithon']['id']}"
@@ -5958,12 +5961,39 @@ def measure_embed(curator: Session, anon: Session, wikithon: str, check_it: bool
     return measure(anon, wikithon)
 
 
-def measure_large_list(mw: Path, scale: Path, anon: Session) -> dict:
+def scale_pins(session: Session) -> dict[str, dict[str, int]]:
+    """The page and the latest revision of each synthetic proposal page, by title."""
+    namespace = page_info(session, make_scale.page_title(1))[0]["ns"]
+    prefix = make_scale.PAGE_PREFIX.split(":", 1)[1]
+    params = {
+        "action": "query",
+        "generator": "allpages",
+        "gapnamespace": str(namespace),
+        "gapprefix": prefix,
+        "gaplimit": "max",
+        "prop": "info",
+    }
+    pins: dict[str, dict[str, int]] = {}
+    while True:
+        answer = session.api(**params)
+        for page in answer.get("query", {}).get("pages", []):
+            pins[page["title"].replace(" ", "_")] = {
+                "page_id": int(page["pageid"]),
+                "revision_id": int(page["lastrevid"]),
+            }
+        if "continue" not in answer:
+            return pins
+        params.update(answer["continue"])
+
+
+def measure_large_list(
+    mw: Path, scale: Path, anon: Session, pins: dict[str, dict[str, int]]
+) -> dict:
     """Import LARGE_RESULTS results of LARGE_RESULT_SIZE proposals each, whose
     Wikithons sort first, and measure the first page of the list of results."""
     results = []
     for number in range(1, LARGE_RESULTS + 1):
-        entry = make_scale.result(LARGE_RESULT_SIZE)
+        entry = make_scale.result(LARGE_RESULT_SIZE, pins)
         entry["wikithon"]["id"] = f"{LARGE_PREFIX}{number:02d}"
         results.append((f"BenangMerah:{entry['wikithon']['id']}", entry))
     dump = scale / "large-results.xml"
@@ -6171,20 +6201,46 @@ def check_paging(mw: Path, scale: Path, base: str, anon: Session, curator: Sessi
     dump = scale / "results.xml"
     dump.write_text(result_dump(results, "Smoke test: one of many results"), encoding="utf-8")
     run_maintenance(mw, "importDump", "--username-prefix=smoke", str(dump))
-    _, _, html = anon.get("index.php", title="Special:BenangMerah", uselang="en")
-    found = re.search(r"Showing results 1 to 50 of (\d+)\.", html)
-    total = int(found.group(1)) if found else 0
-    more = total - 50
-    _, _, page = follow(
-        anon, base, link(html, f"Next {more} results" if more > 1 else "Next result")
-    )
+    pages = list_pages(anon, base)
+    total = pages[0]["total"] if pages else 0
     check(
-        total > 50
-        and html.count('class="ext-benangmerah-list-name"') == 50
-        and f"Showing results 51 to {total} of {total}." in page
-        and page.count('class="ext-benangmerah-list-name"') == more,
-        f"the list of {total} results shows 50 at a time, and says so",
+        len(pages) > 1
+        and all(page["total"] == total for page in pages)
+        and [page["first"] for page in pages] == [1] + [page["last"] + 1 for page in pages[:-1]]
+        and pages[-1]["last"] == total
+        and all(0 < page["rows"] <= 50 for page in pages)
+        and all(page["rows"] == page["last"] - page["first"] + 1 for page in pages)
+        and all(page["previous"] for page in pages[1:]),
+        f"the list of {total} results shows 50 at a time at most, each page saying which,"
+        " with links to the pages before and after",
+        json.dumps(pages),
     )
+
+
+def list_pages(session: Session, base: str) -> list[dict]:
+    """Every page of the list of results, from the first, as its links to the
+    next page lead: which results each says it shows, of how many, how many rows
+    it has, and whether it links to the page before."""
+    pages: list[dict] = []
+    _, _, html = session.get("index.php", title="Special:BenangMerah", uselang="en")
+    while html and len(pages) < 100:
+        found = re.search(r"Showing results? ([\d,]+) to ([\d,]+) of ([\d,]+)\.", html)
+        numbers = [int(n.replace(",", "")) for n in found.groups()] if found else [0, 0, 0]
+        first, last, total = numbers
+        pages.append(
+            {
+                "first": first,
+                "last": last,
+                "total": total,
+                "rows": html.count('class="ext-benangmerah-list-name"'),
+                "previous": re.search(r">Previous (?:[\d,]+ results|result)</a>", html) is not None,
+            }
+        )
+        found = re.search(r'<a href="([^"]*)"[^>]*>Next (?:[\d,]+ results|result)</a>', html)
+        if not found:
+            break
+        _, _, html = follow(session, base, unescape(found.group(1)))
+    return pages
 
 
 def check_action_size_limit(mw: Path, curator: Session, over: dict) -> None:
