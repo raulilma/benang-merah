@@ -346,6 +346,17 @@
   color: var(--ink);
 }
 
+/*
+  A long code name breaks at its <wbr> (tools/site_how.mjs) only where a line
+  may be too short for it: the longest is about 13.5rem, and a 20rem map
+  leaves the words 14.25rem.
+*/
+@container how-map (min-width: 20rem) {
+  .how-step__code wbr {
+    display: none;
+  }
+}
+
 .how-map__legend {
   display: flex;
   align-items: flex-start;

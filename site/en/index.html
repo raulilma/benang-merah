@@ -2809,7 +2809,7 @@
               <p>A young person writes a proposal in the Wikithon's form, in any language the form offers, and it is saved as a page of its own. The form also asks whether the proposal may be used. Only the author's own yes counts, given in an edit of their own, or outside the wiki, such as on paper, and recorded by a curator. By default, a writer under 18, or one who gives no age band, also needs a curator's record that a parent or guardian agreed, in addition to their own yes, never instead of it.</p>
             </div>
             <div class="how-step__code">
-              <p><b>The code</b> The wiki's own form and template. The extension reads their fields through <code>$wgBenangMerahFieldMap</code>, a yes through <code>$wgBenangMerahConsentCategory</code> and a no through <code>$wgBenangMerahOptOutCategory</code>. <code>$wgBenangMerahConsentMode</code> is <code>opt-in</code> and <code>$wgBenangMerahGuardianRecord</code> is <code>under18</code>, unless the wiki sets otherwise.</p>
+              <p><b>The code</b> The wiki's own form and template. The extension reads their fields through <code>$wgBenangMerah<wbr>FieldMap</code>, a yes through <code>$wgBenangMerah<wbr>ConsentCategory</code> and a no through <code>$wgBenangMerah<wbr>OptOutCategory</code>. <code>$wgBenangMerah<wbr>ConsentMode</code> is <code>opt-in</code> and <code>$wgBenangMerah<wbr>GuardianRecord</code> is <code>under18</code>, unless the wiki sets otherwise.</p>
               <p><b>Docs</b> <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#mapping-onto-a-semantic-mediawiki-and-page-forms-wiki">Mapping onto a wiki</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/docs/runbook.md#the-guardians-record">the guardian's record</a></p>
             </div>
           </li>
@@ -2849,7 +2849,7 @@
               <p>A second script saves the result as a wiki page. The page names the proposals in each group but keeps none of their words: Special:BenangMerah reads them from each proposal's own page every time it shows them. So when an author says no, or a page is deleted or hidden, the next view shows neither its words nor its name, and no revision of the result ever held its words.</p>
             </div>
             <div class="how-step__code">
-              <p><b>The code</b> <code>importClusters.php</code> saves the page <code>BenangMerah:&lt;Wikithon&gt;</code>, and <code>Special:BenangMerah</code> shows it.</p>
+              <p><b>The code</b> <code>importClusters.php</code> saves the page <code>BenangMerah:<wbr>&lt;Wikithon&gt;</code>, and <code>Special:BenangMerah</code> shows it.</p>
               <p><b>Docs</b> <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#3-import-the-result">Import the result</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#privacy">privacy</a></p>
             </div>
           </li>

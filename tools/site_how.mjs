@@ -61,10 +61,17 @@ const esc = (s) =>
   String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const href = (url) => (url.startsWith("repo:") ? REPO + url.slice(5) : url.startsWith("issue:") ? ISSUES + url.slice(6) : url);
 
+/*
+  A long code name may break on a phone, so it gets a clean place to: after
+  the prefix of a setting ($wgBenangMerah) and after the namespace of a page
+  (BenangMerah:). A browser breaks it anywhere only if a part is still too wide.
+*/
+const breakable = (code) => code.replace(/(\$wgBenangMerah|BenangMerah:)(?=\S)/g, "$1<wbr>");
+
 /* Escape a text, then turn `code` into <code> and [text](url) into a link. */
 function inline(text) {
   return esc(text)
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/`([^`]+)`/g, (_, code) => `<code>${breakable(code)}</code>`)
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, words, url) => `<a href="${esc(href(url))}">${words}</a>`);
 }
 
