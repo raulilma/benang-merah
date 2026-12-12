@@ -258,7 +258,9 @@ def _candidates(
         left, right = left[earlier], right[earlier]
         if not budget.spend(STEP * len(left)):
             return None
-        owners = memoryview(language.owners)
+        # A view of the array's memory, read one Python int at a time, so that
+        # the merge below takes from each run only what it needs.
+        owners = language.owners.data
         bounds = zip(left.tolist(), right.tolist(), strict=True)
         streams = [iter(owners[start:end]) for start, end in bounds]
     if language.whole:
