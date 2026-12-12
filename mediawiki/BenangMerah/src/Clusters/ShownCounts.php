@@ -42,6 +42,29 @@ class ShownCounts {
 	}
 
 	/**
+	 * The same counts, but for some proposals as a view decided them again, as it
+	 * decides those it names, links or quotes, so that its counts always agree
+	 * with what it shows.
+	 *
+	 * @param string[] $decidedIds The proposals decided again
+	 * @param string[] $shownIds Those of them the reader may see
+	 * @return self
+	 */
+	public function withDecided( array $decidedIds, array $shownIds ): self {
+		$shown = $this->shown;
+		foreach ( $decidedIds as $id ) {
+			unset( $shown[(string)$id] );
+		}
+		foreach ( $shownIds as $id ) {
+			$shown[(string)$id] = true;
+		}
+		if ( count( $shown ) === count( $this->shown ) && !array_diff_key( $shown, $this->shown ) ) {
+			return $this;
+		}
+		return new self( $this->doc, array_keys( $shown ) );
+	}
+
+	/**
 	 * @param string $responseId
 	 * @return bool Whether the reader may see the proposal
 	 */

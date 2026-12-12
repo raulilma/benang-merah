@@ -49,7 +49,8 @@
 			"services": [
 				"BenangMerah.WikithonPages",
 				"BenangMerah.ReadingIndex",
-				"BenangMerah.ScreeningReasons"
+				"BenangMerah.ScreeningReasons",
+				"BenangMerah.DecisionCache"
 			]
 		}
 	},
@@ -134,6 +135,12 @@
 		},
 		"schema": {
 			"class": "MediaWiki\\Extension\\BenangMerah\\SchemaHooks"
+		},
+		"decisions": {
+			"class": "MediaWiki\\Extension\\BenangMerah\\DecisionPurges",
+			"services": [
+				"BenangMerah.DecisionCache"
+			]
 		}
 	},
 	"Hooks": {
@@ -146,7 +153,18 @@
 		"ArticleViewFooter": "readingbox",
 		"RevisionDataUpdates": "answers",
 		"RevisionRecordInserted": "answers",
-		"LoadExtensionSchemaUpdates": "schema"
+		"LoadExtensionSchemaUpdates": "schema",
+		"RevisionFromEditComplete": "decisions",
+		"LinksUpdateComplete": "decisions",
+		"ArticleRevisionVisibilitySet": "decisions",
+		"AfterImportPage": "decisions",
+		"PageMoveComplete": "decisions",
+		"ArticleMergeComplete": "decisions",
+		"PageDeleteComplete": "decisions",
+		"PageUndeleteComplete": "decisions",
+		"FlaggedRevsRevisionReviewFormAfterDoSubmit": "decisions",
+		"ApprovedRevsRevisionApproved": "decisions",
+		"ApprovedRevsRevisionUnapproved": "decisions"
 	},
 	"MessagesDirs": {
 		"BenangMerah": [

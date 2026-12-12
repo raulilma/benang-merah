@@ -29,6 +29,9 @@ class ProposalSet {
 	/** @var array<string,true> */
 	private array $changed;
 
+	/** @var string[] */
+	private array $decided;
+
 	/**
 	 * @param array<string,Title> $shown The pages of the proposals the reader may see, by response id
 	 * @param array<string,array<string,string>> $texts The words of the quoted ones among them,
@@ -38,15 +41,17 @@ class ProposalSet {
 	 *  them, by response id, as language code => title
 	 * @param array<string,true> $changed The shown proposals, by response id, that
 	 *  changed since the result was made, so that they are not quoted
+	 * @param string[] $decided Every proposal decided for the view, shown or not
 	 */
 	public function __construct(
-		array $shown, array $texts, bool $canQuote, array $titles = [], array $changed = []
+		array $shown, array $texts, bool $canQuote, array $titles = [], array $changed = [], array $decided = []
 	) {
 		$this->shown = $shown;
 		$this->texts = $texts;
 		$this->canQuote = $canQuote;
 		$this->titles = $titles;
 		$this->changed = $changed;
+		$this->decided = array_values( array_map( 'strval', $decided ) );
 	}
 
 	/**
@@ -63,6 +68,14 @@ class ProposalSet {
 	 */
 	public function getShownIds(): array {
 		return array_map( 'strval', array_keys( $this->shown ) );
+	}
+
+	/**
+	 * @return string[] Every proposal decided for the view, shown or not, so that its
+	 *  counts can follow what was decided for the proposals it names
+	 */
+	public function getDecidedIds(): array {
+		return $this->decided;
 	}
 
 	/**

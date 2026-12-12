@@ -4,6 +4,7 @@
 namespace MediaWiki\Extension\BenangMerah\Consent;
 
 use ManualLogEntry;
+use MediaWiki\Extension\BenangMerah\DecisionCache;
 use MediaWiki\Title\Title;
 use MediaWiki\User\UserIdentity;
 use Wikimedia\Rdbms\IConnectionProvider;
@@ -25,16 +26,22 @@ class ConsentLog {
 
 	private IConnectionProvider $dbProvider;
 
+	private ?DecisionCache $decisions;
+
 	/**
 	 * @param IConnectionProvider $dbProvider
+	 * @param DecisionCache|null $decisions What the views keep of the results, which a
+	 *  record changes
 	 */
-	public function __construct( IConnectionProvider $dbProvider ) {
+	public function __construct( IConnectionProvider $dbProvider, ?DecisionCache $decisions = null ) {
 		$this->dbProvider = $dbProvider;
+		$this->decisions = $decisions;
 	}
 
 	/**
 	 * Write a record. It is not sent to recent changes, so only the log,
-	 * which only curators can read, shows it.
+	 * which only curators can read, shows it. What the views keep of the results
+	 * that name the page goes, so that their counts follow the record at once.
 	 *
 	 * @param UserIdentity $curator Who records it
 	 * @param Title $page The proposal's page
@@ -49,7 +56,9 @@ class ConsentLog {
 		$entry->setPerformer( $curator );
 		$entry->setTarget( $page );
 		$entry->setComment( $reason );
-		return $entry->insert();
+		$id = $entry->insert();
+		$this->decisions?->purgePages( [ $page->getArticleID() ] );
+		return $id;
 	}
 
 	/**

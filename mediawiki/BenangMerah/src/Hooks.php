@@ -188,7 +188,10 @@ class Hooks implements
 			$parser->getLinkRenderer(),
 			$this->languageNameUtils,
 			null,
-			$this->proposalLookup->count( $this->userFactory->newAnonymous(), $doc, $members )
+			// What is kept of the result, or else only the members of its priority groups, decided now.
+			$this->proposalLookup->count(
+				$this->userFactory->newAnonymous(), $doc, $members, $result->title->getArticleID(), false
+			)
 		);
 		self::markLive( $parser->getOutput() );
 		$html = $renderer->renderEmbed( $doc );

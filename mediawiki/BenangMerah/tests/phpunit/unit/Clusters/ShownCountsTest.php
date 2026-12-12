@@ -82,6 +82,23 @@ class ShownCountsTest extends TestCase {
 		$this->assertSame( self::ids( '07', '01' ), $counts->filter( self::ids( '07', '02', '01', '08' ) ) );
 	}
 
+	public function testAProposalDecidedAgainCountsAsDecided() {
+		$data = self::fixture();
+		$counts = self::counts( $data, '02', '08' );
+
+		$this->assertSame( $counts, $counts->withDecided( self::ids( '01', '02' ), self::ids( '01' ) ),
+			'the same decisions change nothing' );
+		$again = $counts->withDecided( self::ids( '01', '02', '03' ), self::ids( '02', '03' ) );
+		$this->assertSame( [ 'total' => 7, 'grouped' => 6, 'unique' => 0, 'flagged' => 2 ], $again->summary(),
+			'01 leaves the counts, 02 comes back, and the rest stay as they were' );
+		$this->assertFalse( $again->isShown( self::P . '01' ) );
+		$this->assertTrue( $again->isShown( self::P . '02' ) );
+		$this->assertFalse( $again->isShown( self::P . '08' ) );
+		$this->assertSame( [ 'total' => 7, 'grouped' => 6, 'unique' => 0, 'flagged' => 2 ], self::counts(
+			$data, '01', '08'
+		)->summary(), 'as if decided so from the start' );
+	}
+
 	public function testTheLanguageOfAProposalLeftOutIsWorkedOutFromItsGroup() {
 		$data = self::fixture();
 		$doc = new ClustersDocument( $data );
