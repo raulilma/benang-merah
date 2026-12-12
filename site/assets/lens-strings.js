@@ -120,7 +120,7 @@ const id = {
   before: "Sebelum",
   after: "Sesudah",
   keys: "Usulan pada gambar",
-  hint: "Arahkan kursor atau ketuk sebuah tanda untuk membaca usulannya dan menyalakan kelompoknya. Dengan keyboard, tekan Tab sampai ke gambar: tombol panah kiri dan kanan berpindah usulan, atas dan bawah berpindah kelompok, dan Enter menahan satu usulan tetap menyala saat sakelar diubah.",
+  hint: "Arahkan kursor atau ketuk sebuah tanda untuk membaca usulannya dan menyalakan kelompoknya. Dengan keyboard, tekan Tab sampai ke gambar: tombol panah kiri dan kanan untuk berpindah usulan, atas dan bawah untuk berpindah kelompok, dan Enter untuk menahan satu usulan tetap menyala saat sakelar diubah.",
   kin(n) {
     return `${this.opening(n)} anggota lain kelompok ini ikut menyala.`;
   },
@@ -133,7 +133,7 @@ const id = {
     const x = s.nusax;
     const local = x.languages - 2;
     return `NusaX memuat kalimat yang sama dalam bahasa Indonesia, Inggris, dan ${this.count(local)} bahasa daerah, diterjemahkan oleh penutur asli. ` +
-      `Di sini ${x.sentences} kalimat ujinya tampil dalam semua ${x.languages} bahasa itu, ${x.n} teks, masing-masing ditempatkan seolah-olah sebuah usulan. ` +
+      `Di sini ${x.sentences} kalimat dari bagian ujinya tampil dalam semua ${x.languages} bahasa itu, ${x.n} teks, masing-masing ditempatkan seolah-olah sebuah usulan. ` +
       `Terjemahan sudah berdekatan bahkan sebelum pemusatan: ${this.pct(x.sentence.vectors.before)} dari ${this.count(s.k)} tetangga terdekat setiap teks adalah versi lain dari kalimat yang sama, padahal peluang acak hanya ${this.pct(x.sentence.chance)}. ` +
       `Sesudah pemusatan, ${this.pct(x.sentence.vectors.after)}. Teks yang sebahasa justru jarang bertetangga: ${this.pct(x.language.vectors.before)} sebelum pemusatan, sedangkan peluang acak ${this.pct(x.language.chance)}.`;
   },
@@ -143,7 +143,7 @@ const id = {
     return `Sebanyak ${this.pct(share)} dari ${this.count(s.k)} tetangga terdekat setiap teks adalah versi kalimat yang sama.`;
   },
   nusaxLegend(others) {
-    return `Satu tanda untuk setiap teks. Indonesia, Jawa, dan Inggris memakai tanda yang sama seperti di atas; ${this.count(others.length)} bahasa lainnya berupa titik abu-abu: ${others.join(", ")}.`;
+    return `Satu tanda untuk setiap teks. Indonesia, Jawa, dan Inggris memakai tanda yang sama dengan di atas; ${this.count(others.length)} bahasa lainnya berupa titik abu-abu: ${others.join(", ")}.`;
   },
   nusaxOthers(n) {
     const count = this.count(n);
