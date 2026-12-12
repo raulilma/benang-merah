@@ -6,14 +6,18 @@
   (on a /next/ page, the language lens after centring with its first
   proposal lit, the proposal reader on the closest proposal to the one it
   shows first, and the first thread of the loom in focus, so both cards
-  show). A run fails when
+  show). Parts that load only when the reader comes near them, like the
+  explorer of a /next/ page, are scrolled into view first and checked once
+  they are drawn; the explorer is stepped to a sentence with a broken thread.
+  A run fails when
 
   - axe-core finds a violation of WCAG 2.0, 2.1 or 2.2 at level A or AA,
   - text has less contrast than WCAG AA asks for: 4.5:1, or 3:1 for large
     text (24 px, or 18.66 px bold),
   - the page logs a console error or throws an error,
   - the page requests anything from outside the site,
-  - the page is wider than the window, so it scrolls sideways, or
+  - the page is wider than the window, so it scrolls sideways,
+  - a part that loads on scrolling never gets ready, or
   - a /next/ page lacks its noindex robots tag, or weighs more on first load
     than its budget: 250 KB in all and 40 KB of scripts, gzipped as GitHub
     Pages serves them.
@@ -101,16 +105,49 @@ function settle(page) {
 }
 
 /*
-  Open a disclosure button in each interactive part that has none open yet,
-  press the first toggle button of each part that is not pressed, then open
-  every <details>. In the curator the toggle saves a revision, so its history
-  shows a button to restore the one before. The buttons come first, because
-  they redraw their part, which would close its <details> again. On a /next/
-  page, the language lens then shows its picture after centring with the card
-  of its first proposal, the proposal reader moves to the closest proposal to
+  Parts that load only when the reader comes near them carry data-lazy and set
+  it to "ready" once drawn (or "failed"). Scroll each into view and wait for
+  it, so the opened run checks them as drawn. Returns what never got ready.
+*/
+async function wakeLazyParts(page) {
+  const problems = [];
+  const count = await page.evaluate(() => document.querySelectorAll("[data-lazy]").length);
+  for (let k = 0; k < count; k += 1) {
+    await page.evaluate((i) => document.querySelectorAll("[data-lazy]")[i].scrollIntoView({ block: "center" }), k);
+    try {
+      await page.waitForFunction((i) => document.querySelectorAll("[data-lazy]")[i].dataset.lazy === "ready", k, { timeout: 10000 });
+    } catch {
+      const state = await page.evaluate((i) => {
+        const el = document.querySelectorAll("[data-lazy]")[i];
+        return `${el.tagName.toLowerCase()}.${el.classList[0] || ""} with data-lazy="${el.dataset.lazy}"`;
+      }, k);
+      problems.push(`a part that loads on scrolling never got ready: ${state}`);
+    }
+  }
+  return problems;
+}
+
+/*
+  Wake the parts that load on scrolling and step the explorer to a sentence
+  with a broken thread, so its card shows the sentence found first. Then open
+  a disclosure button in each interactive part that has none open yet, press
+  the first toggle button of each part that is not pressed, and open every
+  <details>. In the curator the toggle saves a revision, so its history shows
+  a button to restore the one before. The buttons come first, because they
+  redraw their part, which would close its <details> again. On a /next/ page,
+  the language lens then shows its picture after centring with the card of
+  its first proposal, the proposal reader moves to the closest proposal to
   the one it shows first, and the first thread of the loom takes the focus.
+  Returns the problems found on the way.
 */
 async function openDisclosures(page) {
+  const problems = await wakeLazyParts(page);
+  await page.evaluate(() => {
+    const across = document.querySelector("[data-across]");
+    const next = across?.querySelector("[data-across-next]");
+    for (let i = 0; next && i < 100 && !across.querySelector(".across-key.is-broken"); i += 1) next.click();
+  });
+  await settle(page);
   await page.evaluate(() => {
     for (const view of document.querySelectorAll("[data-view]")) {
       if (!view.querySelector('[aria-expanded="true"]')) view.querySelector('button[aria-expanded="false"]')?.click();
@@ -135,6 +172,7 @@ async function openDisclosures(page) {
   await page.evaluate(() => document.querySelector("[data-reader] .reader-view:not([hidden]) .reader-near__foot a")?.click());
   await settle(page);
   await page.evaluate(() => document.querySelector("[data-loom] .loom-key:not(.loom-key--knot)")?.focus());
+  return problems;
 }
 
 /* The weight of what the page loaded, gzipped, in KB: everything, and its scripts. */
@@ -432,7 +470,7 @@ async function checkPage(browser, origin, path, scheme, width) {
     const preview = await previewProblems(page, path, loaded.splice(0));
     await page.evaluate(axe.source);
     for (const opened of [false, true]) {
-      if (opened) await openDisclosures(page);
+      const woken = opened ? await openDisclosures(page) : [];
       await settle(page);
       /* axe-core fetches stylesheets from other origins itself, to read their
          rules, so what happens while it runs is not the page's doing. */
@@ -442,7 +480,7 @@ async function checkPage(browser, origin, path, scheme, width) {
       const overflow = await overflowProblems(page);
       const contrast = contrastReport(await measureContrast(cdp, scheme));
       const first = !opened ? preview : { problems: [] };
-      runs.push({ path, scheme, width, state: state(), lowest: contrast.lowest, weight: first.weight, problems: [...found.splice(0), ...first.problems, ...violations, ...contrast.problems, ...overflow] });
+      runs.push({ path, scheme, width, state: state(), lowest: contrast.lowest, weight: first.weight, problems: [...found.splice(0), ...first.problems, ...woken, ...violations, ...contrast.problems, ...overflow] });
     }
   } catch (error) {
     const problem = `could not check: ${error.message.split("\n")[0]}`;
@@ -474,7 +512,7 @@ async function main() {
     browser = await launch();
     console.log(`Checking site/ at ${server.origin}/ in Chromium ${browser.version()} with axe-core ${axe.version}`);
     console.log("(axe for WCAG 2.0, 2.1 and 2.2 at levels A and AA, and the contrast of all text;");
-    console.log("each page as loaded, then with its disclosures open and a toggle pressed;");
+    console.log("each page as loaded, then scrolled through, with its disclosures open and a toggle pressed;");
     console.log(`the /next/ pages also for noindex and a first load under ${BUDGET.total} KB, ${BUDGET.scripts} KB of it scripts, gzipped)\n`);
     let runs = 0;
     let failed = 0;

@@ -22,7 +22,7 @@ use InvalidArgumentException;
 class FieldMap {
 
 	/** Language codes as the responses schema accepts them. */
-	public const LANGUAGE_PATTERN = '/^[a-z]{2,3}$/';
+	public const LANGUAGE_PATTERN = '/^[a-z]{2,3}$/D';
 
 	private const KEYS = [ 'wikithon', 'created', 'title', 'text', 'meta', 'question' ];
 

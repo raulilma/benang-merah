@@ -92,6 +92,15 @@ class LiveExcerptTest extends TestCase {
 		$this->assertSame( $expected, LiveExcerpt::cap( $text ) );
 	}
 
+	public function testCapTakesALength() {
+		$title = 'Ruang curhat yang aman untuk siswa yang takut bercerita';
+		$this->assertSame( [ $title, false ], LiveExcerpt::cap( $title, 60 ) );
+		$this->assertSame( [ "Ruang curhat yang aman untuk\u{2026}", true ], LiveExcerpt::cap( $title, 30 ),
+			'cut at the last space past half of the length' );
+		$this->assertSame( [ "Ruangcurha\u{2026}", true ], LiveExcerpt::cap( 'Ruangcurhatyangaman', 10 ),
+			'cut at the length when there is no space to cut at' );
+	}
+
 	public static function provideControls(): array {
 		$cases = [];
 		foreach ( DirectionControls::CHARACTERS as $control ) {

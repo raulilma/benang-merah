@@ -94,9 +94,9 @@ $wgBenangMerahFieldMap = [
 	'question' => [ 'jv' => 'Wikithon question jv' ],
 ];
 
-// The smoke test tries other settings for which proposals are used, such as
-// opt-out mode or a category that has no page, by writing them to this file,
-// and removes it again. Only those five settings are read from it.
+// The smoke test tries other settings, such as opt-out mode, a category that
+// has no page or the reading box, by writing them to this file, and removes it
+// again. Only those six settings are read from it.
 $benangMerahDevConsent = "$benangMerahDevWork/consent-settings.json";
 if ( is_file( $benangMerahDevConsent ) ) {
 	$benangMerahDevSettings = json_decode( (string)file_get_contents( $benangMerahDevConsent ), true );
@@ -106,6 +106,7 @@ if ( is_file( $benangMerahDevConsent ) ) {
 		'BenangMerahConsentMode',
 		'BenangMerahConsentCategory',
 		'BenangMerahOptOutCategory',
+		'BenangMerahReadingBox',
 	] as $name ) {
 		if ( is_array( $benangMerahDevSettings ) && array_key_exists( $name, $benangMerahDevSettings ) ) {
 			$GLOBALS["wg$name"] = $benangMerahDevSettings[$name];

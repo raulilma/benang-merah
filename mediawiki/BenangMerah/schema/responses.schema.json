@@ -3,6 +3,7 @@
   "$id": "https://github.com/raulilma/benang-merah/blob/main/schema/responses.schema.json",
   "title": "Benang Merah input: one Wikithon response per JSON Lines record",
   "description": "Each line of a responses.jsonl file is one response. Text fields are keyed by language code, mirroring wikis where a response can carry the author's own versions in a local language, Indonesian and English. The meta object is optional and is never copied into any output.",
+  "$comment": "Patterns end in $(?![\\s\\S]), not a bare $: Python's re and PHP's PCRE let a bare $ match before a final line feed, so \"id\\n\" would pass as a language key. The lookahead lets nothing follow the end, in every regex engine.",
   "type": "object",
   "required": ["id", "wikithon", "text"],
   "additionalProperties": false,
@@ -43,7 +44,7 @@
     "multitext": {
       "type": "object",
       "propertyNames": {
-        "pattern": "^[a-z]{2,3}$"
+        "pattern": "^[a-z]{2,3}$(?![\\s\\S])"
       },
       "additionalProperties": {
         "type": "string"

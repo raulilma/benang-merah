@@ -167,7 +167,7 @@ class Curation {
 		$clean = [];
 		foreach ( $labels as $lang => $text ) {
 			$lang = (string)$lang;
-			if ( !preg_match( '/^[a-z]{2,3}$/', $lang ) ) {
+			if ( !preg_match( '/^[a-z]{2,3}$/D', $lang ) ) {
 				throw new CurationException( 'benangmerah-error-label-lang', [ $lang ] );
 			}
 			$text = trim( (string)preg_replace( '/\s+/u', ' ', DirectionControls::strip( (string)$text ) ) );

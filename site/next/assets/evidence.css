@@ -1,0 +1,691 @@
+/*
+  The evidence sections of the /next/ pages: Seberapa baik hasilnya (How well
+  it works), the results charts and their tables, and Lintas bahasa (Across
+  languages), the NusaX explorer. tools/site_evidence.mjs writes their static
+  parts; assets/across.js draws the live explorer.
+
+  The marks stay in the page's inks, never a language's dye: the model is a
+  filled dot, spelling alone a ring, the model's interval a light band. Only
+  the explorer uses the red thread, for a translation tied to its original.
+*/
+
+.ev {
+  padding-block: var(--space-xl) var(--space-2xl);
+  border-top: 1px solid var(--rule);
+}
+
+.ev__head {
+  max-width: 46rem;
+}
+
+.ev__title {
+  font-size: var(--step-3);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+/* The section's name above its title, as the lens, the reader and How it works have it. */
+.ev__kicker {
+  display: block;
+  margin-bottom: 0.5rem;
+  font: 600 var(--step--1)/1.4 var(--font-sans);
+  letter-spacing: 0;
+  color: var(--ink-soft);
+}
+
+.ev__lede {
+  margin-top: var(--space-s);
+}
+
+/* A text only screen readers read, such as what changed in the explorer. */
+.ev-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The results charts: one row per language */
+
+.ev-chart {
+  max-width: 60rem;
+  margin-top: var(--space-xl);
+  container: ev-chart / inline-size;
+}
+
+.ev-chart__title {
+  font-size: var(--step-2);
+}
+
+.ev-chart__sub {
+  display: block;
+  margin-top: 0.15rem;
+  font: var(--step--1)/1.4 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.ev-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin-top: var(--space-xs);
+  padding: 0;
+  list-style: none;
+  font: var(--step--1)/1.4 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.ev-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ev-mark {
+  flex: none;
+  overflow: visible;
+}
+
+/* Room at both ends of the scale for the dots and the labels that sit on them. */
+.ev-plot {
+  margin-top: var(--space-s);
+  padding: var(--space-2xs) 1.25rem var(--space-xs);
+  border-block: 1px solid var(--rule);
+  font: var(--step--1)/1.35 var(--font-sans);
+}
+
+.ev-zoom {
+  margin-bottom: var(--space-2xs);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ev-group {
+  margin-top: var(--space-s);
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+/* A phone: the name and the figures on one line, the scale under them across the whole width. */
+.ev-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.4rem 4.4rem;
+  grid-template-areas:
+    "name model base"
+    "track track track"
+    "note note note";
+  column-gap: var(--space-xs);
+  align-items: center;
+  padding-top: 0.35rem;
+}
+
+.ev-row:hover {
+  background: var(--paper-sunk);
+}
+
+.ev-row--axis:hover {
+  background: none;
+}
+
+.ev-row__name {
+  grid-area: name;
+  color: var(--ink);
+}
+
+.ev-track,
+.ev-scale {
+  grid-area: track;
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.ev-row__note {
+  grid-area: note;
+  padding-bottom: 0.2rem;
+  color: var(--ink-soft);
+}
+
+.ev-row--none {
+  padding-bottom: 0.35rem;
+}
+
+.ev-row--none .ev-row__note {
+  grid-area: track;
+  padding-block: 0.15rem;
+  color: var(--ink);
+}
+
+/* The mark at the left of its column and the number at the right, so both line up down the rows. */
+.ev-fig {
+  grid-area: model;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ev-fig--base {
+  grid-area: base;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+/* Wider: the name, the scale and the two figures side by side. */
+@container ev-chart (min-width: 34rem) {
+  .ev-row {
+    grid-template-columns: 9rem minmax(0, 1fr) 4.4rem 4.4rem;
+    grid-template-areas:
+      "name track model base"
+      ". note note note";
+    column-gap: var(--space-s);
+    padding-block: 0;
+  }
+
+  .ev-row__note {
+    padding-bottom: 0.35rem;
+  }
+
+  .ev-row--none .ev-row__note {
+    grid-area: track / track / track / base;
+  }
+}
+
+.ev-grid {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.ev-gap {
+  stroke: var(--rule-strong);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.ev-band {
+  fill: var(--ink);
+  fill-opacity: 0.13;
+}
+
+.ev-band__end {
+  stroke: var(--ink-soft);
+  stroke-width: 1.5;
+}
+
+.ev-ring {
+  fill: var(--paper);
+  stroke: var(--ink-soft);
+  stroke-width: 2;
+}
+
+/* A ring of paper round the dot keeps it apart from what it covers. */
+.ev-dot {
+  fill: var(--ink);
+  stroke: var(--paper);
+  stroke-width: 4;
+  paint-order: stroke;
+}
+
+.ev-row:hover .ev-dot,
+.ev-row:hover .ev-ring {
+  stroke: var(--paper-sunk);
+}
+
+.ev-row:hover .ev-ring {
+  fill: var(--paper-sunk);
+  stroke: var(--ink-soft);
+}
+
+.ev-mark .ev-dot {
+  stroke: none;
+}
+
+.ev-scale text {
+  fill: var(--ink-soft);
+  font: var(--step--2)/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-chart__caption {
+  max-width: 46rem;
+  margin-top: var(--space-s);
+  font: var(--step--1)/1.6 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+/* Tables: the twin of each chart, and the explorer's sentence */
+
+.ev-table {
+  margin-top: var(--space-s);
+  font: var(--step--1)/1.5 var(--font-sans);
+}
+
+.ev-table summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.ev-scroll {
+  margin-top: var(--space-xs);
+  overflow-x: auto;
+}
+
+.ev-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ev-scroll caption {
+  padding-bottom: var(--space-2xs);
+  text-align: left;
+  color: var(--ink-soft);
+}
+
+.ev-scroll th,
+.ev-scroll td {
+  padding: 0.4rem 0.9rem 0.4rem 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.ev-scroll th:last-child,
+.ev-scroll td:last-child {
+  padding-right: 0;
+}
+
+.ev-scroll thead th {
+  border-bottom-color: var(--rule-strong);
+  font-weight: 600;
+}
+
+.ev-scroll tbody th {
+  font-weight: 400;
+}
+
+.ev-scroll .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-table__group th {
+  padding-top: var(--space-xs);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.ev-range {
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.ev-sources {
+  max-width: 46rem;
+  margin-top: var(--space-xl);
+  font: var(--step--1)/1.6 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.ev-sources > * + * {
+  margin-top: var(--space-2xs);
+}
+
+.ev-sources p:first-child {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ev-limits {
+  padding-left: 1.25rem;
+  color: var(--ink);
+}
+
+.ev-limits + p {
+  margin-top: var(--space-s);
+}
+
+.ev-sources a {
+  color: var(--ink);
+}
+
+/* Across languages: the explorer */
+
+/* One column that may be narrower than its widest content: the table scrolls in its own box instead. */
+.across {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-s);
+  margin-top: var(--space-l);
+  container: across / inline-size;
+}
+
+.across__where {
+  font: var(--step--1)/1.45 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.across__number {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.across__original {
+  max-width: 46rem;
+  padding-left: 0.9rem;
+  border-left: 3px solid var(--lang-id);
+  font-size: var(--step-1);
+  line-height: 1.45;
+}
+
+.across__result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.2rem;
+  max-width: 46rem;
+  font: var(--step--1)/1.5 var(--font-sans);
+}
+
+.across__tally {
+  font-weight: 600;
+}
+
+.across__table .ev-scroll table {
+  min-width: 34rem;
+}
+
+.across__table td[lang] {
+  min-width: 13rem;
+}
+
+.across__first {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--ink-soft);
+}
+
+.across__first q {
+  color: var(--ink);
+}
+
+.across__notes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2xs);
+  max-width: 46rem;
+  font: var(--step--1)/1.6 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.across__notes a {
+  color: var(--ink);
+}
+
+/* The live explorer, once assets/across.js has drawn it */
+
+.across__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.across__controls .button {
+  gap: 0.3rem;
+  min-width: 2.75rem;
+  padding-inline: 0.65rem;
+  cursor: pointer;
+}
+
+.across__controls .icon {
+  stroke: var(--ink);
+}
+
+.across__count {
+  margin-left: var(--space-2xs);
+  font: 600 var(--step--1)/1.2 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.across__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-m);
+}
+
+@container across (min-width: 46rem) {
+  .across__body {
+    grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.across__side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-s);
+}
+
+.across__stage {
+  position: relative;
+  width: 100%;
+  max-width: 30rem;
+  touch-action: pan-y;
+}
+
+.across-art,
+.across-keys {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.across-keys {
+  position: absolute;
+  inset: 0;
+}
+
+.across-ring {
+  fill: none;
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.across-ring__label {
+  fill: var(--ink-soft);
+  font: var(--step--2)/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.across-thread {
+  fill: none;
+  stroke: var(--thread);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.across-centre {
+  fill: var(--lang-id);
+  stroke: var(--paper);
+  stroke-width: 4;
+  paint-order: stroke;
+}
+
+.across-dot {
+  fill: var(--ink);
+  stroke: var(--paper);
+  stroke-width: 4;
+  paint-order: stroke;
+}
+
+.across-dot.is-broken {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.across-halo {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  opacity: 0;
+}
+
+.across-node.is-on .across-halo {
+  opacity: 1;
+}
+
+.across-label {
+  fill: var(--ink);
+  font: var(--step--1)/1 var(--font-sans);
+}
+
+.across-label__rank {
+  font-weight: 700;
+}
+
+.across-node.is-on .across-label {
+  font-weight: 700;
+}
+
+.across-art.is-moving .across-label {
+  opacity: 0;
+}
+
+.across-key circle {
+  fill: transparent;
+  stroke: none;
+}
+
+.across-key {
+  cursor: pointer;
+}
+
+.across-key:focus {
+  outline: none;
+}
+
+.across-key:focus-visible circle {
+  stroke: var(--thread);
+  stroke-width: 2;
+}
+
+.across-card {
+  padding: 0.8rem 1rem 0.9rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  font: var(--step--1)/1.5 var(--font-sans);
+}
+
+.across-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+}
+
+.across-card__lang {
+  font-weight: 600;
+}
+
+.across-card blockquote {
+  margin-top: 0.45rem;
+  font: var(--step-0)/1.5 var(--font-serif);
+}
+
+.across-card blockquote + p,
+.across-card__first {
+  margin-top: 0.5rem;
+  color: var(--ink-soft);
+}
+
+.across-card__first + blockquote {
+  margin-top: 0.25rem;
+  padding-left: 0.7rem;
+  border-left: 2px solid var(--lang-id);
+  font-size: var(--step--1);
+}
+
+.across__key {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0;
+  list-style: none;
+  font: var(--step--1)/1.45 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.across__key li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.across__key svg {
+  flex: none;
+  overflow: visible;
+}
+
+.across__hint {
+  max-width: 46rem;
+  font: var(--step--1)/1.5 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .across-art.is-moving .across-label {
+    opacity: 1;
+  }
+}
+
+/* Windows high contrast and other forced colour modes: shapes still tell the marks apart. */
+@media (forced-colors: active) {
+  .ev-dot,
+  .across-dot,
+  .across-centre {
+    fill: CanvasText;
+    stroke: Canvas;
+  }
+
+  .ev-ring,
+  .across-dot.is-broken {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .ev-band {
+    fill: Highlight;
+    fill-opacity: 0.35;
+  }
+
+  .ev-gap,
+  .ev-band__end,
+  .ev-grid,
+  .across-ring,
+  .across-halo {
+    stroke: CanvasText;
+  }
+
+  .across-thread {
+    stroke: Highlight;
+  }
+
+  .ev-scale text,
+  .across-label,
+  .across-ring__label {
+    fill: CanvasText;
+  }
+
+  .across-key:focus-visible circle {
+    stroke: Highlight;
+  }
+}
