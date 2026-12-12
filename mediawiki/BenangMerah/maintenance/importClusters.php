@@ -7,11 +7,15 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
 use InvalidArgumentException;
+use MediaWiki\Extension\BenangMerah\Clusters\Carried;
+use MediaWiki\Extension\BenangMerah\Clusters\Carry;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
+use MediaWiki\Extension\BenangMerah\Clusters\TextList;
 use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Json\FormatJson;
 use MediaWiki\Maintenance\Maintenance;
 use MediaWiki\User\User;
+use stdClass;
 
 // @codeCoverageIgnoreStart
 $IP = getenv( 'MW_INSTALL_PATH' );
@@ -23,13 +27,14 @@ require_once "$IP/maintenance/Maintenance.php";
 
 /**
  * Save a grouping result (clusters.json) on the wiki, as the page
- * BenangMerah:<Wikithon id>. The file is checked before anything is saved, and
- * a result that curators have already worked on is only replaced with --force,
- * as is a page that holds no result this wiki can read, and a result with
- * proposals by one without any, which is what an export under a misspelt
- * Wikithon id leads to. A result larger than a page of the wiki may be
- * ($wgMaxArticleSize) is not saved, even with --force, and nothing is saved
- * while the wiki is in read-only mode.
+ * BenangMerah:<Wikithon id>. The file is checked before anything is saved.
+ * The work of curators on the result the page holds is carried over to the
+ * new result, proposal by proposal (see Carry), unless --force starts again
+ * from the new result as it is. Only --force replaces a page that holds no
+ * result this wiki can read, or a result with proposals by one without any,
+ * which is what an export under a misspelt Wikithon id leads to. A result
+ * larger than a page of the wiki may be ($wgMaxArticleSize) is not saved,
+ * even with --force, and nothing is saved while the wiki is in read-only mode.
  *
  * The page keeps a pointer to each quoted proposal and none of its words: the
  * excerpts' text and reading aids are left out, and so are the dictionary
@@ -50,9 +55,9 @@ class ImportClusters extends Maintenance {
 		$this->addArg( 'file', 'Path to the clusters.json file' );
 		$this->addOption( 'user', 'User to save the edit as (default: Maintenance script)', false, true );
 		$this->addOption( 'summary', 'Edit summary (default: one that describes the result)', false, true );
-		$this->addOption( 'force', 'Replace a result that curators have already changed, a page that holds ' .
-			'no result this wiki can read, or a result with proposals by one without any. ' .
-			'The page history keeps what was there.' );
+		$this->addOption( 'force', 'Start again from the new result instead of carrying the curators\' work over, ' .
+			'and replace a page that holds no result this wiki can read, or a result with proposals ' .
+			'by one without any. The page history keeps what was there.' );
 		$this->addOption( 'dry-run', 'Check the file and say what would happen, without saving' );
 		$this->requireExtension( 'BenangMerah' );
 	}
@@ -91,13 +96,6 @@ class ImportClusters extends Maintenance {
 		// What the page will hold: the result without the proposals' words.
 		$doc = new ClustersDocument( ClustersDocument::withoutWords( $doc->getData() ) );
 		$curation = $services->get( 'BenangMerah.CurationService' );
-		$size = $curation->checkSize( $curation->newContent( $doc->getData() ) );
-		if ( !$size->isOK() ) {
-			foreach ( $size->getMessages() as $message ) {
-				$this->error( "$path: " . wfMessage( $message )->text() );
-			}
-			$this->fatalError( 'Nothing was saved.' );
-		}
 		$force = $this->hasOption( 'force' );
 		$latest = $pages->getLatestRevision( $title );
 		$read = $latest ? $pages->read( $latest ) : null;
@@ -121,20 +119,39 @@ class ImportClusters extends Maintenance {
 			$this->output( "{$title->getPrefixedText()} already holds this result; nothing to do.\n" );
 			return;
 		}
-		if ( $current && self::hasCuration( $current->document ) && !$force ) {
-			$this->fatalError(
-				"{$title->getPrefixedText()} has curator decisions " .
-				"(labels, statuses, priorities, notes, merges or moves). " .
-				"Importing would replace them. Run again with --force to do that; " .
-				"the decisions stay in the page history."
-			);
-		}
 		$had = $current ? $current->document->getCount( 'responses_total' ) : 0;
 		if ( $had > 0 && $doc->getCount( 'responses_total' ) === 0 && !$force ) {
 			// Most often the export found nothing, under a misspelt Wikithon id.
 			$this->fatalError( wfMessage( 'benangmerah-import-empty' )
 				->plaintextParams( $title->getPrefixedText() )->numParams( $had )->text() . "\n" .
 				wfMessage( 'benangmerah-import-force' )->text() );
+		}
+		$carried = null;
+		if ( $current && self::hasCuration( $current->document ) && !$force ) {
+			$carried = Carry::carry( $current->document->getData(), $doc->getData() );
+			$doc = new ClustersDocument( $carried->data );
+			$errors = $services->get( 'BenangMerah.ClustersValidator' )->validate( $doc->getData() );
+			if ( $errors ) {
+				foreach ( $errors as [ $key, $params ] ) {
+					$this->error( wfMessage( $key, ...CurationService::messageParams( $params ) )->text() );
+				}
+				$this->fatalError( "Carrying the curators' work over gave a result that is not valid, " .
+					'so nothing was saved. Run again with --force to start again from the new result.' );
+			}
+			if ( $encode( self::withoutNewMarks( $current->document->getData() ) )
+				=== $encode( self::withoutNewMarks( $doc->getData() ) )
+			) {
+				$this->output( "{$title->getPrefixedText()} already holds this result, with the curators' " .
+					"work carried over; nothing to do.\n" );
+				return;
+			}
+		}
+		$size = $curation->checkSize( $curation->newContent( $doc->getData() ) );
+		if ( !$size->isOK() ) {
+			foreach ( $size->getMessages() as $message ) {
+				$this->error( "$path: " . wfMessage( $message )->text() );
+			}
+			$this->fatalError( 'Nothing was saved.' );
 		}
 		$counts = sprintf( '%d responses, %d groups, %d unique voices, %d flagged',
 			$doc->getCount( 'responses_total' ), count( $doc->getGroups() ),
@@ -148,9 +165,10 @@ class ImportClusters extends Maintenance {
 			$this->output( 'The dictionary glosses in the file are left out too: ' .
 				'they repeat the proposals\' words, and the wiki does not show them.' . "\n" );
 		}
+		$carriedText = $carried ? $this->describeCarried( $carried ) : '';
 		if ( $this->hasOption( 'dry-run' ) ) {
 			$this->output( 'Dry run: would ' . ( $latest ? 'update' : 'create' ) .
-				" {$title->getPrefixedText()} ($counts).\n" );
+				" {$title->getPrefixedText()} ($counts)" . ( $carried ? ", having $carriedText" : '' ) . ".\n" );
 			return;
 		}
 
@@ -164,6 +182,9 @@ class ImportClusters extends Maintenance {
 			(string)( $generator->version ?? '' ),
 			(string)( $generator->embedding ?? '' ),
 		] );
+		if ( $carried && !$this->hasOption( 'summary' ) ) {
+			$summary = $curation->format( 'benangmerah-editsummary-also', [ $summary, $carriedText ] );
+		}
 		$status = $curation->save(
 			$this->getPerformer(), $title, $doc->getData(), $summary, CurationService::TAG_IMPORT, $latest
 		);
@@ -176,6 +197,55 @@ class ImportClusters extends Maintenance {
 		$revision = $status->getValue()['revision'];
 		$this->output( ( $latest ? 'Updated' : 'Created' ) . " {$title->getPrefixedText()} ($counts)" .
 			( $revision ? ", revision {$revision->getId()}" : '' ) . ".\n" );
+		if ( $carried ) {
+			$this->output( "As the curators had worked on it, the import $carriedText.\n" );
+		}
+	}
+
+	/**
+	 * @param Carried $carried
+	 * @return string What carrying the curators' work over did and left to look
+	 *  at, in the wiki's language, as for the edit summary
+	 */
+	private function describeCarried( Carried $carried ): string {
+		$curation = $this->getServiceContainer()->get( 'BenangMerah.CurationService' );
+		$parts = [ [ 'benangmerah-editsummary-carried',
+			[ count( $carried->kept ), $carried->moves, count( $carried->carried ) ] ] ];
+		if ( $carried->new || $carried->suggestions ) {
+			$parts[] = [ 'benangmerah-editsummary-look', [ $carried->new, $carried->suggestions ] ];
+		}
+		if ( $carried->listed ) {
+			$parts[] = [ 'benangmerah-editsummary-uncarried',
+				[ count( $carried->listed ), new TextList( TextList::COMMA, $carried->listed ) ] ];
+		}
+		if ( $carried->removed ) {
+			$parts[] = [ 'benangmerah-editsummary-kept-removed',
+				[ count( $carried->removed ), new TextList( TextList::COMMA, $carried->removed ) ] ];
+		}
+		if ( $carried->withdrawn ) {
+			$parts[] = [ 'benangmerah-editsummary-withdrawn', [ $carried->withdrawn ] ];
+		}
+		$text = '';
+		foreach ( $parts as [ $key, $params ] ) {
+			$part = $curation->format( $key, $params );
+			$text = $text === '' ? $part : $curation->format( 'benangmerah-editsummary-also', [ $text, $part ] );
+		}
+		return $text;
+	}
+
+	/**
+	 * @param stdClass $data
+	 * @return stdClass A copy without the marks of proposals new since the last import
+	 */
+	private static function withoutNewMarks( stdClass $data ): stdClass {
+		$copy = json_decode( json_encode( $data, JSON_THROW_ON_ERROR ), false, 512, JSON_THROW_ON_ERROR );
+		if ( isset( $copy->curation ) && $copy->curation instanceof stdClass ) {
+			unset( $copy->curation->new );
+			if ( !get_object_vars( $copy->curation ) ) {
+				unset( $copy->curation );
+			}
+		}
+		return $copy;
 	}
 
 	/**
@@ -215,7 +285,7 @@ class ImportClusters extends Maintenance {
 	 * @return bool Whether any curator decision is recorded in the result
 	 */
 	private static function hasCuration( ClustersDocument $doc ): bool {
-		if ( $doc->getMoved() ) {
+		if ( $doc->getMoved() || $doc->getUncarried() ) {
 			return true;
 		}
 		foreach ( $doc->getGroups() as $group ) {
