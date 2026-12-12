@@ -15,6 +15,11 @@ const numberOf = (locale, n) => {
   numbers[locale] ||= new Intl.NumberFormat(locale);
   return numbers[locale].format(n);
 };
+const percents = {};
+const percentOf = (locale, x) => {
+  percents[locale] ||= new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 });
+  return percents[locale].format(x);
+};
 
 const id = {
   locale: "id-ID",
@@ -57,6 +62,12 @@ const id = {
       : " Tidak ada usulan yang tersisa sebagai suara unik.";
     return `Mesin menyarankan ${this.num(c.groups)} kelompok yang mengikat ${this.num(c.grouped)} usulan.${lone}`;
   },
+  /* How the groups compare with the idea each synthetic proposal was written to carry, from the evaluation. */
+  quality(q) {
+    return `Kelompoknya sedikit, dan kebanyakan tepat: ${percentOf(this.locale, q.precision)} pasangan usulan yang disatukan mesin memang ditulis untuk membawa gagasan yang sama. ` +
+      `Namun mesin hanya menyatukan ${percentOf(this.locale, q.recall)} dari semua pasangan seperti itu, jadi sebagian besar pengelompokan diserahkan kepada kurator.`;
+  },
+  qualityMore: "Cara mengukurnya ada di bagian evaluasi.",
   groupsTitle: (c) => `${c.groups} kelompok yang disarankan mesin, dari yang terbesar`,
   groupSize(g) {
     return `${this.num(g.threads.length)} usulan (${this.mix(g.mix)})`;
@@ -146,6 +157,11 @@ const en = {
       : " No proposal is left as a unique voice.";
     return `The engine suggests ${this.num(c.groups)} groups that tie ${this.num(c.grouped)} proposals together.${lone}`;
   },
+  quality(q) {
+    return `Few groups, and mostly right ones: ${percentOf(this.locale, q.precision)} of the pairs of proposals the engine puts together were written to carry the same idea. ` +
+      `But it puts together only ${percentOf(this.locale, q.recall)} of all such pairs, so most of the grouping is left to curators.`;
+  },
+  qualityMore: "How this was measured is in the evaluation.",
   groupsTitle: (c) => `The ${c.groups} groups the engine suggests, largest first`,
   groupSize(g) {
     return `${this.num(g.threads.length)} proposals (${this.mix(g.mix)})`;

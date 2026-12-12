@@ -32,6 +32,8 @@ const id = {
     return percentOf(this.locale, share);
   },
 
+  /* The section's id, which the navigation under the title links to. */
+  anchor: "lensa",
   kicker: "Lensa bahasa",
   title: "Sebelum mengelompokkan, mesin memusatkan setiap bahasa",
   lede(s) {
@@ -166,6 +168,7 @@ const en = {
     return percentOf(this.locale, share);
   },
 
+  anchor: "lens",
   kicker: "The language lens",
   title: "Before it groups anything, the engine centres each language",
   lede(s) {

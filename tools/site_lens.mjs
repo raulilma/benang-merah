@@ -314,7 +314,7 @@ function block(page, s) {
   const lines = [
     START,
     "<!-- Written by tools/site_lens.mjs from site/data/layout.json and the engine's synthetic result: change the tool or assets/lens-strings.js, then run it again. -->",
-    '<section class="lens" aria-labelledby="lens-title">',
+    `<section class="lens" id="${esc(T.anchor)}" aria-labelledby="lens-title">`,
     '  <div class="wrap">',
     '    <svg class="lens-defs" aria-hidden="true" focusable="false">',
     `      <defs>${Object.values(MARKS).join("")}${Object.values(SMALL).join("")}</defs>`,
