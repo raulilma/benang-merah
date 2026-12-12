@@ -904,7 +904,7 @@ The full precision file is the same model, and it groups as the 8-bit file does.
 
 The synthetic scores of the 8-bit file depend on the CPU: they were replayed from each machine's vectors, and the EPYC 7763 scores higher than the other three kinds. The full precision file scores the same everywhere. On a set this small one pair more or less moves these scores, so they say the two files group alike, not that one is better.
 
-So `e5-small` stays the default: the full precision file costs three and a half times the download, about 365 MB more memory at its peak, and about twice the time. The registry offers it as `e5-small-fp32` for a wiki that needs the same result on any machine. Costs on every CPU measured are in the [engine README](../engine/README.md#the-same-groups-on-any-cpu).
+So `e5-small` stays the default: the full precision file costs 3.6 times the download, about 365 MB more memory at its peak, and about twice the time. The registry offers it as `e5-small-fp32` for a wiki that needs the same result on any machine. Costs on every CPU measured are in the [engine README](../engine/README.md#the-same-groups-on-any-cpu).
 
 ## What this means for Benang Merah
 
