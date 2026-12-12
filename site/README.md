@@ -18,7 +18,7 @@ The interactive parts take every number they show from these files:
 
 | File | Made by |
 |---|---|
-| `data/synthetic.clusters.json` | The engine on the synthetic Wikithon, with the command under [Group responses](../engine/README.md#group-responses) |
+| `data/synthetic.clusters.json` | The engine on the synthetic Wikithon, with the command under [Group proposals](../engine/README.md#group-proposals) |
 | `data/evaluation.json` | A copy of [`eval/results/summary.json`](../eval/results/summary.json) |
 | `data/explorer.json` | A copy of [`eval/results/explorer.json`](../eval/results/explorer.json) |
 | `data/synthetic.proposals.json` | [`tools/site_loom.mjs`](../tools/site_loom.mjs), from the result and the synthetic proposals (below) |
