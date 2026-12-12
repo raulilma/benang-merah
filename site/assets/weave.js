@@ -66,6 +66,17 @@ export function excerpt(text, max = 160) {
   return { words, cut: true };
 }
 
+/*
+  Whether the engine marked a group as sitting at the edge of its threshold
+  (borderline, since schema 1.1), as the extension reads it: "split", "join",
+  "both" or null. A hint about the grouping only.
+*/
+export function borderlineOf(group) {
+  const mark = group && typeof group.borderline === "object" && group.borderline ? group.borderline : {};
+  const kinds = ["split", "join"].filter((kind) => mark[kind] === true);
+  return kinds.length > 1 ? "both" : kinds[0] || null;
+}
+
 /* A group label in the page's language where there is one, otherwise in the language it was written in. */
 export function labelOf(label, keywords, lang) {
   const text = label && typeof label.text === "object" && label.text ? label.text : {};
@@ -133,7 +144,9 @@ export function buildModel(doc, proposals, lang) {
     .sort((a, b) => b.g.members.length - a.g.members.length || a.order - b.order)
     .forEach(({ g }) => {
       const threads = list(g.members).map(take).filter(Boolean).sort(byLanguage);
-      if (threads.length) units.push({ kind: "group", id: str(g.id), label: labelOf(g.label, g.keywords, lang), threads });
+      if (threads.length) {
+        units.push({ kind: "group", id: str(g.id), label: labelOf(g.label, g.keywords, lang), borderline: borderlineOf(g), threads });
+      }
     });
   const groups = units.slice();
   groups.forEach((g, i) => {

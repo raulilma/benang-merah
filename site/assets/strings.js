@@ -86,6 +86,17 @@ const id = {
   },
   readGroup: "Baca usulannya:",
   noLabel: "tanpa label",
+  /* The extension's words for a group at the edge of the engine's threshold:
+     a hint about the grouping only. */
+  borderline: "Di ambang batas",
+  borderlineTerm: "Di ambang batas:",
+  borderlineWhat: {
+    split: "Jika mesin mengelompokkan sedikit lebih ketat, kelompok ini akan terpecah. Komputer lain, atau beberapa usulan tambahan, bisa membentuknya secara berbeda. Baca lagi usulan-usulannya untuk melihat apakah semuanya berbagi satu gagasan.",
+    join: "Jika mesin mengelompokkan sedikit lebih longgar, lebih banyak usulan akan masuk ke kelompok ini, dari kelompok lain atau dari suara unik. Komputer lain, atau beberapa usulan tambahan, bisa membentuknya secara berbeda. Telusuri suara unik dan kelompok lain untuk mencari usulan yang cocok di sini.",
+    both: "Jika mesin mengelompokkan sedikit lebih ketat, kelompok ini akan terpecah; jika sedikit lebih longgar, lebih banyak usulan akan masuk ke kelompok ini, dari kelompok lain atau dari suara unik. Komputer lain, atau beberapa usulan tambahan, bisa membentuknya secara berbeda. Baca lagi usulan-usulannya untuk melihat apakah semuanya berbagi satu gagasan, lalu telusuri suara unik dan kelompok lain untuk mencari usulan yang cocok di sini.",
+  },
+  borderlineHint: "Tanda ini hanya petunjuk tentang pengelompokan, bukan tentang usulan atau orang yang menulisnya. Tanda ini tidak mengubah kelompok, urutannya dalam daftar, atau statusnya; hanya kurator yang bisa.",
+  borderlineShort: "Komputer lain, atau beberapa usulan tambahan, bisa membentuk kelompok ini secara berbeda.",
 
   /* The live loom */
   keys: "Benang dan simpul pada tenunan",
@@ -190,6 +201,17 @@ const en = {
   },
   readGroup: "Read its proposals:",
   noLabel: "no label",
+  /* The extension's words for a group at the edge of the engine's threshold:
+     a hint about the grouping only. */
+  borderline: "Borderline",
+  borderlineTerm: "Borderline:",
+  borderlineWhat: {
+    split: "If the engine grouped a little more strictly, this group would split. Another computer, or a few more proposals, may draw it differently. Read its proposals again to see whether they share one idea.",
+    join: "If the engine grouped a little less strictly, more proposals would join this group, from another group or from the unique voices. Another computer, or a few more proposals, may draw it differently. Look through the unique voices and the other groups for proposals that belong here.",
+    both: "If the engine grouped a little more strictly, this group would split; a little less strictly, and more proposals would join it, from another group or from the unique voices. Another computer, or a few more proposals, may draw it differently. Read its proposals again to see whether they share one idea, and look through the unique voices and the other groups for proposals that belong here.",
+  },
+  borderlineHint: "The mark is a hint about the grouping, not about the proposals or the people who wrote them. It does not change the group, its place in the list or its status; only a curator does.",
+  borderlineShort: "Another computer, or a few more proposals, may draw this group differently.",
 
   keys: "Threads and knots of the loom",
   hint: "Point at or tap a thread to read its proposal. With a keyboard, the left and right arrows move between threads, up and down between groups, and Enter on a knot opens its group.",

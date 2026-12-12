@@ -325,7 +325,8 @@ function weave(figure, model) {
         ? h("p", { class: "loom-card__note" }, S.flagged(t.flags.map((r) => (S.reasons[r] ? S.reasons[r](t) : r))))
         : null;
       const foot = t.group
-        ? h("p", { class: "loom-card__foot" }, icon("knot"), h("span", null, `${S.groupOf(t.group, total)}: `, labelText(t.group.label)))
+        ? h("p", { class: "loom-card__foot" }, icon("knot"), h("span", null, `${S.groupOf(t.group, total)}: `, labelText(t.group.label),
+          t.group.borderline ? [" ", h("span", { class: "tag" }, S.borderline)] : null))
         : h("p", { class: "loom-card__foot" }, icon("single"), h("span", null, S.single));
       card.replaceChildren(...[
         h("p", { class: "loom-card__meta" }, h("span", { class: "tag" }, S.synthetic), h("span", null, t.short)),
@@ -333,11 +334,13 @@ function weave(figure, model) {
         words, flags, foot].filter(Boolean));
     } else {
       const g = item.group;
-      card.replaceChildren(
+      card.replaceChildren(...[
         h("p", { class: "loom-card__meta" }, icon("knot"), h("span", null, S.groupOf(g, total)), h("span", { class: "tag" }, S.labelNote)),
         h("p", { class: "loom-card__label" }, labelText(g.label)),
         h("p", { class: "loom-card__note" }, S.groupSize(g)),
-        h("p", { class: "loom-card__foot" }, S.open));
+        // A group at the edge of the engine's threshold, in the extension's words: a hint about the grouping only.
+        g.borderline ? h("p", { class: "loom-card__note" }, h("span", { class: "tag" }, S.borderline), " ", S.borderlineShort) : null,
+        h("p", { class: "loom-card__foot" }, S.open)].filter(Boolean));
     }
   }
 
