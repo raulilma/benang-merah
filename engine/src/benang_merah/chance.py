@@ -25,12 +25,12 @@ trust them.
 
 from __future__ import annotations
 
-import math
 from collections import Counter
 from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
+from scipy.special import gammainc
 
 from .models import ChanceShares
 
@@ -42,16 +42,18 @@ TOLERANCE = 1e-9
 
 
 def poisson_tail(observed: int, expected: float) -> float:
-    """The probability that a Poisson count with mean ``expected`` is at least ``observed``."""
+    """The probability that a Poisson count with mean ``expected`` is at least ``observed``.
+
+    One minus the chance of fewer, which is the regularized upper incomplete
+    gamma function Q(observed, expected). That leaves the regularized lower one,
+    P(observed, expected), which SciPy computes directly, in about the same time
+    for any count: a sum of one term for each count below ``observed`` took
+    seconds at millions of pairs (#210)."""
     if observed <= 0:
         return 1.0
     if expected <= 0:
         return 0.0
-    log_mean = math.log(expected)
-    below = math.fsum(
-        math.exp(k * log_mean - expected - math.lgamma(k + 1)) for k in range(observed)
-    )
-    return max(0.0, 1.0 - below)
+    return min(1.0, max(0.0, float(gammainc(observed, expected))))
 
 
 def _pairs(count: int) -> int:
