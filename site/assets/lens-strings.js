@@ -28,6 +28,11 @@ const id = {
   count(n) {
     return this.words[n] || String(n);
   },
+  /* A count that opens a sentence is written out, as EYD asks, or follows "Sebanyak" when it has no word here. */
+  opening(n) {
+    const word = this.words[n];
+    return word ? `${word.charAt(0).toUpperCase()}${word.slice(1)}` : `Sebanyak ${n}`;
+  },
   pct(share) {
     return percentOf(this.locale, share);
   },
@@ -46,9 +51,9 @@ const id = {
   stateName: { before: "Sebelum pemusatan", after: "Sesudah pemusatan" },
   says(state, s) {
     const k = this.count(s.k);
-    if (state === "before") return `${this.pct(s.syn.vectors.before)} dari ${k} tetangga terdekat setiap usulan sebahasa dengannya.`;
+    if (state === "before") return `Sebanyak ${this.pct(s.syn.vectors.before)} dari ${k} tetangga terdekat setiap usulan sebahasa dengannya.`;
     const how = { near: "hampir sama dengan peluang acak", above: "masih di atas peluang acak", below: "di bawah peluang acak" }[against(s.syn.vectors.after, s.syn.chance)];
-    return `${this.pct(s.syn.vectors.after)} dari ${k} tetangga terdekat setiap usulan sebahasa dengannya, ${how} (${this.pct(s.syn.chance)}).`;
+    return `Sebanyak ${this.pct(s.syn.vectors.after)} dari ${k} tetangga terdekat setiap usulan sebahasa dengannya, ${how} (${this.pct(s.syn.chance)}).`;
   },
   /* What a screen reader hears when the switch moves the marks. */
   moved(state, says) {
@@ -77,8 +82,7 @@ const id = {
   threads: "Benang merah mengikat usulan dalam setiap kelompok yang disarankan mesin. Mesin baru mengelompokkan sesudah langkah ini, jadi benang itu memperlihatkan di mana anggota setiap kelompok berada sebelumnya.",
   missing(s) {
     if (!s.syn.missing) return "";
-    const rest = s.syn.missing === 1 ? "Satu lainnya" : `${s.syn.missing} lainnya`;
-    return `Gambar ini memuat ${s.syn.n} dari ${s.syn.woven} usulan berteks. ${rest} terlalu pendek atau hanya berisi teks bawaan formulir, jadi mesin tidak menempatkannya.`;
+    return `Gambar ini memuat ${s.syn.n} dari ${s.syn.woven} usulan berteks. ${this.opening(s.syn.missing)} lainnya terlalu pendek atau hanya berisi teks bawaan formulir, jadi mesin tidak menempatkannya.`;
   },
   caution(s) {
     const kept = s.syn.kept;
@@ -118,7 +122,7 @@ const id = {
   keys: "Usulan pada gambar",
   hint: "Arahkan kursor atau ketuk sebuah tanda untuk membaca usulannya dan menyalakan kelompoknya. Dengan keyboard, tekan Tab sampai ke gambar: tombol panah kiri dan kanan berpindah usulan, atas dan bawah berpindah kelompok, dan Enter menahan satu usulan tetap menyala saat sakelar diubah.",
   kin(n) {
-    return n === 1 ? "Satu anggota lain kelompok ini ikut menyala." : `${n} anggota lain kelompok ini ikut menyala.`;
+    return `${this.opening(n)} anggota lain kelompok ini ikut menyala.`;
   },
 
   /* NusaX */
@@ -136,7 +140,7 @@ const id = {
   nusaxEasy: "Setiap bahasa di sini memuat kalimat yang sama, jadi hanya sedikit yang perlu dibenahi pemusatan. Usulan sintetis di atas, yang ditulis terpisah dalam setiap bahasa, adalah kasus yang lebih sulit.",
   nusaxSays(state, s) {
     const share = s.nusax.sentence.vectors[state];
-    return `${this.pct(share)} dari ${this.count(s.k)} tetangga terdekat setiap teks adalah versi kalimat yang sama.`;
+    return `Sebanyak ${this.pct(share)} dari ${this.count(s.k)} tetangga terdekat setiap teks adalah versi kalimat yang sama.`;
   },
   nusaxLegend(others) {
     return `Satu tanda untuk setiap teks. Indonesia, Jawa, dan Inggris memakai tanda yang sama seperti di atas; ${this.count(others.length)} bahasa lainnya berupa titik abu-abu: ${others.join(", ")}.`;
