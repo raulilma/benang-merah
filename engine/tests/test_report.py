@@ -14,6 +14,7 @@ from benang_merah.report import (
     _lang,
     _link,
     _md,
+    _number,
     render,
     without_text,
 )
@@ -280,6 +281,13 @@ UNRELATED = {
 }
 
 
+# How the numbers of UNRELATED read in each language.
+SHOWN = {
+    "en": {"pairs": "2,209", "floor": "0.13", "many": "3,030"},
+    "id": {"pairs": "2.209", "floor": "0,13", "many": "3.030"},
+}
+
+
 def groups_part(text: str, ui: str) -> str:
     """The report from its groups heading to the first group."""
     start = text.index(f"## {TEXT[ui]['groups']}\n")
@@ -291,8 +299,9 @@ def test_the_report_says_when_proposals_look_no_more_alike_than_chance(doc, ui):
     unrelated = copy.deepcopy(doc)
     unrelated["chance"] = UNRELATED
     part = groups_part(render(unrelated, ui), ui)
+    shown = SHOWN[ui]
     expected = TEXT[ui]["chance_unrelated"].format(
-        observed=33, pairs=2209, floor="0.13", expected="31", p="39%"
+        observed=33, pairs=shown["pairs"], floor=shown["floor"], expected="31", p="39%"
     )
     assert expected in part
     related = copy.deepcopy(doc)
@@ -300,7 +309,11 @@ def test_the_report_says_when_proposals_look_no_more_alike_than_chance(doc, ui):
     part = groups_part(render(related, ui), ui)
     assert (
         TEXT[ui]["chance_related"].format(
-            observed=3030, pairs=2209, floor="0.13", expected="31", p=TEXT[ui]["below_one"]
+            observed=shown["many"],
+            pairs=shown["pairs"],
+            floor=shown["floor"],
+            expected="31",
+            p=TEXT[ui]["below_one"],
         )
         in part
     )
@@ -313,10 +326,67 @@ def test_the_report_says_in_english_what_to_do_with_the_groups(doc):
     text = render(unrelated, "en")
     assert (
         "These proposals are not more alike than unrelated texts would be by chance, so read "
-        "the suggested groups as weak hints: 33 of their 2209 pairs have a similarity of at "
+        "the suggested groups as weak hints: 33 of their 2,209 pairs have a similarity of at "
         "least 0.13, the model's floor, where different sentences would give about 0.6, and "
         "chance alone gives as many or more 39% of the time."
     ) in text
+
+
+def test_the_report_says_in_indonesian_what_to_do_with_the_groups(doc):
+    unrelated = copy.deepcopy(doc)
+    unrelated["chance"] = {**UNRELATED, "by_chance": 0.62}
+    text = render(unrelated, "id")
+    assert (
+        "jadi anggap kelompok yang disarankan sebagai petunjuk lemah: 33 dari 2.209 pasangannya "
+        "punya kemiripan paling sedikit 0,13, batas bawah model, sementara kalimat yang berbeda "
+        "sudah memberi sekitar 0,6, dan peluang kebetulan saja memberi sebanyak itu atau lebih "
+        "adalah 39%."
+    ) in text
+
+
+# Numbers in the report's language (#285).
+
+
+@pytest.mark.parametrize(
+    ("value", "ui", "digits", "shown"),
+    [
+        (2209, "en", 0, "2,209"),
+        (2209, "id", 0, "2.209"),
+        (0.28, "en", 2, "0.28"),
+        (0.28, "id", 2, "0,28"),
+        (12345.67, "en", 1, "12,345.7"),
+        (12345.67, "id", 1, "12.345,7"),
+        (72, "id", 0, "72"),
+    ],
+)
+def test_numbers_have_the_separators_of_the_report_language(value, ui, digits, shown):
+    assert _number(value, ui, digits) == shown
+
+
+@pytest.mark.parametrize(
+    ("ui", "threshold", "cohesion"),
+    [("id", r"ambang kemiripan \d,\d\d ", r"\d,\d\d"), ("en", r"threshold \d\.\d\d ", r"\d\.\d\d")],
+)
+def test_decimals_are_written_as_the_report_language_writes_them(doc, ui, threshold, cohesion):
+    text = render(doc, ui)
+    assert re.search(threshold, text)
+    word = "kekompakan" if ui == "id" else "cohesion"
+    found = re.findall(rf"{word} (\S+)", text)
+    assert found and all(re.fullmatch(cohesion, value) for value in found)
+
+
+@pytest.mark.parametrize(
+    ("ui", "row", "langs"),
+    [
+        ("en", "| Proposals | 1,500 |", "Indonesian 1,200"),
+        ("id", "| Usulan | 1.500 |", "Indonesia 1.200"),
+    ],
+)
+def test_large_counts_have_thousands_separators(doc, ui, row, langs):
+    summary = {**doc["summary"], "responses_total": 1500, "languages": {"id": 1200}}
+    text = render({**doc, "summary": summary}, ui)
+    assert row in text
+    assert f"| {TEXT[ui]['languages']} | {langs} |" in text
 
 
 @pytest.mark.parametrize(

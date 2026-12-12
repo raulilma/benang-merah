@@ -3,6 +3,10 @@
 Original words come first. A reading aid is printed after them with a label
 that says where it comes from, so it is never mistaken for the author's words.
 
+Numbers are written with the separators of the report's language, as the
+wiki and the demo write them: 0,28 and 2.209 in Indonesian, 0.28 and 2,209 in
+English. Ids and other strings from the document are printed as they are.
+
 The summary counts the proposals with no text when there are any: by the
 accounting rule in docs/data-format.md they are in no group and not among the
 unique voices, so the summary adds up only with them.
@@ -300,7 +304,7 @@ def _lang(code: object, ui: str) -> str:
 def _langs(counts: object, ui: str) -> str:
     if not isinstance(counts, dict):
         return "?"
-    return ", ".join(f"{_lang(code, ui)} {_md(n)}" for code, n in counts.items())
+    return ", ".join(f"{_lang(code, ui)} {_amount(n, ui)}" for code, n in counts.items())
 
 
 def _quote(text: str) -> str:
@@ -361,15 +365,40 @@ def _excerpt(item: dict[str, Any], ui: str) -> list[str]:
     return lines
 
 
-def _count(value: object) -> str:
-    return str(value) if isinstance(value, int) and not isinstance(value, bool) else "?"
+_ID_SEPARATORS = str.maketrans(",.", ".,")
 
 
-def _about(value: object) -> str:
+def _number(value: int | float, ui: str, digits: int = 0) -> str:
+    """value with the separators of the report's language: 2,209.5 in English,
+    2.209,5 in Indonesian."""
+    text = f"{value:,.{digits}f}"
+    return text.translate(_ID_SEPARATORS) if ui == "id" else text
+
+
+def _count(value: object, ui: str) -> str:
+    """A whole count, or ? when the document holds something else."""
+    return _number(value, ui) if isinstance(value, int) and not isinstance(value, bool) else "?"
+
+
+def _amount(value: object, ui: str) -> str:
+    """A whole count, or whatever the document holds instead, escaped."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return _number(value, ui)
+    return _md(value)
+
+
+def _decimal(value: object, ui: str) -> str:
+    """A similarity, threshold or cohesion, with two decimals, or ?."""
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return _number(value, ui, 2)
+    return "?"
+
+
+def _about(value: object, ui: str) -> str:
     """A count chance would give: whole from 10, with one decimal below."""
-    if not isinstance(value, int | float) or isinstance(value, bool):
-        return "?"
-    return f"{value:.0f}" if value >= 10 else f"{value:.1f}"
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return _number(value, ui, 0 if value >= 10 else 1)
+    return "?"
 
 
 def _percent(value: object, ui: str) -> str:
@@ -391,10 +420,10 @@ def _chance(doc: dict[str, Any], ui: str) -> list[str]:
     floor = ((doc["generator"].get("settings") or {}).get("threshold") or {}).get("floor")
     key = "chance_unrelated" if found.get("unrelated") is True else "chance_related"
     text = t[key].format(
-        observed=_count(found.get("at_or_above_floor")),
-        pairs=_count(found.get("pairs")),
-        floor=f"{floor:.2f}" if isinstance(floor, int | float) else "?",
-        expected=_about(found.get("by_chance")),
+        observed=_count(found.get("at_or_above_floor"), ui),
+        pairs=_count(found.get("pairs"), ui),
+        floor=_decimal(floor, ui),
+        expected=_about(found.get("by_chance"), ui),
         p=_percent(found.get("p"), ui),
     )
     return [text, ""]
@@ -438,14 +467,14 @@ def render(doc: dict[str, Any], ui: str = "id") -> str:
         rows.append((t["no_text"], empty))
     rows.append((t["flagged"], summary.get("responses_flagged", "?")))
     for name, value in rows:
-        out.append(f"| {name} | {_md(value)} |")
+        out.append(f"| {name} | {_amount(value, ui)} |")
     out.append(f"| {t['languages']} | {_langs(summary.get('languages'), ui)} |")
     out.append("")
     generator = doc["generator"]
     settings = generator.get("settings") or {}
     threshold = settings.get("threshold") or {}
     value = threshold.get("value")
-    shown = f"{value:.2f}" if isinstance(value, int | float) else "?"
+    shown = _decimal(value, ui)
     mode = threshold.get("mode")
     if mode in ("auto", "fixed"):
         shown += f" ({t[mode]})"
@@ -482,9 +511,9 @@ def render(doc: dict[str, Any], ui: str = "id") -> str:
         cohesion = item.get("cohesion")
         out.append(
             t["members"].format(
-                size=_md(item.get("size", "?")),
+                size=_amount(item.get("size", "?"), ui),
                 langs=_langs(item.get("languages"), ui),
-                cohesion=f"{cohesion:.2f}" if isinstance(cohesion, int | float) else "?",
+                cohesion=_decimal(cohesion, ui),
             )
         )
         out.append("")
@@ -504,7 +533,7 @@ def render(doc: dict[str, Any], ui: str = "id") -> str:
     out += [f"## {t['flagged']}", "", t["flags_note"], ""]
     unchecked = summary.get("responses_unchecked_for_duplicates")
     if unchecked:
-        out += [t["unchecked"].format(count=_count(unchecked)), ""]
+        out += [t["unchecked"].format(count=_count(unchecked, ui)), ""]
     if not doc["flags"]:
         out += [t["none"], ""]
     for flag in doc["flags"]:
