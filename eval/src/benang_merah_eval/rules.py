@@ -726,7 +726,6 @@ def synthetic_case(embedder: Embedder) -> tuple[Case, tuple[str | None, ...], di
         "responses": len(responses),
         "grouped_by_the_engine": len(case.responses),
         "left_out": texted - len(case.responses),
-        "scored": sum(1 for answer in answers if answer is not None),
         "ideas": len({answer for answer in answers if answer is not None}),
         "threshold": document["generator"]["settings"]["threshold"]["value"],
     }
@@ -777,6 +776,7 @@ def run_synthetic(
             }
         )
     f1 = {name: found["f1"] for name, found in resampled.items()}
+    # The scored proposals, in the order of the labels and of the resamples.
     ids = [case.responses[row].id for row in scored]
     return {"scored": ids, "rules": drawn, "sweep": sweep}, f1
 

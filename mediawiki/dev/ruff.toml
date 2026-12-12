@@ -1,0 +1,3 @@
+# The development wiki's scripts are linted and formatted as the engine is,
+# with its settings: uv run --project engine ruff check mediawiki/dev
+extend = "../../engine/pyproject.toml"

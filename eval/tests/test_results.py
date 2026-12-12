@@ -97,34 +97,40 @@ def test_the_method_comparison_starts_from_the_engines_own_results() -> None:
 
 def test_the_rule_comparison_starts_from_the_engines_own_results() -> None:
     # rules.json runs the shipped rule on the vectors of grouping.json and
-    # synthetic.json, so its rows for that rule must give their numbers again.
-    model = engine.default_model()
-    entry = read_json(RESULTS_DIR / "rules.json")["models"][model]
-    assert entry["model"] == engine.model_card(model)
-    assert entry["environment"]["code_changed_since_commit"] is False
-    found = entry["result"]
-    spec = registry.get_model(model)
-    assert found["calibration"]["centred"]["floors"]["floor"] == spec.group_floor
-    assert found["calibration"]["raw"]["floors"]["floor"] == spec.raw_group_floor
-    focus = read_json(RESULTS_DIR / "grouping.json")["models"][model]["result"]
-    auto = focus["settings"]["focus"]["centred"]["auto"]
-    shipped = found["nusax"]["rules"]["floor"]
-    assert shipped["ari"] == auto["mean"]["ari"]
-    assert [run["threshold"] for run in shipped["runs"]] == [
-        run["threshold"] for run in auto["runs"]
-    ]
-    starts = read_json(RESULTS_DIR / "synthetic.json")["models"][model]["result"]["starts"]
-    expected = starts["data_driven"]
-    synthetic = found["synthetic"]["rules"]["floor"]
-    assert synthetic["threshold"] == expected["threshold"]
-    assert synthetic["groups"] == expected["groups"]
-    assert synthetic["unique"] + found["synthetic"]["left_out"] == expected["unique"]
-    assert synthetic["ari"] == pytest.approx(expected["ari"], abs=1e-4)
-    assert synthetic["precision"] == pytest.approx(expected["pair_precision"], abs=1e-4)
-    assert synthetic["recall"] == pytest.approx(expected["pair_recall"], abs=1e-4)
-    # The engine ships the rule the comparison chose.
-    assert found["verdict"]["chosen"] == "floor"
-    assert found["verdict"]["engine_changes"] is False
+    # synthetic.json, so its rows for that rule must give their numbers again,
+    # for every model it was run for.
+    measured = read_json(RESULTS_DIR / "rules.json")["models"]
+    default = engine.default_model()
+    assert default in measured
+    for model, entry in measured.items():
+        assert entry["model"] == engine.model_card(model)
+        assert entry["environment"]["code_changed_since_commit"] is False
+        found = entry["result"]
+        spec = registry.get_model(model)
+        assert found["calibration"]["centred"]["floors"]["floor"] == spec.group_floor
+        assert found["calibration"]["raw"]["floors"]["floor"] == spec.raw_group_floor
+        focus = read_json(RESULTS_DIR / "grouping.json")["models"][model]["result"]
+        auto = focus["settings"]["focus"]["centred"]["auto"]
+        shipped = found["nusax"]["rules"]["floor"]
+        assert shipped["ari"] == auto["mean"]["ari"], model
+        assert [run["threshold"] for run in shipped["runs"]] == [
+            run["threshold"] for run in auto["runs"]
+        ]
+        starts = read_json(RESULTS_DIR / "synthetic.json")["models"][model]["result"]["starts"]
+        expected = starts["data_driven"]
+        synthetic = found["synthetic"]["rules"]["floor"]
+        assert synthetic["threshold"] == expected["threshold"], model
+        assert synthetic["groups"] == expected["groups"]
+        assert synthetic["unique"] + found["synthetic"]["left_out"] == expected["unique"]
+        assert synthetic["ari"] == pytest.approx(expected["ari"], abs=1e-4)
+        assert synthetic["precision"] == pytest.approx(expected["pair_precision"], abs=1e-4)
+        assert synthetic["recall"] == pytest.approx(expected["pair_recall"], abs=1e-4)
+        # Each model is compared with the default on the same proposals.
+        assert found["synthetic"]["scored"] == measured[default]["result"]["synthetic"]["scored"]
+    # The engine ships the rule the comparison chose for its default model.
+    verdict = measured[default]["result"]["verdict"]
+    assert verdict["chosen"] == "floor"
+    assert verdict["engine_changes"] is False
 
 
 def test_summary_and_explorer_name_the_translation_threshold() -> None:

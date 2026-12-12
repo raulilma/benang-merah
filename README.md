@@ -1,6 +1,6 @@
 # Benang Merah
 
-**Find the common threads in what young people write, across Indonesia's local languages, inside the wiki they already use, if that wiki can run it.**
+**Helps find the common threads in what young people write, across Indonesia's local languages, inside the wiki they already use, if that wiki can run it.**
 
 [![checks](https://github.com/raulilma/benang-merah/actions/workflows/checks.yml/badge.svg)](https://github.com/raulilma/benang-merah/actions/workflows/checks.yml)
 
@@ -10,9 +10,9 @@
 
 > **Status: early prototype, started December 2026.** This is an independent open source project. It is not affiliated with or endorsed by any wiki, organisation or funder named here. The repository holds no real policy proposals from young people: tests and demos use a synthetic dataset written for this project, and the evaluation uses an openly licensed research corpus.
 
-**Try it.** The [demo site](https://raulilma.github.io/benang-merah/en/) shows what a curator would see for a synthetic Wikithon: 72 invented proposals in Indonesian, Javanese and English, grouped by idea. How well the engine matches the same sentence across twelve languages, and in Sasak, and what that costs on an ordinary CPU, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the same result in the wiki, where curators confirm, rename and merge groups as ordinary edits. Whether a given wiki can run it, and what it would need, is a [checklist](docs/compatibility.md) to fill in with the host.
+**Try it.** The [demo site](https://raulilma.github.io/benang-merah/en/) weaves a synthetic Wikithon, 72 invented proposals in Indonesian, Javanese and English, into a loom: each proposal is a thread, the red thread ties the groups the engine suggests, and every other proposal stays visible as a unique voice. It also shows how often those groups are right and how many shared ideas they miss, and lets you read a proposal next to the closest ones in other languages. How well the engine matches the same sentence across twelve languages, and in Sasak, and what that costs on an ordinary CPU, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the same result in the wiki, where curators confirm, rename and merge groups as ordinary edits. Whether a given wiki can run it, and what it would need, is a [checklist](docs/compatibility.md) to fill in with the host.
 
-![The demo site on the synthetic Wikithon: the question, how many proposals fell into groups or stood alone, and the largest group with its languages, keywords and the authors' own words](docs/img/site-en.png)
+![The demo site: what Benang Merah does, the sections of the page, and the synthetic Wikithon's question above the loom, where each proposal is a thread dyed by its language, red knots tie the groups the engine suggests and unique voices stay single threads](docs/img/site-en.png)
 
 ## Why
 
@@ -29,7 +29,7 @@ Benang Merah helps the people who read these proposals (fellow contributors, sta
 
 ## What it does
 
-- **Groups proposals by idea, across languages.** A small multilingual model, running on an ordinary CPU server, places proposals that mean the same thing close together even when they are written in different languages. Proposals in Balinese, Javanese, Lontara or Makasar script are read in Latin letters by fixed rules, for matching and screening only.
+- **Suggests groups of proposals, across languages.** A small multilingual model, running on an ordinary CPU server, places a proposal and its translation close together, even in different languages. Proposals that share an idea in different words are harder: on the synthetic Wikithon the engine links few pairs, and most of the pairs it links share an idea (pair precision 0.86, pair recall 0.10), so curators do most of the grouping ([evaluation](docs/evaluation.md#choosing-the-grouping-rule)). Proposals in Balinese, Javanese, Lontara or Makasar script are read in Latin letters by fixed rules, for matching and screening only.
 - **Keeps every voice.** Proposals that join no group are listed as unique voices. Nothing is dropped.
 - **Shows original words first.** Any reading aid, either the author's own text in another language or a word-level gloss from a community dictionary, is labelled as such and never presented as the author's words.
 - **Flags entries for a human look.** Empty proposals, very short ones, placeholder titles, near duplicates and text typed into the wrong language field are flagged, never deleted. So are proposals with what looks like personal data, a link, or a word from the community's needs_care list; those words are hidden in quotes until a person has read the proposal. A proposal in a script the engine cannot check word by word is flagged too, and grouped but not quoted; one in a script the model cannot read is flagged and listed as a unique voice.
@@ -48,7 +48,7 @@ flowchart LR
 ```
 
 1. A maintenance script reads the proposals for one Wikithon through Semantic MediaWiki and writes them as JSON Lines ([format](docs/data-format.md)). On the wiki, each response page holds one proposal.
-2. The engine embeds every proposal with a quantized multilingual model, groups proposals by meaning, picks representative proposals for each group, suggests a label from the authors' own words, and flags entries that need a look.
+2. The engine embeds every proposal with a quantized multilingual model, groups only the proposals that are clearly close in meaning and leaves the rest as unique voices, picks representative proposals for each group, suggests a label from the authors' own words, and flags entries that need a look.
 3. The result is stored on the wiki as a JSON page, so every change to it has history.
 4. Curators review the groups on `Special:BenangMerah`. Priority groups can be embedded on the page that tracks the issue.
 
@@ -60,7 +60,7 @@ How this compares with nearby tools, from Pol.is and Decidim to U-Report and Wik
 - **Original words first.** Translations and glosses are reading aids, always labelled.
 - **People decide.** The tool suggests; curators decide. Every action can be undone.
 - **Ideas, not people.** The tool groups ideas. It does not score, rank or profile anyone. Age band and school never reach the results. Keywords and labels use only words that at least two people in a group wrote, and leave out words written like names.
-- **Small and cheap.** No GPU. Grouping 1,000 short proposals took 4.3 to 12.1 seconds on a two-thread x86 cloud runner, depending on the CPU it got, with a peak memory of about 600 MB ([measurements](engine/README.md#on-x86)).
+- **Small and cheap.** No GPU. Grouping 1,000 short proposals took 4.0 to 12.5 seconds on a two-thread x86 cloud runner, depending on the CPU it got, with a peak memory of about 600 MB ([measurements](engine/README.md#on-x86)).
 
 The full text is in [docs/principles.md](docs/principles.md). Only its short safety floor is fixed; the rest is a draft until the host wiki and a youth panel ratify it.
 

@@ -14,13 +14,24 @@ use stdClass;
  * response listed exactly once, keeps the diff small, and makes a merge easy to
  * undo, either with "unmerge" or by reverting the edit.
  *
+ * Curators also move proposals between groups, out of them and into them,
+ * and make a new group from some of the proposals of a group or of the unique
+ * voices (see Moves).
+ *
+ * When two curators work on one result, an action only conflicts with a change
+ * to a group it acts on (see changedGroups()); a change to any other group is
+ * kept, and the action is applied to the result as it is now.
+ *
  * This class has no MediaWiki dependencies, so it can be unit tested on its own.
  */
 class Curation {
 
 	public const OPERATIONS = [
-		'rename', 'confirm', 'reject', 'setpriority', 'clearpriority', 'note', 'merge', 'unmerge',
+		'rename', 'confirm', 'reject', 'setpriority', 'clearpriority', 'note', 'merge', 'unmerge', 'move', 'split',
 	];
+
+	/** The most proposals one move or split takes: as many as the list of a group's proposals shows at once. */
+	public const MAX_PROPOSALS = 500;
 
 	public const MAX_LABEL_LENGTH = 200;
 
@@ -29,10 +40,16 @@ class Curation {
 	/**
 	 * @param stdClass $data The current result. It is not changed.
 	 * @param string $op One of self::OPERATIONS
-	 * @param string $groupId The group to act on
-	 * @param array $args 'labels' (language code to text) for rename, 'note' for note,
-	 *  'into' (target group id) for merge
-	 * @phan-param array{labels?:array<string,string>,note?:string,into?:string} $args
+	 * @param string $groupId The group to act on. For move and split, the group the
+	 *  proposals are in, or ClustersDocument::UNIQUE for the unique voices.
+	 * @param array $args For rename, either 'labels' (language code to text), which
+	 *  replace every label, or 'lang' and 'label', which set the label in one language
+	 *  and keep the others as the result has them; 'note' for note, where an empty
+	 *  note removes it; 'into' (target group id) for merge; 'proposals' (response
+	 *  ids) for move and split, and 'into' for move, a group id or
+	 *  ClustersDocument::UNIQUE
+	 * @phan-param array{labels?:array<string,string>,lang?:string,label?:string,note?:string|null,into?:string,
+	 *  proposals?:string[]} $args
 	 * @return CurationChange
 	 * @throws CurationException When the action cannot be applied
 	 */
@@ -41,6 +58,12 @@ class Curation {
 			throw new CurationException( 'benangmerah-error-op', [ $op ] );
 		}
 		$copy = json_decode( json_encode( $data, JSON_THROW_ON_ERROR ), false, 512, JSON_THROW_ON_ERROR );
+		if ( $op === 'move' ) {
+			return Moves::move( $copy, $groupId, $args['proposals'] ?? [], (string)( $args['into'] ?? '' ) );
+		}
+		if ( $op === 'split' ) {
+			return Moves::split( $copy, $groupId, $args['proposals'] ?? [] );
+		}
 		$doc = new ClustersDocument( $copy );
 		$group = $doc->getGroup( $groupId );
 		if ( !$group ) {
@@ -53,7 +76,13 @@ class Curation {
 
 		switch ( $op ) {
 			case 'rename':
-				return self::rename( $copy, $group, $args['labels'] ?? [] );
+				$labels = $args['labels'] ?? null;
+				if ( $labels === null ) {
+					// One language changes; the others stay as the result has them now.
+					$labels = ClustersDocument::getLabels( $group );
+					$labels[(string)( $args['lang'] ?? '' )] = (string)( $args['label'] ?? '' );
+				}
+				return self::rename( $copy, $group, $labels );
 
 			case 'confirm':
 			case 'reject':
@@ -84,7 +113,11 @@ class Curation {
 				return new CurationChange( $copy, true, 'benangmerah-editsummary-clearpriority', [ $groupId ] );
 
 			case 'note':
-				return self::note( $copy, $group, (string)( $args['note'] ?? '' ) );
+				// Only an empty note removes one: a note that is not given at all is a slip.
+				if ( !isset( $args['note'] ) ) {
+					throw new CurationException( 'benangmerah-error-note-missing', [ $groupId ] );
+				}
+				return self::note( $copy, $group, (string)$args['note'] );
 
 			case 'merge':
 				return self::merge( $copy, $doc, $group, (string)( $args['into'] ?? '' ) );
@@ -101,6 +134,57 @@ class Curation {
 		// @codeCoverageIgnoreStart
 		throw new CurationException( 'benangmerah-error-op', [ $op ] );
 		// @codeCoverageIgnoreEnd
+	}
+
+	/**
+	 * The groups an action acts on that changed between the result a curator saw
+	 * and the result as it is now. An action acts on its group and, for a merge, on
+	 * the group it joins and on the groups merged into it earlier, which move along.
+	 * A move or a split acts on the group the proposals are in and on the groups
+	 * merged into it, whose proposals the curator saw with its own, on the group
+	 * they go to, and on every group that holds one of them in either result.
+	 * When none of them changed, the action means the same on the result as it is
+	 * now, so it can be applied there; otherwise it conflicts with the other change.
+	 *
+	 * @param ClustersDocument $seen The result the curator saw
+	 * @param ClustersDocument $now The result as it is now
+	 * @param string $op One of self::OPERATIONS
+	 * @param string $groupId The group to act on
+	 * @param array $args As for apply()
+	 * @return string[] Ids of the groups that changed, or that one of the two results
+	 *  lacks; empty when the action does not conflict
+	 */
+	public static function changedGroups(
+		ClustersDocument $seen, ClustersDocument $now, string $op, string $groupId, array $args = []
+	): array {
+		$ids = [ $groupId ];
+		if ( $op === 'merge' || $op === 'move' ) {
+			$ids[] = (string)( $args['into'] ?? '' );
+		}
+		if ( $op === 'merge' || $op === 'move' || $op === 'split' ) {
+			foreach ( [ $seen, $now ] as $doc ) {
+				foreach ( $doc->getMergedInto( $groupId ) as $merged ) {
+					$ids[] = (string)$merged->id;
+				}
+			}
+		}
+		if ( $op === 'move' || $op === 'split' ) {
+			$proposals = is_array( $args['proposals'] ?? null ) ? $args['proposals'] : [];
+			foreach ( [ $seen, $now ] as $doc ) {
+				foreach ( $proposals as $responseId ) {
+					$ids[] = (string)$doc->getPlace( (string)$responseId );
+				}
+			}
+		}
+		$changed = [];
+		foreach ( array_unique( $ids ) as $id ) {
+			if ( $id !== '' && $id !== ClustersDocument::UNIQUE
+				&& json_encode( $seen->getGroup( $id ) ) !== json_encode( $now->getGroup( $id ) )
+			) {
+				$changed[] = $id;
+			}
+		}
+		return $changed;
 	}
 
 	/**
@@ -149,9 +233,8 @@ class Curation {
 		}
 		$group->label->text = (object)$labels;
 		$group->label->source = 'curator';
-		return new CurationChange(
-			$copy, true, 'benangmerah-editsummary-rename', [ (string)$group->id, implode( ' / ', $labels ) ]
-		);
+		return new CurationChange( $copy, true, 'benangmerah-editsummary-rename',
+			[ (string)$group->id, new TextList( TextList::SEMICOLON, array_values( $labels ) ) ] );
 	}
 
 	/**
@@ -221,7 +304,7 @@ class Curation {
 		$group->curation->merged_into = $into;
 		if ( $moved ) {
 			return new CurationChange( $copy, true, 'benangmerah-editsummary-merge-with',
-				[ $groupId, $into, count( $moved ), implode( ', ', $moved ) ] );
+				[ $groupId, $into, count( $moved ), new TextList( TextList::COMMA, $moved ) ] );
 		}
 		return new CurationChange( $copy, true, 'benangmerah-editsummary-merge', [ $groupId, $into ] );
 	}

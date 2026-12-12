@@ -1,4 +1,14 @@
-from benang_merah.keywords import class_keywords, display, name_like, stems, terms
+from collections import Counter
+
+from benang_merah.keywords import (
+    class_keywords,
+    class_keywords_with_languages,
+    display,
+    majority_language,
+    name_like,
+    stems,
+    terms,
+)
 from benang_merah.textutil import words
 
 
@@ -122,3 +132,33 @@ def test_words_keep_combining_marks():
         "ᬲᭂᬓᭀᬮᬄ",
         "kepénak",
     ]
+
+
+def test_each_keyword_is_in_the_language_most_of_its_users_wrote_it_in():
+    documents = [
+        [
+            "Jadwal ujian menumpuk terus",
+            "Jadwal ujian padat sekali",
+            "Jadwal ujian nganti bocah susah sinau",
+            "Bocah susah sinau ning omah",
+        ],
+        ["Kantin sekolah mahal", "Kantin sekolah kotor"],
+    ]
+    languages = [["id", "id", "jv", "jv"], ["id", "id"]]
+    found = class_keywords_with_languages(documents, languages, top=3)
+    # Two Indonesian texts and one Javanese use "jadwal ujian"; two Javanese ones the rest.
+    assert found[0] == [("jadwal ujian", "id"), ("bocah susah", "jv"), ("susah sinau", "jv")]
+    assert found[1] == [("kantin sekolah", "id")]
+    # The keywords are the ones class_keywords gives, in the same order.
+    assert [[word for word, _ in keywords] for keywords in found] == class_keywords(
+        documents, top=3
+    )
+
+
+def test_a_tie_goes_to_indonesian_then_to_the_code_that_sorts_first():
+    assert majority_language(Counter({"jv": 1, "id": 1})) == "id"
+    assert majority_language(Counter({"jv": 1, "ban": 1})) == "ban"
+    assert majority_language(Counter({"jv": 2, "id": 1})) == "jv"
+    # A text without a language gives none.
+    assert majority_language(Counter({"": 3, "jv": 1})) == "jv"
+    assert majority_language(Counter({"": 2})) == ""

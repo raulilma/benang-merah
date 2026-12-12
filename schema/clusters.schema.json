@@ -10,7 +10,7 @@
   "properties": {
     "schema_version": {
       "enum": ["1.0", "1.1"],
-      "description": "1.1 adds borderline to groups, the flag reasons personal_data, link, needs_care, unscreened_script and unreadable_script, masked and truncated to excerpts, neighbours, and glosses. A reader of 1.1 also reads 1.0, where none of them appear."
+      "description": "1.1 adds borderline, keyword_langs and member_details to groups, the flag reasons personal_data, link, needs_care, unscreened_script and unreadable_script, masked, truncated and closest_group to excerpts, neighbours, glosses, and the curation of single proposals. A reader of 1.1 also reads 1.0, where none of them appear."
     },
     "generated_at": {
       "type": "string",
@@ -135,6 +135,21 @@
           }
         }
       }
+    },
+    "curation": {
+      "type": "object",
+      "description": "Decisions curators made about single proposals, which a curator action on the wiki records; the engine writes none. Since 1.1.",
+      "additionalProperties": false,
+      "properties": {
+        "moved": {
+          "type": "object",
+          "description": "Where a curator moved each proposal they moved, keyed by its response id: the id of the group it is in, or unique for the unique voices. A proposal moved again has its latest place, and one left alone in a group that was removed has none.",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^(g[0-9]+|unique)$(?![\\s\\S])"
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -204,6 +219,23 @@
         "truncated": {
           "type": "boolean",
           "description": "true when the text or the reading aid was cut to keep the quote within what the model read. Renderers say so next to the quote. Since schema 1.1."
+        },
+        "closest_group": {
+          "type": "object",
+          "description": "Only on a unique voice that the engine compared: the group whose members it is most similar to on average (id), and that mean cosine similarity, on the vectors the engine groups on. With average linkage it is always below the grouping threshold, or the engine would have put the proposal in that group. A hint for curators, who can move the proposal there. Since schema 1.1.",
+          "required": ["id", "similarity"],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^g[0-9]+$(?![\\s\\S])"
+            },
+            "similarity": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            }
+          }
         }
       }
     },
@@ -235,6 +267,13 @@
           "description": "Words and phrases that at least two members use, frequent in this group and rare in others. Proposals flagged duplicate, personal_data, link, needs_care or unscreened_script give no words, and words written like names are left out.",
           "items": {
             "type": "string"
+          }
+        },
+        "keyword_langs": {
+          "type": "array",
+          "description": "The language of each keyword, as many and in the same order: the one that most of the members using the keyword wrote it in. As for the label, an author's own Indonesian version, or the dictionary's Indonesian rendering of a proposal in a local language, counts as Indonesian. On a tie, Indonesian, then the code that sorts first. It lets a screen reader read each keyword in its own language. Written by the engine since schema 1.1; a reader that finds none, or not one per keyword, gives the keywords no language.",
+          "items": {
+            "$ref": "#/$defs/lang"
           }
         },
         "size": {
@@ -277,6 +316,25 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        },
+        "member_details": {
+          "type": "object",
+          "description": "For each member, keyed by its response id, exactly the members: lang, the language of its original words, and similarity, its mean cosine similarity to the other members of the group, on the vectors the engine groups on. A hint for curators: a member much less similar than the others may belong elsewhere. A proposal a curator moved into the group has no similarity, since the wiki cannot measure one. Written by the engine since schema 1.1.",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["lang"],
+            "additionalProperties": false,
+            "properties": {
+              "lang": {
+                "$ref": "#/$defs/lang"
+              },
+              "similarity": {
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1
+              }
+            }
           }
         },
         "curation": {

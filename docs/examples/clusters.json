@@ -37,6 +37,7 @@
         "source": "auto"
       },
       "keywords": ["ruang BK", "nyaman", "pendengar", "cerita"],
+      "keyword_langs": ["id", "id", "id", "id"],
       "size": 2,
       "languages": {
         "jv": 1,

@@ -45,6 +45,12 @@ class ClustersValidatorTest extends TestCase {
 				},
 				[ 'benangmerah-validation-size', [ 'g1', 4, 3 ] ],
 			],
+			'fewer keyword languages than keywords' => [
+				static function ( stdClass $d ) {
+					$d->groups[0]->keyword_langs = [ 'id' ];
+				},
+				[ 'benangmerah-validation-keyword-langs', [ 'g1', 2, 1 ] ],
+			],
 			'a response in two groups' => [
 				static function ( stdClass $d ) {
 					$d->groups[1]->members[] = 'WikithonResponse:Uji_01';
@@ -286,6 +292,79 @@ class ClustersValidatorTest extends TestCase {
 		$this->assertContains( $expected, self::validate( $data ) );
 	}
 
+	private static function withDetails(): stdClass {
+		$data = self::fixture();
+		$data->schema_version = '1.1';
+		$data->groups[1]->member_details = (object)[
+			'WikithonResponse:Uji_04' => (object)[ 'lang' => 'id', 'similarity' => 0.33 ],
+			'WikithonResponse:Uji_05' => (object)[ 'lang' => 'en' ],
+		];
+		$data->unique[0]->closest_group = (object)[ 'id' => 'g2', 'similarity' => 0.21 ];
+		return $data;
+	}
+
+	public function testMemberDetailsAndClosestGroupsFromSchemaOnePointOne() {
+		$this->assertSame( [], self::validate( self::withDetails() ) );
+	}
+
+	public static function provideBrokenDetails(): array {
+		return [
+			'details for a proposal of another group' => [
+				static function ( stdClass $d ) {
+					$d->groups[1]->member_details->{'WikithonResponse:Uji_01'} = (object)[ 'lang' => 'jv' ];
+				},
+				[ 'benangmerah-validation-member-details', [ 'g2' ] ],
+			],
+			'no details for a member' => [
+				static function ( stdClass $d ) {
+					unset( $d->groups[1]->member_details->{'WikithonResponse:Uji_05'} );
+				},
+				[ 'benangmerah-validation-member-details', [ 'g2' ] ],
+			],
+			'a closest group the result does not have' => [
+				static function ( stdClass $d ) {
+					$d->unique[0]->closest_group->id = 'g7';
+				},
+				[ 'benangmerah-validation-closest-unknown', [ 'WikithonResponse:Uji_08', 'g7' ] ],
+			],
+			'a record of moves that names the wrong place' => [
+				static function ( stdClass $d ) {
+					$d->curation = (object)[ 'moved' => (object)[
+						'WikithonResponse:Uji_04' => 'g2', 'WikithonResponse:Uji_08' => 'g1',
+					] ];
+				},
+				[ 'benangmerah-validation-moved', [ 'WikithonResponse:Uji_08', 'g1' ] ],
+			],
+			'a closest group on a quoted member' => [
+				static function ( stdClass $d ) {
+					$d->groups[0]->representatives[0]->closest_group = (object)[ 'id' => 'g2', 'similarity' => 0.2 ];
+				},
+				[ 'benangmerah-validation-closest-quoted', [ 'WikithonResponse:Uji_01', 'g1' ] ],
+			],
+		];
+	}
+
+	/**
+	 * @dataProvider provideBrokenDetails
+	 */
+	public function testBrokenDetails( callable $break, array $expected ) {
+		$data = self::withDetails();
+		$break( $data );
+		$this->assertSame( [ $expected ], self::validate( $data ) );
+	}
+
+	public function testDetailsTheSchemaRefuses() {
+		$data = self::withDetails();
+		$data->groups[1]->member_details->{'WikithonResponse:Uji_05'}->similarity = 1.5;
+		$this->assertSame( 'benangmerah-validation-schema', self::validate( $data )[0][0] );
+		$data = self::withDetails();
+		unset( $data->groups[1]->member_details->{'WikithonResponse:Uji_05'}->lang );
+		$this->assertSame( 'benangmerah-validation-schema', self::validate( $data )[0][0] );
+		$data = self::withDetails();
+		$data->unique[0]->closest_group->id = 'unique';
+		$this->assertSame( 'benangmerah-validation-schema', self::validate( $data )[0][0] );
+	}
+
 	public static function provideNeighboursTheSchemaRefuses(): array {
 		$pointer = static fn ( string $id, float $similarity ) => (object)[
 			'response_id' => "WikithonResponse:$id", 'lang' => 'id', 'similarity' => $similarity,
@@ -397,6 +476,60 @@ class ClustersValidatorTest extends TestCase {
 		);
 		$data->glosses->{'WikithonResponse:Uji_02'}->source = 'author';
 		$this->assertNotEmpty( self::validate( $data ), 'they come from the dictionary only' );
+	}
+
+	public function testVersionsThisWikiReads() {
+		$validator = new ClustersValidator(
+			new SchemaValidator( dirname( __DIR__, 4 ) . '/schema/clusters.schema.json' )
+		);
+		$this->assertSame( [ '1.0', '1.1' ], $validator->getVersions() );
+		$data = self::fixture();
+		foreach ( [ '1.0', '1.1' ] as $version ) {
+			$data->schema_version = $version;
+			$this->assertSame( [], self::validate( $data ), "a result in version $version is read" );
+		}
+	}
+
+	public static function provideOtherVersions(): array {
+		return [ 'a newer one' => [ '2.0' ], 'a newer minor one' => [ '1.2' ], 'an older one' => [ '0.9' ] ];
+	}
+
+	/**
+	 * @dataProvider provideOtherVersions
+	 */
+	public function testOtherVersionsAreNamed( string $version ) {
+		$data = self::fixture();
+		$data->schema_version = $version;
+		$data->groups[0]->members = 'all of them';
+		$this->assertSame(
+			[ [ 'benangmerah-validation-version', [ $version, '1.0, 1.1' ] ] ],
+			self::validate( $data ),
+			'the version is the one problem named: the rest may follow another format'
+		);
+	}
+
+	public function testAMissingVersionIsASchemaProblem() {
+		$data = self::fixture();
+		unset( $data->schema_version );
+		$errors = self::validate( $data );
+		$this->assertSame( 'benangmerah-validation-schema', $errors[0][0] );
+	}
+
+	public function testFingerprintFollowsTheSchema() {
+		$path = dirname( __DIR__, 4 ) . '/schema/clusters.schema.json';
+		$copy = tempnam( sys_get_temp_dir(), 'benangmerah-schema-' );
+		try {
+			copy( $path, $copy );
+			$original = new ClustersValidator( new SchemaValidator( $path ) );
+			$same = new ClustersValidator( new SchemaValidator( $copy ) );
+			$this->assertSame( $original->getFingerprint(), $same->getFingerprint() );
+			file_put_contents( $copy, str_replace( '"1.1"', '"1.1", "1.2"', file_get_contents( $path ) ) );
+			$changed = new ClustersValidator( new SchemaValidator( $copy ) );
+			$this->assertNotSame( $original->getFingerprint(), $changed->getFingerprint() );
+			$this->assertSame( [ '1.0', '1.1', '1.2' ], $changed->getVersions() );
+		} finally {
+			unlink( $copy );
+		}
 	}
 
 	public function testNotAnObject() {

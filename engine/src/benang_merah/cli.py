@@ -267,6 +267,7 @@ def cmd_models(args: argparse.Namespace) -> int:
         freed = remove_model(get_model(args.remove), args.cache_dir)
         log.info("removed %s, freed %.1f MB", args.remove, freed / 1e6)
     print(f"Model files in {resolve_cache_dir(args.cache_dir)}")
+    width = max(len(name) for name in MODELS) + 2
     for name, spec in MODELS.items():
         default = " (default)" if name == DEFAULT_MODEL else ""
         if spec.backend == "hash":
@@ -274,7 +275,7 @@ def cmd_models(args: argparse.Namespace) -> int:
         else:
             state = "downloaded" if is_cached(spec, args.cache_dir) else "not downloaded"
         size = f"{spec.download_size / 1e6:7.1f} MB" if spec.download_size else "      0 MB"
-        print(f"  {name:<11}{size}  {spec.licence:<11}{state}{default}")
+        print(f"  {name:<{width}}{size}  {spec.licence:<11}{state}{default}")
     return 0
 
 

@@ -1,0 +1,344 @@
+{
+  "schema_version": "1.1",
+  "generated_at": "2026-12-12T09:30:00Z",
+  "generator": {
+    "name": "benang-merah",
+    "version": "0.1.0",
+    "embedding": "hash",
+    "settings": {
+      "threshold": {
+        "mode": "auto",
+        "value": 0.28
+      },
+      "neighbours": 0.5
+    }
+  },
+  "wikithon": {
+    "id": "Wikithon:Accessibility_check",
+    "question": {
+      "id": "Apa yang perlu diubah supaya sekolah terasa aman untuk semua siswa?",
+      "en": "What should change so that school feels safe for every student?"
+    },
+    "source": "synthetic"
+  },
+  "summary": {
+    "responses_total": 13,
+    "responses_grouped": 10,
+    "responses_unique": 2,
+    "responses_flagged": 2,
+    "languages": {
+      "id": 6,
+      "jv": 3,
+      "en": 3
+    }
+  },
+  "groups": [
+    {
+      "id": "g1",
+      "label": {
+        "text": {
+          "id": "Ruang tenang untuk istirahat sebentar, #RuangTenangUntukSemuaSiswaTanpaHarusMenjelaskanAlasannya",
+          "en": "A quiet room for a short break, #AQuietRoomForEveryStudentWithoutHavingToExplainWhy"
+        },
+        "source": "curator"
+      },
+      "keywords": [
+        "ruang tenang",
+        "duduk sebentar",
+        "papan sing sepi"
+      ],
+      "keyword_langs": [
+        "id",
+        "id",
+        "jv"
+      ],
+      "size": 4,
+      "languages": {
+        "id": 3,
+        "jv": 1
+      },
+      "cohesion": 0.68,
+      "borderline": {
+        "split": true,
+        "join": false
+      },
+      "representatives": [
+        {
+          "response_id": "WikithonResponse:Accessibility_check_01",
+          "lang": "id"
+        },
+        {
+          "response_id": "WikithonResponse:Accessibility_check_02",
+          "lang": "jv"
+        }
+      ],
+      "members": [
+        "WikithonResponse:Accessibility_check_01",
+        "WikithonResponse:Accessibility_check_02",
+        "WikithonResponse:Accessibility_check_03",
+        "WikithonResponse:Accessibility_check_13"
+      ],
+      "member_details": {
+        "WikithonResponse:Accessibility_check_01": {
+          "lang": "id",
+          "similarity": 0.52
+        },
+        "WikithonResponse:Accessibility_check_02": {
+          "lang": "jv",
+          "similarity": 0.47
+        },
+        "WikithonResponse:Accessibility_check_03": {
+          "lang": "id",
+          "similarity": 0.41
+        },
+        "WikithonResponse:Accessibility_check_13": {
+          "lang": "id"
+        }
+      },
+      "curation": {
+        "status": "confirmed",
+        "priority": true,
+        "note": "Catatan sintetis untuk uji tampilan: bandingkan dengan panduan di https://example.org/panduan/ruang-tenang-sekolah/versi-terbaru-untuk-semua-jenjang-pendidikan-dasar-dan-menengah sebelum rapat berikutnya.\nBaris kedua catatan ini juga sintetis."
+      }
+    },
+    {
+      "id": "g2",
+      "label": {
+        "text": {
+          "id": "pojok baca yang tenang"
+        },
+        "source": "auto"
+      },
+      "keywords": [
+        "pojok baca",
+        "tenang"
+      ],
+      "keyword_langs": [
+        "id",
+        "id"
+      ],
+      "size": 2,
+      "languages": {
+        "en": 1,
+        "id": 1
+      },
+      "cohesion": 0.71,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
+      "representatives": [
+        {
+          "response_id": "WikithonResponse:Accessibility_check_04",
+          "lang": "en"
+        },
+        {
+          "response_id": "WikithonResponse:Accessibility_check_05",
+          "lang": "id"
+        }
+      ],
+      "members": [
+        "WikithonResponse:Accessibility_check_04",
+        "WikithonResponse:Accessibility_check_05"
+      ],
+      "member_details": {
+        "WikithonResponse:Accessibility_check_04": {
+          "lang": "en",
+          "similarity": 0.38
+        },
+        "WikithonResponse:Accessibility_check_05": {
+          "lang": "id",
+          "similarity": 0.38
+        }
+      },
+      "curation": {
+        "status": "merged",
+        "merged_into": "g1"
+      }
+    },
+    {
+      "id": "g3",
+      "label": {
+        "text": {
+          "id": "pembagian tugas kelompok yang adil"
+        },
+        "source": "auto"
+      },
+      "keywords": [
+        "tugas kelompok",
+        "dibagi",
+        "adil"
+      ],
+      "keyword_langs": [
+        "id",
+        "jv",
+        "id"
+      ],
+      "size": 2,
+      "languages": {
+        "id": 1,
+        "jv": 1
+      },
+      "cohesion": 0.66,
+      "borderline": {
+        "split": false,
+        "join": true
+      },
+      "representatives": [
+        {
+          "response_id": "WikithonResponse:Accessibility_check_06",
+          "lang": "jv"
+        },
+        {
+          "response_id": "WikithonResponse:Accessibility_check_07",
+          "lang": "id"
+        }
+      ],
+      "members": [
+        "WikithonResponse:Accessibility_check_06",
+        "WikithonResponse:Accessibility_check_07"
+      ],
+      "member_details": {
+        "WikithonResponse:Accessibility_check_06": {
+          "lang": "jv",
+          "similarity": 0.44
+        },
+        "WikithonResponse:Accessibility_check_07": {
+          "lang": "id",
+          "similarity": 0.44
+        }
+      },
+      "curation": {
+        "status": "auto"
+      }
+    },
+    {
+      "id": "g4",
+      "label": {
+        "text": {
+          "en": "tests on the same day"
+        },
+        "source": "auto"
+      },
+      "keywords": [
+        "tests",
+        "same day"
+      ],
+      "keyword_langs": [
+        "en",
+        "en"
+      ],
+      "size": 2,
+      "languages": {
+        "en": 2
+      },
+      "cohesion": 0.74,
+      "borderline": {
+        "split": false,
+        "join": false
+      },
+      "representatives": [
+        {
+          "response_id": "WikithonResponse:Accessibility_check_08",
+          "lang": "en"
+        }
+      ],
+      "members": [
+        "WikithonResponse:Accessibility_check_08",
+        "WikithonResponse:Accessibility_check_09"
+      ],
+      "member_details": {
+        "WikithonResponse:Accessibility_check_08": {
+          "lang": "en",
+          "similarity": 0.36
+        },
+        "WikithonResponse:Accessibility_check_09": {
+          "lang": "en",
+          "similarity": 0.36
+        }
+      },
+      "curation": {
+        "status": "rejected"
+      }
+    }
+  ],
+  "unique": [
+    {
+      "response_id": "WikithonResponse:Accessibility_check_10",
+      "lang": "id",
+      "closest_group": {
+        "id": "g3",
+        "similarity": 0.21
+      }
+    },
+    {
+      "response_id": "WikithonResponse:Accessibility_check_11",
+      "lang": "jv",
+      "closest_group": {
+        "id": "g1",
+        "similarity": 0.19
+      }
+    }
+  ],
+  "flags": [
+    {
+      "response_id": "WikithonResponse:Accessibility_check_12",
+      "reasons": [
+        "empty",
+        "placeholder"
+      ],
+      "detail": "No text in any language, and the title matches the form's default title."
+    },
+    {
+      "response_id": "WikithonResponse:Accessibility_check_13",
+      "reasons": [
+        "duplicate"
+      ],
+      "duplicate_of": "WikithonResponse:Accessibility_check_01",
+      "detail": "The same words as an earlier proposal, apart from capitals and spaces."
+    }
+  ],
+  "neighbours": {
+    "WikithonResponse:Accessibility_check_01": [
+      {
+        "response_id": "WikithonResponse:Accessibility_check_02",
+        "lang": "jv",
+        "similarity": 0.64
+      },
+      {
+        "response_id": "WikithonResponse:Accessibility_check_04",
+        "lang": "en",
+        "similarity": 0.57
+      }
+    ],
+    "WikithonResponse:Accessibility_check_02": [
+      {
+        "response_id": "WikithonResponse:Accessibility_check_01",
+        "lang": "id",
+        "similarity": 0.64
+      },
+      {
+        "response_id": "WikithonResponse:Accessibility_check_04",
+        "lang": "en",
+        "similarity": 0.55
+      }
+    ],
+    "WikithonResponse:Accessibility_check_04": [
+      {
+        "response_id": "WikithonResponse:Accessibility_check_05",
+        "lang": "id",
+        "similarity": 0.66
+      },
+      {
+        "response_id": "WikithonResponse:Accessibility_check_02",
+        "lang": "jv",
+        "similarity": 0.55
+      }
+    ]
+  },
+  "curation": {
+    "moved": {
+      "WikithonResponse:Accessibility_check_13": "g1"
+    }
+  }
+}

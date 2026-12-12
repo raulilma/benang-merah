@@ -4,6 +4,7 @@
 namespace MediaWiki\Extension\BenangMerah\Consent;
 
 use Exception;
+use MediaWiki\Extension\BenangMerah\ProposalRule;
 use MediaWiki\Revision\RevisionLookup;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\RevisionRenderer;
@@ -14,13 +15,16 @@ use Wikimedia\Rdbms\IConnectionProvider;
 
 /**
  * What ConsentRule needs to know about a page's history: who made each
- * revision, and whether an older revision put the page in a category.
+ * revision, and whether a revision put the page in a category: an older one
+ * that may have recorded the yes, or, where a later edit waits for review, the
+ * revision a reviewer accepted and the edit that waits.
  *
  * Whether a revision puts its page in a category is read by rendering that
  * revision, as MediaWiki does when it saves a page's links. A revision never
  * changes, so the answer is cached by revision id; a new answer always comes
  * with a new revision, which is checked against the page's category links as
- * they are now.
+ * they are now. A revision whose text is hidden, or that was suppressed, is
+ * never read, and no answer cached before that is used.
  */
 class ConsentHistory {
 
@@ -89,14 +93,19 @@ class ConsentHistory {
 	 * @param int $revId
 	 * @param string $category A category's DB key, without the namespace
 	 * @return bool|null Whether that revision puts its page in the category, or null
-	 *  when the revision cannot be read
+	 *  when the revision cannot be read, or must not be: its text is hidden, or it
+	 *  was suppressed
 	 */
 	public function isInCategory( int $revId, string $category ): ?bool {
+		$revision = $this->revisionLookup->getRevisionById( $revId );
+		if ( !$revision || ProposalRule::isHidden( $revision->getVisibility() ) ) {
+			return null;
+		}
 		$answer = $this->cache->getWithSetCallback(
 			$this->cache->makeKey( 'benangmerah-revision-category', $revId, md5( $category ) ),
 			WANObjectCache::TTL_WEEK,
-			function ( $old, &$ttl ) use ( $revId, $category ) {
-				$categories = $this->categoriesOf( $revId );
+			function ( $old, &$ttl ) use ( $revision, $category ) {
+				$categories = $this->categoriesOf( $revision );
 				if ( $categories === null ) {
 					$ttl = WANObjectCache::TTL_UNCACHEABLE;
 					return 'unknown';
@@ -108,18 +117,14 @@ class ConsentHistory {
 	}
 
 	/**
-	 * @param int $revId
+	 * @param RevisionRecord $revision
 	 * @return string[]|null DB keys of the categories the revision puts its page in,
 	 *  or null when it cannot be read
 	 */
-	private function categoriesOf( int $revId ): ?array {
-		$revision = $this->revisionLookup->getRevisionById( $revId );
-		if ( !$revision ) {
-			return null;
-		}
+	private function categoriesOf( RevisionRecord $revision ): ?array {
 		try {
-			// Rendered as for the page's links, and whatever the public may see of it:
-			// only the answer leaves this class, never the text.
+			// Rendered as for the page's links; a hidden or suppressed revision never
+			// gets here. Only the answer leaves this class, never the text.
 			$rendered = $this->revisionRenderer->getRenderedRevision( $revision, null, null, [
 				'audience' => RevisionRecord::RAW,
 				'for-links-update' => true,
@@ -130,7 +135,7 @@ class ConsentHistory {
 			$names = $rendered->getRevisionParserOutput( [ 'generate-html' => false ] )->getCategoryNames();
 		} catch ( Exception $e ) {
 			$this->logger->warning( 'Cannot read the categories of revision {revId}: {message}', [
-				'revId' => $revId,
+				'revId' => $revision->getId(),
 				'message' => $e->getMessage(),
 			] );
 			return null;

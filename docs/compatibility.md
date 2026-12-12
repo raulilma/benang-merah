@@ -14,7 +14,7 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 | 4 | Are edits reviewed before readers see them, with FlaggedRevs or Approved Revs? | Either: no review, or one of the two | |
 | 5 | Who can install an extension and run maintenance scripts on the wiki server? | A named person, at each Wikithon | |
 | 6 | Where can the engine run: on the wiki server, or on another machine the host controls? | A machine the host controls, with Python 3.11 or newer | |
-| 7 | How much memory and disk are free there? | 1 GB of memory while the engine runs, and room for a 135 MB model | |
+| 7 | How much memory and disk are free there? | 1 GB of memory while the engine runs, and room for a 135 MB model (`e5-small-fp32`: more than 1 GB, and 487 MB) | |
 | 8 | Can that machine reach the internet once, or will a copy of the model be brought in? | Either | |
 | 9 | Which consent mode fits the Wikithon, and who writes the consent texts? | Opt-in, with texts by the host and the youth panel | |
 | 10 | How many proposals does a Wikithon get? | Up to 1,000 for the engine and 3,000 for the wiki, as measured | |
@@ -42,8 +42,8 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 ### 4. FlaggedRevs or Approved Revs
 
 - **Why it matters.** A wiki where people under 18 write may review edits before readers see them. Then the words Benang Merah groups and quotes should be the reviewed ones.
-- **Without it.** Nothing changes: Benang Merah needs neither. With one of them, a proposal on a page it reviews is used only while the page says what a reviewer accepted. A proposal with an edit waiting for review is left out of the export and counted, and reads as withdrawn on `Special:BenangMerah` until the edit is accepted ([privacy](../mediawiki/README.md#privacy)). CI checks this with Approved Revs 2.4.2; FlaggedRevs is checked [by hand](../mediawiki/README.md#reviewed-revisions-with-flaggedrevs).
-- **Workaround.** None is needed. With Approved Revs and Semantic MediaWiki, rebuild a page's data after approving an edit that was saved earlier; until then the words approved before stay in use ([known limits](../mediawiki/README.md#known-limits)).
+- **Without it.** Nothing changes: Benang Merah needs neither. With one of them, a proposal on a page it reviews is read from the revision a reviewer accepted, its words and its consent. While an edit waits for review, the proposal is still exported and quoted with the accepted words, and the export report counts how many were; once a reviewer accepts the edit, the new words are used at once. A proposal that no reviewer has accepted yet is left out of the export and counted, and reads as withdrawn on `Special:BenangMerah`; an edit that says no counts at once, without a reviewer ([privacy](../mediawiki/README.md#privacy)). CI checks this with Approved Revs 2.4.2; FlaggedRevs is checked [by hand](../mediawiki/README.md#reviewed-revisions-with-flaggedrevs).
+- **Workaround.** None is needed. Benang Merah reads the accepted revision itself, so nothing has to be rebuilt after an approval.
 
 ### 5. Installing and running maintenance scripts
 
@@ -53,21 +53,21 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 
 ### 6. Where the engine runs
 
-- **Why it matters.** The engine is a Python program, installed with uv, that runs only when a Wikithon is grouped: it reads `responses.jsonl`, writes `clusters.json` and stops ([install](../engine/README.md#install)). The export holds the words of every proposal in it, and the [principles](principles.md#4-it-stays-at-home) keep processing on the organisation's own server, with no third-party AI service. Each machine repeats its own result byte for byte, but another CPU can place a few proposals near the threshold differently ([results on other CPUs](../engine/README.md#results-on-other-cpus)), so it helps to keep to one machine.
+- **Why it matters.** The engine is a Python program, installed with uv, that runs only when a Wikithon is grouped: it reads `responses.jsonl`, writes `clusters.json` and stops ([install](../engine/README.md#install)). The export holds the words of every proposal in it, and the [principles](principles.md#4-it-stays-at-home) keep processing on the organisation's own server, with no third-party AI service. With the default model each machine repeats its own result byte for byte, but another kind of CPU can place proposals near the threshold differently: 7 of the 67 synthetic proposals, and up to 483 of 992 in a crowded test set ([results on other CPUs](../engine/README.md#results-on-other-cpus)). So it helps to keep to one machine.
 - **Without it.** A hosting plan that runs PHP but not Python can hold the wiki, not the engine.
-- **Workaround.** Run the engine on another machine the host controls. Only `responses.jsonl` and the question, `wikithon.json`, go there, and `clusters.json` comes back. Move the export the way the host moves other private files, and delete it after the run. `round.sh` needs the engine on the wiki server, so on this path the three steps run by hand.
+- **Workaround.** Run the engine on another machine the host controls. Only `responses.jsonl` and the question, `wikithon.json`, go there, and `clusters.json` comes back. Move the export the way the host moves other private files, and delete it after the run. `round.sh` needs the engine on the wiki server, so on this path the three steps run by hand. A host that cannot keep to one machine, or wants anyone to be able to check a result on their own computer, can choose the full precision file of the same model: `--model e5-small-fp32`, or `MODEL=e5-small-fp32` in the settings of `round.sh`. It gave the same groups on all four kinds of CPU measured, for a 487 MB download instead of 135 MB, peaks of 956 to 983 MB instead of 534 to 617 MB on Linux, and about twice the time ([the same groups on any CPU](../engine/README.md#the-same-groups-on-any-cpu)). Choose it before the first round: switching files changes the groups once.
 
 ### 7. Free memory and disk
 
-- **Why it matters.** A whole run peaked at 556 to 685 MB of memory on every machine measured, and the evaluation's budget for a small server is less than 1 GB ([the smallest server](#the-smallest-server-for-the-engine)). The memory is needed only while the engine runs, which takes seconds. On disk, the default model takes 135 MB, plus the Python environment that `uv sync` makes. The size of that environment is not published; after `uv sync`, `du -sh engine/.venv` shows it.
+- **Why it matters.** With the default model a whole run peaked at 534 to 826 MB of memory on every machine measured: at most 617 MB on Linux, and more on macOS, which counts memory differently. The evaluation's budget for a small server is less than 1 GB ([the smallest server](#the-smallest-server-for-the-engine)). The full precision file of note 6 peaked at 956 to 983 MB on Linux, too close to 1 GB to fit that budget. The memory is needed only while the engine runs, which takes seconds. On disk, the default model takes 135 MB, or 487 MB for `e5-small-fp32`, plus the Python environment that `uv sync` makes. The size of that environment is not published; after `uv sync`, `du -sh engine/.venv` shows it.
 - **Without it.** Nothing smaller has been measured.
 - **Workaround.** Run the engine on another machine the host controls (note 6).
 
 ### 8. Network once, or an offline copy
 
-- **Why it matters.** The first run downloads the default model, 135 MB, from Hugging Face, pinned to one commit and checked against its SHA-256 ([model files](../engine/README.md#model-files)). `uv sync` downloads the engine's Python packages once as well. Apart from these downloads the engine uses no network and sends no telemetry, and it turns off ONNX Runtime's own. The extension loads nothing from outside the wiki.
+- **Why it matters.** The first run downloads the default model, 135 MB (`e5-small-fp32`: 487 MB), from Hugging Face, pinned to one commit and checked against its SHA-256 ([model files](../engine/README.md#model-files)). `uv sync` downloads the engine's Python packages once as well. Apart from these downloads the engine uses no network and sends no telemetry, and it turns off ONNX Runtime's own. The extension loads nothing from outside the wiki.
 - **Without it.** A run that cannot get the model stops with exit code 3 and one line that says what went wrong and what to do.
-- **Workaround.** Fetch the model on another machine with `uv run benang-merah models --fetch e5-small`, copy the model folder over, point `BENANG_MERAH_CACHE` at it, and set `BENANG_MERAH_OFFLINE=1` so that the engine never tries the network. A copied file is checked against its SHA-256 the first time it is used. `HF_ENDPOINT` takes the download from a mirror instead. With `round.sh`, `--fetch-model` downloads the model ahead of time, and `OFFLINE=yes` keeps every round off the network ([runbook](runbook.md#6-download-the-model-once)). The repository has no offline install for the Python packages.
+- **Workaround.** Fetch the model on another machine with `uv run benang-merah models --fetch e5-small` (or `e5-small-fp32`), copy the model folder over (the fetch writes it as `Xenova--multilingual-e5-small` inside its cache folder), point `BENANG_MERAH_CACHE` at the folder that holds it, and set `BENANG_MERAH_OFFLINE=1` so that the engine never tries the network. A copied file is checked against its SHA-256 the first time it is used. `HF_ENDPOINT` takes the download from a mirror instead. With `round.sh`, `--fetch-model` downloads the model ahead of time, and `OFFLINE=yes` keeps every round off the network ([runbook](runbook.md#6-download-the-model-once)). The repository has no offline install for the Python packages.
 
 ### 9. Consent mode and consent texts
 
@@ -77,7 +77,7 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 
 ### 10. How many proposals
 
-- **Why it matters.** A result is one wiki page, of about 300 to 700 bytes per proposal, and MediaWiki caps a page at `$wgMaxArticleSize`, 2 MiB by default: roughly 3,000 to 7,500 proposals ([import the result](../mediawiki/README.md#3-import-the-result)). The export reads at most `$smwgQMaxLimit` proposals in one run, 10,000 by default. The wiki's views were measured up to 3,000 proposals and show long lists 50 at a time, apart from two lists: with 3,000 proposals, the flagged proposals on `Special:BenangMerah` take 375 rows and the table of groups on the result page 790 ([measured at scale](../mediawiki/README.md#measured-at-scale)). The engine was measured up to 1,000.
+- **Why it matters.** A result is one wiki page, of about 360 to 750 bytes per proposal, and MediaWiki caps a page at `$wgMaxArticleSize`, 2 MiB by default: roughly 2,800 to 5,700 proposals ([import the result](../mediawiki/README.md#3-import-the-result)). The export reads at most `$smwgQMaxLimit` proposals in one run, 10,000 by default. The wiki's views were measured up to 3,000 proposals and show long lists 50 at a time, apart from two lists: with 3,000 proposals, the flagged proposals on `Special:BenangMerah` take 375 rows and the table of groups on the result page 790 ([measured at scale](../mediawiki/README.md#measured-at-scale)). The engine was measured up to 1,000.
 - **Without it.** A result over the limit is refused, even with `--force`, and nothing is saved; the script says how large it would be and what the limit is. With more proposals than `$smwgQMaxLimit`, the export says so.
 - **Workaround.** Raise `$wgMaxArticleSize`, which raises it for every page of the wiki, or `$smwgQMaxLimit`.
 
@@ -87,13 +87,13 @@ The engine has not run on a small dedicated server yet. These are the published 
 
 | | What it takes | Measured |
 |---|---|---|
-| Processor | 2 CPU threads, no GPU | Every run used 2 threads: on an Apple M3 Pro (arm64), and on GitHub's x86_64 runners with AMD EPYC and Intel Xeon CPUs ([speed and memory](../engine/README.md#speed-and-memory), [on x86](../engine/README.md#on-x86)) |
-| Memory | 1 GB free while it runs | Peaks of 556 to 685 MB for a whole run, with 72 or 1,000 proposals. The [evaluation](evaluation.md#choosing-the-default-model) sets less than 1 GB as the budget for a server with 2 vCPUs |
+| Processor | 2 CPU threads, no GPU | Every run used 2 threads: on an Apple M3 Pro (arm64), on GitHub's x86_64 runners with AMD EPYC and Intel Xeon CPUs, and on its Apple M1 and Linux arm64 runners ([speed and memory](../engine/README.md#speed-and-memory), [on x86](../engine/README.md#on-x86), [the same groups on any CPU](../engine/README.md#the-same-groups-on-any-cpu)) |
+| Memory | 1 GB free while it runs | With the default model, peaks of 534 to 617 MB on Linux and 626 to 826 MB on macOS for a whole run, with 72 or 1,000 proposals. The [evaluation](evaluation.md#choosing-the-default-model) sets less than 1 GB as the budget for a server with 2 vCPUs |
 | Disk | 135 MB for the default model, plus the Python environment | The model's download ([embedding models](../engine/README.md#embedding-models)); the environment is not measured |
 | Software | Python 3.11 or newer, and uv | [Install](../engine/README.md#install) |
-| Time | Seconds | 1,000 proposals in 4.3 to 12.1 s on the x86 runners and 7.6 s on the Mac; the 72 synthetic ones in under 2 s |
+| Time | Seconds | With the default model, 1,000 proposals in 4.0 to 12.5 s on the x86 runners, 12.6 to 12.8 s on the Arm runners and 7.6 to 13.0 s on Apple silicon; the 72 synthetic ones in 0.9 to 2.5 s |
 
-So the measurements point to a server with 2 vCPUs and 1 GB of memory free for the engine. What they do not cover:
+So the measurements point to a server with 2 vCPUs and 1 GB of memory free for the engine, or more than that for `e5-small-fp32` (note 6), which peaked at up to 983 MB on Linux. What they do not cover:
 
 - **A small dedicated server.** The Mac was shared with other work, and a shared cloud runner is not a small server, so read the times as an order of magnitude.
 - **More than 1,000 proposals.** No larger input was measured, and the 1,000 are sentences of the synthetic proposals recombined.

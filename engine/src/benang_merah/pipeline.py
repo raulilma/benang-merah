@@ -24,6 +24,11 @@ shows in the order it was screened in. Excerpts are cut to
 ``EXCERPT_CHARS`` characters, well within what the model reads, so text the
 model never read cannot ride into a quote.
 
+For each group the result records each member's language and its mean
+similarity to the other members, and for each unique voice the engine
+compared, the group it is closest to on average and that similarity, so a
+curator can see which proposals may belong elsewhere.
+
 For each proposal it compared, the result also points to its closest
 proposals in other languages (``neighbours.py``), by id, language and
 similarity, never with their words. A proposal it did not compare, because
@@ -53,7 +58,7 @@ from .dictionary import Dictionary
 from .embed import DEFAULT_BATCH_SIZE, Embedder
 from .flags import SCREENING, Flag, FlagRules, copy_sets, flag_responses, is_filler
 from .grouping import CENTRE_PRIOR, MIN_CENTRE_RESPONSES, group, response_vectors
-from .keywords import class_keywords, name_like
+from .keywords import class_keywords_with_languages, name_like
 from .machine import cpu_features, cpu_name
 from .matching import readable_fields
 from .matching import settings as matching_settings
@@ -237,6 +242,40 @@ def pick_representatives(
     return picked
 
 
+def _similarity(value: float) -> float:
+    """A cosine similarity as the result records it: within [-1, 1], to three places."""
+    return round(min(max(value, -1.0), 1.0), 3) + 0.0  # + 0.0 turns -0.0 into 0.0
+
+
+def member_details(rows: list[int], sims: np.ndarray, langs: list[str]) -> list[dict[str, Any]]:
+    """For each row of a group, its language and its mean similarity to the other rows."""
+    inner = sims[np.ix_(rows, rows)]
+    others = (inner.sum(axis=1) - np.diag(inner)) / max(len(rows) - 1, 1)
+    return [
+        {"lang": langs[row], "similarity": _similarity(float(others[position]))}
+        for position, row in enumerate(rows)
+    ]
+
+
+def closest_groups(
+    alone: list[int], groups: list[list[int]], sims: np.ndarray
+) -> dict[int, tuple[int, float]]:
+    """For each row in ``alone``, the group whose rows it is most similar to on
+    average, as an index into ``groups``, and that mean similarity. The earlier
+    group wins a tie. Empty when there are no groups."""
+    if not alone or not groups:
+        return {}
+    share = np.zeros((sims.shape[0], len(groups)))
+    for index, rows in enumerate(groups):
+        share[rows, index] = 1.0 / len(rows)
+    means = sims[alone] @ share
+    best = means.argmax(axis=1)
+    return {
+        row: (int(best[position]), float(means[position, best[position]]))
+        for position, row in enumerate(alone)
+    }
+
+
 def _label_language(langs: Sequence[str]) -> str:
     counts = Counter(langs)
     return min(counts, key=lambda lang: (-counts[lang], lang != "id", lang))
@@ -315,7 +354,8 @@ def build_document(
         (rows for rows in clusters.values() if len(rows) > 1),
         key=lambda g: (held_back(g), -len(g), g[0]),
     )
-    alone = [pool[rows[0]] for rows in clusters.values() if len(rows) == 1]
+    alone_rows = [rows[0] for rows in clusters.values() if len(rows) == 1]
+    alone = [pool[row] for row in alone_rows]
     unique = sorted(alone + left_out, key=lambda r: r.order)
 
     # Keywords need words that two members use. Screened proposals give no
@@ -323,13 +363,20 @@ def build_document(
     # that look like names of people or places are left out.
     silent = screened | {rid for rid, found in reasons.items() if "duplicate" in found}
 
-    def keyword_input(response: Response) -> str:
-        return "" if response.id in silent else keyword_text(response, dictionary)[0]
+    # Each keyword is in the language that most of the texts using it are in.
+    def keyword_input(response: Response) -> tuple[str, str]:
+        text, lang = keyword_text(response, dictionary)
+        return ("" if response.id in silent else text), lang
 
-    documents = [[keyword_input(pool[row]) for row in rows] for rows in groups]
-    documents.append([keyword_input(r) for r in unique])
+    inputs = [[keyword_input(pool[row]) for row in rows] for rows in groups]
+    inputs.append([keyword_input(r) for r in unique])
     names = name_like(text for r in texted for text in r.texts.values())
-    keywords = class_keywords(documents, top=KEYWORDS, exclude=names)
+    keywords = class_keywords_with_languages(
+        [[text for text, _ in members] for members in inputs],
+        [[lang for _, lang in members] for members in inputs],
+        top=KEYWORDS,
+        exclude=names,
+    )
 
     clean = {
         row for row, response in enumerate(pool) if not reasons.get(response.id, set()) & _NOT_SHOWN
@@ -343,8 +390,9 @@ def build_document(
         eligible = next((tier for tier in (clean, unscreened) if tier & set(rows)), set(rows))
         reps = pick_representatives(rows, vectors, grouping.sims, langs, eligible)
         label_lang = _label_language([keyword_text(pool[row], dictionary)[1] for row in rows])
-        words = keywords[number - 1]
+        words = [word for word, _ in keywords[number - 1]]
         label = words[:LABEL_KEYWORDS] if len(rows) >= LABEL_MIN_SIZE else []
+        details = member_details(rows, grouping.sims, langs)
         out_groups.append(
             {
                 "id": f"g{number}",
@@ -353,6 +401,7 @@ def build_document(
                     "source": "auto",
                 },
                 "keywords": words,
+                "keyword_langs": [lang for _, lang in keywords[number - 1]],
                 "size": len(rows),
                 "languages": _counts([langs[row] for row in rows]),
                 "cohesion": round(min(max(cohesion, -1.0), 1.0), 3),
@@ -361,9 +410,25 @@ def build_document(
                     excerpt(pool[row], dictionary, rules=options.rules) for row in reps
                 ],
                 "members": [pool[row].id for row in rows],
+                "member_details": {
+                    pool[row].id: detail for row, detail in zip(rows, details, strict=True)
+                },
                 "curation": {"status": "auto"},
             }
         )
+
+    # Each unique voice the engine compared points to the group it is closest
+    # to on average. With average linkage that is always below the threshold.
+    closest = {
+        pool[row].id: {"id": f"g{index + 1}", "similarity": _similarity(similarity)}
+        for row, (index, similarity) in closest_groups(alone_rows, groups, grouping.sims).items()
+    }
+
+    def unique_excerpt(response: Response) -> dict[str, Any]:
+        out = excerpt(response, dictionary, rules=options.rules)
+        if response.id in closest:
+            out["closest_group"] = closest[response.id]
+        return out
 
     # The closest proposals in other languages, on the vectors that were grouped.
     # The floor is measured on centred vectors, so nothing is recorded without
@@ -441,7 +506,7 @@ def build_document(
             "languages": _counts([r.original_lang or "" for r in texted]),
         },
         "groups": out_groups,
-        "unique": [excerpt(r, dictionary, rules=options.rules) for r in unique],
+        "unique": [unique_excerpt(r) for r in unique],
         "flags": [flag.to_json() for flag in ordered_flags],
     }
     if neighbours is not None:

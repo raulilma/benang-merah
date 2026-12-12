@@ -1,30 +1,29 @@
 /*
-  Draw the link preview cards of the /next/ pages, and write the tags that show them.
+  Draw the link preview cards of the site's pages, and write the tags that show them.
 
   A link to the site shared in a chat app, an email or a social post shows a
   picture, a title and a line from the page's Open Graph and Twitter card tags.
   This tool draws that picture for each page, 1200 by 630 pixels, from the
   engine's synthetic result and with the loom's own code
-  (site/next/assets/weave.js): every thread is a synthetic proposal, dyed and
+  (site/assets/weave.js): every thread is a synthetic proposal, dyed and
   patterned by its original language, and the red thread ties the proposals of
   each suggested group into a knot. It writes:
 
   - site/share/benang-merah-{id,en}.png: the card, drawn as HTML, rendered by
     Google Chrome headless and stored as an indexed PNG of at most 256 colours,
     with the SHA-256 of the HTML it was rendered from in a text chunk;
-  - the tags between the share markers in the head of site/next/index.html and
-    site/next/en/index.html.
+  - the tags between the share markers in the head of site/index.html and
+    site/en/index.html.
 
-  The cards live in site/share/, outside site/next/, and every address in the
-  tags is the one the page and its card will have once the /next/ pages
-  replace the current ones (site/README.md, "Link previews"), so nothing here
-  changes at that move.
+  The cards live in site/share/, and every address in the tags is the page's
+  own address and its card's on the published site (site/README.md, "Link
+  previews").
 
   Usage, from the repository root: node tools/site_share.mjs
   It needs Google Chrome or Chromium: set CHROME_PATH, or it looks in the usual
   places. With --check it renders nothing and needs no browser: it exits with
   status 1 when the tags are out of date, when a tag points to a file that does
-  not exist or sits where the move would break it, or when a card was drawn
+  not exist or to another address than the page's, or when a card was drawn
   from other data than the page shows now. That is what CI runs.
 */
 
@@ -35,8 +34,8 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
-import { buildModel, layout, drawLoom, toMarkup } from "../site/next/assets/weave.js";
-import { STRINGS } from "../site/next/assets/strings.js";
+import { buildModel, layout, drawLoom, toMarkup } from "../site/assets/weave.js";
+import { STRINGS } from "../site/assets/strings.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const at = (...parts) => join(ROOT, ...parts);
@@ -49,18 +48,18 @@ const SIZE = { width: 1200, height: 630 };
 /* A card above this many bytes fails the check: chat apps drop large pictures. */
 const BUDGET = 100 * 1024;
 const PAGES = [
-  { lang: "id", file: "site/next/index.html", locale: "id_ID", other: "en_GB" },
-  { lang: "en", file: "site/next/en/index.html", locale: "en_GB", other: "id_ID" },
+  { lang: "id", file: "site/index.html", locale: "id_ID", other: "en_GB" },
+  { lang: "en", file: "site/en/index.html", locale: "en_GB", other: "id_ID" },
 ];
 /* The card's words in both languages: one line about what Benang Merah does, broken where it reads best, the label and the counts. */
 const CARD = {
   id: {
-    line: ["Menemukan gagasan yang dibagi anak muda lintas bahasa,", "dan menjaga setiap suara."],
+    line: ["Membantu menemukan gagasan yang dibagi anak muda", "lintas bahasa, dan menjaga setiap suara."],
     synthetic: "Data sintetis",
     counts: (c, S) => `${S.num(c.woven)} usulan sintetis, ${S.num(c.groups)} kelompok, ${S.num(c.unique)} suara unik`,
   },
   en: {
-    line: ["Finds the ideas young people share across languages,", "and keeps every voice."],
+    line: ["Helps find the ideas young people share across languages,", "and keeps every voice."],
     synthetic: "Synthetic data",
     counts: (c, S) => `${S.num(c.woven)} synthetic proposals, ${S.num(c.groups)} groups, ${S.num(c.unique)} unique voices`,
   },
@@ -76,15 +75,15 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ESCAPES[c]);
 const unesc = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 
-/* site/next/en/index.html is at next/en/ now and at en/ once the /next/ pages replace the current ones. */
-const finalPath = (file) => file.replace(/^site\//, "").replace(/index\.html$/, "").replace(/^next\//, "");
+/* site/en/index.html is published at en/. */
+const finalPath = (file) => file.replace(/^site\//, "").replace(/index\.html$/, "");
 const cardPath = (page) => `share/benang-merah-${page.lang}.png`;
 
 /* The light scheme of tokens.css and the woven picture's rules in site.css, as the card's style. */
 function styles() {
-  const tokens = read("site/next/assets/tokens.css");
+  const tokens = read("site/assets/tokens.css");
   const dark = tokens.indexOf("@media (prefers-color-scheme: dark)");
-  const site = read("site/next/assets/site.css");
+  const site = read("site/assets/site.css");
   const start = site.indexOf("/* The woven picture:");
   const end = site.indexOf("/* End of the woven picture. */");
   if (dark < 0 || start < 0 || end < 0) throw new Error("tokens.css or site.css has moved its markers");
@@ -93,7 +92,7 @@ function styles() {
 
 /* The knot of the project's icons, for the wordmark. */
 function knot() {
-  const icons = read("site/next/assets/icons.svg");
+  const icons = read("site/assets/icons.svg");
   const m = icons.match(/<symbol id="knot" viewBox="([^"]+)">([\s\S]*?)<\/symbol>/);
   if (!m) throw new Error("icons.svg has no knot");
   return `<svg class="knot" viewBox="${m[1]}" aria-hidden="true">${m[2].trim()}</svg>`;
@@ -101,7 +100,7 @@ function knot() {
 
 function model(lang) {
   const doc = JSON.parse(read("site/data/synthetic.clusters.json"));
-  const proposals = JSON.parse(read("site/next/data/synthetic.proposals.json")).proposals;
+  const proposals = JSON.parse(read("site/data/synthetic.proposals.json")).proposals;
   const built = buildModel(doc, proposals, lang);
   if (!built.threads.length) throw new Error("the result has no proposals to weave");
   return built;
@@ -435,7 +434,7 @@ function problemsOf(page, html, digest) {
   const t = pageTags(html);
   const problems = [];
   const want = BASE + finalPath(page.file);
-  if (t["og:url"] !== want) problems.push(`og:url is ${t["og:url"] || "missing"}, not ${want}, the page's address once the /next/ pages replace the current ones`);
+  if (t["og:url"] !== want) problems.push(`og:url is ${t["og:url"] || "missing"}, not ${want}, the page's address`);
   if (t["twitter:card"] !== "summary_large_image") problems.push("twitter:card is not summary_large_image");
   for (const [a, b] of [["og:title", "twitter:title"], ["og:description", "twitter:description"], ["og:image", "twitter:image"], ["og:image:alt", "twitter:image:alt"]]) {
     if (!t[a] || t[a] !== t[b]) problems.push(`${a} and ${b} are missing or differ`);
@@ -446,7 +445,6 @@ function problemsOf(page, html, digest) {
   const image = t["og:image"] || "";
   if (!image.startsWith(BASE)) return problems;
   const path = image.slice(BASE.length);
-  if (path.startsWith("next/")) problems.push(`${image} is under next/, which moves when the /next/ pages replace the current ones`);
   if (!existsSync(at("site", path))) {
     problems.push(`${image} points to site/${path}, which does not exist`);
     return problems;
@@ -486,7 +484,7 @@ function main() {
       console.error(`${problems.join("\n")}\nRun node tools/site_share.mjs and commit what it writes.`);
       return 1;
     }
-    console.log("The link preview cards and their tags are up to date, and every address in them stays right when /next/ moves to /.");
+    console.log("The link preview cards and their tags are up to date, and every address in them is the page's own.");
     return 0;
   }
   for (const [path, content] of outputs) {

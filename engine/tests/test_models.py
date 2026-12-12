@@ -32,9 +32,11 @@ def test_onnx_entries_are_pinned(spec):
     assert re.fullmatch(
         r"onnx/model(_quantized|_uint8|_int8|_fp16|_qint8_avx512_vnni)?\.onnx", spec.onnx.path
     )
-    # A 32-bit export keeps its weights in a second file, and only a model
-    # whose authors publish nothing smaller has one (2.25 GB, the largest).
-    assert (spec.onnx_data is not None) == (spec.onnx.path == "onnx/model.onnx")
+    # A 32-bit export of a large model keeps its weights in a second file next to
+    # it (2.25 GB in all for the largest); every other download stays under 1.2 GB.
+    if spec.onnx_data is not None:
+        assert spec.onnx.path == "onnx/model.onnx"
+        assert spec.onnx_data.path == "onnx/model.onnx_data"
     assert spec.download_size < (2_500_000_000 if spec.onnx_data else 1_200_000_000)
     assert spec.tokenizer.path == "tokenizer.json"
     for file in spec.files:
@@ -70,6 +72,17 @@ def test_the_instruction_is_given_in_each_models_own_format():
     assert MODELS["qwen3-600m"].prefix == f"Instruct: {INSTRUCTION}\nQuery:"
     taking = [spec.name for spec in ONNX_MODELS if INSTRUCTION in spec.prefix]
     assert taking == ["e5-large-instruct", "qwen3-600m"]
+
+
+def test_the_full_precision_export_is_the_same_model_as_e5_small():
+    # Only the ONNX file differs, so the vectors differ by rounding alone (#69).
+    small, other = MODELS["e5-small"], MODELS["e5-small-fp32"]
+    assert other.onnx.repo == small.onnx.repo and other.onnx.revision == small.onnx.revision
+    assert other.onnx.path != small.onnx.path
+    assert other.tokenizer == small.tokenizer
+    for field in ("dim", "pooling", "prefix", "max_tokens", "upstream", "upstream_revision"):
+        assert getattr(other, field) == getattr(small, field), field
+    assert other.licence == small.licence
 
 
 def test_hash_entry_needs_no_files():

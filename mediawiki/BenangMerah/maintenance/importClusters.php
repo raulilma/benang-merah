@@ -3,6 +3,9 @@
 
 namespace MediaWiki\Extension\BenangMerah\Maintenance;
 
+use DateTimeImmutable;
+use DateTimeZone;
+use Exception;
 use InvalidArgumentException;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\CurationService;
@@ -21,9 +24,12 @@ require_once "$IP/maintenance/Maintenance.php";
 /**
  * Save a grouping result (clusters.json) on the wiki, as the page
  * BenangMerah:<Wikithon id>. The file is checked before anything is saved, and
- * a result that curators have already worked on is only replaced with --force.
- * A result larger than a page of the wiki may be ($wgMaxArticleSize) is not
- * saved, even with --force.
+ * a result that curators have already worked on is only replaced with --force,
+ * as is a page that holds no result this wiki can read, and a result with
+ * proposals by one without any, which is what an export under a misspelt
+ * Wikithon id leads to. A result larger than a page of the wiki may be
+ * ($wgMaxArticleSize) is not saved, even with --force, and nothing is saved
+ * while the wiki is in read-only mode.
  *
  * The page keeps a pointer to each quoted proposal and none of its words: the
  * excerpts' text and reading aids are left out, and so are the dictionary
@@ -44,8 +50,9 @@ class ImportClusters extends Maintenance {
 		$this->addArg( 'file', 'Path to the clusters.json file' );
 		$this->addOption( 'user', 'User to save the edit as (default: Maintenance script)', false, true );
 		$this->addOption( 'summary', 'Edit summary (default: one that describes the result)', false, true );
-		$this->addOption( 'force', 'Replace a result that curators have already changed. ' .
-			'Their decisions stay in the page history.' );
+		$this->addOption( 'force', 'Replace a result that curators have already changed, a page that holds ' .
+			'no result this wiki can read, or a result with proposals by one without any. ' .
+			'The page history keeps what was there.' );
 		$this->addOption( 'dry-run', 'Check the file and say what would happen, without saving' );
 		$this->requireExtension( 'BenangMerah' );
 	}
@@ -66,7 +73,8 @@ class ImportClusters extends Maintenance {
 		$errors = $services->get( 'BenangMerah.ClustersValidator' )->validate( $doc->getData() );
 		if ( $errors ) {
 			foreach ( $errors as [ $key, $params ] ) {
-				$this->error( "$path: " . wfMessage( $key, ...$params )->text() );
+				// Ids from the file are shown as they are, without expanding templates in them.
+				$this->error( "$path: " . wfMessage( $key, ...CurationService::messageParams( $params ) )->text() );
 			}
 			$this->fatalError( 'This is not a valid grouping result, so nothing was saved.' );
 		}
@@ -90,18 +98,43 @@ class ImportClusters extends Maintenance {
 			}
 			$this->fatalError( 'Nothing was saved.' );
 		}
-		$current = $pages->loadLatest( $title );
+		$force = $this->hasOption( 'force' );
+		$latest = $pages->getLatestRevision( $title );
+		$read = $latest ? $pages->read( $latest ) : null;
+		$current = $read && $read->isOK() ? $read->getValue() : null;
+		if ( $read && !$current ) {
+			// Brought in without the checks of a save, such as by an XML import.
+			$problems = [ wfMessage( 'benangmerah-import-unreadable' )
+				->plaintextParams( $title->getPrefixedText() )->text() ];
+			foreach ( $read->getMessages() as $message ) {
+				$problems[] = '- ' . wfMessage( $message )->text();
+			}
+			if ( !$force ) {
+				$problems[] = wfMessage( 'benangmerah-import-force' )->text();
+				$this->fatalError( implode( "\n", $problems ) );
+			}
+			$problems[] = wfMessage( 'benangmerah-import-forced' )->text();
+			$this->output( implode( "\n", $problems ) . "\n" );
+		}
 		$encode = static fn ( $data ) => FormatJson::encode( $data, "\t", FormatJson::UTF8_OK );
 		if ( $current && $encode( $current->document->getData() ) === $encode( $doc->getData() ) ) {
 			$this->output( "{$title->getPrefixedText()} already holds this result; nothing to do.\n" );
 			return;
 		}
-		if ( $current && self::hasCuration( $current->document ) && !$this->hasOption( 'force' ) ) {
+		if ( $current && self::hasCuration( $current->document ) && !$force ) {
 			$this->fatalError(
-				"{$title->getPrefixedText()} has curator decisions (labels, statuses, priorities, notes or merges). " .
+				"{$title->getPrefixedText()} has curator decisions " .
+				"(labels, statuses, priorities, notes, merges or moves). " .
 				"Importing would replace them. Run again with --force to do that; " .
 				"the decisions stay in the page history."
 			);
+		}
+		$had = $current ? $current->document->getCount( 'responses_total' ) : 0;
+		if ( $had > 0 && $doc->getCount( 'responses_total' ) === 0 && !$force ) {
+			// Most often the export found nothing, under a misspelt Wikithon id.
+			$this->fatalError( wfMessage( 'benangmerah-import-empty' )
+				->plaintextParams( $title->getPrefixedText() )->numParams( $had )->text() . "\n" .
+				wfMessage( 'benangmerah-import-force' )->text() );
 		}
 		$counts = sprintf( '%d responses, %d groups, %d unique voices, %d flagged',
 			$doc->getCount( 'responses_total' ), count( $doc->getGroups() ),
@@ -116,7 +149,7 @@ class ImportClusters extends Maintenance {
 				'they repeat the proposals\' words, and the wiki does not show them.' . "\n" );
 		}
 		if ( $this->hasOption( 'dry-run' ) ) {
-			$this->output( 'Dry run: would ' . ( $current ? 'update' : 'create' ) .
+			$this->output( 'Dry run: would ' . ( $latest ? 'update' : 'create' ) .
 				" {$title->getPrefixedText()} ($counts).\n" );
 			return;
 		}
@@ -127,13 +160,12 @@ class ImportClusters extends Maintenance {
 			count( $doc->getGroups() ),
 			$doc->getCount( 'responses_unique' ),
 			$doc->getCount( 'responses_flagged' ),
-			$doc->getGeneratedAt(),
+			$this->madeOn( $doc->getGeneratedAt() ),
 			(string)( $generator->version ?? '' ),
 			(string)( $generator->embedding ?? '' ),
 		] );
 		$status = $curation->save(
-			$this->getPerformer(), $title, $doc->getData(), $summary, CurationService::TAG_IMPORT,
-			$current ? $current->revision : null
+			$this->getPerformer(), $title, $doc->getData(), $summary, CurationService::TAG_IMPORT, $latest
 		);
 		if ( !$status->isOK() ) {
 			foreach ( $status->getMessages() as $message ) {
@@ -142,7 +174,7 @@ class ImportClusters extends Maintenance {
 			$this->fatalError( "Could not save {$title->getPrefixedText()}." );
 		}
 		$revision = $status->getValue()['revision'];
-		$this->output( ( $current ? 'Updated' : 'Created' ) . " {$title->getPrefixedText()} ($counts)" .
+		$this->output( ( $latest ? 'Updated' : 'Created' ) . " {$title->getPrefixedText()} ($counts)" .
 			( $revision ? ", revision {$revision->getId()}" : '' ) . ".\n" );
 	}
 
@@ -162,10 +194,30 @@ class ImportClusters extends Maintenance {
 	}
 
 	/**
+	 * @param string $iso When the engine made the result, as the file gives it
+	 * @return string That date and time in the wiki's language, in UTC and saying so,
+	 *  or the text as it is when it is not a date
+	 */
+	private function madeOn( string $iso ): string {
+		try {
+			$date = new DateTimeImmutable( $iso );
+		} catch ( Exception $e ) {
+			return $iso;
+		}
+		$utc = $date->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'YmdHis' );
+		$services = $this->getServiceContainer();
+		return $services->get( 'BenangMerah.CurationService' )->format( 'benangmerah-date-utc',
+			[ $services->getContentLanguage()->timeanddate( $utc, false ) ] );
+	}
+
+	/**
 	 * @param ClustersDocument $doc
 	 * @return bool Whether any curator decision is recorded in the result
 	 */
 	private static function hasCuration( ClustersDocument $doc ): bool {
+		if ( $doc->getMoved() ) {
+			return true;
+		}
 		foreach ( $doc->getGroups() as $group ) {
 			if ( ClustersDocument::isCuratorLabel( $group )
 				|| ClustersDocument::getStatus( $group ) !== 'auto'

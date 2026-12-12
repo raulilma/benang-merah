@@ -8,10 +8,60 @@
 
 .ext-benangmerah {
 	max-width: 60em;
+	// A long unbroken string, such as an address pasted into a note or a
+	// label with no spaces, breaks where it must instead of making the page
+	// wider than a narrow screen.
+	overflow-wrap: break-word;
+}
+
+// A table with too many columns for the screen scrolls sideways in its box
+// instead of the page. ClustersRenderer::scrollBox() makes the box a named
+// region with a tab stop, so it can be scrolled with the keyboard, and the
+// skin's focus ring shows it; ext.benangMerah.scroll keeps the tab stop only
+// while the box can scroll.
+.ext-benangmerah-scroll {
+	// The table's margin goes to the box, so the space around it stays.
+	margin: 1em 0;
+	overflow-x: auto;
+
+	> table {
+		margin: 0;
+	}
+}
+
+// MediaWiki, in page content, and MinervaNeue, on every page, make each table
+// on a narrow screen a block that scrolls by itself, with no name and no tab
+// stop. In a scroll box the box scrolls instead, so the table stays a table.
+// The element name makes this rule win over theirs.
+div.ext-benangmerah-scroll > table {
+	display: table;
+	overflow: visible;
+}
+
+// A link in a paragraph, or in the line on how close a proposal is, is
+// underlined, so that colour is not all that tells it from the words around
+// it (WCAG 1.4.1). Links in lists, tables and headings keep the skin's style.
+.ext-benangmerah p a:not( .cdx-button ),
+.ext-benangmerah-optout-note a,
+.ext-benangmerah-member-note a {
+	text-decoration: underline;
+}
+
+// On a group's pages the subtitle links back to the result by its page title,
+// which may have no space to break at on a narrow screen.
+.mw-special-BenangMerah #mw-content-subtitle,
+.mw-special-BenangMerah #contentSub {
+	overflow-wrap: break-word;
 }
 
 .ext-benangmerah-term {
 	font-weight: @font-weight-bold;
+}
+
+// A fold's summary is something to press, so it is at least 24 px high, as
+// WCAG 2.5.8 asks of a target that is not part of a sentence.
+.ext-benangmerah summary {
+	padding: @spacing-25 0;
 }
 
 .ext-benangmerah-none,
@@ -172,9 +222,17 @@
 	gap: @spacing-50;
 
 	h3 {
+		// A flex item is at least as wide as its longest word unless told
+		// otherwise, and a label may be one long word.
+		min-width: 0;
 		margin: 0;
 		padding: 0;
 	}
+}
+
+// What a curator action saved, under the heading of the group it acted on.
+.ext-benangmerah-group .ext-benangmerah-notice {
+	margin: @spacing-50 0;
 }
 
 .ext-benangmerah-keywords,
@@ -264,6 +322,39 @@
 	}
 }
 
+// Each proposal of a group is a link on a line of its own. The space between
+// the lines keeps each link a target of 24 px, as WCAG 2.5.8 asks.
+.ext-benangmerah-members li,
+.ext-benangmerah-member-list li {
+	margin: @spacing-25 0;
+}
+
+// On the page where a curator moves proposals: the list sits in a fieldset of
+// its own, each proposal with a box to choose it, as large as the 24 px target
+// WCAG 2.5.8 asks for, and a line under it on how close it is.
+.ext-benangmerah-choose {
+	margin: 0 0 @spacing-100;
+	padding: 0;
+	border: 0;
+
+	legend {
+		padding: 0;
+		font-weight: @font-weight-bold;
+	}
+}
+
+.ext-benangmerah-choose-box {
+	width: 24px;
+	height: 24px;
+	margin: 0 @spacing-50 0 0;
+	vertical-align: middle;
+}
+
+.ext-benangmerah-member-note {
+	color: @color-subtle;
+	font-size: @font-size-small;
+}
+
 .ext-benangmerah-merged {
 	margin-top: 0;
 }
@@ -297,6 +388,21 @@
 
 .ext-benangmerah-reasons {
 	margin: 0 0 0 @spacing-100;
+}
+
+// What the engine says about a flag, after the translated reasons: a
+// duplicate's original, then the engine's own note, which is in English only.
+.ext-benangmerah-flag-details p {
+	margin: 0;
+
+	& + p {
+		margin-top: @spacing-25;
+	}
+}
+
+.ext-benangmerah-engine-note {
+	color: @color-subtle;
+	font-size: @font-size-small;
 }
 
 // Curator controls.
@@ -333,6 +439,11 @@
 }
 
 .ext-benangmerah-form {
+	// A fieldset is at least as wide as its widest content unless told otherwise.
+	fieldset {
+		min-width: 0;
+	}
+
 	.cdx-field {
 		margin-bottom: @spacing-75;
 	}
@@ -429,19 +540,6 @@
 	.ext-benangmerah-excerpt-note,
 	.ext-benangmerah-excerpt-source {
 		margin-left: 0;
-	}
-
-	// A table with too many columns for a narrow screen scrolls sideways in
-	// its box instead of the page. The box takes keyboard focus, and the
-	// skin's focus ring shows it.
-	.ext-benangmerah-scroll {
-		// The table's margin goes to the box, so the space around it stays.
-		margin: 1em 0;
-		overflow-x: auto;
-
-		> table {
-			margin: 0;
-		}
 	}
 
 	// A response title, such as WikithonResponse:Sintetis 018, may break

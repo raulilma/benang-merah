@@ -20,12 +20,17 @@ use stdClass;
  *
  * Merging takes two steps, so that it costs the same however many groups a
  * result has: each group has a link to a page of its own, where one menu lists
- * the groups it can be merged into.
+ * the groups it can be merged into. Moving proposals takes two steps as well:
+ * the page that lists a group's proposals, or the unique voices, has a box to
+ * choose each one, and one menu of where to move them.
  */
 class CurationForms {
 
-	/** Label languages always offered, so a label can be given in both. */
-	private const LABEL_LANGUAGES = [ 'id', 'en' ];
+	/** First strong isolate: what follows, up to PDI, takes its own direction. */
+	private const FSI = "\u{2068}";
+
+	/** Pop directional isolate: ends what FSI began. */
+	private const PDI = "\u{2069}";
 
 	private MessageLocalizer $localizer;
 
@@ -37,21 +42,50 @@ class CurationForms {
 
 	private int $baseRevId;
 
+	/** @var string[] */
+	private array $labelLanguages;
+
+	/** @var array<string,array{labels?:array,note?:string}> What a curator typed, by group id */
+	private array $typed = [];
+
 	/**
 	 * @param MessageLocalizer $localizer
 	 * @param ClustersRenderer $renderer For language names and labels
 	 * @param Title $action Where the forms post to
 	 * @param string $token CSRF token
 	 * @param int $baseRevId The revision shown to the curator
+	 * @param string[] $labelLanguages Languages a label field is offered in even when
+	 *  the group has no label in them, such as the wiki's language, Indonesian and
+	 *  English; those the schema cannot store are left out
 	 */
 	public function __construct(
-		MessageLocalizer $localizer, ClustersRenderer $renderer, Title $action, string $token, int $baseRevId
+		MessageLocalizer $localizer, ClustersRenderer $renderer, Title $action, string $token, int $baseRevId,
+		array $labelLanguages = [ 'id', 'en' ]
 	) {
 		$this->localizer = $localizer;
 		$this->renderer = $renderer;
 		$this->action = $action;
 		$this->token = $token;
 		$this->baseRevId = $baseRevId;
+		$this->labelLanguages = array_values( array_filter( $labelLanguages,
+			static fn ( string $lang ): bool => (bool)preg_match( ClustersDocument::LANGUAGE_CODE, $lang ) ) );
+	}
+
+	/**
+	 * After an action that was refused, show in the forms of one group what the
+	 * curator typed instead of what the result holds, so nothing they wrote is lost.
+	 *
+	 * @param string $groupId
+	 * @param array|null $labels Labels by language code, as the label form sent them
+	 * @param string|null $note The note, as the note form sent it
+	 */
+	public function keepTyped( string $groupId, ?array $labels, ?string $note ): void {
+		if ( $labels !== null ) {
+			$this->typed[$groupId]['labels'] = $labels;
+		}
+		if ( $note !== null ) {
+			$this->typed[$groupId]['note'] = $note;
+		}
 	}
 
 	/**
@@ -67,7 +101,8 @@ class CurationForms {
 		$body = $this->reviewForm( $group ) .
 			$this->labelForm( $group ) .
 			$this->noteForm( $group ) .
-			$this->mergeLink( $doc, $group );
+			$this->mergeLink( $doc, $group ) .
+			$this->movesLink( $group );
 		$attribs = [ 'class' => 'ext-benangmerah-curate' ];
 		if ( $open ) {
 			$attribs['open'] = '';
@@ -101,27 +136,31 @@ class CurationForms {
 	 * @return string HTML
 	 */
 	private function reviewForm( stdClass $group ): string {
+		$id = (string)$group->id;
 		$status = ClustersDocument::getStatus( $group );
+		// Many groups have the same buttons, so each button is described by the
+		// label of its group, and the legend names the group too.
+		$describedBy = [ 'aria-describedby' => ClustersRenderer::anchor( $id ) . '-label' ];
 		$buttons = '';
 		if ( $status !== 'confirmed' ) {
 			$buttons .= $this->button( $this->msg( 'benangmerah-confirm-button' )->text(),
-				[ 'name' => 'bm-op', 'value' => 'confirm' ],
+				[ 'name' => 'bm-op', 'value' => 'confirm' ] + $describedBy,
 				'cdx-button--action-progressive cdx-button--weight-primary' );
 		}
 		if ( $status !== 'rejected' ) {
 			$buttons .= $this->button( $this->msg( 'benangmerah-reject-button' )->text(),
-				[ 'name' => 'bm-op', 'value' => 'reject' ], 'cdx-button--action-destructive' );
+				[ 'name' => 'bm-op', 'value' => 'reject' ] + $describedBy, 'cdx-button--action-destructive' );
 		}
 		if ( ClustersDocument::isPriority( $group ) ) {
 			$buttons .= $this->button( $this->msg( 'benangmerah-clearpriority-button' )->text(),
-				[ 'name' => 'bm-op', 'value' => 'clearpriority' ] );
+				[ 'name' => 'bm-op', 'value' => 'clearpriority' ] + $describedBy );
 		} elseif ( $status !== 'rejected' ) {
 			$buttons .= $this->button( $this->msg( 'benangmerah-setpriority-button' )->text(),
-				[ 'name' => 'bm-op', 'value' => 'setpriority' ] );
+				[ 'name' => 'bm-op', 'value' => 'setpriority' ] + $describedBy );
 		}
-		return $this->form( 'review', (string)$group->id,
+		return $this->form( 'review', $id,
 			Html::rawElement( 'fieldset', [],
-				Html::element( 'legend', [], $this->msg( 'benangmerah-review-legend' )->text() ) .
+				Html::element( 'legend', [], $this->msg( 'benangmerah-review-legend', $id )->text() ) .
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ],
 					$this->msg( 'benangmerah-review-help' )->text() ) .
 				Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-buttons' ], $buttons )
@@ -137,7 +176,12 @@ class CurationForms {
 		$id = (string)$group->id;
 		// Shown as the view shows them; Curation leaves direction controls out of a saved label too.
 		$labels = DirectionControls::stripAll( ClustersDocument::getLabels( $group ) );
-		$languages = array_values( array_unique( array_merge( self::LABEL_LANGUAGES, array_keys( $labels ) ) ) );
+		foreach ( $this->typed[$id]['labels'] ?? [] as $lang => $text ) {
+			if ( preg_match( ClustersDocument::LANGUAGE_CODE, (string)$lang ) && is_string( $text ) ) {
+				$labels[(string)$lang] = $text;
+			}
+		}
+		$languages = array_values( array_unique( array_merge( $this->labelLanguages, array_keys( $labels ) ) ) );
 		$fields = '';
 		foreach ( $languages as $lang ) {
 			$inputId = "bm-$id-label-$lang";
@@ -149,6 +193,7 @@ class CurationForms {
 						'id' => $inputId,
 						'class' => 'cdx-text-input__input',
 						'lang' => $lang,
+						'dir' => 'auto',
 						'maxlength' => Curation::MAX_LABEL_LENGTH,
 					] )
 				)
@@ -156,7 +201,7 @@ class CurationForms {
 		}
 		return $this->form( 'rename', $id,
 			Html::rawElement( 'fieldset', [],
-				Html::element( 'legend', [], $this->msg( 'benangmerah-label-legend' )->text() ) .
+				Html::element( 'legend', [], $this->msg( 'benangmerah-label-legend', $id )->text() ) .
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ],
 					$this->msg( 'benangmerah-label-help' )->text() ) .
 				Html::hidden( 'bm-op', 'rename' ) .
@@ -177,11 +222,13 @@ class CurationForms {
 			Html::hidden( 'bm-op', 'note' ) .
 			$this->field(
 				$inputId,
-				$this->msg( 'benangmerah-note-field' )->text(),
+				$this->msg( 'benangmerah-note-field', $id )->text(),
 				Html::rawElement( 'div', [ 'class' => 'cdx-text-area' ],
-					Html::textarea( 'bm-note', DirectionControls::strip( ClustersDocument::getNote( $group ) ), [
+					Html::textarea( 'bm-note', $this->typed[$id]['note']
+						?? DirectionControls::strip( ClustersDocument::getNote( $group ) ), [
 						'id' => $inputId,
 						'class' => 'cdx-text-area__textarea',
+						'dir' => 'auto',
 						'rows' => 3,
 						'maxlength' => Curation::MAX_NOTE_LENGTH,
 						'aria-describedby' => "$inputId-help",
@@ -213,6 +260,109 @@ class CurationForms {
 	}
 
 	/**
+	 * @param stdClass $group
+	 * @return string HTML link to the page where a curator moves the group's proposals
+	 */
+	private function movesLink( stdClass $group ): string {
+		$id = (string)$group->id;
+		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-merge-link' ],
+			Html::element( 'a', [ 'href' => $this->action->getLocalURL( [ 'bm-members' => $id ] ) ],
+				$this->msg( 'benangmerah-moves-link', $id )->text() )
+		);
+	}
+
+	/**
+	 * @return string HTML link to the page where a curator moves unique voices
+	 */
+	public function voicesLink(): string {
+		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-merge-link' ],
+			Html::element( 'a', [
+				'href' => $this->action->getLocalURL( [ 'bm-members' => ClustersDocument::UNIQUE ] ),
+			], $this->msg( 'benangmerah-moves-voices-link' )->text() )
+		);
+	}
+
+	/**
+	 * The second step of a move: around the list of proposals, each with a box
+	 * to choose it, one required menu of where to move the chosen ones, with an
+	 * empty first choice, so that nothing moves until a curator picks a place,
+	 * and a button that makes a new group of them instead.
+	 *
+	 * @param ClustersDocument $doc
+	 * @param stdClass|null $group The group the proposals are in, or null for the unique voices
+	 * @param string $list HTML list of the proposals, with their boxes
+	 * @param string $into The place chosen before, when a move was refused
+	 * @return string HTML
+	 */
+	public function moveForm( ClustersDocument $doc, ?stdClass $group, string $list, string $into = '' ): string {
+		$from = $group ? (string)$group->id : ClustersDocument::UNIQUE;
+		$places = [ '' => $this->msg( 'benangmerah-moves-choose' )->text() ];
+		if ( $group ) {
+			$places[ClustersDocument::UNIQUE] = $this->msg( 'benangmerah-moves-option-unique' )->text();
+		}
+		foreach ( $doc->getTopLevelGroups() as $target ) {
+			if ( $target->id !== $from && ClustersDocument::getStatus( $target ) !== 'rejected' ) {
+				$places[(string)$target->id] = $this->groupOption( $doc, $target );
+			}
+		}
+		$options = '';
+		foreach ( $places as $value => $text ) {
+			$options .= Html::element( 'option', [ 'value' => (string)$value ] +
+				( $value !== '' && (string)$value === $into ? [ 'selected' => '' ] : [] ), $text );
+		}
+		$inputId = 'bm-into';
+		return $this->form( 'move', $from,
+			Html::rawElement( 'fieldset', [ 'class' => 'ext-benangmerah-choose' ],
+				Html::element( 'legend', [], $this->msg( 'benangmerah-moves-legend' )->text() ) . $list
+			) .
+			$this->field(
+				$inputId,
+				$this->msg( 'benangmerah-moves-field' )->text(),
+				Html::rawElement( 'select', [
+					'id' => $inputId,
+					'name' => 'bm-into',
+					'class' => 'cdx-select',
+					'required' => '',
+					'aria-describedby' => "$inputId-help",
+				], $options ),
+				$this->msg( 'benangmerah-moves-help' )->text(),
+				"$inputId-help"
+			) .
+			Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-buttons' ],
+				$this->button( $this->msg( 'benangmerah-moves-button' )->text(),
+					[ 'name' => 'bm-op', 'value' => 'move' ],
+					'cdx-button--action-progressive cdx-button--weight-primary' ) .
+				// A new group needs no place, so the menu need not be chosen for it.
+				$this->button( $this->msg( 'benangmerah-split-button' )->text(),
+					[ 'name' => 'bm-op', 'value' => 'split', 'formnovalidate' => '' ] )
+			)
+		);
+	}
+
+	/**
+	 * @param ClustersDocument $doc
+	 * @param stdClass $target
+	 * @return string A group as a menu option names it: id, label and size, and
+	 *  its borderline mark in words
+	 */
+	private function groupOption( ClustersDocument $doc, stdClass $target ): string {
+		$label = $this->renderer->labelOrNull( $target );
+		// An option holds text only, so the label is isolated from the words
+		// around it with the plain text form of dir="auto": U+2068 first strong
+		// isolate before it and U+2069 pop directional isolate after it.
+		$message = $label === null
+			? $this->msg( 'benangmerah-merge-option-unlabelled', (string)$target->id )
+			: $this->msg( 'benangmerah-merge-option', (string)$target->id )
+				->plaintextParams( self::FSI . $label . self::PDI );
+		$text = $message->numParams( $doc->getCombinedSize( $target ) )->text();
+		if ( ClustersDocument::getBorderline( $target ) ) {
+			// A menu option holds text only, so the borderline mark is in words.
+			$text = $this->msg( 'benangmerah-merge-option-borderline' )->plaintextParams( $text )->text();
+		}
+		return $text;
+	}
+
+	/**
 	 * The second step of a merge: one required menu of the groups the given
 	 * one can be merged into, with an empty first choice, so that nothing is
 	 * merged until a curator picks a group, even without JavaScript.
@@ -229,16 +379,8 @@ class CurationForms {
 		}
 		$options = Html::element( 'option', [ 'value' => '' ], $this->msg( 'benangmerah-merge-choose' )->text() );
 		foreach ( $targets as $target ) {
-			$label = $this->renderer->labelOrNull( $target );
-			$message = $label === null
-				? $this->msg( 'benangmerah-merge-option-unlabelled', (string)$target->id )
-				: $this->msg( 'benangmerah-merge-option', (string)$target->id )->plaintextParams( $label );
-			$text = $message->numParams( $doc->getCombinedSize( $target ) )->text();
-			if ( ClustersDocument::getBorderline( $target ) ) {
-				// A menu option holds text only, so the borderline mark is in words.
-				$text = $this->msg( 'benangmerah-merge-option-borderline' )->plaintextParams( $text )->text();
-			}
-			$options .= Html::element( 'option', [ 'value' => (string)$target->id ], $text );
+			$options .= Html::element( 'option', [ 'value' => (string)$target->id ],
+				$this->groupOption( $doc, $target ) );
 		}
 		$inputId = 'bm-into';
 		return $this->form( 'merge', $id,
