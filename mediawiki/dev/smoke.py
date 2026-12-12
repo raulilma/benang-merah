@@ -3040,6 +3040,10 @@ def check_chance(base: str, mw: Path, work: Path, credentials: dict[str, str]) -
         imported = run_maintenance(mw, "BenangMerah:importClusters", str(path))
         path.unlink()
         run_maintenance(mw, "runJobs")
+        # The import runs outside the web server, which may still hold the result
+        # page's last revision in a cache of its own (APCu), the one the embed
+        # reads. A purge through the wiki clears it; then the embed is drawn again.
+        admin.api(action="purge", titles=CHANCE_RESULT_PAGE)
         admin.api(action="purge", titles=CHANCE_ISSUE_PAGE)
         stored = latest_revision(admin, CHANCE_RESULT_PAGE)["data"].get("chance")
         check(
