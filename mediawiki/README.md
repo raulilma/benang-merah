@@ -54,7 +54,7 @@ On MediaWiki 1.47, `setup.sh` and the smoke test do the same as on 1.43, apart f
 
 ## Install
 
-1. Put this folder's `BenangMerah` directory in the wiki's `extensions/` directory.
+1. Put this folder's `BenangMerah` directory in the wiki's `extensions/` directory, or unpack `BenangMerah-VERSION.tar.gz` from a [release](https://github.com/raulilma/benang-merah/releases) there. From 0.2.0 on, check the tarball first with `sha256sum --check --ignore-missing SHA256SUMS` and `gh attestation verify BenangMerah-VERSION.tar.gz --repo raulilma/benang-merah` ([how releases are built](../CHANGELOG.md)).
 2. Add to `LocalSettings.php`:
 
    ```php
