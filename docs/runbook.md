@@ -76,7 +76,9 @@ sudo -u www-data php maintenance/run.php update --quick
 sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers
 ```
 
-The second command reads each older revision of the proposal pages with the templates as they are now and keeps its answer, so that a later change to a template cannot change it. On a wiki without proposals yet it has nothing to do.
+The second command reads each older revision of the proposal pages with the templates as they are now and keeps its answer, so that a later change to a template cannot change it. It skips any revision saved after the first command, whose answer was recorded as it was saved, or counts as unreadable. On a wiki without proposals yet it has nothing to do.
+
+After an XML import of proposals, or once `$wgBenangMerahProposalNamespaces` gains a namespace that already holds them, name those pages, one title per line in a file, right away and before anyone changes a template: `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers --pages titles.txt`. It warns that their answers come from the templates as they are now.
 
 ### 3. Install the engine
 
@@ -188,13 +190,13 @@ Many writers in a Wikithon are under 18. For them, the writer's own yes is not e
 
 Choose with the host which proposals need the record, with `$wgBenangMerahGuardianRecord` in `LocalSettings.php`:
 
-- `'under18'`, the default: each proposal whose writer gives an age band under 18, or gives none. The form then needs to ask the age band, in the property that `$wgBenangMerahAgeBandProperty` names (`Response age band` by default), and Semantic MediaWiki to read it.
+- `'under18'`, the default: each proposal whose page ever gave an age band under 18, or none. With `$wgBenangMerahAgeBandProperty` unset, as by default, that is every proposal.
 - `'all'`: every proposal. Choose it for a Wikithon of school pupils.
 - `'none'`: no proposal. Choose it only for a Wikithon where every writer is 18 or over, or when the host's own process has every guardian's agreement before anyone writes.
 
-**When the form asks no age.** With `'under18'`, a proposal without an age band counts as under 18, so every proposal waits for a guardian's record, as with `'all'`. That is on purpose: nothing is used on a guess. Add an age band field to the form before the Wikithon starts (the development wiki's form has one, `age_band`), or keep the default and record each guardian's agreement, or, for a Wikithon of adults only, set `'none'`.
+**Keep the age off the wiki.** An age band in the form is public: anyone can read it in the page's text, its history, Semantic MediaWiki's queries and the API. For any Wikithon open to school pupils, keep it off the pages: leave `$wgBenangMerahAgeBandProperty` unset, as by default, and take each writer's age from the host's own registration. Every proposal then waits for one of two curator records: that a parent or guardian agreed, or that the writer is 18 or over. That is on purpose: nothing is used on a guess. Where a band stays on the page, name its property in `$wgBenangMerahAgeBandProperty` (Semantic MediaWiki reads it) and ask only "under 18" or "18 or over". Even then, a band counts only where the page's author gave 18 or over in every revision: one under 18, or none, in any revision, an edit by someone else included, keeps the proposal waiting until a curator records it.
 
-**Recording it.** On `Special:BenangMerahConsent`, a curator chooses "A parent or guardian agreed, outside the wiki", gives the proposal's page, or several, one per line (up to 100 at once, as for a class whose forms came back together), and a reason that says where the agreement is kept, without names, contact details or ages. Each page gets an entry of its own in the consent log, with who recorded it and when. When a guardian takes the agreement back, record "The parent's or guardian's agreement was withdrawn": the proposal is left out from the next view and the next export. `exportResponses.php --verbose` lists the proposals still waiting, as "no parent's or guardian's agreement recorded".
+**Recording it.** On `Special:BenangMerahConsent`, a curator chooses "A parent or guardian agreed, outside the wiki", or "The writer is 18 or over, as the host's own registration shows", gives the proposal's page, or several, one per line (up to 100 at once, as for a class whose forms came back together), and a reason that says where the agreement or the registration is kept, without names, contact details or ages. Each page gets an entry of its own in the consent log, with who recorded it and when. A title that names no page the curator may read is skipped, and the page says so. When a guardian takes the agreement back, or a record of 18 or over was wrong, record "The parent's or guardian's agreement, or the record that the writer is 18 or over, was withdrawn": the proposal is left out from the next view and the next export. `exportResponses.php --verbose` lists the proposals still waiting, as "no parent's or guardian's agreement recorded".
 
 ## The first round
 
@@ -366,7 +368,7 @@ sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
 
 - `git pull` updates the extension, the engine and `round.sh` at once, since the wiki uses the extension through a link to this folder. Read the changes in the [extension's README](../mediawiki/README.md) first, the Configuration and Privacy sections above all.
 - `uv sync --locked` brings the engine's Python packages in line with the new version.
-- Run `update.php` after every update, as for any extension: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. The update that first records each revision's consent answer as it is saved makes a table for it; right after that update, run `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` once, before anyone changes the response template. Running it again records only what is still missing.
+- Run `update.php` after every update, as for any extension: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. The update that first records each revision's consent answer as it is saved makes a table for it; right after that update, run `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` once, before anyone changes the response template. Run it again right after the update that first records each revision's age band, which adds a column to that table: it fills in the age band of the revisions recorded before. Running it again records only what is still missing, and never reads now a revision saved since answers are recorded, unless it is named with `--pages` or `--revisions`.
 - When `--check` says the model is not downloaded, the new version uses another model: run `--fetch-model` once more.
 - When `benang-merah-round.service` or `.timer` in the folder `mediawiki/round` changed, copy them to `/etc/systemd/system/` again and run `sudo systemctl daemon-reload`.
 
@@ -418,7 +420,7 @@ Benang Merah keeps more on a wiki than its pages: three tables, a log that only 
    sudo rm /var/www/mediawiki/extensions/BenangMerah
    ```
 
-   The first command drops the three tables, with the wiki's table prefix if it has one, on MySQL, MariaDB, SQLite or PostgreSQL: `benangmerah_answer`, what each revision of a proposal page answered when it was saved, such as whether it said yes or no; `benangmerah_screening`, the reasons of the engine's flags and its notes, for curators; and `benangmerah_reading`, which results name which proposal. It drops each whole, whatever rows it still holds. It also deletes the note `update.php` keeps of when the extension began to record answers, so that installing it again starts afresh. The second takes everyone out of the curators' group.
+   The first command drops the three tables, with the wiki's table prefix if it has one, on MySQL, MariaDB, SQLite or PostgreSQL: `benangmerah_answer`, what each revision of a proposal page answered when it was saved, such as whether it said yes or no, and whether its age band was 18 or over; `benangmerah_screening`, the reasons of the engine's flags and its notes, for curators; and `benangmerah_reading`, which results name which proposal. It drops each whole, whatever rows it still holds. It also deletes the note `update.php` keeps of when the extension began to record answers, so that installing it again starts afresh. The second takes everyone out of the curators' group.
 
 6. **Delete the settings, the work folder and the code.** The work folder holds the log and the model.
 

@@ -1,0 +1,103 @@
+# The files of a release are built here from the tag, on GitHub's runner, so
+# no laptop is part of what people download: the engine's wheel, the MediaWiki
+# extension as a tarball and their checksums (tools/build_release.py). The
+# build runs with read access only, and writes the notes of that version from
+# CHANGELOG.md. A second job, which runs no code from the repository, checks
+# the checksums, gives each file a signed build provenance attestation and
+# makes a draft release with those notes, for a person to read and publish.
+# Anyone can check a file with
+#   gh attestation verify FILE --repo raulilma/benang-merah
+# On a pull request that changes how releases are built, or run by hand, the
+# workflow only builds the files and keeps them as an artifact.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  # A change to how releases are built builds the files once, as a check.
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - CHANGELOG.md
+      - tools/build_release.py
+      - tools/check_versions.py
+      - tools/release_notes.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the release files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Every file states one version, the tag's when there is a tag
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = tag ]; then
+            python3 tools/check_versions.py "${REF_NAME#v}"
+          else
+            python3 tools/check_versions.py
+          fi
+      - name: The notes of this version, from CHANGELOG.md
+        if: github.ref_type == 'tag'
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          mkdir notes
+          python3 tools/release_notes.py "${REF_NAME#v}" >notes/notes.md
+      - name: Build
+        run: python3 tools/build_release.py dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag'
+        with:
+          name: release-notes
+          path: notes/notes.md
+          if-no-files-found: error
+
+  publish:
+    name: Attest the files and make a draft release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: notes
+      - name: Check the checksums
+        working-directory: dist
+        run: sha256sum --check --strict SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.whl
+      - name: Make the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          gh release create "$REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "Benang Merah ${REF_NAME#v}" --notes-file notes/notes.md

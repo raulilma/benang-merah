@@ -1,0 +1,61 @@
+{
+	"comment": "Adds bma_adult to benangmerah_answer: whether the age band each revision gave when it was saved was 18 or over, for a wiki that made the table before Benang Merah recorded age bands",
+	"before": {
+		"name": "benangmerah_answer",
+		"comment": "What a revision of a proposal page answered when it was saved: whether it put its page in the consent category and in the opt-out category, one row for each. Benang Merah decides consent from these rows, so that a later change to a template cannot change what an old revision said.",
+		"columns": [
+			{
+				"name": "bma_rev",
+				"comment": "The revision (rev_id)",
+				"type": "integer",
+				"options": { "unsigned": true, "notnull": true }
+			},
+			{
+				"name": "bma_category",
+				"comment": "The category, as its title's database key without the namespace, as cl_to holds it",
+				"type": "binary",
+				"options": { "length": 255, "notnull": true }
+			},
+			{
+				"name": "bma_member",
+				"comment": "1 when the revision put its page in the category, 0 when it did not",
+				"type": "mwtinyint",
+				"options": { "unsigned": true, "notnull": true, "default": 0 }
+			}
+		],
+		"indexes": [],
+		"pk": [ "bma_rev", "bma_category" ]
+	},
+	"after": {
+		"name": "benangmerah_answer",
+		"comment": "What a revision of a proposal page answered when it was saved: whether it put its page in the consent category and in the opt-out category, one row for each, and whether the age band it gave was 18 or over. Benang Merah decides consent and who needs a guardian's record from these rows, so that a later change to a template, or another editor, cannot change what an old revision said.",
+		"columns": [
+			{
+				"name": "bma_rev",
+				"comment": "The revision (rev_id)",
+				"type": "integer",
+				"options": { "unsigned": true, "notnull": true }
+			},
+			{
+				"name": "bma_category",
+				"comment": "The category, as its title's database key without the namespace, as cl_to holds it",
+				"type": "binary",
+				"options": { "length": 255, "notnull": true }
+			},
+			{
+				"name": "bma_member",
+				"comment": "1 when the revision put its page in the category, 0 when it did not",
+				"type": "mwtinyint",
+				"options": { "unsigned": true, "notnull": true, "default": 0 }
+			},
+			{
+				"name": "bma_adult",
+				"comment": "1 when the revision gave an age band of 18 or over, 0 when it gave one under 18 or none, the same on each row of the revision; NULL on a row recorded before Benang Merah recorded age bands. Only this is kept, never the age band itself",
+				"type": "mwtinyint",
+				"options": { "unsigned": true, "notnull": false }
+			}
+		],
+		"indexes": [],
+		"pk": [ "bma_rev", "bma_category" ]
+	}
+}

@@ -25,3 +25,11 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Validate schemas, examples and data files
         run: uv run --no-project --with jsonschema --with rfc3339-validator python tools/validate_json.py
+
+  versions:
+    name: One version in every file
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The engine, the evaluation, the extension and CITATION.cff agree
+        run: python3 tools/check_versions.py
