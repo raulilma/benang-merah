@@ -7,7 +7,8 @@ checked for the accounting rule in docs/data-format.md: every response is a
 group member, a unique voice, or flagged empty, exactly once. Neighbours, too,
 point only to responses placed in a group or among the unique voices, never to
 the response itself, and to each one once. Dictionary glosses are only for
-responses placed that way that no screening flag keeps from being quoted.
+responses placed that way that no screening flag keeps from being quoted. A
+group that gives its keywords' languages gives one per keyword.
 
 Usage: uv run --with jsonschema --with rfc3339-validator python tools/validate_json.py
 """
@@ -53,6 +54,10 @@ def accounting_errors(doc: dict) -> list[str]:
     for group in doc["groups"]:
         if group["size"] != len(group["members"]):
             errors.append(f"group {group['id']}: size {group['size']} but {len(group['members'])} members")
+        if "keyword_langs" in group and len(group["keyword_langs"]) != len(group["keywords"]):
+            errors.append(
+                f"group {group['id']}: {len(group['keywords'])} keywords but {len(group['keyword_langs'])} keyword_langs"
+            )
         for rid in group["members"]:
             if rid in seen:
                 errors.append(f"response {rid} appears in {seen[rid]} and in group {group['id']}")
