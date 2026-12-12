@@ -30,6 +30,18 @@ use SMW\StoreFactory;
 
 /** @phpcs-require-sorted-array */
 return [
+	'BenangMerah.AgeBands' => static function ( MediaWikiServices $services ): AgeBands {
+		$property = $services->getMainConfig()->get( 'BenangMerahAgeBandProperty' );
+		return new AgeBands(
+			// Without Semantic MediaWiki, or a property to read, no revision gives an age band.
+			ExtensionRegistry::getInstance()->isLoaded( 'SemanticMediaWiki' ) && is_string( $property )
+				&& trim( $property ) !== '' ? trim( $property ) : null,
+			$services->get( 'BenangMerah.RevisionAnswers' ),
+			$services->get( 'BenangMerah.ConsentHistory' ),
+			$services->getRevisionLookup()
+		);
+	},
+
 	'BenangMerah.ClustersValidator' => static function ( MediaWikiServices $services ): ClustersValidator {
 		return new ClustersValidator( new SchemaValidator( dirname( __DIR__ ) . '/schema/clusters.schema.json' ) );
 	},
@@ -150,15 +162,7 @@ return [
 			new GuardianRecord(
 				$config->get( 'BenangMerahGuardianRecord' ),
 				$services->get( 'BenangMerah.ConsentLog' ),
-				// Without Semantic MediaWiki, or a property to read, no proposal has an age band.
-				$registry->isLoaded( 'SemanticMediaWiki' ) && is_string( $config->get( 'BenangMerahAgeBandProperty' ) )
-					&& $config->get( 'BenangMerahAgeBandProperty' ) !== ''
-					? new AgeBands(
-						StoreFactory::getStore(),
-						$services->get( 'BenangMerah.RevisionData' ),
-						$config->get( 'BenangMerahAgeBandProperty' )
-					)
-					: null
+				$services->get( 'BenangMerah.AgeBands' )
 			)
 		);
 	},

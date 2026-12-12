@@ -11,19 +11,24 @@ use Wikimedia\Message\MessageValue;
  * Special:BenangMerahConsent, for the proposals of writers under 18. Where
  * $wgBenangMerahGuardianRecord asks for it, a proposal is used only once a
  * curator recorded it, in addition to the consent ConsentRule asks for, and
- * a recorded withdrawal of it takes the proposal out again.
+ * a recorded withdrawal of it takes the proposal out again. A curator can
+ * record instead that the writer is 18 or over, as the host's own
+ * registration shows, which spares the proposal the same way, so that no age
+ * band needs to be on the wiki at all.
  *
- * - "under18", the default: for each proposal whose age band is under 18,
- *   or that has none. An age band counts as 18 or over only when it is a
- *   number, or a range whose lowest age is, such as "18", "18+", "18-19" or
- *   "20 to 21"; anything else counts as under 18, so that a mistake keeps a
- *   proposal out rather than in.
+ * - "under18", the default: for each proposal whose page ever gave an age
+ *   band under 18, or none (see isAdultByBand()). An age band counts as 18 or
+ *   over only when it is a number, or a range whose lowest age is, such as
+ *   "18", "18+", "18-19", "20 to 21" or "18 or over"; anything else counts as
+ *   under 18, so that a mistake keeps a proposal out rather than in. Where the
+ *   wiki reads no age band, every proposal needs a record.
  * - "all": for every proposal, as for a Wikithon of school pupils that asks
  *   no age.
  * - "none": for no proposal, as for a Wikithon of adults only.
  *
- * Benang Merah only records that a guardian agreed. The wording a guardian
- * agrees to is the host's and the youth panel's to write.
+ * Benang Merah only records that a guardian agreed, or that a writer is 18 or
+ * over. The wording a guardian agrees to is the host's and the youth panel's
+ * to write.
  */
 class GuardianRecord {
 
@@ -33,7 +38,12 @@ class GuardianRecord {
 
 	/** A curator's record: a parent or guardian agreed, outside the wiki */
 	public const RECORD = 'guardian';
-	/** A curator's record: the parent's or guardian's agreement was withdrawn */
+	/** A curator's record: the writer is 18 or over, as the host's own registration shows */
+	public const RECORD_ADULT = 'adult';
+	/**
+	 * A curator's record: the parent's or guardian's agreement was withdrawn, or
+	 * the writer is not 18 or over after all. It takes back either record above.
+	 */
 	public const RECORD_WITHDRAW = 'guardian-withdraw';
 
 	/** Left out: it needs a guardian's agreement, and none is recorded */
@@ -47,15 +57,14 @@ class GuardianRecord {
 
 	private ConsentLog $log;
 
-	private ?AgeBands $ageBands;
+	private AgeBands $ageBands;
 
 	/**
 	 * @param mixed $setting The value of $wgBenangMerahGuardianRecord
 	 * @param ConsentLog $log Where curators' records are kept
-	 * @param AgeBands|null $ageBands Where proposals' age bands are read, or null on a
-	 *  wiki that has no place for them, where no proposal has one
+	 * @param AgeBands $ageBands What each revision of a proposal answered for its age band
 	 */
-	public function __construct( $setting, ConsentLog $log, ?AgeBands $ageBands ) {
+	public function __construct( $setting, ConsentLog $log, AgeBands $ageBands ) {
 		$this->setting = $setting;
 		$this->log = $log;
 		$this->ageBands = $ageBands;
@@ -96,16 +105,19 @@ class GuardianRecord {
 
 	/**
 	 * Whether an age band is an adult's: a number, or a range whose lowest age
-	 * is, of 18 or more. Spaces, "+" and the words for years are allowed.
+	 * is, of 18 or more. Spaces, "+", the words for years and "or over" are
+	 * allowed, in English and Indonesian.
 	 *
 	 * @param string $band An age band as a writer gave it
 	 * @return bool
 	 */
 	public static function isAdult( string $band ): bool {
-		// A number, then "+" or a range word and a second number, then the word for years.
+		// A number, then "+" or a range word and a second number, then the word for years,
+		// then "or over".
 		$range = '(?:-|\x{2013}|to|sampai|hingga|s\.?\s?d\.?|s\/d)';
+		$over = '(?:(?:or|and)\s+(?:over|older|above)|ke\s+atas|atau\s+lebih)';
 		$matched = preg_match(
-			"/^\\s*(\\d{1,3})\\s*(?:\\+|$range\\s*(\\d{1,3}))?\\s*(?:tahun|thn|years?|yrs?)?\\s*$/iu",
+			"/^\\s*(\\d{1,3})\\s*(?:\\+|$range\\s*(\\d{1,3}))?\\s*(?:tahun|thn|years?|yrs?)?\\s*$over?\\s*$/iu",
 			$band,
 			$parts
 		);
@@ -118,47 +130,110 @@ class GuardianRecord {
 	}
 
 	/**
-	 * @param string $mode self::UNDER18, self::ALL or self::NONE
-	 * @param string[] $bands The age bands the proposal gives, often one; none when it
+	 * @param string[] $bands The age bands one revision gives, often one; none when it
 	 *  gives none
-	 * @return bool Whether the proposal needs a guardian's agreement
+	 * @return bool Whether they make it a revision of a writer of 18 or over: there is
+	 *  one at least, and each is an adult's (see isAdult()). Two bands, one under 18,
+	 *  count as under 18.
 	 */
-	public static function isNeeded( string $mode, array $bands ): bool {
+	public static function bandsAreAdult( array $bands ): bool {
+		if ( !$bands ) {
+			return false;
+		}
+		foreach ( $bands as $band ) {
+			if ( !self::isAdult( (string)$band ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Whether a page's own age band spares it the guardian's record: only when
+	 * every one of its revisions gave a band of 18 or over when it was saved.
+	 *
+	 * - It goes one way: a single revision that gave a band under 18, or none,
+	 *   keeps the page needing the record, whatever later revisions give, until
+	 *   a curator records otherwise. That holds for an edit that waits for
+	 *   review too, as a no does (see ConsentRule::saysNo()), while a band of
+	 *   18 or over there counts only once it is accepted, with the rest.
+	 * - Only the author's own band can spare it, as only the author's yes counts
+	 *   (see ConsentRule::recordedByAuthor()): the page's first revision, which
+	 *   its author made, has to give one, and the author has to be a named
+	 *   user, since an IP address or a temporary account can be shared. An edit
+	 *   by anyone else can then only keep the page needing the record: changing
+	 *   a band under 18, or none, never spares it.
+	 * - A revision whose answer cannot be told, because it was not recorded or
+	 *   its text is hidden, counts as giving none.
+	 *
+	 * @param array<int,array{id:int,actor:int,named:bool}> $revisions Every revision of
+	 *  the page, oldest first, those after the one whose words are used included
+	 * @param int $used The revision whose words are used: the latest or, where a later edit
+	 *  waits for review, the one a reviewer accepted
+	 * @param callable(int):?bool $adult Whether the revision with this id gave a band of 18
+	 *  or over when it was saved, or null when that cannot be told
+	 * @return bool
+	 */
+	public static function isAdultByBand( array $revisions, int $used, callable $adult ): bool {
+		$revisions = array_values( $revisions );
+		if ( !$revisions || !$revisions[0]['named']
+			|| !in_array( $used, array_column( $revisions, 'id' ), true )
+		) {
+			return false;
+		}
+		foreach ( $revisions as $revision ) {
+			if ( $adult( $revision['id'] ) !== true ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * @param string $mode self::UNDER18, self::ALL or self::NONE
+	 * @param bool $adult Whether the page's own age band is 18 or over (see isAdultByBand())
+	 * @return bool Whether the proposal needs a curator's record: a guardian's agreement,
+	 *  or that its writer is 18 or over
+	 */
+	public static function isNeeded( string $mode, bool $adult ): bool {
 		if ( $mode === self::NONE ) {
 			return false;
 		}
-		if ( $mode !== self::UNDER18 || !$bands ) {
-			return true;
-		}
-		foreach ( $bands as $band ) {
-			if ( !self::isAdult( $band ) ) {
-				return true;
-			}
-		}
-		return false;
+		return $mode !== self::UNDER18 || !$adult;
 	}
 
 	/**
 	 * @param ConsentDecision $decision What consent alone decided
-	 * @param bool $needed Whether the proposal needs a guardian's agreement
-	 * @param string|null $record The latest guardian's record for the page:
-	 *  self::RECORD, self::RECORD_WITHDRAW, or null when there is none
+	 * @param bool $needed Whether the proposal needs a curator's record
+	 * @param string|null $record The latest of the curators' records for the page that
+	 *  answer it: self::RECORD, self::RECORD_ADULT, self::RECORD_WITHDRAW, or null when
+	 *  there is none
 	 * @return ConsentDecision
 	 */
 	public static function decide( ConsentDecision $decision, bool $needed, ?string $record ): ConsentDecision {
-		if ( !$decision->used || !$needed || $record === self::RECORD ) {
+		if ( !$decision->used || !$needed || self::spares( $record ) ) {
 			return $decision;
 		}
 		return new ConsentDecision( false, self::LEFT_NO_GUARDIAN );
 	}
 
 	/**
-	 * Take out each proposal that needs a guardian's agreement and has none.
+	 * @param string|null $record The latest of the curators' records for a page that
+	 *  answer whether it needs a guardian's agreement
+	 * @return bool Whether that record lets the proposal be used: a guardian agreed, or its
+	 *  writer is 18 or over
+	 */
+	public static function spares( ?string $record ): bool {
+		return $record === self::RECORD || $record === self::RECORD_ADULT;
+	}
+
+	/**
+	 * Take out each proposal that needs a curator's record and has none.
 	 *
 	 * @param array<int,ConsentDecision> $decisions What consent decided, by page id
 	 * @param array<int,Title> $pages The proposal pages, by page id
 	 * @param array<int,int> $pending For each page whose latest revision waits for review,
-	 *  the revision a reviewer accepted, which the age band is read from instead
+	 *  the revision a reviewer accepted, whose words are used
 	 * @return array<int,ConsentDecision> The decisions, by page id
 	 */
 	public function apply( array $decisions, array $pages, array $pending ): array {
@@ -176,20 +251,20 @@ class GuardianRecord {
 			return $decisions;
 		}
 		$records = $this->log->getLatestGuardian( $used );
-		// The age band matters only for a proposal without a guardian's record.
+		// The age band matters only for a proposal without a curator's record that spares it.
 		$unknown = [];
+		$revisions = [];
 		foreach ( $used as $id ) {
-			if ( $mode === self::UNDER18 && ( $records[$id] ?? null ) !== self::RECORD ) {
+			if ( $mode === self::UNDER18 && !self::spares( $records[$id] ?? null ) ) {
 				$unknown[$id] = $pages[$id];
+				$revisions[$id] = $pending[$id] ?? $pages[$id]->getLatestRevID();
 			}
 		}
-		$bands = $unknown && $this->ageBands
-			? $this->ageBands->read( $unknown, array_intersect_key( $pending, $unknown ) )
-			: [];
+		$adult = $unknown ? $this->ageBands->adultPages( $unknown, $revisions ) : [];
 		foreach ( $used as $id ) {
 			$decisions[$id] = self::decide(
 				$decisions[$id],
-				self::isNeeded( $mode, $bands[$id] ?? [] ),
+				self::isNeeded( $mode, isset( $adult[$id] ) ),
 				$records[$id] ?? null
 			);
 		}

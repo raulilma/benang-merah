@@ -12,7 +12,10 @@ use MediaWiki\Installer\Hook\LoadExtensionSchemaUpdatesHook;
  * recorded (see RevisionAnswers), with the SQL generated for the wiki's
  * database from sql/tables.json, and notes the newest revision the wiki has
  * then. Every revision saved after it is recorded as it is saved; the ones up
- * to it were saved before, and recordConsentAnswers.php records those.
+ * to it were saved before, and recordConsentAnswers.php records those. A
+ * table made before Benang Merah recorded each revision's age band gets the
+ * column for it from a file of its own, made from sql/abstractSchemaChanges;
+ * recordConsentAnswers.php fills it in for the rows already there.
  *
  * It makes the reading index (see ReadingIndex) and the table of screening
  * reasons kept for curators (see ScreeningReasons) too. They are in
@@ -30,6 +33,11 @@ class SchemaHooks implements LoadExtensionSchemaUpdatesHook {
 		$updater->addExtensionTable(
 			RevisionAnswers::TABLE,
 			dirname( __DIR__ ) . "/sql/$type/tables-generated.sql"
+		);
+		$updater->addExtensionField(
+			RevisionAnswers::TABLE,
+			'bma_adult',
+			dirname( __DIR__ ) . "/sql/$type/patch-benangmerah_answer-bma_adult.sql"
 		);
 		foreach ( [ ReadingIndex::TABLE, ScreeningReasons::TABLE ] as $table ) {
 			$updater->addExtensionTable( $table, dirname( __DIR__ ) . "/sql/$type/patch-$table.sql" );
