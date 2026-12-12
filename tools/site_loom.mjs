@@ -1,25 +1,25 @@
 /*
-  Weave the parts of the /next/ pages that must be there before any script runs.
+  Weave the parts of both pages that must be there before any script runs.
 
   The loom on those pages draws every proposal of the engine's synthetic result
-  as a thread (site/next/assets/weave.js). This tool writes, from the same data
+  as a thread (site/assets/weave.js). This tool writes, from the same data
   and with the same code:
 
-  - site/next/data/synthetic.proposals.json: the original language of each
+  - site/data/synthetic.proposals.json: the original language of each
     proposal and about the first 160 characters of its words, taken from
     data/synthetic/responses.jsonl, for the cards on the loom; a proposal that
-    may not be quoted (site/next/assets/quoting.js) keeps no words there;
-  - site/next/assets/woven/{id,en}-{1,2,3}.svg: the woven end state in one, two
+    may not be quoted (site/assets/quoting.js) keeps no words there;
+  - site/assets/woven/{id,en}-{1,2,3}.svg: the woven end state in one, two
     and three rows, the picture readers see without JavaScript;
   - the question, that picture, the legend and the text summary between the
-    loom markers of site/next/index.html and site/next/en/index.html. The
+    loom markers of site/index.html and site/en/index.html. The
     summary says how the groups compare with the idea each synthetic proposal
     was written to carry, with the pair precision and recall of the
     evaluation's synthetic check in site/data/evaluation.json, and the tool
     stops when that check counts other groups than the result.
 
-  Colours come from site/next/assets/tokens.css and the picture's rules from
-  site/next/assets/site.css, so the static picture matches the live one.
+  Colours come from site/assets/tokens.css and the picture's rules from
+  site/assets/site.css, so the static picture matches the live one.
 
   Usage, from the repository root: node tools/site_loom.mjs
   With --check it writes nothing and exits with status 1 when a file is out of
@@ -29,9 +29,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FRAMES, buildModel, drawLoom, excerpt, layout, originalLanguage, toMarkup } from "../site/next/assets/weave.js";
-import { mayQuote } from "../site/next/assets/quoting.js";
-import { STRINGS } from "../site/next/assets/strings.js";
+import { FRAMES, buildModel, drawLoom, excerpt, layout, originalLanguage, toMarkup } from "../site/assets/weave.js";
+import { mayQuote } from "../site/assets/quoting.js";
+import { STRINGS } from "../site/assets/strings.js";
+import { READER } from "../site/assets/reader-strings.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const at = (...parts) => join(ROOT, ...parts);
@@ -42,8 +43,8 @@ const WIDTHS = { 1: 1096, 2: 600, 3: 355 };
 /* When each picture applies, as media queries on the window, which is a little wider than the stage. */
 const MEDIA = { 1: "(min-width: 51em)", 2: "(min-width: 27.5em)" };
 const PAGES = [
-  { lang: "id", file: "site/next/index.html", base: "", groups: "../#wikithon", titleId: "tenun-judul" },
-  { lang: "en", file: "site/next/en/index.html", base: "../", groups: "../../en/#wikithon", titleId: "weave-title" },
+  { lang: "id", file: "site/index.html", base: "", titleId: "tenun-judul" },
+  { lang: "en", file: "site/en/index.html", base: "../", titleId: "weave-title" },
 ];
 
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
@@ -133,6 +134,16 @@ function qualityOf(evaluation, counts) {
   return { precision: check.pair_precision, recall: check.pair_recall };
 }
 
+/*
+  Each proposal of a group, as a link to it in the proposal reader, which
+  tools/site_reader.mjs writes with the same addresses. A knot of the loom
+  leads to its group's line in the summary, and the line to its proposals.
+*/
+function readLinks(page, group) {
+  const R = READER[page.lang];
+  return group.threads.map((t) => `<a href="#${esc(R.prefix + t.short.replace(/[^A-Za-z0-9_-]/g, "-"))}">${esc(t.short)}</a>`).join(", ");
+}
+
 function block(page, model, doc, pictures, quality) {
   const S = STRINGS[page.lang];
   const c = model.counts;
@@ -148,7 +159,7 @@ function block(page, model, doc, pictures, quality) {
   ];
   if (qLang) lines.push(`<h2 class="loom__title" id="${page.titleId}"><span class="loom__kicker">${esc(S.question)}</span> <q${qLang !== page.lang ? ` lang="${esc(qLang)}"` : ""}>${esc(asked[qLang])}</q></h2>`);
   lines.push(
-    `<figure class="loom" data-loom data-group-href="${esc(page.groups)}">`,
+    '<figure class="loom" id="wikithon" data-loom>',
     "  <div class=\"loom__stage\" data-loom-stage>",
     "    <picture>",
     ...pictures.slice(0, -1).map((p) => `      <source media="${MEDIA[p.rows]}" srcset="${page.base}assets/woven/${p.name}">`),
@@ -173,7 +184,7 @@ function block(page, model, doc, pictures, quality) {
     "  <details>",
     `    <summary>${esc(S.groupsTitle(c))}</summary>`,
     "    <ol>",
-    ...model.groups.map((g) => `      <li>${g.label ? inLang(g.label.text, g.label.lang, page.lang) : esc(S.noLabel)}: ${esc(S.groupSize(g))}</li>`),
+    ...model.groups.map((g) => `      <li id="grp-${esc(g.id)}">${g.label ? inLang(g.label.text, g.label.lang, page.lang) : esc(S.noLabel)}: ${esc(S.groupSize(g))}. ${esc(S.readGroup)} ${readLinks(page, g)}.</li>`),
     "    </ol>",
     ...(c.unique ? [`    <p>${esc(S.uniqueLine(c))}</p>`] : []),
     "  </details>",
@@ -186,9 +197,9 @@ function main() {
   const doc = JSON.parse(read("site/data/synthetic.clusters.json"));
   const evaluation = JSON.parse(read("site/data/evaluation.json"));
   const proposals = proposalsFrom(read("data/synthetic/responses.jsonl"), doc);
-  const values = tokens(read("site/next/assets/tokens.css"));
-  const style = pictureStyle(read("site/next/assets/site.css"), values);
-  const outputs = new Map([["site/next/data/synthetic.proposals.json", proposalsFile(proposals)]]);
+  const values = tokens(read("site/assets/tokens.css"));
+  const style = pictureStyle(read("site/assets/site.css"), values);
+  const outputs = new Map([["site/data/synthetic.proposals.json", proposalsFile(proposals)]]);
 
   for (const page of PAGES) {
     const model = buildModel(doc, proposals, page.lang);
@@ -196,7 +207,7 @@ function main() {
     const pictures = FRAMES.map((frame) => {
       const geo = layout(model, WIDTHS[frame.rows]);
       const name = `${page.lang}-${frame.rows}.svg`;
-      outputs.set(`site/next/assets/woven/${name}`, picture(model, geo, page.lang, style));
+      outputs.set(`site/assets/woven/${name}`, picture(model, geo, page.lang, style));
       return { name, rows: frame.rows, width: geo.width, height: geo.height };
     });
     const html = read(page.file);

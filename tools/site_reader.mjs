@@ -1,5 +1,5 @@
 /*
-  Write the proposal reader into the /next/ pages, so it reads without JavaScript.
+  Write the proposal reader into both pages, so it reads without JavaScript.
 
   The reader shows one synthetic proposal at a time: its author's words first,
   with the language named; the author's own versions in other languages,
@@ -7,8 +7,8 @@
   reading aid and never as a translation; then the proposals in other
   languages that the engine found closest to it (`neighbours`, schema 1.1),
   each in its own author's words, with how close they are. This tool writes,
-  between the reader markers of site/next/index.html and
-  site/next/en/index.html:
+  between the reader markers of site/index.html and
+  site/en/index.html:
 
   - one featured proposal, read in full;
   - every other proposal with text the same way, in a list that each
@@ -16,8 +16,8 @@
 
   The words come from data/synthetic/responses.jsonl and the glosses and
   neighbours from site/data/synthetic.clusters.json; the texts around them are
-  in site/next/assets/reader-strings.js. A proposal that may not be quoted,
-  by the rule in site/next/assets/quoting.js that the loom and the lens follow
+  in site/assets/reader-strings.js. A proposal that may not be quoted,
+  by the rule in site/assets/quoting.js that the loom and the lens follow
   too (flagged for a person to read first, or quoted masked), is not quoted
   anywhere, as on the wiki: a note and its id stand in. assets/reader.js then shows one proposal at a
   time and moves between them; it reads nothing but what this tool wrote.
@@ -30,17 +30,17 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LANGS, excerpt, originalLanguage, shortId } from "../site/next/assets/weave.js";
-import { mayQuote } from "../site/next/assets/quoting.js";
-import { STRINGS } from "../site/next/assets/strings.js";
-import { READER } from "../site/next/assets/reader-strings.js";
+import { LANGS, excerpt, originalLanguage, shortId } from "../site/assets/weave.js";
+import { mayQuote } from "../site/assets/quoting.js";
+import { STRINGS } from "../site/assets/strings.js";
+import { READER } from "../site/assets/reader-strings.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const at = (...parts) => join(ROOT, ...parts);
 const CHECK = process.argv.includes("--check");
 const PAGES = [
-  { lang: "id", file: "site/next/index.html", base: "" },
-  { lang: "en", file: "site/next/en/index.html", base: "../" },
+  { lang: "id", file: "site/index.html", base: "" },
+  { lang: "en", file: "site/en/index.html", base: "../" },
 ];
 const START = "<!-- reader:start -->";
 const END = "<!-- reader:end -->";

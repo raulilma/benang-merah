@@ -1,464 +1,214 @@
 /*
-  Interface text for the views built from data, Indonesian first, then English.
-  The prose of each page is plain HTML in its own language.
+  Every text the loom shows, in both languages. The page reads it to label the
+  loom and its cards; tools/site_loom.mjs reads it to write the legend, the
+  summary and the description of the static pictures into both pages. A change
+  here goes into both halves.
 */
 
-import { LANG, num, ordinal, isNumber } from "./lib.js";
+const lists = {};
+const listOf = (locale, items) => {
+  lists[locale] ||= new Intl.ListFormat(locale, { type: "conjunction" });
+  return lists[locale].format(items);
+};
+const numbers = {};
+const numberOf = (locale, n) => {
+  numbers[locale] ||= new Intl.NumberFormat(locale);
+  return numbers[locale].format(n);
+};
+const percents = {};
+const percentOf = (locale, x) => {
+  percents[locale] ||= new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 });
+  return percents[locale].format(x);
+};
 
-const STRINGS = {
-  id: {
-    loading: "Memuat data…",
-    loadError: (file) => `Data untuk bagian ini belum bisa dimuat (${file}). Coba muat ulang halaman.`,
-    synthetic: "Sintetis",
-
-    question: "Pertanyaan Wikithon",
-    alsoAsked: "Juga diajukan dalam bahasa",
-    figures: "Ringkasan hasil mesin",
-    figTotal: "usulan",
-    figGroups: "kelompok yang disarankan mesin",
-    figGrouped: "usulan masuk kelompok",
-    figUnique: "suara unik",
-    figFlagged: "ditandai untuk dicek",
-    langsTitle: "Bahasa asli usulan",
-    langsNote: "Bahasa asli adalah kolom bahasa daerah pertama yang terisi, lalu bahasa Indonesia, lalu bahasa Inggris. Usulan tanpa teks tidak dihitung di sini.",
-    runLine: (version, date, model) => `Hasil mesin benang-merah ${version}, dijalankan ${date} dengan model ${model}.`,
-    thresholdAuto: (value) => `Ambang pengelompokan dipilih otomatis: ${value}.`,
-    thresholdFixed: (value) => `Ambang pengelompokan ditetapkan oleh orang yang menjalankan mesin: ${value}.`,
-    priorQuantile: (prior) => `Mesin mulai dari ${prior}, kemiripan yang hanya dicapai 5% pasangan usulan di Wikithon ini.`,
-    priorRegistry: (prior) => `Mesin mulai dari ${prior}, ambang terkalibrasi untuk model ini.`,
-    floorRaised: (floor) => `Angka itu di bawah batas bawah model ini, ${floor}; di bawah batas itu dua usulan tidak lebih mirip daripada kalimat yang tidak saling berhubungan, jadi pencarian dimulai dari batas itu.`,
-    searched: (low, high) => `Lalu ia mencoba setiap kelipatan 0,01 dari ${low} sampai ${high}. Nilai bersebelahan yang menghasilkan kelompok yang sama membentuk rentang stabil. Mesin memakai rentang yang memuat titik awalnya, kecuali rentang lain jelas mendapat skor silhouette lebih tinggi, lalu mengambil nilai di tengahnya; bila ada dua nilai tengah, yang lebih ketat.`,
-    stable: (low, high) => low === high ? `Di sini hanya ${low} yang menghasilkan kelompok ini.` : `Di sini setiap nilai dari ${low} sampai ${high} menghasilkan kelompok yang sama.`,
-    centredNote: "Sebelum mengelompokkan, mesin mengurangkan vektor rata-rata tiap bahasa, supaya usulan lebih berdekatan menurut gagasan daripada menurut bahasa. Karena itu angka kemiripan di sini lebih rendah daripada kemiripan kosinus biasa. Angka ini hanya menggambarkan Wikithon ini dan tidak bisa dibandingkan langsung dengan angka NusaX di bagian evaluasi.",
-    settings: "Semua pengaturan (generator.settings)",
-    groupsTitle: (n) => `Kelompok yang disarankan mesin (${n})`,
-    groupsIntro: "Diurutkan dari yang terbesar. Pilih satu kelompok untuk membaca usulan yang mewakilinya. Pada data ini mesin menyarankan lebih banyak kelompok daripada gagasan yang dimaksudkan saat data ditulis: beberapa gagasan terpecah menjadi dua atau tiga kelompok kecil, dan beberapa kelompok kecil mencampur gagasan yang berbeda. Karena itu kurator yang memutuskan. Mesin tidak memberi label pada kelompok berisi dua usulan, atau pada kelompok yang tidak punya kata yang dipakai dua anggotanya; kurator yang menamainya.",
-    answers: (n) => `${num(n)} usulan`,
-    cohesion: (x) => `Kohesi ${x}: rata-rata kemiripan anggota dengan pusat kelompok. Petunjuk untuk kurator, bukan nilai untuk siapa pun.`,
-    labelAuto: "label yang disarankan mesin",
-    labelCurator: "label dari kurator",
-    labelNone: "belum ada label",
-    labelNoneSource: "menunggu nama dari kurator",
-    keywords: "Kata kunci",
-    representatives: "Usulan yang mewakili",
-    members: (n) => `Semua anggota (${n})`,
-    mergedIn: (ids, n) => `Termasuk ${ids}, yang digabungkan kurator ke kelompok ini (${num(n)} usulan).`,
-    confirmed: "Dikonfirmasi",
-    priority: "Prioritas",
-    authorWords: (lang) => `Kata-kata penulis, bahasa ${lang}`,
-    glossAuthor: (lang) => `Alat bantu baca: versi penulis sendiri dalam bahasa ${lang}`,
-    glossDictionary: (lang) => `Alat bantu baca: glosa per kata ke bahasa ${lang} dari daftar kata, bukan terjemahan`,
-    masked: "Sebagian kata disembunyikan di sini sampai ada orang yang membaca usulan ini di halamannya.",
-    truncated: "Dipendekkan di sini; usulan lengkapnya ada di halamannya.",
-    uniqueTitle: (n) => `Suara unik (${n})`,
-    uniqueIntro: "Usulan yang tidak masuk kelompok mana pun. Tetap ditampilkan, karena satu suara bisa penting.",
-    uniqueNone: "Tidak ada suara unik dalam hasil ini.",
-    flagsTitle: (n) => `Ditandai untuk dicek (${n})`,
-    flagsIntro: "Penanda adalah saran untuk manusia, bukan penilaian. Tidak ada yang dihapus: usulan bertanda yang punya teks tetap dikelompokkan atau tampil sebagai suara unik.",
-    screenedNone: "Mesin juga mencari sesuatu yang tampak seperti data pribadi, tautan, dan kata dari daftar needs_care milik komunitas, supaya kata-kata itu tidak dikutip sebelum ada orang yang membacanya. Di data ini tidak ada yang ditemukan.",
-    flagsNone: "Tidak ada usulan yang ditandai.",
-    reasons: {
-      empty: ["Kosong", "tidak ada teks dalam bahasa apa pun"],
-      too_short: ["Terlalu pendek", "terlalu sedikit kata untuk membawa gagasan sendiri"],
-      placeholder: ["Isian templat", "judul atau teks berupa isian bawaan formulir"],
-      duplicate: ["Hampir sama", "hampir sama dengan usulan sebelumnya"],
-      field_mismatch: ["Salah kolom bahasa", "teks tampaknya ditulis dalam bahasa lain dari kolomnya"],
-      personal_data: ["Data pribadi", "ada yang tampak seperti nomor telepon, alamat email, akun media sosial, nomor identitas, atau alamat rumah; disembunyikan dalam kutipan"],
-      link: ["Tautan", "ada alamat situs web atau tautan pendek; disembunyikan dalam kutipan"],
-      needs_care: ["Perlu dibaca dulu", "ada kata atau frasa dari daftar needs_care milik komunitas; disembunyikan dalam kutipan"],
-      unscreened_script: ["Aksara belum diperiksa", "aksaranya tidak bisa diperiksa mesin kata demi kata, misalnya Lontara atau aksara tanpa spasi; tetap dikelompokkan, tetapi tidak dikutip"],
-      unreadable_script: ["Aksara tak terbaca", "ditulis dengan aksara yang tidak bisa dibaca model; tidak dikelompokkan, tampil sebagai suara unik"],
-    },
-    duplicateOf: (id) => `Hampir sama dengan ${id}.`,
-    whereGroup: (g) => `Tetap dihitung di kelompok ${g}.`,
-    whereUnique: "Tetap tampil sebagai suara unik.",
-    whereNone: "Tidak ada teks untuk dikelompokkan.",
-    engineNote: "Catatan mesin (bahasa Inggris):",
-
-    simulation: "Simulasi",
-    groupsPanel: "Kelompok yang disarankan mesin",
-    groupsPanelNote: "Perubahan di sini juga tampak pada daftar kelompok di bagian sebelumnya.",
-    historyPanel: "Riwayat halaman",
-    curate: "Kurasi",
-    curateOf: (g) => `Kurasi ${g}`,
-    rename: "Ganti nama",
-    renameLabel: (g) => `Label baru untuk ${g}`,
-    save: "Simpan",
-    cancel: "Batal",
-    emptyLabel: "Label tidak boleh kosong.",
-    confirm: "Konfirmasi",
-    markPriority: "Prioritas",
-    mergeInto: (g) => `Gabungkan ${g} ke kelompok`,
-    mergeChoose: "Gabungkan ke…",
-    merge: "Gabungkan",
-    unmerge: "Pisahkan lagi",
-    status: { auto: "disarankan mesin", confirmed: "dikonfirmasi", merged: "digabungkan", rejected: "ditolak" },
-    mergedInto: (g) => `digabung ke ${g}`,
-    restore: "Pulihkan versi ini",
-    restoreOf: (n) => `Pulihkan versi ini, revisi ${n}`,
-    current: "versi saat ini",
-    reset: "Mulai ulang simulasi",
-    engineUser: "Mesin, lewat importClusters.php",
-    curatorUser: "Kurator (simulasi)",
-    edits: {
-      import: (v) => `Impor hasil mesin benang-merah ${v}`,
-      rename: (g, a, b) => `Ganti label ${g}: “${a}” menjadi “${b}”`,
-      name: (g, b) => `Beri nama ${g}: “${b}”`,
-      confirm: (g) => `Konfirmasi ${g}`,
-      unconfirm: (g) => `Cabut konfirmasi ${g}`,
-      priority: (g) => `Tandai ${g} sebagai prioritas`,
-      unpriority: (g) => `Hapus tanda prioritas ${g}`,
-      merge: (a, b) => `Gabungkan ${a} ke ${b}`,
-      unmerge: (g) => `Pisahkan ${g} lagi`,
-      restore: (n) => `Pulihkan revisi ${n}`,
-    },
-    saved: (n, summary) => `Tersimpan sebagai revisi ${n}: ${summary}.`,
-    resetDone: "Simulasi dimulai ulang dari hasil mesin.",
-    historyNote: "Di wiki, setiap baris ini adalah satu suntingan pada halaman hasil, dengan nama penyunting dan waktunya, dan bisa dibatalkan seperti suntingan lain.",
-
-    sentence: "Kalimat NusaX",
-    prev: "Sebelumnya",
-    next: "Berikutnya",
-    anchor: (id) => `Bahasa Indonesia, kalimat NusaX nomor ${id}`,
-    nusax: "NusaX",
-    hit: (n, sim) => `Tersambung: terjemahan bahasa Indonesianya paling dekat di antara ${num(n)} kalimat (kemiripan ${sim}).`,
-    miss: (rank, n, sim) => `Terputus: terjemahan bahasa Indonesianya ada di urutan ${ordinal(rank)} dari ${num(n)} (kemiripan ${sim}).`,
-    nearest: (sim) => `Yang paling dekat menurut model (kemiripan ${sim}):`,
-    tally: (k, n) => `Untuk kalimat ini, terjemahan yang benar ada di urutan pertama untuk ${num(k)} dari ${num(n)} bahasa.`,
-    neighbours: "Tiga teks terdekat dalam bahasa lain",
-    sameSentence: "terjemahan yang benar",
-    otherSentence: "kalimat lain",
-    focusTag: "fokus",
-    explorerModel: (model, n) => `Model ${model}, dengan vektor yang dipusatkan per bahasa seperti saat mesin mengelompokkan. Setiap versi dicocokkan dengan semua ${num(n)} kalimat bahasa Indonesia di bagian uji NusaX.`,
-    explorerThreshold: (value) => `Kemiripan ${value} paling baik menyatukan terjemahan dari satu kalimat NusaX dan memisahkan kalimat lain. Itu ukuran untuk terjemahan, bukan ambang yang dipakai mesin: usulan yang berbagi gagasan dengan kata yang berbeda tidak semirip terjemahan.`,
-    quoted: (dataset, licence) => `Kalimat dikutip tanpa diubah dari ${dataset}, dengan lisensi ${licence}.`,
-    paper: "makalah",
-    source: "sumber",
-
-    defaultModel: "Model yang direkomendasikan",
-    focusTop1: "terjemahan yang benar di urutan pertama, lima bahasa fokus, rata-rata dua arah",
-    rawFigure: (x) => `${x} tanpa pemusatan per bahasa`,
-    focusTop5: "terjemahan yang benar di lima teratas, lima bahasa fokus, rata-rata dua arah",
-    encode: (threads, limit) => `detik untuk menyandikan 1.000 kalimat dengan ${num(Number(threads))} thread CPU${isNumber(limit) ? `, batasnya ${num(limit)} detik` : ""}`,
-    peakMemory: (limit) => `memori puncak saat itu${limit ? `, batasnya ${limit}` : ""}`,
-    download: "unduhan model",
-    megabytes: (x) => `${num(Math.round(x))} MB`,
-    whyTitle: "Mengapa model ini",
-    rule: (memory, seconds, threads) => `Model bawaan mesin dipertahankan, kecuali ada model lain yang memenuhi tiga syarat: muat di server kecil (1.000 kalimat dengan ${threads} thread, memori puncak di bawah ${memory} dan waktu di bawah ${seconds} detik), lebih sering menemukan terjemahan yang benar di lima bahasa fokus tanpa satu bahasa pun lebih buruk, dan mengelompokkan Wikithon sintetis setidaknya sama baik.`,
-    reason: "Hasilnya, dalam kata-kata evaluasi (bahasa Inggris):",
-    checksTitle: (m) => `Model lain dibandingkan dengan ${m}`,
-    colFits: (t) => `Muat di ${t} vCPU`,
-    colRetrieves: (m) => `Menemukan terjemahan lebih baik dari ${m}`,
-    colGroups: (m) => `Mengelompokkan Wikithon sintetis setidaknya sebaik ${m}`,
-    yes: "ya",
-    no: "tidak",
-    notMeasured: "belum diukur",
-    chartTitle: "Terjemahan yang benar di urutan pertama, per bahasa",
-    chartNote: "Rata-rata dua arah, dari bahasa itu ke bahasa Indonesia dan sebaliknya, di antara semua kalimat uji NusaX, dengan vektor yang dipusatkan per bahasa seperti saat mesin mengelompokkan. Lima bahasa pertama adalah bahasa fokus evaluasi.",
-    loraxTitle: "Bahasa Sasak, dan empat bahasa lagi, di LoraxBench",
-    loraxNote: (n, model) => `NusaX tidak memuat bahasa Sasak. LoraxBench (Aji dan Cohn, 2025) memuat ${num(n)} kalimat yang sama dari Wikipedia, berita, dan artikel web berbahasa Indonesia, yang diterjemahkan penutur asli ke bahasa Sasak, Bali, Bugis, Banjar, dan Jawa dalam dua tingkat tutur, krama dan ngoko. Angkanya adalah bagian kalimat yang padanan bahasa Indonesianya ada di urutan pertama di antara ${num(n)} kalimat, rata-rata dua arah, dengan vektor yang dipusatkan per bahasa. Dengan hanya ${num(n)} kalimat, angka ini belum pasti, jadi tabel memberi selang kepercayaan 95% untuk ${model}. Selang 100% sampai 100% berarti tidak ada kalimat yang terlewat, bukan berarti tidak akan pernah ada.`,
-    colInterval: "Selang kepercayaan 95%",
-    asLabelled: (name) => `${name}, menurut label (lihat di bawah)`,
-    range: (low, high) => `${low} sampai ${high}`,
-    loraxHonest: (names) => `Kalimat ini panjang dan penuh nama serta angka yang tetap sama dalam terjemahan, sehingga ${names}, yang hanya melihat ejaan, pun menemukan hampir semuanya. Pada ulasan pendek NusaX, bahasa yang sama mendapat skor lebih rendah. Jadi angka ini menunjukkan bahwa kalimat dalam bahasa-bahasa ini berada dekat dengan padanan bahasa Indonesianya, bukan seberapa baik usulan yang ditulis sendiri-sendiri dikelompokkan.`,
-    loraxMakassar: (n, buginese, makassarese, same) => `LoraxBench juga memuat ${num(n)} kalimat yang diberi label bahasa Makassar, tetapi sebagian besar tampaknya berbahasa Bugis: ${num(buginese)} memakai kata tugas bahasa Bugis seperti sibawa ("dan, dengan"), ${makassarese ? `hanya ${num(makassarese)}` : "tidak satu pun"} memakai kata tugas bahasa Makassar, dan ${num(same)} sama persis dengan kalimat bahasa Bugisnya. Jadi bahasa Makassar masih belum diukur.`,
-    loraxMachine: (cpu, date) => `Diukur di ${cpu} pada ${date}.`,
-    recommended: "direkomendasikan",
-    engineDefault: "bawaan mesin",
-    baseline: "pembanding ejaan",
-    baselineNote: (name) => `${name} bukan model bahasa: ia hanya melihat kesamaan ejaan, dan ada sebagai pembanding.`,
-    baselineWhy: (name) => `Di NusaX ${name} mendapat skor tinggi karena terjemahan dalam bahasa daerah banyak berbagi kata dengan kalimat bahasa Indonesia asalnya. Usulan anak muda yang berbagi gagasan biasanya tidak berbagi kata sebanyak itu, jadi skor ini tidak berarti ejaan cukup untuk mengelompokkan gagasan.`,
-    otherModels: "Model lain",
-    showTable: "Tampilkan sebagai tabel",
-    language: "Bahasa",
-    modelsTitle: "Perbandingan model",
-    modelsNote: "Setiap model dijalankan lewat mesin Benang Merah sendiri, sebagai ONNX di CPU, pada kalimat yang sama, dengan vektor yang dipusatkan per bahasa kecuali bila kolomnya menyebut lain. Waktu dan memori diukur untuk 1.000 kalimat.",
-    rawBelowBaseline: (model, raw, name, baseRaw) => `Tanpa pemusatan, ${model} menempatkan terjemahan yang benar di urutan pertama hanya untuk ${raw} kalimat bahasa fokus, lebih sedikit daripada ${name} (${baseRaw}). Karena itu mesin memusatkan vektor per bahasa.`,
-    colModel: "Model",
-    colLicence: "Lisensi",
-    colDownload: "Unduhan",
-    colMemory: "Memori puncak",
-    colSpeed: (t) => `Detik, ${num(Number(t))} thread`,
-    colFocus1: "Fokus, urutan pertama",
-    colFocus1Raw: "Fokus, urutan pertama, tanpa pemusatan",
-    colFocus5: "Fokus, lima teratas",
-    colAll1: "Semua bahasa, urutan pertama",
-    overBudget: "di atas batas",
-    groupingTitle: "Mengelompokkan terjemahan NusaX",
-    groupingNote: "Mesin mengelompokkan kalimat uji dalam bahasa Indonesia dan lima bahasa fokus, dengan ambang otomatis seperti saat dijalankan. Kelompok yang benar adalah satu kalimat bersama semua terjemahannya. ARI (indeks Rand yang disesuaikan) bernilai 1 bila kelompok mesin sama persis dengan kelompok yang benar, dan sekitar 0 bila tidak lebih baik dari acak.",
-    variantRaw: "Tanpa pemusatan per bahasa",
-    variantCentred: "Dengan pemusatan per bahasa",
-    colRawAuto: "ARI tanpa pemusatan",
-    colCentredAuto: "ARI dengan pemusatan",
-    colCentredFixed: "ARI dengan pemusatan, pada ambang terjemahan",
-    stressTitle: "Uji tekanan untuk pemusatan",
-    stressNote: (m) => `Di NusaX setiap bahasa memuat kalimat yang sama, sehingga pemusatan hanya menghapus ciri bahasa. Di Wikithon, orang yang menulis dalam satu bahasa bisa juga menulis tentang hal lain. Uji ini memberi setiap bahasa kalimat yang tidak ada di bahasa lain, ditambah beberapa kalimat yang ada di semua bahasa. Pada sampel kontrol, kalimat khusus itu separuh positif dan separuh negatif; pada sampel terpaut, tiga bahasa hanya mendapat kalimat positif dan tiga lainnya hanya negatif. Model ${m}, ARI pada ambang terjemahan; AUC tidak bergantung pada ambang.`,
-    colSample: "Sampel",
-    colAriRaw: "ARI tanpa pemusatan",
-    colAriCentred: "ARI dengan pemusatan",
-    colAucRaw: "AUC tanpa pemusatan",
-    colAucCentred: "AUC dengan pemusatan",
-    sample: { control: "Kontrol", confounded: "Terpaut" },
-    thresholdTitle: "Ambang terjemahan dan Wikithon sintetis",
-    thresholdText: (value, model) => `Untuk ${model}, dengan vektor yang dipusatkan, kemiripan ${value} paling baik menyatukan terjemahan dari satu kalimat NusaX dan memisahkan kalimat lain.`,
-    thresholdHonest: "Mesin tidak mengelompokkan usulan pada nilai ini. Usulan yang berbagi gagasan dengan kata yang berbeda tidak semirip terjemahan, jadi ambang pengelompokan dipilih untuk setiap Wikithon: mesin mulai dari kemiripan yang hanya dicapai 5% pasangan usulan, lalu memilih nilai dalam jarak 0,05 darinya, di tempat kelompoknya tidak berubah dari satu langkah ke langkah berikutnya. Nilai yang dipilih untuk Wikithon sintetis tertulis di bagian 02.",
-    smokeNote: "Uji singkat pada Wikithon sintetis: mesin dijalankan dua kali, sekali seperti saat dirilis dan sekali dimulai dari ambang terjemahan. Hasilnya dibandingkan dengan gagasan yang dimaksudkan untuk setiap usulan saat data ditulis, tanpa usulan yang sengaja dibuat bermasalah. Datanya kecil dan ditulis untuk repositori ini, jadi ini uji kewajaran, bukan tolok ukur.",
-    smokeTitle: "Wikithon sintetis menurut titik awal ambang",
-    colStart: "Titik awal",
-    colThreshold: "Ambang",
-    colGroupsN: "Kelompok",
-    colUniqueN: "Suara unik",
-    colPairRecall: "Recall pasangan",
-    colPairPrecision: "Presisi pasangan",
-    start: { data_driven: "dari data (seperti dirilis)", translation_threshold: "dari ambang terjemahan" },
-    dictTitle: "Dengan dan tanpa daftar kata",
-    dictNote: "Dengan daftar kata, teks berbahasa daerah juga menyumbang glosa kata per kata ke bahasa Indonesia dari NusaX-Lexicon, sebagai satu teks lagi yang dipusatkan sebagai bahasa tersendiri. Lima bahasa fokus, vektor dipusatkan. Pengelompokan dengan daftar kata dinilai pada ambang terjemahan yang ditemukan tanpa daftar itu, seperti saat kurator menyalakannya, dan pada ambang yang dicari ulang dengan daftar itu.",
-    colRetrievalOff: "Urutan pertama, tanpa daftar",
-    colRetrievalOn: "Urutan pertama, dengan daftar",
-    colAriOff: "ARI, tanpa daftar",
-    colAriOn: "ARI, dengan daftar",
-    colAriOnAgain: "ARI, dengan daftar, ambang dicari ulang",
-    costTitle: "Paragraf yang lebih panjang",
-    costNote: (n, tokens, model) => `${num(n)} paragraf yang lebih panjang (rata-rata ${tokens} token) dengan ${model}, menurut ukuran batch, yaitu jumlah teks yang disandikan sekaligus. Memori bertambah dengan jumlah token dalam satu batch. Mesin menyandikan teks satu per satu, sehingga vektor sebuah usulan tidak bergantung pada usulan lain. Usulan yang panjang pun butuh jauh lebih sedikit memori daripada dalam batch berisi 32 teks, ukuran bawaan mesin sebelumnya, yang ditampilkan di sini sebagai pembanding.`,
-    colBatch: "Ukuran batch",
-    colSeconds: "Detik",
-    limitsTitle: "Batasan evaluasi ini",
-    machine: (cpu, cpus, memory, system, date) => `Diukur di ${cpu} (${num(cpus)} CPU logis, memori ${memory}, ${system}) pada ${date}.`,
-    gigabytes: (x) => `${num(Math.round(x))} GB`,
-    sources: "Sumber angka",
-    sourcesText: "Skrip, hasil mentah, dan penjelasan lengkap ada di repositori:",
-    evalResults: "eval/results",
-    evalDoc: "penjelasan lengkap",
-    derived: (dataset, licence) => `Angka ini diturunkan dari ${dataset}, dengan lisensi ${licence}.`,
-    loraxIndonesian: "Kalimat bahasa Indonesianya berasal dari IndoNLI:",
+const id = {
+  locale: "id-ID",
+  langs: {
+    id: "Indonesia", jv: "Jawa", en: "Inggris", su: "Sunda", ban: "Bali", bjn: "Banjar", bug: "Bugis",
+    mad: "Madura", mak: "Makassar", sas: "Sasak", ace: "Aceh", min: "Minangkabau", bbc: "Batak Toba",
+    nij: "Ngaju", und: "bahasa yang tidak diketahui",
   },
+  synthetic: "Sintetis",
+  num(n) {
+    return numberOf(this.locale, n);
+  },
+  langName(code) {
+    return this.langs[code] || code;
+  },
+  /* "39 berbahasa Indonesia, 20 berbahasa Jawa, dan 11 berbahasa Inggris" */
+  byLang(entries) {
+    return listOf(this.locale, entries.map(([code, n]) => `${this.num(n)} berbahasa ${this.langName(code)}`));
+  },
+  /* "3 Indonesia, 2 Jawa" */
+  mix(entries) {
+    return entries.map(([code, n]) => `${this.num(n)} ${this.langName(code)}`).join(", ");
+  },
+  art(c) {
+    const lone = c.unique ? ` ${this.num(c.unique)} usulan lain tetap menjadi benang tunggal: suara unik.` : "";
+    return `Tenunan ${this.num(c.woven)} usulan sintetis, satu benang untuk setiap usulan: ${this.byLang(c.byLang)}. ` +
+      `Benang merah mengikat ${this.num(c.grouped)} usulan menjadi ${this.num(c.groups)} kelompok.${lone}`;
+  },
+  question: "Sebuah Wikithon sintetis bertanya:",
+  legendLead: "Satu benang untuk setiap usulan, berwarna dan berpola menurut bahasa aslinya.",
+  legendKnot: "Kelompok saran mesin, diikat simpul merah",
+  legendSingle: "Suara unik, benang tunggal yang tetap tampil",
+  received(c) {
+    const rest = c.empty ? `; ${this.num(c.empty)} lainnya kosong dan ditandai.` : ".";
+    return `Wikithon sintetis ini menerima ${this.num(c.total)} usulan. Sebanyak ${this.num(c.woven)} berisi teks dan ditenun di sini: ${this.byLang(c.byLang)}${rest}`;
+  },
+  grouped(c) {
+    const lone = c.unique
+      ? ` Sisanya, ${this.num(c.unique)} usulan, tidak masuk kelompok mana pun dan tetap tampil sebagai suara unik.`
+      : " Tidak ada usulan yang tersisa sebagai suara unik.";
+    return `Mesin menyarankan ${this.num(c.groups)} kelompok yang mengikat ${this.num(c.grouped)} usulan.${lone}`;
+  },
+  /* How the groups compare with the idea each synthetic proposal was written to carry, from the evaluation. */
+  quality(q) {
+    return `Kelompoknya sedikit, dan kebanyakan tepat: ${percentOf(this.locale, q.precision)} pasangan usulan yang disatukan mesin memang ditulis untuk membawa gagasan yang sama. ` +
+      `Namun mesin hanya menyatukan ${percentOf(this.locale, q.recall)} dari semua pasangan seperti itu, jadi sebagian besar pengelompokan diserahkan kepada kurator.`;
+  },
+  qualityMore: "Cara mengukurnya ada di bagian evaluasi.",
+  groupsTitle: (c) => `${c.groups} kelompok yang disarankan mesin, dari yang terbesar`,
+  groupSize(g) {
+    return `${this.num(g.threads.length)} usulan (${this.mix(g.mix)})`;
+  },
+  uniqueLine(c) {
+    return `Suara unik: ${this.num(c.unique)} usulan (${this.mix(c.uniqueByLang)}).`;
+  },
+  readGroup: "Baca usulannya:",
+  noLabel: "tanpa label",
 
-  en: {
-    loading: "Loading data…",
-    loadError: (file) => `The data for this part could not be loaded (${file}). Try reloading the page.`,
-    synthetic: "Synthetic",
-
-    question: "The Wikithon question",
-    alsoAsked: "Also asked in",
-    figures: "Summary of the engine's result",
-    figTotal: "proposals",
-    figGroups: "groups suggested by the engine",
-    figGrouped: "proposals in a group",
-    figUnique: "unique voices",
-    figFlagged: "flagged for a look",
-    langsTitle: "Original language of the proposals",
-    langsNote: "The original language is the first filled local language field, then Indonesian, then English. Proposals with no text are not counted here.",
-    runLine: (version, date, model) => `Result of benang-merah ${version}, run on ${date} with the ${model} model.`,
-    thresholdAuto: (value) => `The grouping threshold was chosen automatically: ${value}.`,
-    thresholdFixed: (value) => `The grouping threshold was set by the person who ran the engine: ${value}.`,
-    priorQuantile: (prior) => `The engine started from ${prior}, the similarity that only 5% of the pairs of proposals in this Wikithon reach.`,
-    priorRegistry: (prior) => `The engine started from ${prior}, the calibrated threshold for this model.`,
-    floorRaised: (floor) => `That is below this model's floor, ${floor}, below which two proposals are no closer than unrelated sentences, so the search began at the floor.`,
-    searched: (low, high) => `It then tried every multiple of 0.01 from ${low} to ${high}. Neighbouring values that give the same groups form a stable range. The engine keeps the range that holds its start, unless another range has a clearly higher silhouette score, and takes the value in its middle; when there are two middles, the stricter one.`,
-    stable: (low, high) => low === high ? `Here only ${low} gave these groups.` : `Here every value from ${low} to ${high} gave the same groups.`,
-    centredNote: "Before grouping, the engine subtracts the mean vector of each language, so that proposals sit closer by idea than by language. That is why the similarities here are lower than plain cosine similarity. They describe this Wikithon only and cannot be compared directly with the NusaX numbers in the evaluation.",
-    settings: "All settings (generator.settings)",
-    groupsTitle: (n) => `Groups suggested by the engine (${n})`,
-    groupsIntro: "Largest first. Open a group to read the proposals that represent it. On this data the engine suggests more groups than the ideas the proposals were written around: some ideas are split into two or three small groups, and some small groups mix different ideas. That is why curators decide. The engine gives no label to a group of two, or to a group with no word that two of its members use; a curator names it.",
-    answers: (n) => `${num(n)} ${n === 1 ? "proposal" : "proposals"}`,
-    cohesion: (x) => `Cohesion ${x}: the mean similarity of members to the group centre. A hint for curators, never a score for anyone.`,
-    labelAuto: "label suggested by the engine",
-    labelCurator: "label set by a curator",
-    labelNone: "no label yet",
-    labelNoneSource: "waiting for a curator to name it",
-    keywords: "Keywords",
-    representatives: "Representative proposals",
-    members: (n) => `All members (${n})`,
-    mergedIn: (ids, n) => `Includes ${ids}, merged into this group by a curator (${num(n)} ${n === 1 ? "proposal" : "proposals"}).`,
-    confirmed: "Confirmed",
-    priority: "Priority",
-    authorWords: (lang) => `The author's words, in ${lang}`,
-    glossAuthor: (lang) => `Reading aid: the author's own version in ${lang}`,
-    glossDictionary: (lang) => `Reading aid: word by word glosses into ${lang} from a word list, not a translation`,
-    masked: "Some words are hidden here until a person has read this proposal on its page.",
-    truncated: "Shortened here; the whole proposal is on its page.",
-    uniqueTitle: (n) => `Unique voices (${n})`,
-    uniqueIntro: "Proposals that joined no group. They stay on the page, because a single voice can matter.",
-    uniqueNone: "There are no unique voices in this result.",
-    flagsTitle: (n) => `Flagged for a human look (${n})`,
-    flagsIntro: "Flags are suggestions for a person, not judgements. Nothing is deleted: a flagged proposal with text is still grouped or listed as a unique voice.",
-    screenedNone: "The engine also looks for what seems to be personal data, links, and words from the community's needs_care list, so that those words are not quoted before a person has read them. It found none in this data.",
-    flagsNone: "No proposal was flagged.",
-    reasons: {
-      empty: ["Empty", "no text in any language"],
-      too_short: ["Too short", "too few words to carry an idea on its own"],
-      placeholder: ["Placeholder", "the title or text is a form default or filler"],
-      duplicate: ["Near duplicate", "nearly identical to an earlier proposal"],
-      field_mismatch: ["Wrong language field", "the text seems to be in a different language from its field"],
-      personal_data: ["Personal data", "something looks like a phone number, an email address, a social media handle, an ID number or a home address; hidden in quotes"],
-      link: ["Link", "a web address or a short link; hidden in quotes"],
-      needs_care: ["Read first", "a word or phrase from the community's needs_care list; hidden in quotes"],
-      unscreened_script: ["Unchecked script", "a script the engine cannot check word by word, such as Lontara or script without spaces; grouped as usual, but not quoted"],
-      unreadable_script: ["Unreadable script", "written in a script the model cannot read; not grouped, listed as a unique voice"],
-    },
-    duplicateOf: (id) => `Nearly identical to ${id}.`,
-    whereGroup: (g) => `Still counted in group ${g}.`,
-    whereUnique: "Still listed as a unique voice.",
-    whereNone: "No text to group.",
-    engineNote: "Engine note:",
-
-    simulation: "Simulation",
-    groupsPanel: "Groups suggested by the engine",
-    groupsPanelNote: "Changes here also show in the list of groups in the previous section.",
-    historyPanel: "Page history",
-    curate: "Curate",
-    curateOf: (g) => `Curate ${g}`,
-    rename: "Rename",
-    renameLabel: (g) => `New label for ${g}`,
-    save: "Save",
-    cancel: "Cancel",
-    emptyLabel: "The label cannot be empty.",
-    confirm: "Confirm",
-    markPriority: "Priority",
-    mergeInto: (g) => `Merge ${g} into group`,
-    mergeChoose: "Merge into…",
-    merge: "Merge",
-    unmerge: "Split again",
-    status: { auto: "suggested", confirmed: "confirmed", merged: "merged", rejected: "rejected" },
-    mergedInto: (g) => `merged into ${g}`,
-    restore: "Restore this version",
-    restoreOf: (n) => `Restore this version, revision ${n}`,
-    current: "current version",
-    reset: "Restart the simulation",
-    engineUser: "Engine, through importClusters.php",
-    curatorUser: "Curator (simulation)",
-    edits: {
-      import: (v) => `Import result of benang-merah ${v}`,
-      rename: (g, a, b) => `Rename ${g}: “${a}” to “${b}”`,
-      name: (g, b) => `Name ${g}: “${b}”`,
-      confirm: (g) => `Confirm ${g}`,
-      unconfirm: (g) => `Withdraw confirmation of ${g}`,
-      priority: (g) => `Mark ${g} as a priority`,
-      unpriority: (g) => `Remove priority from ${g}`,
-      merge: (a, b) => `Merge ${a} into ${b}`,
-      unmerge: (g) => `Split ${g} again`,
-      restore: (n) => `Restore revision ${n}`,
-    },
-    saved: (n, summary) => `Saved as revision ${n}: ${summary}.`,
-    resetDone: "The simulation restarted from the engine result.",
-    historyNote: "On the wiki, each line here is one edit to the result page, with the editor's name and the time, and it can be undone like any other edit.",
-
-    sentence: "NusaX sentence",
-    prev: "Previous",
-    next: "Next",
-    anchor: (id) => `Indonesian, NusaX sentence number ${id}`,
-    nusax: "NusaX",
-    hit: (n, sim) => `Connected: its Indonesian translation is the closest of ${num(n)} sentences (similarity ${sim}).`,
-    miss: (rank, n, sim) => `Broken: its Indonesian translation comes ${ordinal(rank)} of ${num(n)} (similarity ${sim}).`,
-    nearest: (sim) => `Closest according to the model (similarity ${sim}):`,
-    tally: (k, n) => `For this sentence, the right translation comes first for ${num(k)} of ${num(n)} languages.`,
-    neighbours: "The three closest texts in other languages",
-    sameSentence: "the right translation",
-    otherSentence: "another sentence",
-    focusTag: "focus",
-    explorerModel: (model, n) => `Model ${model}, with vectors centred by language as the engine groups them. Each version is matched against all ${num(n)} Indonesian sentences in the NusaX test split.`,
-    explorerThreshold: (value) => `A similarity of ${value} best puts the translations of one NusaX sentence together and keeps other sentences apart. It measures translations; it is not a threshold the engine uses, because proposals that share an idea in different words are less alike than translations.`,
-    quoted: (dataset, licence) => `Sentences are quoted unchanged from ${dataset}, under ${licence}.`,
-    paper: "paper",
-    source: "source",
-
-    defaultModel: "Recommended model",
-    focusTop1: "right translation ranked first, five focus languages, mean of both ways",
-    rawFigure: (x) => `${x} without centring by language`,
-    focusTop5: "right translation in the top five, five focus languages, mean of both ways",
-    encode: (threads, limit) => `seconds to encode 1,000 sentences on ${num(Number(threads))} CPU ${Number(threads) === 1 ? "thread" : "threads"}${isNumber(limit) ? `, against a limit of ${num(limit)}` : ""}`,
-    peakMemory: (limit) => `peak memory while doing so${limit ? `, against a limit of ${limit}` : ""}`,
-    download: "model download",
-    megabytes: (x) => `${num(Math.round(x))} MB`,
-    whyTitle: "Why this model",
-    rule: (memory, seconds, threads) => `The engine's default model is kept unless another model meets three conditions: it fits a small server (1,000 sentences with ${threads} threads, peak memory under ${memory} and under ${seconds} seconds), it finds the right translation more often in the five focus languages with no focus language worse, and it groups the synthetic Wikithon at least as well.`,
-    reason: "The outcome, in the words of the evaluation:",
-    checksTitle: (m) => `Other models against ${m}`,
-    colFits: (t) => `Fits ${t} vCPUs`,
-    colRetrieves: (m) => `Finds translations better than ${m}`,
-    colGroups: (m) => `Groups the synthetic Wikithon at least as well as ${m}`,
-    yes: "yes",
-    no: "no",
-    notMeasured: "not measured",
-    chartTitle: "Right translation ranked first, by language",
-    chartNote: "Mean of both ways, from that language to Indonesian and back, among all NusaX test sentences, with vectors centred by language as the engine groups them. The first five languages are the focus of the evaluation.",
-    loraxTitle: "Sasak, and four languages again, on LoraxBench",
-    loraxNote: (n, model) => `NusaX has no Sasak. LoraxBench (Aji and Cohn, 2025) has the same ${num(n)} sentences from Indonesian Wikipedia, news and web articles, translated by native speakers into Sasak, Balinese, Buginese, Banjar and Javanese, in its two registers, Krama and Ngoko. Each number is the share of sentences whose Indonesian translation comes first among ${num(n)}, both ways averaged, with vectors centred by language. With only ${num(n)} sentences these shares are uncertain, so the table gives a 95% interval for ${model}. An interval of 100% to 100% means that no sentence was missed, not that none ever would be.`,
-    colInterval: "95% interval",
-    asLabelled: (name) => `${name}, as labelled (see below)`,
-    range: (low, high) => `${low} to ${high}`,
-    loraxHonest: (names) => `These sentences are long and full of names and numbers that translations keep, so even ${names}, which sees only spelling, finds almost all of them. On the short reviews of NusaX the same languages score lower. So the numbers show that a sentence in these languages lands close to its Indonesian translation, not how well proposals written independently are grouped.`,
-    loraxMakassar: (n, buginese, makassarese, same) => `LoraxBench also has ${num(n)} sentences labelled Makassarese, but most of them appear to be Buginese: ${num(buginese)} use a Buginese function word such as sibawa ("and, with"), ${makassarese ? `only ${num(makassarese)}` : "none"} a Makassarese one, and ${num(same)} are the same as the Buginese sentences. So Makassarese is still not measured.`,
-    loraxMachine: (cpu, date) => `Measured on ${cpu} on ${date}.`,
-    recommended: "recommended",
-    engineDefault: "engine default",
-    baseline: "spelling baseline",
-    baselineNote: (name) => `${name} is not a language model: it only sees shared spelling, and is there for comparison.`,
-    baselineWhy: (name) => `On NusaX ${name} scores high because the local language translations share many words with the Indonesian sentences they were translated from. Young people who share an idea rarely share that many words, so this score does not mean spelling is enough to group ideas.`,
-    otherModels: "Other models",
-    showTable: "Show as a table",
-    language: "Language",
-    modelsTitle: "Models compared",
-    modelsNote: "Every model was run through the Benang Merah engine itself, as ONNX on a CPU, on the same sentences, with vectors centred by language unless a column says otherwise. Time and memory are for 1,000 sentences.",
-    rawBelowBaseline: (model, raw, name, baseRaw) => `Without centring, ${model} ranks the right translation first for only ${raw} of the focus language sentences, fewer than ${name} (${baseRaw}). That is why the engine centres vectors by language.`,
-    colModel: "Model",
-    colLicence: "Licence",
-    colDownload: "Download",
-    colMemory: "Peak memory",
-    colSpeed: (t) => `Seconds, ${num(Number(t))} ${Number(t) === 1 ? "thread" : "threads"}`,
-    colFocus1: "Focus, ranked first",
-    colFocus1Raw: "Focus, ranked first, without centring",
-    colFocus5: "Focus, top five",
-    colAll1: "All languages, ranked first",
-    overBudget: "over the limit",
-    groupingTitle: "Grouping NusaX translations",
-    groupingNote: "The engine grouped the test sentences in Indonesian and the five focus languages, with its automatic threshold as it ships. The right groups are each sentence together with all its translations. ARI (adjusted Rand index) is 1 when the engine's groups match the right ones exactly, and about 0 when they are no better than chance.",
-    variantRaw: "Without centring by language",
-    variantCentred: "With centring by language",
-    colRawAuto: "ARI without centring",
-    colCentredAuto: "ARI with centring",
-    colCentredFixed: "ARI with centring, at the translation threshold",
-    stressTitle: "A stress test for centring",
-    stressNote: (m) => `In NusaX every language holds the same sentences, so centring removes only what marks the language. In a Wikithon, people who write in one language may also write about different things. This test gives each language sentences that no other language has, plus a few sentences found in every language. In the control sample those sentences are half positive and half negative in every language; in the confounded sample three languages get only positive ones and the other three only negative ones. Model ${m}, ARI at the translation threshold; AUC needs no threshold.`,
-    colSample: "Sample",
-    colAriRaw: "ARI without centring",
-    colAriCentred: "ARI with centring",
-    colAucRaw: "AUC without centring",
-    colAucCentred: "AUC with centring",
-    sample: { control: "Control", confounded: "Confounded" },
-    thresholdTitle: "The translation threshold and the synthetic Wikithon",
-    thresholdText: (value, model) => `For ${model}, with centred vectors, a similarity of ${value} best puts the translations of one NusaX sentence together and keeps other sentences apart.`,
-    thresholdHonest: "The engine does not group proposals at this value. Proposals that share an idea in different words are less alike than translations, so the grouping threshold is chosen for each Wikithon: the engine starts from the similarity that only 5% of the pairs of proposals reach, then picks a value within 0.05 of it where the groups stay the same from one step to the next. The value chosen for the synthetic Wikithon is shown in part 02.",
-    smokeNote: "A smoke check on the synthetic Wikithon: the engine runs twice, once as it ships and once starting from the translation threshold. Each result is compared with the idea each proposal was written to express, leaving out the proposals that were broken on purpose. The set is small and was written for this repository, so this is a sanity check, not a benchmark.",
-    smokeTitle: "The synthetic Wikithon by where the threshold search starts",
-    colStart: "Start",
-    colThreshold: "Threshold",
-    colGroupsN: "Groups",
-    colUniqueN: "Unique voices",
-    colPairRecall: "Pair recall",
-    colPairPrecision: "Pair precision",
-    start: { data_driven: "from the data (as shipped)", translation_threshold: "from the translation threshold" },
-    dictTitle: "With and without the word list",
-    dictNote: "With the word list on, a local language text also adds its word by word gloss into Indonesian from NusaX-Lexicon, as one more text, centred as a language of its own. Five focus languages, centred vectors. Grouping with the list on is scored at the translation threshold found without it, as when a curator switches the list on, and at a threshold found again with it.",
-    colRetrievalOff: "Ranked first, list off",
-    colRetrievalOn: "Ranked first, list on",
-    colAriOff: "ARI, list off",
-    colAriOn: "ARI, list on",
-    colAriOnAgain: "ARI, list on, threshold found again",
-    costTitle: "Longer paragraphs",
-    costNote: (n, tokens, model) => `${num(n)} longer paragraphs (${tokens} tokens on average) with ${model}, by batch size: the number of texts encoded at once. Memory grows with the number of tokens in a batch. The engine encodes one text at a time, so no proposal's vector depends on the others. Long proposals also need far less memory than in batches of 32, the engine's earlier default, shown here for comparison.`,
-    colBatch: "Batch size",
-    colSeconds: "Seconds",
-    limitsTitle: "Limits of this evaluation",
-    machine: (cpu, cpus, memory, system, date) => `Measured on ${cpu} (${num(cpus)} logical CPUs, ${memory} of memory, ${system}) on ${date}.`,
-    gigabytes: (x) => `${num(Math.round(x))} GB`,
-    sources: "Where the numbers come from",
-    sourcesText: "The scripts, raw results and full write-up are in the repository:",
-    evalResults: "eval/results",
-    evalDoc: "the full write-up",
-    derived: (dataset, licence) => `These numbers are derived from ${dataset}, under ${licence}.`,
-    loraxIndonesian: "Its Indonesian sentences come from IndoNLI:",
+  /* The live loom */
+  keys: "Benang dan simpul pada tenunan",
+  hint: "Arahkan kursor atau ketuk sebuah benang untuk membaca usulannya. Dengan keyboard, tombol panah kiri dan kanan berpindah benang, atas dan bawah berpindah kelompok, dan Enter pada simpul membuka kelompoknya.",
+  threadName(t, total) {
+    const where = t.group ? `kelompok ${this.num(t.group.n)} dari ${this.num(total)}` : "suara unik";
+    return `${t.short}, bahasa ${this.langName(t.lang)}, ${where}`;
+  },
+  knotName(g, total) {
+    const label = g.label ? `: ${g.label.text}` : "";
+    return `Kelompok ${this.num(g.n)} dari ${this.num(total)}${label}. ${this.num(g.threads.length)} usulan.`;
+  },
+  words(code) {
+    return `Kata-kata penulis, bahasa ${this.langName(code)}`;
+  },
+  noWords: "Kata-kata penulis tidak ada di data halaman ini.",
+  notQuoted: "Tidak dikutip di sini: usulan ini perlu dibaca orang lebih dulu.",
+  groupOf(g, total) {
+    return `Kelompok ${this.num(g.n)} dari ${this.num(total)}`;
+  },
+  labelNote: "label saran mesin",
+  single: "Suara unik: tidak masuk kelompok mana pun, tetap tampil.",
+  open: "Pilih simpul ini untuk membaca kelompoknya di bawah.",
+  flagged(reasons) {
+    return `Ditandai untuk dicek: ${listOf(this.locale, reasons)}.`;
+  },
+  reasons: {
+    empty: () => "kosong",
+    placeholder: () => "teks bawaan formulir",
+    too_short: () => "sangat pendek",
+    duplicate: (t) => (t.duplicateOf ? `hampir sama dengan ${t.duplicateOf}` : "hampir sama dengan usulan lain"),
+    field_mismatch: () => "bahasanya tidak cocok dengan kolomnya",
+    personal_data: () => "ada yang tampak seperti data pribadi",
+    link: () => "ada tautan",
+    needs_care: () => "ada kata dari daftar needs_care milik komunitas",
+    unscreened_script: () => "aksaranya tidak bisa diperiksa kata demi kata",
+    unreadable_script: () => "aksaranya tidak bisa dibaca model",
   },
 };
 
-export const T = STRINGS[LANG];
+const en = {
+  locale: "en-GB",
+  langs: {
+    id: "Indonesian", jv: "Javanese", en: "English", su: "Sundanese", ban: "Balinese", bjn: "Banjar",
+    bug: "Buginese", mad: "Madurese", mak: "Makassarese", sas: "Sasak", ace: "Acehnese", min: "Minangkabau",
+    bbc: "Toba Batak", nij: "Ngaju", und: "an unknown language",
+  },
+  synthetic: "Synthetic",
+  num(n) {
+    return numberOf(this.locale, n);
+  },
+  langName(code) {
+    return this.langs[code] || code;
+  },
+  /* "39 in Indonesian, 20 in Javanese and 11 in English" */
+  byLang(entries) {
+    return listOf(this.locale, entries.map(([code, n]) => `${this.num(n)} in ${this.langName(code)}`));
+  },
+  /* "3 Indonesian, 2 Javanese" */
+  mix(entries) {
+    return entries.map(([code, n]) => `${this.num(n)} ${this.langName(code)}`).join(", ");
+  },
+  art(c) {
+    const lone = c.unique ? ` The other ${this.num(c.unique)} stay single threads: unique voices.` : "";
+    return `A weave of ${this.num(c.woven)} synthetic proposals, one thread for each: ${this.byLang(c.byLang)}. ` +
+      `The red thread ties ${this.num(c.grouped)} proposals into ${this.num(c.groups)} groups.${lone}`;
+  },
+  question: "A synthetic Wikithon asked:",
+  legendLead: "One thread for each proposal, dyed and patterned by the language it was written in.",
+  legendKnot: "Groups the engine suggests, tied by a red knot",
+  legendSingle: "Unique voices, single threads that stay",
+  received(c) {
+    const rest = c.empty ? `; the other ${this.num(c.empty)} are empty and flagged.` : ".";
+    return `This synthetic Wikithon received ${this.num(c.total)} proposals. The ${this.num(c.woven)} with text are woven here: ${this.byLang(c.byLang)}${rest}`;
+  },
+  grouped(c) {
+    const lone = c.unique
+      ? ` The other ${this.num(c.unique)} join no group and stay visible as unique voices.`
+      : " No proposal is left as a unique voice.";
+    return `The engine suggests ${this.num(c.groups)} groups that tie ${this.num(c.grouped)} proposals together.${lone}`;
+  },
+  quality(q) {
+    return `Few groups, and mostly right ones: ${percentOf(this.locale, q.precision)} of the pairs of proposals the engine puts together were written to carry the same idea. ` +
+      `But it puts together only ${percentOf(this.locale, q.recall)} of all such pairs, so most of the grouping is left to curators.`;
+  },
+  qualityMore: "How this was measured is in the evaluation.",
+  groupsTitle: (c) => `The ${c.groups} groups the engine suggests, largest first`,
+  groupSize(g) {
+    return `${this.num(g.threads.length)} proposals (${this.mix(g.mix)})`;
+  },
+  uniqueLine(c) {
+    return `Unique voices: ${this.num(c.unique)} proposals (${this.mix(c.uniqueByLang)}).`;
+  },
+  readGroup: "Read its proposals:",
+  noLabel: "no label",
+
+  keys: "Threads and knots of the loom",
+  hint: "Point at or tap a thread to read its proposal. With a keyboard, the left and right arrows move between threads, up and down between groups, and Enter on a knot opens its group.",
+  threadName(t, total) {
+    const where = t.group ? `group ${this.num(t.group.n)} of ${this.num(total)}` : "unique voice";
+    return `${t.short}, ${this.langName(t.lang)}, ${where}`;
+  },
+  knotName(g, total) {
+    const label = g.label ? `: ${g.label.text}` : "";
+    return `Group ${this.num(g.n)} of ${this.num(total)}${label}. ${this.num(g.threads.length)} proposals.`;
+  },
+  words(code) {
+    return `The author's words, in ${this.langName(code)}`;
+  },
+  noWords: "The author's words are not in this page's data.",
+  notQuoted: "Not quoted here: a person should read this proposal first.",
+  groupOf(g, total) {
+    return `Group ${this.num(g.n)} of ${this.num(total)}`;
+  },
+  labelNote: "label suggested by the engine",
+  single: "A unique voice: in no group, kept on the loom.",
+  open: "Choose this knot to read its group below.",
+  flagged(reasons) {
+    return `Flagged for a look: ${listOf(this.locale, reasons)}.`;
+  },
+  reasons: {
+    empty: () => "empty",
+    placeholder: () => "form placeholder text",
+    too_short: () => "very short",
+    duplicate: (t) => (t.duplicateOf ? `nearly the same as ${t.duplicateOf}` : "nearly the same as another proposal"),
+    field_mismatch: () => "its language does not match its field",
+    personal_data: () => "something looks like personal data",
+    link: () => "it has a link",
+    needs_care: () => "a word from the community's needs_care list",
+    unscreened_script: () => "a script screening cannot check word by word",
+    unreadable_script: () => "a script the model cannot read",
+  },
+};
+
+export const STRINGS = { id, en };

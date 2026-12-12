@@ -1,5 +1,5 @@
 /*
-  The proposal reader on the /next/ pages.
+  The proposal reader on both pages.
 
   tools/site_reader.mjs writes every synthetic proposal with text into the
   page, each with its own link: one read in full, the others in a list below
