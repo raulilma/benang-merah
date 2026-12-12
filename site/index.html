@@ -2809,7 +2809,7 @@
               <p>Seorang anak muda menulis usulan lewat formulir Wikithon, dalam bahasa apa pun yang disediakan formulir itu, dan usulannya tersimpan sebagai halaman tersendiri. Formulir itu juga menanyakan apakah usulannya boleh dipakai. Yang dihitung hanya jawaban ya dari penulisnya sendiri, dalam suntingannya sendiri, atau yang ia berikan di luar wiki, misalnya di atas kertas, lalu dicatat kurator. Secara bawaan, penulis yang belum 18 tahun, atau yang tidak mengisi rentang usia, juga memerlukan catatan kurator bahwa orang tua atau wali setuju. Catatan itu melengkapi jawaban ya dari penulisnya, tidak pernah menggantikannya.</p>
             </div>
             <div class="how-step__code">
-              <p><b>Kodenya</b> Formulir dan templat milik wiki sendiri. Ekstensi membaca kolom-kolomnya lewat <code>$wgBenangMerahFieldMap</code>, jawaban ya lewat <code>$wgBenangMerahConsentCategory</code>, dan jawaban tidak lewat <code>$wgBenangMerahOptOutCategory</code>. <code>$wgBenangMerahConsentMode</code> bernilai <code>opt-in</code> dan <code>$wgBenangMerahGuardianRecord</code> bernilai <code>under18</code>, kecuali wiki mengaturnya lain.</p>
+              <p><b>Kodenya</b> Formulir dan templat milik wiki sendiri. Ekstensi membaca kolom-kolomnya lewat <code>$wgBenangMerah<wbr>FieldMap</code>, jawaban ya lewat <code>$wgBenangMerah<wbr>ConsentCategory</code>, dan jawaban tidak lewat <code>$wgBenangMerah<wbr>OptOutCategory</code>. <code>$wgBenangMerah<wbr>ConsentMode</code> bernilai <code>opt-in</code> dan <code>$wgBenangMerah<wbr>GuardianRecord</code> bernilai <code>under18</code>, kecuali wiki mengaturnya lain.</p>
               <p><b>Dokumentasi</b> <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#mapping-onto-a-semantic-mediawiki-and-page-forms-wiki">Memetakan ke wiki (bahasa Inggris)</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/docs/runbook.id.md#catatan-wali">catatan wali</a></p>
             </div>
           </li>
@@ -2849,7 +2849,7 @@
               <p>Skrip kedua menyimpan hasilnya sebagai halaman wiki. Halaman itu menyebutkan usulan di setiap kelompok tetapi tidak menyimpan kata-katanya: Special:BenangMerah membacanya dari halaman usulan itu sendiri setiap kali menampilkannya. Jadi kalau penulisnya menyatakan tidak setuju, atau halamannya dihapus atau disembunyikan, tampilan berikutnya tidak lagi memuat kata-kata maupun namanya, dan tidak ada revisi hasil yang pernah menyimpan kata-katanya.</p>
             </div>
             <div class="how-step__code">
-              <p><b>Kodenya</b> <code>importClusters.php</code> menyimpan halaman <code>BenangMerah:&lt;Wikithon&gt;</code>, dan <code>Special:BenangMerah</code> menampilkannya.</p>
+              <p><b>Kodenya</b> <code>importClusters.php</code> menyimpan halaman <code>BenangMerah:<wbr>&lt;Wikithon&gt;</code>, dan <code>Special:BenangMerah</code> menampilkannya.</p>
               <p><b>Dokumentasi (bahasa Inggris)</b> <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#3-import-the-result">Mengimpor hasil</a>, <a href="https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md#privacy">privasi</a></p>
             </div>
           </li>

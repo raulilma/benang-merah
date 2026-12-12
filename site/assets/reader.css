@@ -293,6 +293,13 @@
   margin-left: auto;
 }
 
+/* At least 24 px tall, like summaries (site.css), with nothing around them moving. */
+.reader-near__foot a,
+.reader-view__step a {
+  padding-block: 0.125rem;
+  margin-block: -0.125rem;
+}
+
 /* Every proposal */
 
 .reader__all {
@@ -300,6 +307,7 @@
   font: var(--step--1)/1.5 var(--font-sans);
 }
 
+/* Drawn as a button and tall enough, so it keeps its margins (see summary in site.css). */
 .reader__all > summary {
   display: flex;
   align-items: center;
@@ -307,6 +315,7 @@
   width: fit-content;
   max-width: 100%;
   min-height: 2.5rem;
+  margin-block: 0;
   padding: 0.45rem 0.95rem;
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius);

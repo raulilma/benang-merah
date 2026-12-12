@@ -116,6 +116,12 @@ the agreement for both pages at once, each in the log with who recorded it,
 both are used, and a recorded withdrawal takes the first out again. A value
 the setting does not know keeps every proposal out.
 
+Then the rate limit of Special:BenangMerahConsent: with 3 pages an hour in
+place of the extension's 1,000, a curator account of the check's own records
+consent for one proposal, then for two at once; the next is refused with
+MediaWiki's message for a rate limit and recorded nowhere, and saved once the
+extension's limit is back.
+
 Then which pages are proposals: a page in Writer's user space that uses the
 response template, in a result next to a proposal, is neither quoted, linked
 nor named, and the export leaves it out and only counts it, until the setting
@@ -231,6 +237,7 @@ import http.cookiejar
 import json
 import os
 import re
+import secrets
 import socket
 import sqlite3
 import statistics
@@ -324,6 +331,12 @@ NO_SUCH_PAGE = "WikithonResponse:Smoke_test_page_that_was_never_written"
 NOT_READABLE = "this title does not name a page you may read: {}."
 GUARDIAN_NOTE = "is shown only once a curator also recorded that a parent or guardian agreed"
 NO_GUARDIAN = "no parent's or guardian's agreement recorded"
+# A low rate limit for Special:BenangMerahConsent, as pages and seconds, in
+# place of the 1,000 an hour of extension.json, and four proposals to record:
+# one more than it allows.
+CONSENT_LIMIT = [3, 3600]
+LIMIT_WIKITHON = "Wikithon:Smoke_test_limit"
+LIMIT_PAGES = tuple(f"WikithonResponse:Smoke_test_limit_{n}" for n in range(1, 5))
 # The file in the work folder where LocalSettings.dev.php finds other settings
 # for which proposals are used, and what the views say about consent.
 CONSENT_SETTINGS = "consent-settings.json"
@@ -2582,6 +2595,105 @@ def check_guardian(
             and "$wgBenangMerahGuardianRecord" in html
             and not names(html, ADULT_PAGE),
             "a value the setting does not know keeps every proposal out, and the view says why",
+        )
+    finally:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
+            clean_up()
+
+
+def check_consent_limit(base: str, mw: Path, work: Path, credentials: dict[str, str]) -> None:
+    """Each page that a curator records on Special:BenangMerahConsent counts
+    towards $wgRateLimits['benangmerah-consent']: a record that would go past
+    the limit is refused, with MediaWiki's message for a rate limit, and none
+    of its pages is recorded."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    # A curator of this check's own, new at each run: the limit counts every page
+    # an account recorded in the last hour, in other checks or an earlier run too.
+    # Its name, which every page shows, is unlike the proposals' titles.
+    name = f"Limited curator {int(time.time())}"
+    password = secrets.token_hex(12)
+    run_maintenance(
+        mw, "createAndPromote", "--custom-groups", "benangmerah-curator", name, password
+    )
+    curator = Session(base)
+    curator.login(name, password)
+    [message] = curator.api(
+        action="query", meta="allmessages", ammessages="actionthrottledtext", amlang="en"
+    )["query"]["allmessages"]
+    throttled = " ".join(message["content"].split())
+    reason = "Smoke test: the writers agreed on paper, which the school keeps"
+
+    def text_of(html: str) -> str:
+        return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
+
+    def send(titles: list[str]) -> str:
+        """What the curator gets once they record consent for these pages at once."""
+        _, _, html = curator.get("index.php", title="Special:BenangMerahConsent", uselang="en")
+        form = next((f for f in forms_of(html) if "wpReason" in f["fields"]), None)
+        if form is None:
+            raise SystemExit("FAILED: the curator gets no form on Special:BenangMerahConsent")
+        values = {"wpPages": "\n".join(titles), "wpRecord": "consent", "wpReason": reason}
+        return submit(curator, base, form, wpPage="", **values)[2]
+
+    def saved(html: str, titles: list[str]) -> bool:
+        return "ext-benangmerah-consent-saved" in html and all(names(html, t) for t in titles)
+
+    def logged() -> list[str]:
+        """The pages of the curator's entries in the consent log, sorted."""
+        entries = curator.api(
+            action="query",
+            list="logevents",
+            letype="benangmerah",
+            leuser=name,
+            leprop="title",
+            lelimit="50",
+        )["query"]["logevents"]
+        return sorted(entry["title"].replace(" ", "_") for entry in entries)
+
+    def clean_up() -> None:
+        other_settings(work, None)
+        delete_pages(admin, *LIMIT_PAGES)
+
+    first, second, third, fourth = LIMIT_PAGES
+    clean_up()
+    try:
+        for n, title in enumerate(LIMIT_PAGES, 1):
+            summary = "Smoke test: a proposal for the consent page's rate limit"
+            words = f"Usulan sintetis {n} untuk menguji batas halaman persetujuan"
+            write_proposal(writer, title, LIMIT_WIKITHON, words, summary, consent="")
+
+        # LocalSettings.dev.php makes it the limit of every account, only while the
+        # file names it, so that no other check meets it.
+        other_settings(work, {"BenangMerahDevConsentLimit": CONSENT_LIMIT})
+        check(
+            saved(send([first]), [first]),
+            "with a limit of 3 pages an hour, a curator records consent for one page",
+        )
+        check(
+            saved(send([second, third]), [second, third]),
+            "then for two at once, which makes 3",
+        )
+        html = send([fourth])
+        check(
+            throttled in text_of(html) and "ext-benangmerah-consent-saved" not in html,
+            "the next page is refused, with MediaWiki's message for a rate limit",
+            text_of(content_of(html))[:600],
+        )
+        check(
+            logged() == [first, second, third],
+            "and nothing is recorded for it: the log holds the first 3 pages only",
+            json.dumps(logged()),
+        )
+
+        other_settings(work, None)
+        check(
+            saved(send([fourth]), [fourth]) and logged() == list(LIMIT_PAGES),
+            "with the extension's limit of 1,000 an hour back, the same record is saved",
+            json.dumps(logged()),
         )
     finally:
         # A failure above is the one to report.
@@ -6600,6 +6712,7 @@ def main() -> None:
     check_answers(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_answer_script(args.base, args.mw, args.work, credentials)
     check_guardian(args.base, args.mw, args.root, args.work, credentials, args.smw)
+    check_consent_limit(args.base, args.mw, args.work, credentials)
     check_proposal_pages(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_reviewed(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_pinned(args.base, args.mw, args.root, args.work, credentials, args.smw)
