@@ -502,6 +502,10 @@ a:hover {
   stroke-width: 1;
 }
 
+.loom-art .tag--borderline .tag__card {
+  stroke-dasharray: 3 2;
+}
+
 .loom-art .tag__eyelet {
   fill: var(--paper);
   stroke: var(--thread);

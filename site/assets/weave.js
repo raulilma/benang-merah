@@ -454,7 +454,8 @@ export function drawLoom(geo, { end = true } = {}) {
     ["rect", { class: "spool__core", x: x - 4, y: round(y - 7), width: 8, height: 14, rx: 1 }],
     ["path", { class: "spool__wrap", d: `M${x - 4} ${round(y - 3.5)}h8M${x - 4} ${round(y)}h8M${x - 4} ${round(y + 3.5)}h8` }],
     ["path", { class: "spool__rim", d: `M${x - 7} ${round(y - 8.5)}h14M${x - 7} ${round(y + 8.5)}h14` }]];
-  const tags = geo.tags.map((tag) => ["g", { class: "tag", "data-g": tag.group.n - 1 },
+  /* A borderline group's tag is outlined in dashes, as the extension draws its mark: a hint about the grouping only. */
+  const tags = geo.tags.map((tag) => ["g", { class: tag.group.borderline ? "tag tag--borderline" : "tag", "data-g": tag.group.n - 1 },
     ["path", { class: "tag__string", d: `M${round(tag.x)} ${round(tag.top)}V${round(tag.box.y)}` }],
     ["rect", { class: "tag__card", x: round(tag.box.x), y: round(tag.box.y), width: tag.box.w, height: tag.box.h, rx: 2 }],
     ["circle", { class: "tag__eyelet", cx: round(tag.x), cy: round(tag.box.y + 0.5), r: 2 }],
