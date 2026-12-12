@@ -65,7 +65,14 @@ function measureOverflow(scope) {
     innermost = innermost.filter((el) => el.closest(`[${scope}]`));
     if (!innermost.length) return null;
   }
-  const name = (el) => el.tagName.toLowerCase() + (el.id ? `#${el.id}` : "") + [...el.classList].slice(0, 2).map((c) => `.${c}`).join("");
+  /* The element, the nearest element around it with an id, and the start of its text, so that a report says which one it is. */
+  const name = (el) => {
+    const self = el.tagName.toLowerCase() + (el.id ? `#${el.id}` : "") + [...el.classList].slice(0, 2).map((c) => `.${c}`).join("");
+    const holder = el.id ? null : el.parentElement?.closest("[id]");
+    const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+    const quote = text.length > 40 ? `${text.slice(0, 40)}...` : text;
+    return self + (holder ? ` in #${holder.id}` : "") + (quote ? ` ("${quote}")` : "");
+  };
   return { page: root.scrollWidth, window: width, parts: innermost.slice(0, 3).map(name) };
 }
 
