@@ -6,9 +6,9 @@ Terima kasih sudah mau membantu. Benang Merah masih kecil dan muda, jadi kontrib
 
 ## Aturan dasar
 
-1. **Jangan pernah menambahkan usulan kebijakan asli yang ditulis anak muda.** Tidak di issue, pengujian, fixture, tangkapan layar, atau contoh, dan juga tidak dalam bentuk parafrase. Pakai [`data/synthetic/`](data/synthetic/) atau tulis contoh baru yang jelas ditandai sintetis. Kalau Anda menemukan data pribadi asli di mana pun di repositori ini, laporkan secara privat (lihat [SECURITY.md](SECURITY.md), bahasa Inggris, atau hubungi pengelola seperti dijelaskan di [Tanpa GitHub](#tanpa-github)), jangan lewat issue publik.
+1. **Jangan pernah menambahkan usulan kebijakan asli yang ditulis anak muda.** Tidak di issue, pengujian, fixture, tangkapan layar, atau contoh, dan juga tidak dalam bentuk parafrase. Pakai [`data/synthetic/`](data/synthetic/) atau tulis contoh baru yang jelas ditandai sintetis. Kalau Anda menemukan data pribadi asli di mana pun di repositori ini, laporkan secara privat (lihat [SECURITY.id.md](SECURITY.id.md), atau hubungi pengelola seperti dijelaskan di [Tanpa GitHub](#tanpa-github)), jangan lewat issue publik.
 2. **Baca [prinsip](docs/principles.id.md) lebih dulu.** Batas amannya tetap. Selebihnya masih rancangan yang bisa diubah panel anak muda dan wiki tuan rumah, tetapi sampai mereka mengubahnya, perubahan yang memprofilkan orang, menyembunyikan usulan, mengirim teks ke layanan pihak ketiga, atau menyajikan teks buatan mesin sebagai kata-kata seseorang tidak akan digabungkan, seberguna apa pun kelihatannya. [GOVERNANCE.id.md](GOVERNANCE.id.md) menjelaskan siapa memutuskan apa.
-3. **Bersikap baik.** Setiap orang yang ikut serta mengikuti [Kode Etik](CODE_OF_CONDUCT.md) (bahasa Inggris).
+3. **Bersikap baik.** Setiap orang yang ikut serta mengikuti [Kode Etik](CODE_OF_CONDUCT.id.md).
 
 ## Tanpa GitHub
 
