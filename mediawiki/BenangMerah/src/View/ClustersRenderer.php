@@ -471,7 +471,7 @@ class ClustersRenderer {
 				// Messages: benangmerah-flag-empty, benangmerah-flag-too_short, benangmerah-flag-placeholder,
 				// benangmerah-flag-duplicate, benangmerah-flag-field_mismatch, benangmerah-flag-personal_data,
 				// benangmerah-flag-link, benangmerah-flag-needs_care, benangmerah-flag-unscreened_script,
-				// benangmerah-flag-unreadable_script
+				// benangmerah-flag-too_long, benangmerah-flag-unreadable_script
 				$reasons[] = Html::element( 'li', [], $this->msg( "benangmerah-flag-$reason" )->text() );
 			}
 			$details = '';

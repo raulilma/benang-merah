@@ -10,6 +10,9 @@ stops the run with a message that names the file and line and says what to
 do. What the engine can safely repair or leave out (half of a character, a
 link that is not a web address, a field it does not read) is reported as a
 warning, once per kind.
+
+Each text and title is read up to ``TEXT_LIMIT`` characters. A longer one
+is read only that far, and the proposal is flagged for a person to read.
 """
 
 from __future__ import annotations
@@ -70,6 +73,14 @@ _SURROGATE = re.compile("[\ud800-\udfff]")
 _NOT_IN_URL = frozenset('<>[]{}|"\\`^')
 _JOINERS = frozenset("\u200c\u200d")  # needed inside some words and emoji
 
+TEXT_LIMIT = 20_000
+"""The most characters of each text and title that the engine reads, after
+the spaces around them. Screening and the duplicate check take time that
+grows with a text's length, so a very long text could hold up a whole round.
+The longest proposal of the synthetic Wikithon has 297 characters and the
+longest sentence of NusaX 539; a longer one is read up to here and flagged
+``too_long`` (``flags.py``), so a person reads it on its page."""
+
 
 class InputError(ValueError):
     """The input files do not follow the documented format."""
@@ -88,6 +99,9 @@ class Response:
     url: str | None = None
     index: int = 0
     """Position in the input file, used to break ties."""
+    cut: tuple[str, ...] = ()
+    """The fields that were longer than ``TEXT_LIMIT`` characters and were read
+    only that far, such as ``text.id``."""
 
     @property
     def texts(self) -> dict[str, str]:
@@ -278,7 +292,16 @@ def language_key(key: Any, where: str, name: str) -> str:
     )
 
 
-def _multitext(value: Any, where: str, name: str, notes: _Notes | None = None) -> dict[str, str]:
+def _multitext(
+    value: Any,
+    where: str,
+    name: str,
+    notes: _Notes | None = None,
+    cut: list[str] | None = None,
+) -> dict[str, str]:
+    """A text keyed by language. With ``cut``, each text is read up to
+    ``TEXT_LIMIT`` characters, and the names of those that were longer are
+    added to it."""
     if value is None:
         return {}
     if not isinstance(value, dict):
@@ -313,6 +336,14 @@ def _multitext(value: Any, where: str, name: str, notes: _Notes | None = None) -
                 )
             if key != lang:
                 notes.add(f"language key {key!r} is read as {lang!r}", logging.INFO)
+        if cut is not None and len(text) > TEXT_LIMIT and len(text.strip()) > TEXT_LIMIT:
+            text = text.strip()[:TEXT_LIMIT]
+            cut.append(f"{name}.{lang}")
+            if notes is not None:
+                notes.add(
+                    f"a text or title longer than {TEXT_LIMIT:,} characters was read only that "
+                    "far, and its proposal is flagged too_long for a person to read"
+                )
         written[lang] = key
         out[lang] = text
     return out
@@ -380,14 +411,16 @@ def parse_response(record: Any, where: str, index: int, notes: _Notes | None = N
         raise InputError(f"{where}: text is required{hint}")
     for key in unknown:
         notes.add(f"unknown field {key!r} was left out{_did_you_mean(key, FIELDS)}")
+    cut: list[str] = []
     response = Response(
         id=rid,
         wikithon=wikithon,
-        text=_multitext(record["text"], where, "text", notes),
-        title=_multitext(record.get("title"), where, "title", notes),
+        text=_multitext(record["text"], where, "text", notes, cut),
+        title=_multitext(record.get("title"), where, "title", notes, cut),
         created=_timestamp(record.get("created"), where),
         url=_url(record.get("url"), where, notes),
         index=index,
+        cut=tuple(cut),
     )
     if own:
         notes.emit()

@@ -7,6 +7,7 @@ import pytest
 from conftest import REPO, SYNTHETIC
 
 from benang_merah.responses import (
+    TEXT_LIMIT,
     InputError,
     Response,
     check_responses,
@@ -322,3 +323,24 @@ def test_the_repository_validator_reads_json_lines_the_same_way(tmp_path):
     path = write(tmp_path, f"{line}\r\n\n{line.replace('a', 'b', 1)}\n")
     assert [number for number, _ in module.json_lines(path)] == [1, 3]
     assert [r.id for r in load_responses(path)] == ["a", "b"]
+
+
+def test_a_text_or_title_longer_than_the_limit_is_read_only_that_far(tmp_path, caplog):
+    long = "Sekolah perlu ruang BK yang nyaman. " * 600  # 21,600 characters
+    record = {
+        "id": "a",
+        "wikithon": "w",
+        "title": {"id": "Ruang BK " * 3000},
+        "text": {"id": long, "en": "A short one stays whole."},
+    }
+    with caplog.at_level(logging.WARNING):
+        (response,) = load_responses(write(tmp_path, json.dumps(record) + "\n"))
+    assert response.text["id"] == long.strip()[:TEXT_LIMIT]
+    assert len(response.title["id"]) == TEXT_LIMIT
+    assert response.text["en"] == "A short one stays whole."
+    assert sorted(response.cut) == ["text.id", "title.id"]
+    assert "longer than 20,000 characters was read only that far" in caplog.text
+    # Spaces around a text are not read, so they do not count.
+    padded = {"id": "b", "wikithon": "w", "text": {"id": " " * 30_000 + "Saya setuju."}}
+    (response,) = load_responses(write(tmp_path, json.dumps(padded) + "\n"))
+    assert response.cut == ()

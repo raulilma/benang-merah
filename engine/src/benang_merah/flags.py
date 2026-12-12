@@ -13,6 +13,7 @@ The rules are deliberately simple, so a curator can predict them:
 ``duplicate``
     The original text is nearly identical, word for word, to an earlier
     response in the same language. ``duplicate_of`` names the earliest one.
+    Texts are compared on their first ``DUPLICATE_WORDS`` words.
 ``field_mismatch``
     An Indonesian, Javanese or English field reads as one of the other two,
     judged by counting short function words. Other languages are not checked.
@@ -26,6 +27,10 @@ The rules are deliberately simple, so a curator can predict them:
     (:func:`benang_merah.screen.unscreened`): Lontara or Makasar, whose
     reading loses final consonants, or Balinese or Javanese written without
     spaces between words. No word of the proposal is quoted, as above.
+``too_long``
+    A text or title is longer than ``TEXT_LIMIT`` characters
+    (``responses.py``), so the engine read and screened only its start. No
+    word of the proposal is quoted, as above.
 ``unreadable_script``
     The model can read none of the text fields, even after the scripts it can
     be taught are written in Latin letters (``matching.py``). It depends on
@@ -40,7 +45,7 @@ from dataclasses import dataclass, field, replace
 from difflib import SequenceMatcher
 
 from .aksara import SCRIPTS
-from .responses import Response
+from .responses import TEXT_LIMIT, Response
 from .screen import (
     OPEN_SYLLABLES,
     PERSONAL_DATA,
@@ -52,7 +57,7 @@ from .screen import (
 )
 from .textutil import MARKED_LANGUAGES, marker_counts, normalise, words
 
-SCREENING = ("personal_data", "link", "needs_care", "unscreened_script")
+SCREENING = ("personal_data", "link", "needs_care", "unscreened_script", "too_long")
 """Flags that keep words from being quoted before a person has read them."""
 REASONS = (
     "empty",
@@ -64,6 +69,12 @@ REASONS = (
     "unreadable_script",
 )
 LANGUAGE_NAMES = {"id": "Indonesian", "jv": "Javanese", "en": "English"}
+DUPLICATE_WORDS = 1_000
+"""Texts are compared for the duplicate flag on their first 1,000 words.
+Comparing two texts word for word takes time that grows with the product of
+their lengths, so two very long texts are compared on their start, once
+their lengths alone show they could be copies. No proposal of the synthetic
+Wikithon or of NusaX comes near it."""
 
 
 def placeholder_key(text: str) -> str:
@@ -208,6 +219,9 @@ def find_duplicates(responses: Sequence[Response], rules: FlagRules) -> dict[str
     found: dict[str, str] = {}
     for position, response in enumerate(ordered):
         mine = tokens[response.id]
+        # The matcher indexes its second text once, for every earlier text.
+        matcher = SequenceMatcher(None, autojunk=False)
+        matcher.set_seq2(mine[:DUPLICATE_WORDS])
         for earlier in ordered[:position]:
             theirs = tokens[earlier.id]
             if earlier.original_lang != response.original_lang or not mine or not theirs:
@@ -215,7 +229,7 @@ def find_duplicates(responses: Sequence[Response], rules: FlagRules) -> dict[str
             shorter, longer = sorted((len(mine), len(theirs)))
             if 2 * shorter / (shorter + longer) < ratio:
                 continue  # the lengths alone rule out a match
-            matcher = SequenceMatcher(None, theirs, mine, autojunk=False)
+            matcher.set_seq1(theirs[:DUPLICATE_WORDS])
             if matcher.quick_ratio() >= ratio and matcher.ratio() >= ratio:
                 found[response.id] = earlier.id
                 break
@@ -277,6 +291,18 @@ def flag_responses(responses: Sequence[Response], rules: FlagRules) -> dict[str,
                     f"The {lang} field reads as {LANGUAGE_NAMES[other]}.",
                 )
         _screen(flag, texts.values(), rules)
+        if response.cut:
+            fields = " and ".join(
+                f"the {lang} {name}"
+                for name, _, lang in (cut.partition(".") for cut in response.cut)
+            )
+            verb = "is" if len(response.cut) == 1 else "are"
+            flag.add(
+                "too_long",
+                f"{fields[0].upper()}{fields[1:]} {verb} longer than {TEXT_LIMIT:,} characters, "
+                f"so only the first {TEXT_LIMIT:,} were read and screened, and none of the "
+                "proposal's words are quoted.",
+            )
         if flag.reasons:
             flags[response.id] = flag
     return flags
