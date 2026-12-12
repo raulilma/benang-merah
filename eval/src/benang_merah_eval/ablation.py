@@ -1,9 +1,9 @@
 """Experiment d: does a community word list help where the model is weak?
 
-The engine can use a dictionary as an extra signal: a local language answer
+The engine can use a dictionary as an extra signal: a local language proposal
 with no Indonesian version from its author also contributes its word by word
 rendering into Indonesian, made from the dictionary, as one more text of the
-response (centred as a language of its own). NusaX-Lexicon is loaded into
+proposal (centred as a language of its own). NusaX-Lexicon is loaded into
 the engine's own Dictionary for this, so the experiment measures the engine's
 mechanism with an openly licensed word list.
 

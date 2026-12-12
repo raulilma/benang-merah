@@ -15,7 +15,7 @@ Data:
 * ``synthetic``: the proposals of the synthetic Wikithon that the engine
   groups, with the vectors recorded as its pipeline hands them to its
   grouping step, scored against the intended ideas of those that are not
-  noise. The noise it groups (duplicates, answers in an unexpected field) is
+  noise. The noise it groups (duplicates, proposals in an unexpected field) is
   grouped by every method but not scored, as in the synthetic step.
 
 Methods, and how their settings are chosen:
