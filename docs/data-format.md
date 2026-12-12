@@ -47,6 +47,8 @@ Save the file as UTF-8; a byte order mark at the start is fine, and so is UTF-16
 
 Other fields are left out, with a warning.
 
+The engine reads at most 20,000 characters of each `text` and `title`, after the spaces around them. Screening and the duplicate check take longer the longer a text is, so without a limit one very long proposal could hold up a whole round. A longer text or title is read only that far, with a warning, and the proposal is flagged `too_long` (see [Flags](#flags)): it is grouped and counted on what was read, and none of its words are quoted until a person has read it on its page. No real proposal comes near the limit: the longest proposal of the synthetic Wikithon has 297 characters, and the longest sentence of NusaX 539.
+
 ### Original language
 
 A response can carry the same proposal in several languages, for example the author's Javanese text and the author's own Indonesian version. The engine treats the first non-empty field in a local language it knows as the original, then Indonesian, then English, then any other field. The original is what curators see first; another language written by the same author becomes a reading aid with `"source": "author"`.
@@ -77,7 +79,7 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 
 | Field | Meaning |
 |---|---|
-| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline`, `keyword_langs` and `member_details` to groups, five flag reasons (`personal_data`, `link`, `needs_care`, `unscreened_script`, `unreadable_script`), the `masked` and `truncated` marks on excerpts, `closest_group` on unique voices, `neighbours`, `glosses` and `revisions`. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
+| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline`, `keyword_langs` and `member_details` to groups, six flag reasons (`personal_data`, `link`, `needs_care`, `unscreened_script`, `too_long`, `unreadable_script`), the `masked` and `truncated` marks on excerpts, `closest_group` on unique voices, `neighbours`, `glosses` and `revisions`. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
 | `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. `settings.threshold` records how the threshold was chosen and the model's `floor`, below which no two proposals share a group (`null` when the model has none). With an ONNX model, `settings.machine` records the CPU, the vector instructions it offers and the ONNX Runtime version: the 8-bit models round a little differently on different CPUs, so two results can only be compared knowing where each was made. |
 | `wikithon` | The question, in the languages it was asked in, and `source`: `synthetic`, `nusax` or `wiki`. |
 | `summary` | Counts: total, grouped, unique, flagged, and proposals per original language. |
@@ -87,7 +89,7 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 | `neighbours` | For each proposal the engine compared, up to three proposals in other languages that are closest to it, as pointers (see below). Left out when none are recorded. |
 | `glosses` | With a dictionary, its word glosses for every proposal that may be quoted, quoted in the file or not (see [Glosses for every proposal](#glosses-for-every-proposal)). Words, not pointers, so a wiki leaves the field out. |
 | `revisions` | For each proposal that came with `page_id` and `revision_id`, by response id, those two ids: `{"WikithonResponse:Contoh_ruang_curhat": {"page_id": 12, "revision_id": 345}}`. A wiki finds the proposal by its page, so a move keeps it and a page created again at its title is not it, and quotes it only while the revision it would read is that one, or has the same text. Left out when no proposal came with them. |
-| `curation` | What curators decided about single proposals, written by the wiki and never by the engine: `moved`, where a curator moved each proposal they moved, by response id, as a group id or `unique`. A proposal moved again has its latest place; one left alone in a group that a move removed has none, since no curator chose where it went. Left out until a curator moves a proposal. Since schema 1.1. |
+| `curation` | What curators decided beyond single groups, written by the wiki and never by the engine. `moved`: where a curator moved each proposal they moved, by response id, as a group id or `unique`. A proposal moved again has its latest place; one left alone in a group that a move removed has none, since no curator chose where it went, while an import that removes a merged group with one proposal left records that proposal in the group it joins. `new`: the proposals that the latest import carrying the curation over placed for the first time. `uncarried`: the decisions that an import could not give to a group of the new result without guessing, each with the `group` id it was about, which no group of the result has, its `status` when curators confirmed or rejected it, its `label`, `note` and `priority`, and its `proposals` still in the result. See [When the engine runs again](../mediawiki/README.md#when-the-engine-runs-again). Each field is left out while empty. Since schema 1.1. |
 
 ### Accounting
 
@@ -96,7 +98,7 @@ Every response is accounted for exactly once:
 - a response with text is either a member of one group or listed in `unique`;
 - a response with no text in any language appears only in `flags`, with the reason `empty`.
 
-So `responses_total` equals `responses_grouped + responses_unique` plus the number of responses flagged `empty`. A flagged response that has text is still grouped or listed as unique. Every proposal in `neighbours`, as a key or as a neighbour, is grouped or listed as unique too, and none is its own neighbour or named twice in one list. Every proposal in `glosses` is grouped or listed as unique as well, and none is flagged `personal_data`, `link`, `needs_care` or `unscreened_script`. A group's `member_details` name exactly its members, a unique voice's `closest_group` is a group of the result, and each proposal in `curation.moved` is where it says.
+So `responses_total` equals `responses_grouped + responses_unique` plus the number of responses flagged `empty`. A flagged response that has text is still grouped or listed as unique. Every proposal in `neighbours`, as a key or as a neighbour, is grouped or listed as unique too, and none is its own neighbour or named twice in one list. Every proposal in `glosses` is grouped or listed as unique as well, and none is flagged `personal_data`, `link`, `needs_care`, `unscreened_script` or `too_long`. A group's `member_details` name exactly its members, a unique voice's `closest_group` is a group of the result, each proposal in `curation.moved` is where it says, the proposals in `curation.new` and in a group's `suggested` are grouped or listed as unique (a suggested one in another group than the one that suggests it), and an entry of `curation.uncarried` names no group of the result and only proposals that are grouped or listed as unique.
 
 ### Groups
 
@@ -104,15 +106,15 @@ So `responses_total` equals `responses_grouped + responses_unique` plus the numb
 |---|---|
 | `id` | `g1`, `g2`, and so on. Stable once written, so curator edits can refer to it. |
 | `label` | A short label per language. `source` is `auto` when the engine suggested it from the authors' words, `curator` once a person has changed it. The engine suggests a label only for a group of three or more whose members share words; otherwise `text` is empty until a curator names the group. |
-| `keywords` | Words and phrases that are frequent in this group and rare in others. Each is used by at least two members. Proposals flagged `duplicate`, `personal_data`, `link`, `needs_care` or `unscreened_script` give no words, and words written like names are left out. |
+| `keywords` | Words and phrases that are frequent in this group and rare in others. Each is used by at least two members. Proposals flagged `duplicate`, `personal_data`, `link`, `needs_care`, `unscreened_script` or `too_long` give no words, and words written like names are left out. |
 | `keyword_langs` | The language of each keyword, one per keyword in the same order: the language that most of the members using the keyword wrote it in, where an author's own Indonesian version, or the dictionary's Indonesian rendering of a proposal in a local language, counts as Indonesian, as for the label. On a tie, Indonesian, then the code that sorts first. The wiki marks each keyword with it, so that a screen reader reads it in that language. Written by the engine since schema 1.1; without it, keywords carry no language. |
 | `size`, `languages` | Number of members, and members per original language. |
 | `cohesion` | Mean cosine similarity of members to the group centre: a hint for curators, never a score for any person. |
 | `borderline` | Whether the group sits at the edge of the threshold. `split` is true when a threshold 0.01 higher would split it, `join` when a threshold 0.01 lower would put more proposals in it, from another group or from the unique voices. Either one means the group is less certain than it looks: another CPU, or a small change in the proposals, can draw it differently. Written by the engine since schema 1.1. |
-| `representatives` | A few proposals that show the group well, each in its original language first. A proposal flagged `duplicate`, `field_mismatch`, `personal_data`, `link`, `needs_care` or `unscreened_script` is picked only when no other member can be. |
+| `representatives` | A few proposals that show the group well, each in its original language first. A proposal flagged `duplicate`, `field_mismatch`, `personal_data`, `link`, `needs_care`, `unscreened_script` or `too_long` is picked only when no other member can be. |
 | `members` | Response ids. |
 | `member_details` | For each member, by response id: `lang`, the language of its original words, and `similarity`, its mean cosine similarity to the other members of the group. A hint for curators: a member much less similar than the others may belong elsewhere. A proposal a curator moved into the group has a `lang` but no `similarity`, since the wiki cannot measure one. Written by the engine since schema 1.1. |
-| `curation` | `status` (`auto`, `confirmed`, `merged`, `rejected`), `priority`, `note`, and `merged_into` when merged. |
+| `curation` | `status` (`auto`, `confirmed`, `merged`, `rejected`), `priority`, `note`, `merged_into` when merged, and `suggested` (since schema 1.1): proposals placed elsewhere that the engine put together with the group's proposals at the latest import that kept the group as curators left it. |
 
 A unique voice the engine compared carries `closest_group`: the `id` of the group whose members it is most similar to on average, and that `similarity`. With average linkage it is always below the threshold in `generator.settings.threshold`, or the engine would have put the proposal in that group; the gap says how far the proposal stayed from joining, and a curator can still move it there. Unique voices the engine did not compare (too short, only filler, or in a script the model cannot read) have none. Since schema 1.1.
 
@@ -129,7 +131,7 @@ A gloss is never presented as the author's words, and machine translation is not
 
 Two marks say when the engine's quote differs from the proposal's page:
 
-- `"masked": true`: words that look like personal data or a link, or that are on the needs_care list, are replaced by `[…]`, in the original and in the gloss. When they were found only in the Latin reading of a text in Balinese, Javanese, Lontara or Makasar script, the engine cannot point to them in the script, so `text` is `[…]` alone and there is no `gloss`, as for a proposal flagged `unscreened_script`. A wiki keeps the mark but not the words, and `Special:BenangMerah` quotes no proposal flagged `personal_data`, `link`, `needs_care` or `unscreened_script`. The pages of the demo site quote neither those proposals nor one with a masked quote, by [one rule](../site/README.md#what-may-be-quoted) for every part that shows words;
+- `"masked": true`: words that look like personal data or a link, or that are on the needs_care list, are replaced by `[…]`, in the original and in the gloss. When they were found only in the Latin reading of a text in Balinese, Javanese, Lontara or Makasar script, the engine cannot point to them in the script, so `text` is `[…]` alone and there is no `gloss`, as for a proposal flagged `unscreened_script` or `too_long`. A wiki keeps the mark but not the words, and `Special:BenangMerah` quotes no proposal flagged `personal_data`, `link`, `needs_care`, `unscreened_script` or `too_long`. The pages of the demo site quote neither those proposals nor one with a masked quote, by [one rule](../site/README.md#what-may-be-quoted) for every part that shows words;
 - `"truncated": true`: the quote was cut after about 1,000 characters and ends with `…`. The model reads only the start of a long proposal, so a quote never shows text it did not read. `Special:BenangMerah` cuts the words it reads from a page the same way.
 
 The engine also leaves the direction controls (U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069) out of `text` and `gloss`, without a mark. They change only the order in which a text is shown, so the quote shows its characters in the order the screening rules read them.
@@ -148,7 +150,7 @@ Excerpts quote only a few proposals of each group. So that whoever shows any pro
 }
 ```
 
-- A proposal may be quoted when it has text and no flag `personal_data`, `link`, `needs_care` or `unscreened_script`. A proposal with one of those flags gets no gloss, as it gets no quote. A proposal the export leaves out, because its author has not said yes or has said no, never reaches the engine.
+- A proposal may be quoted when it has text and no flag `personal_data`, `link`, `needs_care`, `unscreened_script` or `too_long`. A proposal with one of those flags gets no gloss, as it gets no quote. A proposal the export leaves out, because its author has not said yes or has said no, never reaches the engine.
 - A proposal gets an entry when its original is not in Indonesian, its author wrote no Indonesian version, and the dictionary knows some of its words. When the author wrote an Indonesian version, that version is the reading aid, and whoever shows the proposal reads it where it reads the proposal's words.
 - An entry is written and cut as an excerpt's gloss is, and the two are the same for a proposal that has both. `source` is always `dictionary`.
 - Without a dictionary the field is left out. An empty object means that the dictionary knows no word of any proposal that would get one.
@@ -182,15 +184,16 @@ Excerpts quote only a few proposals of each group. So that whoever shows any pro
 | `empty` | No text in any language. |
 | `too_short` | Too few words to carry an idea on its own. |
 | `placeholder` | The title or text is a form default or filler. |
-| `duplicate` | Nearly identical to an earlier proposal; `duplicate_of` names it. |
+| `duplicate` | Nearly identical to an earlier proposal; `duplicate_of` names it. Two long texts are compared on their first 1,000 words. |
 | `field_mismatch` | Text appears to be in a different language from the field it was typed into. |
 | `personal_data` | Something looks like a phone number, an email address, a social media handle, a long ID number or a home address (since 1.1). |
 | `link` | A web address, a bare domain or a short link (since 1.1). |
 | `needs_care` | A word or phrase from the community's needs_care list (since 1.1). |
 | `unscreened_script` | A text has script that screening cannot read word by word: Lontara or Makasar, whose reading loses final consonants, or Balinese or Javanese written without spaces between words. The proposal is grouped as usual, but none of its words are quoted (since 1.1). |
+| `too_long` | A text or title is longer than the 20,000 characters the engine reads (see [Input](#input-responsesjsonl)), so the engine read and screened only its start. The proposal is grouped as usual on what was read, but none of its words are quoted (since 1.1). |
 | `unreadable_script` | Every text is in a script the matching model cannot read, even after the engine has written the scripts it knows in Latin letters, so the proposal is listed in `unique` for a person to read (since 1.1). |
 
-Flags are suggestions for a human, not judgements, and nothing is deleted because of them. `personal_data`, `link`, `needs_care` and `unscreened_script` do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` says what kind of thing was found, and whether only the Latin reading of a traditional script showed it, or which script could not be read word by word, and never repeats it. `unreadable_script` says nothing about the writer or the script either, only about the model.
+Flags are suggestions for a human, not judgements, and nothing is deleted because of them. `personal_data`, `link`, `needs_care`, `unscreened_script` and `too_long` do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` says what kind of thing was found, and whether only the Latin reading of a traditional script showed it, or which script could not be read word by word, and never repeats it. `unreadable_script` says nothing about the writer or the script either, only about the model.
 
 ## Licence
 

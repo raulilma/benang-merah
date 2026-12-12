@@ -1,4 +1,5 @@
 import json
+import time
 from datetime import UTC, datetime
 
 import pytest
@@ -6,10 +7,12 @@ from conftest import REPO, SYNTHETIC
 
 from benang_merah.aksara import write
 from benang_merah.flags import (
+    DUPLICATE_WORDS,
     REASONS,
     Flag,
     FlagRules,
     copy_sets,
+    find_duplicates,
     flag_responses,
     is_filler,
     placeholder_key,
@@ -301,3 +304,44 @@ def test_copies_are_a_duplicate_with_what_it_repeats_and_their_copies():
     }
     assert copy_sets(["a", "b", "c", "d", "e", "f", "g"], flags) == [[0, 1, 2], [4, 5]]
     assert copy_sets(["d", "g"], flags) == []
+
+
+def test_a_proposal_read_only_in_part_waits_for_a_person():
+    """A text or title longer than the engine reads (responses.TEXT_LIMIT) was
+    screened only up to there, so its proposal is flagged too_long, which
+    names the fields and nothing of what they say."""
+    one = Response("a", "w", {"id": "Sekolah perlu ruang BK yang nyaman."}, cut=("text.id",))
+    two = Response(
+        "b",
+        "w",
+        {"jv": "Aku pengin ruang BK sing kepenak."},
+        title={"en": "A safe place"},
+        cut=("text.jv", "title.en"),
+    )
+    found = {rid: flag.to_json() for rid, flag in flag_responses([one, two], FlagRules()).items()}
+    assert {rid: data["reasons"] for rid, data in found.items()} == {
+        "a": ["too_long"],
+        "b": ["too_long"],
+    }
+    assert found["a"]["detail"] == (
+        "The id text is longer than 20,000 characters, so only the first 20,000 were "
+        "read and screened, and none of the proposal's words are quoted."
+    )
+    assert found["b"]["detail"].startswith(
+        "The jv text and the en title are longer than 20,000 characters"
+    )
+
+
+def test_long_texts_are_compared_on_their_first_words():
+    """Comparing two texts word for word takes time that grows with the
+    product of their lengths, so long ones are compared on their first
+    DUPLICATE_WORDS words, once their lengths show they could be copies."""
+    start = " ".join(f"kata{i}" for i in range(DUPLICATE_WORDS))
+    first = r("a", {"id": f"{start} {'ruang ' * DUPLICATE_WORDS}"}, index=0)
+    second = r("b", {"id": f"{start} {'taman ' * DUPLICATE_WORDS}"}, index=1)
+    assert find_duplicates([first, second], FlagRules()) == {"b": "a"}
+    # Ten thousand words said over and over: the worst case for the matcher.
+    copies = [r(rid, {"id": "jl " * 10_000}, index=i) for i, rid in enumerate("cd")]
+    began = time.perf_counter()
+    assert find_duplicates(copies, FlagRules()) == {"d": "c"}
+    assert time.perf_counter() - began < 5

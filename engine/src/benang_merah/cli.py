@@ -22,7 +22,7 @@ import traceback
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 from . import __version__
 from .dictionary import load_dictionary
@@ -142,6 +142,14 @@ def _temporary(output: Path) -> Path:
     return output.with_name(f"{output.name}.{os.getpid()}-{secrets.token_hex(4)}.tmp")
 
 
+def _create(path: Path) -> TextIO:
+    """A new file at ``path`` that only its owner can read and write, whatever
+    the umask: a result holds proposals' words and the titles of their pages.
+    Fails when anything is at ``path`` already, a link too."""
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    return os.fdopen(descriptor, "w", encoding="utf-8")
+
+
 def _check_output(output: Path | None) -> None:
     """Stop before any slow work when ``output`` cannot be written."""
     if output is None:
@@ -157,7 +165,7 @@ def _check_output(output: Path | None) -> None:
     try:
         folder.mkdir(parents=True, exist_ok=True)
         probe = _temporary(output)
-        probe.open("x").close()
+        _create(probe).close()
         probe.unlink()
     except PermissionError:
         raise InputError(
@@ -177,7 +185,7 @@ def _write(text: str, output: Path | None) -> None:
     temporary = _temporary(output)
     created = False
     try:
-        with temporary.open("x", encoding="utf-8") as handle:
+        with _create(temporary) as handle:
             created = True
             handle.write(text)
         os.replace(temporary, output)

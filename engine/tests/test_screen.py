@@ -6,7 +6,9 @@ web addresses use example domains.
 """
 
 import hashlib
+import random
 import re
+import time
 from importlib import resources
 
 import pytest
@@ -15,6 +17,8 @@ from benang_merah.aksara import write
 from benang_merah.responses import InputError
 from benang_merah.screen import (
     MASK,
+    _emails,
+    _name_before,
     find_links,
     find_personal_data,
     load_word_list,
@@ -405,3 +409,114 @@ def test_a_direction_control_inside_script_hides_nothing():
 def test_format_characters_in_a_word_list_are_skipped_too():
     words = parse_word_list("bo\u200bdoh\nkampung\u2060 sebelah\n", "x")
     assert words.entries == (("bodoh",), ("kampung", "sebelah"))
+
+
+# Long texts ----------------------------------------------------------------
+
+# The two patterns that screen.py once ran as they are written here. On a long
+# word, the first tried a match at every letter and read on to the end of the
+# word each time, and the second searched from the start of the text for every
+# address: both took time that grows with the square of a text's length. The
+# engine now reads them another way, and must find exactly the same.
+EMAIL = re.compile(r"[\w.+-]+@(?:[^\W_][\w-]*\.)+[^\W\d_]{2,}(?![\w-])")
+NAME_BEFORE = re.compile(r"(?:^|(?<=\s))([^\W\d_][\w'\u2019-]*) $")
+PIECES = [
+    *["a", "Griya", "Sukolilo-Baru", "D'Arcy", "D\u2019Arcy", "_x", "7", "di", "Jl.", "jl"],
+    *["@", "@@", ".", "+", "-", "contoh.id", "co.id", "rina.11", "a@b", "x@contoh.id"],
+    *[" ", " ", "  ", "\n", " \n", "\t", ")", ",", "\u00a0", "ꦲ", "é", "\u0301"],
+]
+
+
+def random_texts(count: int) -> list[str]:
+    rng = random.Random(168)
+    return ["".join(rng.choice(PIECES) for _ in range(rng.randint(1, 14))) for _ in range(count)]
+
+
+def test_emails_are_where_the_whole_pattern_finds_them():
+    texts = [
+        "a@contoh.id.x@contoh.id",  # two addresses, the second starting at the dot
+        "a@b@contoh.id",  # the first @ has no domain, the second has
+        "ab.@contoh.id",
+        "user@host tanpa titik",
+        "email@contoh.id@rina",
+        *random_texts(3000),
+    ]
+    for text in texts:
+        assert _emails(text) == [m.span() for m in EMAIL.finditer(text)], repr(text)
+
+
+def test_names_before_an_address_are_what_the_search_finds():
+    for text in ["Griya \nJl. 5", "Griya\nJl. 5", "(Griya) Jl.", "7a Jl.", *random_texts(1000)]:
+        for start in range(len(text) + 1):
+            found = NAME_BEFORE.search(text, 0, start)
+            assert _name_before(text, start) == (found.span(1) if found else None), repr(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "address"),
+    [
+        # A name joined to the address over one space and a line break.
+        ("Rumah di Griya \nJl. Melati 5 dekat pasar", "Griya \nJl. Melati 5"),
+        ("Rumah di Griya\nJl. Melati 5 dekat pasar", "Jl. Melati 5"),
+        ("Sukolilo-Baru Jl. Kenanga 3", "Sukolilo-Baru Jl. Kenanga 3"),
+        ("(Griya) Jl. Kenanga 3", "Jl. Kenanga 3"),
+        (
+            "Perumahan Griya Asri Indah Blok C3 No. 12, Sidoarjo.",
+            "Griya Asri Indah Blok C3 No. 12, Sidoarjo",
+        ),
+        # Markers inside one word: the clause starts where each marker ends.
+        ("jl.jl.jl.jl Melati 7", "jl.jl.jl.jl Melati 7"),
+        ("jl.)", "jl.)"),
+        ("Jl. Melati ))) 7", "Jl. Melati ))) 7"),
+        # The clause ends at ten words, a line break, a stop word or a mark.
+        (
+            "Jl. Melati No. 7 RT 02 RW 05, Kelurahan Sukolilo, Kecamatan Kenjeran, Kota "
+            "Surabaya, Jawa Timur Indonesia",
+            "Jl. Melati No. 7 RT 02 RW 05, Kelurahan Sukolilo, Kecamatan Kenjeran, Kota "
+            "Surabaya, Jawa Timur",
+        ),
+        ("Jl. Melati 7, rumah", "Jl. Melati 7"),
+        ("Jl. Melati 7. Aku", "Jl. Melati 7"),
+        ("Jl. Melati no. 7 lantai dua", "Jl. Melati no. 7"),
+    ],
+)
+def test_where_an_address_starts_and_ends(text, address):
+    assert found(text) == [(address, "address")]
+
+
+def test_an_address_clause_stops_at_a_line_break_and_a_semicolon():
+    for text in ("Jl. Melati 7\nRT 02", "Jl. Melati 7; RT 02"):
+        assert found(text) == [("Jl. Melati 7", "address"), ("RT 02", "address")]
+
+
+def test_many_emails_handles_and_links_are_each_found():
+    text = "a@contoh.id @rina bit.ly/x " * 500
+    assert [kind for _, kind in found(text)] == ["email", "handle"] * 500
+    assert len(found(text, find_links)) == 500  # the domains after @ are part of the emails
+
+
+SCREEN_SECONDS = 10.0
+"""Each long text below takes well under a second or two to screen on a laptop
+and on GitHub's runners. Read as before, in time that grows with the square
+of their length, each would take an hour or more."""
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param("a" * 1_000_000, id="1 MB of one long word"),
+        pytest.param("jl " * 170_000, id="500 KB of an address marker, word after word"),
+        pytest.param("jl." * 170_000, id="500 KB of address markers in one word"),
+        pytest.param("a@contoh.id @rina bit.ly/x " * 19_000, id="500 KB of emails, handles, links"),
+        pytest.param("a" + "\u0301\u0316" * 100_000, id="200 KB of accents on one letter"),
+        pytest.param("ꦲ꧈" * 100_000, id="200 KB of Javanese letters and commas"),
+        pytest.param("ꦧꦺꦴꦕꦃ" + "ꧏ" * 100_000, id="100 KB of Javanese repeat signs"),
+    ],
+)
+def test_long_texts_are_screened_in_time_that_grows_with_their_length(text):
+    care = starting_list()
+    start = time.perf_counter()
+    screen(text, care)
+    screen_reading(text, care)
+    unscreened(text)
+    assert time.perf_counter() - start < SCREEN_SECONDS
