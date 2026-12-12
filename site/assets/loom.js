@@ -472,13 +472,14 @@ function weave(figure, model) {
   }
 
   draw();
+  /* Weave as soon as any part of the stage is in view, so a first screen that shows only its top never ends on a bare beam. */
   if (!woven && "IntersectionObserver" in window) {
     const watch = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) {
         watch.disconnect();
         play();
       }
-    }, { threshold: 0.35 });
+    }, { threshold: 0 });
     watch.observe(stage);
   } else if (!woven) {
     play();

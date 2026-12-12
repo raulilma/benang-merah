@@ -221,11 +221,11 @@
         <circle class="tag__eyelet" cx="328.1" cy="162.2" r="2"/>
         <text class="tag__text" x="287.1" y="174.9">mental</text>
       </g>
-      <g class="tag" data-g="11">
-        <path class="tag__string" d="M93.9 357.3V366.3"/>
-        <rect class="tag__card" x="53.9" y="366.3" width="48" height="19" rx="2"/>
-        <circle class="tag__eyelet" cx="93.9" cy="366.8" r="2"/>
-        <text class="tag__text" x="60.9" y="379.5">tugas</text>
+      <g class="tag tag--borderline" data-g="10">
+        <path class="tag__string" d="M66.4 357.3V366.3"/>
+        <rect class="tag__card" x="27.9" y="366.3" width="77" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="66.4" cy="366.8" r="2"/>
+        <text class="tag__text" x="34.9" y="379.5">wali kelas</text>
       </g>
       <g class="tag" data-g="12">
         <path class="tag__string" d="M121.4 357.3V366.3"/>
