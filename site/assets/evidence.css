@@ -565,9 +565,10 @@
   inset: 0;
 }
 
+/* The rings carry the scale, so they meet 3:1 (WCAG 1.4.11). */
 .across-ring {
   fill: none;
-  stroke: var(--rule);
+  stroke: var(--rule-strong);
   stroke-width: 1;
 }
 

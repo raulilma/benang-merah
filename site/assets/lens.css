@@ -334,6 +334,11 @@
   font-weight: 400;
 }
 
+/* The figures stand evenly apart. */
+.lens-table th:last-child {
+  width: 3.75rem;
+}
+
 .lens-table .lens-mark {
   margin-right: 0.4rem;
 }
@@ -347,6 +352,10 @@
   .lens-table th,
   .lens-table td {
     padding-inline: 0.55rem;
+  }
+
+  .lens-table th:nth-child(n + 2) {
+    width: 4.75rem;
   }
 }
 

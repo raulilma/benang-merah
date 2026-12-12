@@ -104,7 +104,7 @@ const id = {
   tableCaption(s) {
     return `Bagian dari ${this.count(s.k)} tetangga terdekat setiap usulan yang sebahasa dengannya, sebelum dan sesudah pemusatan, dan menurut peluang acak`;
   },
-  tableHead: ["Bahasa", "Sebelum", "Sesudah", "Peluang acak"],
+  tableHead: ["Bahasa", "Sebelum", "Sesudah", "Acak"],
   langRow(name, n) {
     return `${name}: ${n} usulan`;
   },
@@ -152,7 +152,7 @@ const id = {
   nusaxTableCaption(s) {
     return `Bagian dari ${this.count(s.k)} tetangga terdekat setiap teks, sebelum dan sesudah pemusatan, dan menurut peluang acak`;
   },
-  nusaxTableHead: ["Tetangga", "Sebelum", "Sesudah", "Peluang acak"],
+  nusaxTableHead: ["Tetangga", "Sebelum", "Sesudah", "Acak"],
   nusaxRows: {
     sentenceEngine: "Versi kalimat yang sama, menurut jarak mesin",
     sentencePicture: "Versi kalimat yang sama, pada gambar",
@@ -234,7 +234,7 @@ const en = {
   tableCaption(s) {
     return `Share of each proposal's ${this.count(s.k)} nearest neighbours in its own language, before and after centring, and by chance`;
   },
-  tableHead: ["Language", "Before", "After", "By chance"],
+  tableHead: ["Language", "Before", "After", "Chance"],
   langRow(name, n) {
     return `${name}: ${n} proposals`;
   },
@@ -279,7 +279,7 @@ const en = {
   nusaxTableCaption(s) {
     return `Share of each text's ${this.count(s.k)} nearest neighbours, before and after centring, and by chance`;
   },
-  nusaxTableHead: ["Neighbours", "Before", "After", "By chance"],
+  nusaxTableHead: ["Neighbours", "Before", "After", "Chance"],
   nusaxRows: {
     sentenceEngine: "Versions of the same sentence, by the engine's distances",
     sentencePicture: "Versions of the same sentence, on the picture",
