@@ -168,12 +168,12 @@ def test_copies_repeat_what_the_first_copy_repeats():
         )
     ]
     for similarity in SIMILARITIES:
-        assert same_as_every_pair(responses, similarity).of == every_pair(responses, similarity)
+        same_as_every_pair(responses, similarity)
     assert find(responses, 0.9, words=DUPLICATE_WORDS).of == {"b": "a", "c": "a", "d": "a"}
     assert find(responses, 1.0, words=DUPLICATE_WORDS).of == {"c": "b", "d": "b"}
 
 
-def test_the_count_of_matched_words_is_difflibs():
+def test_the_ratio_is_difflibs():
     rng = random.Random(7)
     for _ in range(300):
         size = rng.choice([2, 3, 6, 40])

@@ -258,7 +258,7 @@ def cmd_group(args: argparse.Namespace) -> int:
     if unchecked:
         log.warning(
             "the duplicate check stopped at its limit on work: %d proposals were not compared "
-            "with every earlier one, so some copies among them may not be flagged",
+            "with every earlier one, so some duplicates among them may not be flagged",
             unchecked,
         )
     found = doc["chance"]
