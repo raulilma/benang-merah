@@ -59,7 +59,7 @@ def test_earliest_uses_time_then_file_order(tmp_path):
     path = tmp_path / "responses.jsonl"
     path.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
     responses = load_responses(path)
-    # 10:00 at +07:00 is 03:00 UTC, so b came first; undated answers follow in file order.
+    # 10:00 at +07:00 is 03:00 UTC, so b came first; undated proposals follow in file order.
     assert [r.id for r in sorted(responses, key=lambda r: r.order)] == ["b", "a", "c", "d"]
 
 

@@ -604,7 +604,7 @@ def test_representatives_start_with_the_medoid_and_prefer_another_language():
     medoid = int(np.argmax(sims.sum(axis=1)))
     picks = pick_representatives(rows, vectors, sims, langs, eligible=set(rows))
     assert picks[0] == medoid
-    assert picks[1] == 3  # the only Javanese answer
+    assert picks[1] == 3  # the only Javanese proposal
     assert len(picks) == 3 and len(set(picks)) == 3
     assert 3 not in pick_representatives(rows, vectors, sims, langs, eligible={0, 1, 2, 4})
     assert len(pick_representatives(rows, vectors, sims, langs, eligible=set())) == 3

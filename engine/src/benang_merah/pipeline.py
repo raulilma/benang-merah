@@ -3,9 +3,9 @@
 Accounting follows docs/data-format.md: a response with text is a member of
 exactly one group or listed once under ``unique``; a response without text
 appears only in ``flags``, with the reason ``empty``. Flags never remove a
-response. Duplicates and answers in an unexpected field can still join a
-group; answers flagged too short or as filler carry no idea to group by, and
-the model cannot read answers flagged ``unreadable_script``, so they are
+response. Duplicates and proposals in an unexpected field can still join a
+group; proposals flagged too short or as filler carry no idea to group by, and
+the model cannot read proposals flagged ``unreadable_script``, so they are
 listed under ``unique`` with their flags. ``meta`` is never read, so it
 cannot appear.
 
@@ -99,7 +99,7 @@ class Options:
     dictionary_signal: bool = False
     batch_size: int = DEFAULT_BATCH_SIZE
     """Texts per model call. The default, 1, encodes each text on its own, so
-    adding or removing an answer never changes another answer's embedding.
+    adding or removing a proposal never changes another proposal's embedding.
     Larger batches are faster, but each vector then depends slightly on the
     texts in its batch."""
 
@@ -203,7 +203,7 @@ def dictionary_gloss(response: Response, dictionary: Dictionary | None) -> dict[
 
 def keyword_text(response: Response, dictionary: Dictionary | None) -> tuple[str, str]:
     """Text and language used for keywords: the author's Indonesian where present,
-    otherwise the dictionary rendering of a local language answer, otherwise the
+    otherwise the dictionary rendering of a local language proposal, otherwise the
     original."""
     if "id" in response.texts:
         return response.texts["id"], "id"
@@ -318,7 +318,7 @@ def build_document(
 
     # Very short text and filler carry no idea to group by, and unreadable
     # text gives the model nothing to compare: they are listed under unique,
-    # with their flags, and never shape a group. A real answer under a
+    # with their flags, and never shape a group. A real proposal under a
     # default title is grouped as usual.
     def carries_idea(response: Response) -> bool:
         if reasons.get(response.id, set()) & {"too_short", "unreadable_script"}:

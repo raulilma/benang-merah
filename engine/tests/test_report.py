@@ -54,7 +54,9 @@ def test_dictionary_glosses_say_they_are_not_a_translation(doc):
         for item in [rep for g in doc["groups"] for rep in g["representatives"]] + doc["unique"]
         if item.get("gloss", {}).get("source") == "dictionary"
     ]
-    assert glossed, "the synthetic set should have a Javanese answer without an Indonesian version"
+    assert glossed, (
+        "the synthetic set should have a Javanese proposal without an Indonesian version"
+    )
     assert "Glosa kata dari kamus, bukan terjemahan" in render(doc, "id")
 
 
