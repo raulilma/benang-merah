@@ -103,6 +103,13 @@
         "identitas",
         "siswa"
       ],
+      "keyword_langs": [
+        "id",
+        "id",
+        "id",
+        "id",
+        "id"
+      ],
       "size": 3,
       "languages": {
         "id": 3
@@ -154,6 +161,13 @@
         "nyaman",
         "langsung"
       ],
+      "keyword_langs": [
+        "id",
+        "id",
+        "id",
+        "id",
+        "id"
+      ],
       "size": 2,
       "languages": {
         "id": 1,
@@ -198,6 +212,7 @@
         "source": "auto"
       },
       "keywords": [],
+      "keyword_langs": [],
       "size": 2,
       "languages": {
         "id": 2
@@ -235,6 +250,13 @@
         "mengajak",
         "teman",
         "guru"
+      ],
+      "keyword_langs": [
+        "id",
+        "id",
+        "id",
+        "id",
+        "id"
       ],
       "size": 2,
       "languages": {
@@ -284,6 +306,11 @@
         "dilatih",
         "cerita"
       ],
+      "keyword_langs": [
+        "id",
+        "id",
+        "id"
+      ],
       "size": 2,
       "languages": {
         "id": 1,
@@ -328,6 +355,7 @@
         "source": "auto"
       },
       "keywords": [],
+      "keyword_langs": [],
       "size": 2,
       "languages": {
         "id": 2
@@ -362,6 +390,10 @@
       "keywords": [
         "pribadi",
         "depan kelas"
+      ],
+      "keyword_langs": [
+        "id",
+        "id"
       ],
       "size": 2,
       "languages": {
@@ -403,6 +435,9 @@
       "keywords": [
         "teman"
       ],
+      "keyword_langs": [
+        "id"
+      ],
       "size": 2,
       "languages": {
         "id": 2
@@ -443,6 +478,10 @@
       "keywords": [
         "kelas",
         "masalah"
+      ],
+      "keyword_langs": [
+        "id",
+        "id"
       ],
       "size": 2,
       "languages": {
@@ -490,6 +529,9 @@
       "keywords": [
         "tugas"
       ],
+      "keyword_langs": [
+        "id"
+      ],
       "size": 2,
       "languages": {
         "id": 1,
@@ -534,6 +576,7 @@
         "source": "auto"
       },
       "keywords": [],
+      "keyword_langs": [],
       "size": 2,
       "languages": {
         "en": 2
@@ -568,6 +611,10 @@
       "keywords": [
         "masuk",
         "sekolah"
+      ],
+      "keyword_langs": [
+        "id",
+        "id"
       ],
       "size": 2,
       "languages": {
@@ -615,6 +662,10 @@
       "keywords": [
         "medsos",
         "sekolah"
+      ],
+      "keyword_langs": [
+        "id",
+        "id"
       ],
       "size": 2,
       "languages": {

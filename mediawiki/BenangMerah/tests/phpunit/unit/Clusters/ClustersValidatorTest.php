@@ -45,6 +45,12 @@ class ClustersValidatorTest extends TestCase {
 				},
 				[ 'benangmerah-validation-size', [ 'g1', 4, 3 ] ],
 			],
+			'fewer keyword languages than keywords' => [
+				static function ( stdClass $d ) {
+					$d->groups[0]->keyword_langs = [ 'id' ];
+				},
+				[ 'benangmerah-validation-keyword-langs', [ 'g1', 2, 1 ] ],
+			],
 			'a response in two groups' => [
 				static function ( stdClass $d ) {
 					$d->groups[1]->members[] = 'WikithonResponse:Uji_01';

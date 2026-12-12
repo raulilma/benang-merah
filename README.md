@@ -1,6 +1,6 @@
 # Benang Merah
 
-**Find the common threads in what young people write, across Indonesia's local languages, inside the wiki they already use, if that wiki can run it.**
+**Helps find the common threads in what young people write, across Indonesia's local languages, inside the wiki they already use, if that wiki can run it.**
 
 [![checks](https://github.com/raulilma/benang-merah/actions/workflows/checks.yml/badge.svg)](https://github.com/raulilma/benang-merah/actions/workflows/checks.yml)
 
@@ -29,7 +29,7 @@ Benang Merah helps the people who read these proposals (fellow contributors, sta
 
 ## What it does
 
-- **Groups proposals by idea, across languages.** A small multilingual model, running on an ordinary CPU server, places proposals that mean the same thing close together even when they are written in different languages. Proposals in Balinese, Javanese, Lontara or Makasar script are read in Latin letters by fixed rules, for matching and screening only.
+- **Suggests groups of proposals, across languages.** A small multilingual model, running on an ordinary CPU server, places a proposal and its translation close together, even in different languages. Proposals that share an idea in different words are harder: on the synthetic Wikithon the engine links few pairs, and most of the pairs it links share an idea (pair precision 0.86, pair recall 0.10), so curators do most of the grouping ([evaluation](docs/evaluation.md#choosing-the-grouping-rule)). Proposals in Balinese, Javanese, Lontara or Makasar script are read in Latin letters by fixed rules, for matching and screening only.
 - **Keeps every voice.** Proposals that join no group are listed as unique voices. Nothing is dropped.
 - **Shows original words first.** Any reading aid, either the author's own text in another language or a word-level gloss from a community dictionary, is labelled as such and never presented as the author's words.
 - **Flags entries for a human look.** Empty proposals, very short ones, placeholder titles, near duplicates and text typed into the wrong language field are flagged, never deleted. So are proposals with what looks like personal data, a link, or a word from the community's needs_care list; those words are hidden in quotes until a person has read the proposal. A proposal in a script the engine cannot check word by word is flagged too, and grouped but not quoted; one in a script the model cannot read is flagged and listed as a unique voice.
@@ -48,7 +48,7 @@ flowchart LR
 ```
 
 1. A maintenance script reads the proposals for one Wikithon through Semantic MediaWiki and writes them as JSON Lines ([format](docs/data-format.md)). On the wiki, each response page holds one proposal.
-2. The engine embeds every proposal with a quantized multilingual model, groups proposals by meaning, picks representative proposals for each group, suggests a label from the authors' own words, and flags entries that need a look.
+2. The engine embeds every proposal with a quantized multilingual model, groups only the proposals that are clearly close in meaning and leaves the rest as unique voices, picks representative proposals for each group, suggests a label from the authors' own words, and flags entries that need a look.
 3. The result is stored on the wiki as a JSON page, so every change to it has history.
 4. Curators review the groups on `Special:BenangMerah`. Priority groups can be embedded on the page that tracks the issue.
 

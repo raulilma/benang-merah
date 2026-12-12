@@ -53,7 +53,7 @@ from .dictionary import Dictionary
 from .embed import DEFAULT_BATCH_SIZE, Embedder
 from .flags import SCREENING, Flag, FlagRules, copy_sets, flag_responses, is_filler
 from .grouping import CENTRE_PRIOR, MIN_CENTRE_RESPONSES, group, response_vectors
-from .keywords import class_keywords, name_like
+from .keywords import class_keywords_with_languages, name_like
 from .machine import cpu_features, cpu_name
 from .matching import readable_fields
 from .matching import settings as matching_settings
@@ -323,13 +323,20 @@ def build_document(
     # that look like names of people or places are left out.
     silent = screened | {rid for rid, found in reasons.items() if "duplicate" in found}
 
-    def keyword_input(response: Response) -> str:
-        return "" if response.id in silent else keyword_text(response, dictionary)[0]
+    # Each keyword is in the language that most of the texts using it are in.
+    def keyword_input(response: Response) -> tuple[str, str]:
+        text, lang = keyword_text(response, dictionary)
+        return ("" if response.id in silent else text), lang
 
-    documents = [[keyword_input(pool[row]) for row in rows] for rows in groups]
-    documents.append([keyword_input(r) for r in unique])
+    inputs = [[keyword_input(pool[row]) for row in rows] for rows in groups]
+    inputs.append([keyword_input(r) for r in unique])
     names = name_like(text for r in texted for text in r.texts.values())
-    keywords = class_keywords(documents, top=KEYWORDS, exclude=names)
+    keywords = class_keywords_with_languages(
+        [[text for text, _ in members] for members in inputs],
+        [[lang for _, lang in members] for members in inputs],
+        top=KEYWORDS,
+        exclude=names,
+    )
 
     clean = {
         row for row, response in enumerate(pool) if not reasons.get(response.id, set()) & _NOT_SHOWN
@@ -343,7 +350,7 @@ def build_document(
         eligible = next((tier for tier in (clean, unscreened) if tier & set(rows)), set(rows))
         reps = pick_representatives(rows, vectors, grouping.sims, langs, eligible)
         label_lang = _label_language([keyword_text(pool[row], dictionary)[1] for row in rows])
-        words = keywords[number - 1]
+        words = [word for word, _ in keywords[number - 1]]
         label = words[:LABEL_KEYWORDS] if len(rows) >= LABEL_MIN_SIZE else []
         out_groups.append(
             {
@@ -353,6 +360,7 @@ def build_document(
                     "source": "auto",
                 },
                 "keywords": words,
+                "keyword_langs": [lang for _, lang in keywords[number - 1]],
                 "size": len(rows),
                 "languages": _counts([langs[row] for row in rows]),
                 "cohesion": round(min(max(cohesion, -1.0), 1.0), 3),

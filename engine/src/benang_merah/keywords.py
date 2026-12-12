@@ -23,6 +23,11 @@ Two small clean-ups make keywords easier to read: a word with a possessive
 ending (Indonesian "-nya", Javanese "-ne" or "-e") counts as its stem when
 the stem is also used, so "tugasnya" and "tugas" are one term; and a word is
 shown in lower case unless it has capitals after its first letter ("BK").
+
+Each keyword can also carry the language it is in: the one that most of the
+member texts using it are in. The result records it next to the keywords
+(``keyword_langs``), so that a screen reader reads an Indonesian or a
+Javanese keyword in its own language rather than in the interface's.
 """
 
 from __future__ import annotations
@@ -155,31 +160,78 @@ def class_keywords(
     A term counts only when at least ``min_members`` member texts use it.
     Words in ``exclude`` (case folded) never appear in a keyword.
     """
+    found = _keywords(documents, None, top, min_members, exclude)
+    return [[form for form, _ in keywords] for keywords in found]
+
+
+def class_keywords_with_languages(
+    documents: Sequence[Sequence[str]],
+    languages: Sequence[Sequence[str]],
+    top: int = 5,
+    *,
+    min_members: int = 2,
+    exclude: frozenset[str] = frozenset(),
+) -> list[list[tuple[str, str]]]:
+    """The keywords of class_keywords, each with the language it is in.
+
+    ``languages`` holds the language of each member text, in the order of
+    ``documents``. A keyword's language is the one that most of the member
+    texts using it are in, so that a screen reader can read it in that
+    language. On a tie, Indonesian comes first, then the code that sorts
+    first, as for a group's label. A member text without a language gives
+    none.
+    """
+    return _keywords(documents, languages, top, min_members, exclude)
+
+
+def majority_language(langs: Counter[str]) -> str:
+    """The language with the most votes; on a tie Indonesian, then the code that sorts first."""
+    voted = [lang for lang in langs if lang]
+    if not voted:
+        return ""
+    return min(voted, key=lambda lang: (-langs[lang], lang != "id", lang))
+
+
+def _keywords(
+    documents: Sequence[Sequence[str]],
+    languages: Sequence[Sequence[str]] | None,
+    top: int,
+    min_members: int,
+    exclude: frozenset[str],
+) -> list[list[tuple[str, str]]]:
+    """(keyword, language) per document; the language is empty without ``languages``."""
     vocabulary = {
         word for members in documents for text in members for word in words(text) if _keep(word)
     }
     mapping = stems(vocabulary)
     per_class: list[Counter[str]] = []
     shared: list[Counter[str]] = []
+    voices: list[dict[str, Counter[str]]] = []
     shown: dict[str, Counter[str]] = {}
-    for members in documents:
+    for position, members in enumerate(documents):
         counts: Counter[str] = Counter()
         spread: Counter[str] = Counter()
-        for text in members:
+        voice: dict[str, Counter[str]] = {}
+        langs = languages[position] if languages is not None else [""] * len(members)
+        for text, lang in zip(members, langs, strict=True):
             found = terms(text, mapping, exclude)
+            used = {term for term, _ in found}
             counts.update(term for term, _ in found)
-            spread.update({term for term, _ in found})
+            spread.update(used)
+            for term in used:
+                voice.setdefault(term, Counter())[lang] += 1
             for term, form in found:
                 shown.setdefault(term, Counter())[form] += 1
         per_class.append(counts)
         shared.append(spread)
+        voices.append(voice)
     overall: Counter[str] = Counter()
     for counts in per_class:
         overall.update(counts)
     sizes = [sum(counts.values()) for counts in per_class]
     average = sum(sizes) / len(sizes) if sizes else 0.0
-    result: list[list[str]] = []
-    for counts, spread, size in zip(per_class, shared, sizes, strict=True):
+    result: list[list[tuple[str, str]]] = []
+    for counts, spread, voice, size in zip(per_class, shared, voices, sizes, strict=True):
         if not size:
             result.append([])
             continue
@@ -190,6 +242,9 @@ def class_keywords(
         }
         ranked = sorted(scores, key=lambda t: (-scores[t], -t.count(" "), t))
         result.append(
-            [min(shown[t], key=lambda f: (-shown[t][f], f)) for t in _select(ranked, top)]
+            [
+                (min(shown[t], key=lambda f: (-shown[t][f], f)), majority_language(voice[t]))
+                for t in _select(ranked, top)
+            ]
         )
     return result

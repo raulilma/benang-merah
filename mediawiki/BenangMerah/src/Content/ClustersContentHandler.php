@@ -152,6 +152,8 @@ class ClustersContentHandler extends JsonContentHandler {
 			$parserOutput->addLink( $linked );
 		}
 		$parserOutput->addModuleStyles( [ 'ext.benangMerah.styles' ] );
+		// The table of groups is a tab stop only while it scrolls.
+		$parserOutput->addModules( [ 'ext.benangMerah.scroll' ] );
 	}
 
 }
