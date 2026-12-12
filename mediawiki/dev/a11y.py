@@ -28,6 +28,9 @@ own box on a page whose content the wiki writes. The skins' own menus, header
 and footer are left to the skins. Last, it fails when the extension raised a
 PHP warning or deprecation notice since setup.sh started.
 
+The smoke test does not expect this Wikithon, so run this on a wiki that
+setup.sh has just built, and build the wiki again before the smoke test.
+
 Everything it writes is synthetic and says so.
 """
 

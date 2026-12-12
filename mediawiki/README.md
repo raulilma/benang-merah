@@ -401,7 +401,6 @@ Since an XML import checks nothing but the words, a result page can hold JSON th
 
 ```sh
 bash mediawiki/dev/setup.sh      # build the wiki in mediawiki/dev/.work
-bash mediawiki/dev/a11y.sh       # check the views' accessibility in both skins
 bash mediawiki/dev/smoke.sh      # check it end to end
 bash mediawiki/dev/smoke_round.sh   # check the one command for a round on it
 php -S 127.0.0.1:8080 -t mediawiki/dev/.work/mediawiki   # browse it
@@ -411,7 +410,6 @@ These build MediaWiki 1.43. To build and check MediaWiki 1.47 instead, in `media
 
 ```sh
 BENANG_MERAH_MEDIAWIKI=1.47 bash mediawiki/dev/setup.sh
-BENANG_MERAH_MEDIAWIKI=1.47 bash mediawiki/dev/a11y.sh
 BENANG_MERAH_MEDIAWIKI=1.47 bash mediawiki/dev/smoke.sh
 php -S 127.0.0.1:8080 -t mediawiki/dev/.work-1.47/mediawiki
 ```
@@ -424,7 +422,14 @@ php -S 127.0.0.1:8080 -t mediawiki/dev/.work-1.47/mediawiki
 
 `smoke_round.sh` runs the one command for a grouping round, [`round/round.sh`](round/round.sh), as a wiki admin would, and checks on the wiki what each round did. On 1.43: that `exportResponses.php --question-output` writes the synthetic Wikithon's id, its question in Indonesian, Javanese and English from the Wikithon page, and the page's address, and leaves out `source`; that `--check` finds what a round needs; that a round with `OFFLINE=yes` and the question file from `data/synthetic`, written by hand, saves a new result that keeps its question and stays marked synthetic; that a dry run with the question from the wiki saves nothing; that a round does not start while another holds the lock, and takes over a lock left by a round that is gone; that a result with a curator's note is not replaced until `--force`; that a round for a Wikithon that no page names stops at the export, and says why; that each round leaves only its log in its work folder, and no proposal's words in it; and that no round made the extension raise a PHP warning or deprecation notice. On 1.47, a round stops at the export, which needs Semantic MediaWiki, and saves nothing. `python3 mediawiki/round/test_round.py` tests the rest of `round.sh` without a wiki, with fake PHP and engine programs: its settings, the order of the steps, the lock, a stop at each step or by a signal, the log, and what reaches the engine.
 
-`a11y.sh` checks the accessibility of the extension's views in a headless Chromium, with the axe-core and Playwright that the [site check](../site/README.md#check-it) uses; run `npm ci` in `tools/site-check` once first, and set `CHROMIUM_PATH` to use a Chromium headless shell that Playwright did not install. It starts PHP's web server on a free port, has `Writer` write 13 synthetic proposals in Indonesian, Javanese and English, and imports a synthetic result made for the check, [`dev/a11y.clusters.json`](dev/a11y.clusters.json): a confirmed priority group with labels in two languages, keywords in two, a note and a long address, a group merged into it, a borderline group, a rejected group, unique voices and two flagged proposals. Then [`tools/site-check/wiki.mjs`](../tools/site-check/wiki.mjs) opens nine views in Vector 2022 and in MinervaNeue, 320 and 1280 px wide: the list of results, the result view as a reader and as a curator just after an action, the page of a group's proposals, the merge page, the consent page, the result page, a page that embeds it, and a proposal's page with the reading box turned on. In each, first as loaded and then with every fold open, a run fails on a violation of WCAG 2.0, 2.1 or 2.2 at level A or AA that axe-core finds, on text with less contrast than level AA asks for, on anything wider than the window, and on a request to another site, which it blocks, so the check never reaches the network. It looks at what the extension shows: the title, subtitle and content of its special pages and result pages, and its own box on the pages around which the wiki writes the rest; the skins' menus, header and footer are left to the skins. Last, it checks that the extension raised no PHP warning or deprecation notice.
+`a11y.sh` checks the accessibility of the extension's views in a headless Chromium, with the axe-core and Playwright that the [site check](../site/README.md#check-it) uses. It adds a Wikithon of its own, which the smoke test does not expect, so run it on a wiki that `setup.sh` has just built, and build the wiki again before the smoke test:
+
+```sh
+(cd tools/site-check && npm ci)   # once, for axe-core and Playwright
+bash mediawiki/dev/setup.sh && bash mediawiki/dev/a11y.sh
+```
+
+Set `CHROMIUM_PATH` to use a Chromium headless shell that Playwright did not install. `a11y.sh` starts PHP's web server on a free port, has `Writer` write 13 synthetic proposals in Indonesian, Javanese and English, and imports a synthetic result made for the check, [`dev/a11y.clusters.json`](dev/a11y.clusters.json): a confirmed priority group with labels in two languages, keywords in two, a note and a long address, a group merged into it, a borderline group, a rejected group, unique voices and two flagged proposals. Then [`tools/site-check/wiki.mjs`](../tools/site-check/wiki.mjs) opens nine views in Vector 2022 and in MinervaNeue, 320 and 1280 px wide: the list of results, the result view as a reader and as a curator just after an action, the page of a group's proposals, the merge page, the consent page, the result page, a page that embeds it, and a proposal's page with the reading box turned on. In each, first as loaded and then with every fold open, a run fails on a violation of WCAG 2.0, 2.1 or 2.2 at level A or AA that axe-core finds, on text with less contrast than level AA asks for, on anything wider than the window, and on a request to another site, which it blocks, so the check never reaches the network. It looks at what the extension shows: the title, subtitle and content of its special pages and result pages, and its own box on the pages around which the wiki writes the rest; the skins' menus, header and footer are left to the skins. Last, it checks that the extension raised no PHP warning or deprecation notice.
 
 `screenshots.sh <path to chrome-headless-shell>` takes the pictures in `docs/img` with Playwright and a headless Chromium in a throwaway profile, after `smoke.sh` has left a priority decision on the example result for the list to show. Each picture is reduced to 256 colours.
 
@@ -436,7 +441,7 @@ composer install
 composer test   # php -l, MediaWiki code style, file modes, unit tests
 ```
 
-The CI workflow [`mediawiki.yml`](../.github/workflows/mediawiki.yml) runs `php -l` on every PHP file, and the code style and unit tests on PHP 8.1 with `justinrainbow/json-schema` 5.3.4, as MediaWiki 1.43 ships it, and on PHP 8.3 with 6.14.0, as 1.47 ships it. It builds the full development wiki and runs `a11y.sh`, the smoke test and `smoke_round.sh` on MediaWiki 1.43 with PHP 8.1, and on MediaWiki 1.47 with PHP 8.3. It lints and formats the development wiki's Python scripts as the engine's are, with the engine's ruff and settings. It also runs ShellCheck on `round.sh` and its tests under dash, the `/bin/sh` of Debian and Ubuntu, and under bash, and checks that the example systemd units load.
+The CI workflow [`mediawiki.yml`](../.github/workflows/mediawiki.yml) runs `php -l` on every PHP file, and the code style and unit tests on PHP 8.1 with `justinrainbow/json-schema` 5.3.4, as MediaWiki 1.43 ships it, and on PHP 8.3 with 6.14.0, as 1.47 ships it. It builds the full development wiki and runs the smoke test and `smoke_round.sh` on MediaWiki 1.43 with PHP 8.1, and on MediaWiki 1.47 with PHP 8.3, and builds another on each for `a11y.sh`. It lints and formats the development wiki's Python scripts as the engine's are, with the engine's ruff and settings. It also runs ShellCheck on `round.sh` and its tests under dash, the `/bin/sh` of Debian and Ubuntu, and under bash, and checks that the example systemd units load.
 
 ### Reviewed revisions with FlaggedRevs
 

@@ -108,15 +108,55 @@ jobs:
   wiki:
     # Each MediaWiki release on the oldest PHP it supports; the development
     # Mac runs a newer one. The 1.47 wiki goes without Semantic MediaWiki,
-    # which does not support 1.47 yet (see mediawiki/dev/versions.sh). Before
-    # the smoke test, a11y.sh checks the extension's views in a headless
-    # Chromium, with the axe-core and Playwright that the site check uses, so
-    # the smoke test's check for PHP notices covers those views too. The smoke
-    # test runs even when that check fails, so that one run reports both.
+    # which does not support 1.47 yet (see mediawiki/dev/versions.sh).
     name: Development wiki and smoke test (MediaWiki ${{ matrix.mediawiki }}, PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
     # The smoke test ends with measurements on 3,000 synthetic proposal pages.
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mediawiki: "1.43"
+            php: "8.1"
+          - mediawiki: "1.47"
+            php: "8.3"
+    env:
+      BENANG_MERAH_MEDIAWIKI: ${{ matrix.mediawiki }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: intl, mbstring, pdo_sqlite, sqlite3
+          tools: composer:v2
+          coverage: none
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: engine/uv.lock
+      - name: Cache the engine's model files
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/benang-merah/models
+          key: benang-merah-models-${{ hashFiles('engine/src/benang_merah/models.py') }}
+      - name: Build the dev wiki (Page Forms, Semantic MediaWiki where supported, synthetic data grouped by the engine)
+        run: bash mediawiki/dev/setup.sh
+      - name: Smoke test
+        run: bash mediawiki/dev/smoke.sh
+      - name: One command for a grouping round (round.sh)
+        run: bash mediawiki/dev/smoke_round.sh
+      - name: Logs
+        if: failure()
+        run: tail -n 40 mediawiki/dev/.work*/logs/*.log
+
+  a11y:
+    # The extension's views in a headless Chromium, with the axe-core and
+    # Playwright that the site check uses, on a development wiki of their
+    # own: a11y.sh adds a Wikithon that the smoke test does not expect.
+    name: Accessibility of the views in Vector 2022 and MinervaNeue (MediaWiki ${{ matrix.mediawiki }}, PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -154,18 +194,10 @@ jobs:
         run: |
           npm ci
           npx playwright-core install --with-deps --only-shell chromium
-      - name: Build the dev wiki (Page Forms, Semantic MediaWiki where supported, synthetic data grouped by the engine)
-        id: setup
+      - name: Build the dev wiki
         run: bash mediawiki/dev/setup.sh
-      - name: Accessibility of the views in Vector 2022 and MinervaNeue at 320 and 1280 px (axe-core, contrast, width)
+      - name: axe-core, contrast and width at 320 and 1280 px
         run: bash mediawiki/dev/a11y.sh
-      - name: Smoke test
-        id: smoke
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: bash mediawiki/dev/smoke.sh
-      - name: One command for a grouping round (round.sh)
-        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
-        run: bash mediawiki/dev/smoke_round.sh
       - name: Logs
         if: failure()
         run: tail -n 40 mediawiki/dev/.work*/logs/*.log
