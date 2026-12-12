@@ -82,7 +82,7 @@ doc = build_document(
 
 ### What is read
 
-The engine reads `id`, `wikithon`, `text`, `title`, `created` and `url` of each response, and warns about any other field (`teks` gets "did you mean text?"). It never reads `meta`, so an age band, a school or anything else kept there cannot reach the output; a test puts a marker in `meta` and checks that it does not appear. The original language follows the data format: the first non-empty field in a local language the engine knows, then Indonesian, then English, then any other field, so a typo or a test code such as `zzz` cannot push the author's Indonesian aside.
+The engine reads `id`, `wikithon`, `text`, `title`, `created`, `url`, `page_id` and `revision_id` of each response, and warns about any other field (`teks` gets "did you mean text?"). It copies `page_id` and `revision_id`, which come together, into the result's `revisions`, so that a wiki quotes a proposal only while the page it was read from still holds the words the engine screened. It never reads `meta`, so an age band, a school or anything else kept there cannot reach the output; a test puts a marker in `meta` and checks that it does not appear. The original language follows the data format: the first non-empty field in a local language the engine knows, then Indonesian, then English, then any other field, so a typo or a test code such as `zzz` cannot push the author's Indonesian aside.
 
 Ids are compared the way a wiki compares page titles: in Unicode NFC and without spaces around them, so an accent written in two ways is still one id. An id that is only spaces or holds a control or invisible character stops the run, as does a language key that is not two or three lower case letters. Some input is repaired or left out, and the engine says so: half of a character, as a form leaves when it cuts an emoji in two, becomes the replacement character U+FFFD; a `url` that is not a full `http` or `https` address is left out; and the codes `ind`, `eng`, `jav`, `sun` and `msa`, and the withdrawn `in` and `jw`, are read as `id`, `en`, `jv`, `su` and `ms`. See [Language codes](../docs/data-format.md#language-codes) for the codes the engine knows.
 
@@ -208,7 +208,7 @@ Flags are suggestions for a human look. Nothing is deleted.
 
 ### Screening
 
-`personal_data`, `link`, `needs_care` and `unscreened_script` do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` names what kind of thing was found ("Has what looks like a phone number, masked in quotes.") and never repeats it. They are found with plain patterns in [`screen.py`](src/benang_merah/screen.py), in the text fields only:
+`personal_data`, `link`, `needs_care` and `unscreened_script` do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` names what kind of thing was found ("Has what looks like a phone number, masked in quotes.") and never repeats it. They are found with plain patterns in [`screen.py`](src/benang_merah/screen.py), in the text and title fields, since a wiki shows titles in its reading box:
 
 - phone numbers: a number starting with `08` or `628` with 9 to 14 digits, or `+` and 8 to 15 digits, written with spaces, dots, hyphens or brackets;
 - ID numbers: a run of 15 or more digits, such as a NIK or a family card number;

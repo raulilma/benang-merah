@@ -520,4 +520,13 @@ def build_document(
             for response in texted
             if response.id not in screened and (aid := dictionary_gloss(response, dictionary))
         }
+    # The page and revision each proposal was read from, so that a wiki quotes it
+    # only while it still says what was screened here.
+    revisions = {
+        response.id: {"page_id": response.page_id, "revision_id": response.revision_id}
+        for response in responses
+        if response.page_id is not None and response.revision_id is not None
+    }
+    if revisions:
+        document["revisions"] = revisions
     return document
