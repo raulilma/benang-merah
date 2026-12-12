@@ -282,6 +282,7 @@
 .reader-view__step {
   display: flex;
   flex-wrap: wrap;
+  justify-content: space-between;
   gap: 0.5rem 1.5rem;
   margin-top: var(--space-m);
   padding-top: var(--space-xs);
@@ -289,7 +290,8 @@
   font: var(--step--1)/1.45 var(--font-sans);
 }
 
-.reader-view__step a[rel="next"] {
+/* Stacked at the left when they do not fit side by side. */
+.reader-view__step a[rel="next"]:only-child {
   margin-left: auto;
 }
 
