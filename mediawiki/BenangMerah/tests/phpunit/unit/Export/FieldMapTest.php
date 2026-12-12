@@ -65,6 +65,13 @@ class FieldMapTest extends TestCase {
 			'a setting without "question" keeps its default' );
 	}
 
+	public function testALanguageCanBeInAScriptAsMediaWikiCodesIt() {
+		$map = new FieldMap( array_replace_recursive( self::defaults(), [
+			'text' => [ 'ban-bali' => 'Response text ban-bali' ],
+		] ) );
+		$this->assertSame( 'Response text ban-bali', $map->getTextProperties()['ban-bali'] );
+	}
+
 	public static function provideBadMaps(): array {
 		return [
 			'unknown key' => [ [ 'wikithon' => 'W', 'text' => [ 'id' => 'T' ], 'texts' => [] ], 'texts' ],
@@ -72,6 +79,8 @@ class FieldMapTest extends TestCase {
 			'empty property name' => [ [ 'wikithon' => ' ', 'text' => [ 'id' => 'T' ] ], 'wikithon' ],
 			'no text at all' => [ [ 'wikithon' => 'W', 'text' => [ 'id' => null ] ], 'text' ],
 			'language code with capitals' => [ [ 'wikithon' => 'W', 'text' => [ 'JV' => 'T' ] ], 'JV' ],
+			'script as BCP 47 writes it' => [ [ 'wikithon' => 'W', 'text' => [ 'ban-Bali' => 'T' ] ], 'ban-Bali' ],
+			'language code with a region' => [ [ 'wikithon' => 'W', 'text' => [ 'en-gb' => 'T' ] ], 'en-gb' ],
 			'language code with a line feed after it' => [
 				[ 'wikithon' => 'W', 'text' => [ "jv\n" => 'T' ] ], "\"jv\n\"",
 			],

@@ -118,7 +118,7 @@ $wgBenangMerahFieldMap = [
 ];
 ```
 
-Language codes must be two or three lowercase letters, as in the responses format. `exportResponses.php` stops with a clear message when the map is not usable.
+Language codes are written as in the responses format: two or three lowercase letters, with a script of four after a hyphen if any, such as `ban-bali`. `exportResponses.php` stops with a clear message when the map is not usable.
 
 `question` names properties of the Wikithon page itself, not of a response: `exportResponses.php --question-output` reads the Wikithon's question from them (see [Export the responses](#1-export-the-responses)). A wiki whose Wikithon pages do not store their question can leave them as they are, or set each to `null`.
 
@@ -285,7 +285,7 @@ Curators also see, under each group:
 |---|---|
 | Confirm, Reject | Sets the status. A rejected group stays visible, marked as rejected |
 | Mark as priority, Remove priority | Priority groups are what `{{#benangmerah:}}` shows |
-| Label | A label per language; the engine's suggestion becomes the curator's label. The engine suggests none for a group of two, or for a group whose members share no keyword; such a group shows as "Group g12" until a curator names it. The form has a field for each language the group has a label in, and for the wiki's language, Indonesian, English and the curator's own language, each one whose code the schema can store |
+| Label | A label per language; the engine's suggestion becomes the curator's label. The engine suggests none for a group of two, or for a group whose members share no keyword; such a group shows as "Group g12" until a curator names it. The form has a field for each language the group has a label in, and for the wiki's language, Indonesian, English and the curator's own language, each one whose code the schema can store, so a curator who reads Balinese script gets a field for `ban-bali`. A view shows the label in the reader's language, or in the first one MediaWiki falls back to from it (from `ban-bali` to `ban`, then to `id`), then in the wiki's language, Indonesian and English |
 | Note | Context for other curators and readers |
 | Merge | Moves a group's proposals into another group. The link under the group opens a page with one menu of the groups that can take it; the menu starts empty, so nothing is merged until a curator chooses a group. The merged group keeps its own members and can be split off again with Undo merge |
 | Move, New group | Moves some proposals into another group or out of every group, or makes a new group of some. The link under the group opens the page of its proposals, with a box to choose each one and one menu of where the chosen ones go: another group, or the unique voices. The menu starts empty, so nothing moves until a curator chooses a place. The second button makes a new group of the chosen proposals instead, at least two, right after the group they came from. The unique voices have such a page too, linked under them, from which they move into a group or make a new one |

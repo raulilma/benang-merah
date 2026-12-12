@@ -17,7 +17,7 @@ class SchemaValidatorTest extends TestCase {
 
 	/** Each pattern in the schemas, with values it must accept. */
 	private const ACCEPT = [
-		'^[a-z]{2,3}$(?![\s\S])' => [ 'id', 'jv', 'ace' ],
+		'^[a-z]{2,3}(-[a-z]{4})?$(?![\s\S])' => [ 'id', 'jv', 'ace', 'ban-bali', 'ms-arab' ],
 		'^g[0-9]+$(?![\s\S])' => [ 'g1', 'g12' ],
 		'^(g[0-9]+|unique)$(?![\s\S])' => [ 'g3', 'unique' ],
 	];
