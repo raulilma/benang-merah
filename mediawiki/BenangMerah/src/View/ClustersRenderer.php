@@ -9,6 +9,7 @@ use Exception;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
 use MediaWiki\Extension\BenangMerah\Clusters\LiveExcerpt;
+use MediaWiki\Extension\BenangMerah\Clusters\ShownCounts;
 use MediaWiki\Extension\BenangMerah\ProposalSet;
 use MediaWiki\Html\Html;
 use MediaWiki\Language\Language;
@@ -35,6 +36,12 @@ use stdClass;
  * direction controls (see DirectionControls), so that it shows in the order
  * it is stored, and in an element of its own with dir="auto", so that a word
  * in a right to left script cannot move the interface's words around it.
+ *
+ * Every count, and every list a count goes with, leaves out the proposals the
+ * reader may not see (see ShownCounts): a withdrawn proposal, or one whose
+ * consent does not count, is counted nowhere, as it is listed nowhere. Only a
+ * group's representatives still say that one of them was withdrawn, in place
+ * of its words.
  */
 class ClustersRenderer {
 
@@ -60,6 +67,8 @@ class ClustersRenderer {
 
 	private ?ProposalSet $proposals;
 
+	private ?ShownCounts $counts;
+
 	/** @var array<string,Title> Pages linked from the output, by prefixed DB key */
 	private array $linkedTitles = [];
 
@@ -72,21 +81,34 @@ class ClustersRenderer {
 	 * @param LinkRenderer $linkRenderer
 	 * @param LanguageNameUtils $languageNameUtils
 	 * @param ProposalSet|null $proposals What the reader may see of the proposals, for the
-	 *  views that name and quote them. Leave it out for output that is cached, which
-	 *  names and quotes no proposal; without it, every proposal reads as withdrawn.
+	 *  views that name and quote them. Leave it out for output that names and quotes no
+	 *  proposal; without it, every proposal reads as withdrawn.
+	 * @param ShownCounts|null $counts Which proposals of the result the reader may see,
+	 *  for the counts and the lists; without it, every count leaves every proposal out
 	 */
 	public function __construct(
 		MessageLocalizer $localizer,
 		Language $language,
 		LinkRenderer $linkRenderer,
 		LanguageNameUtils $languageNameUtils,
-		?ProposalSet $proposals = null
+		?ProposalSet $proposals = null,
+		?ShownCounts $counts = null
 	) {
 		$this->localizer = $localizer;
 		$this->language = $language;
 		$this->linkRenderer = $linkRenderer;
 		$this->languageNameUtils = $languageNameUtils;
 		$this->proposals = $proposals;
+		$this->counts = $counts;
+	}
+
+	/**
+	 * @param ClustersDocument $doc
+	 * @return ShownCounts What the views count of the result: the counts given to
+	 *  this renderer, or, without them, none of its proposals
+	 */
+	public function shownCounts( ClustersDocument $doc ): ShownCounts {
+		return $this->counts ?? new ShownCounts( $doc, [] );
 	}
 
 	/**
@@ -176,7 +198,7 @@ class ClustersRenderer {
 	}
 
 	/**
-	 * Counts and the language mix.
+	 * Counts and the language mix, of the proposals the reader may see.
 	 *
 	 * @param ClustersDocument $doc
 	 * @return string HTML
@@ -186,12 +208,14 @@ class ClustersRenderer {
 			$doc->getTopLevelGroups(),
 			static fn ( stdClass $group ) => ClustersDocument::getStatus( $group ) !== 'rejected'
 		) );
+		$counts = $this->shownCounts( $doc );
+		$shown = $counts->summary();
 		$stats = [
-			'benangmerah-count-total' => $doc->getCount( 'responses_total' ),
+			'benangmerah-count-total' => $shown['total'],
 			'benangmerah-count-groups' => $groups,
-			'benangmerah-count-grouped' => $doc->getCount( 'responses_grouped' ),
-			'benangmerah-count-unique' => $doc->getCount( 'responses_unique' ),
-			'benangmerah-count-flagged' => $doc->getCount( 'responses_flagged' ),
+			'benangmerah-count-grouped' => $shown['grouped'],
+			'benangmerah-count-unique' => $shown['unique'],
+			'benangmerah-count-flagged' => $shown['flagged'],
 		];
 		$items = '';
 		foreach ( $stats as $key => $count ) {
@@ -203,7 +227,12 @@ class ClustersRenderer {
 			);
 		}
 		$html = Html::rawElement( 'dl', [ 'class' => 'ext-benangmerah-stats' ], $items );
-		return $html . $this->renderLanguageTable( $doc->getLanguageCounts() );
+		$languages = $counts->languages();
+		if ( $languages === null ) {
+			return $html . Html::element( 'p', [ 'class' => 'ext-benangmerah-languages-unknown' ],
+				$this->msg( 'benangmerah-languages-unknown' )->text() );
+		}
+		return $html . $this->renderLanguageTable( $languages );
 	}
 
 	/**
@@ -307,9 +336,9 @@ class ClustersRenderer {
 		$head = $this->renderLabel( $group, 'h3', [ 'id' => "$anchor-label" ] ) .
 			Html::rawElement( 'ul', [ 'class' => 'ext-benangmerah-chips' ], $this->statusChips( $group ) );
 
-		$size = $doc->getCombinedSize( $group );
+		$counts = $this->shownCounts( $doc );
 		$facts = [
-			$this->msg( 'benangmerah-group-size' )->numParams( $size )->escaped(),
+			$this->msg( 'benangmerah-group-size' )->numParams( $counts->size( $group ) )->escaped(),
 			$this->msg( 'benangmerah-group-id' )->plaintextParams( $id )->escaped(),
 			$this->msg( ClustersDocument::isCuratorLabel( $group )
 				? 'benangmerah-label-curator' : 'benangmerah-label-auto' )->escaped(),
@@ -319,7 +348,7 @@ class ClustersRenderer {
 				->plaintextParams( $this->language->formatNum( round( (float)$group->cohesion, 2 ) ) )->escaped();
 		}
 		$body = $this->factList( $facts );
-		$body .= $this->languageChips( $doc->getCombinedLanguages( $group ) );
+		$body .= $this->languageChips( $counts->groupLanguages( $group ) ?? [] );
 		$body .= $this->renderBorderline( $group );
 
 		$keywords = [];
@@ -343,7 +372,7 @@ class ClustersRenderer {
 		if ( $merged ) {
 			$items = '';
 			foreach ( $merged as $child ) {
-				$size = (int)( $child->size ?? 0 );
+				$size = $counts->ownSize( $child );
 				$text = $this->labelOrNull( $child ) === null
 					? $this->msg( 'benangmerah-merged-item-unlabelled' )->plaintextParams( (string)$child->id )
 						->numParams( $size )->escaped()
@@ -377,7 +406,7 @@ class ClustersRenderer {
 	 * @return string HTML for the unique voices
 	 */
 	public function renderUnique( ClustersDocument $doc, ?Slice $slice = null ): string {
-		$unique = $doc->getUnique();
+		$unique = $this->shownCounts( $doc )->unique();
 		if ( !$unique ) {
 			return Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
 				$this->msg( 'benangmerah-unique-none' )->text() );
@@ -520,7 +549,7 @@ class ClustersRenderer {
 	 * @return string HTML table of flagged responses
 	 */
 	public function renderFlags( ClustersDocument $doc, ?Slice $slice = null, array $kept = [] ): string {
-		$flags = $doc->getFlags();
+		$flags = $this->shownCounts( $doc )->flags();
 		if ( !$flags ) {
 			return Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
 				$this->msg( 'benangmerah-flags-none' )->text() );
@@ -602,11 +631,11 @@ class ClustersRenderer {
 	}
 
 	/**
-	 * The short view on the result page. It shows no excerpts, so cached copies
-	 * never keep the words of someone who opts out later. Its table lists the
-	 * first page of groups and links to the next one on Special:BenangMerah,
-	 * which shows the groups a page at a time, so that the page costs about the
-	 * same however many groups a result has.
+	 * The short view on the result page. It shows no excerpts and names no
+	 * proposal. Its counts are those of the proposals the reader may see, so
+	 * the page is made again at each view (see ClustersContentHandler). Its
+	 * table lists the first page of groups and links to the next one on
+	 * Special:BenangMerah, which shows the groups a page at a time.
 	 *
 	 * @param ClustersDocument $doc
 	 * @param Title $resultPage
@@ -625,6 +654,7 @@ class ClustersRenderer {
 		$html .= $this->heading( 'h2', 'benangmerah-heading-groups' ) . $this->renderChance( $doc );
 		$groups = $doc->getTopLevelGroups();
 		$slice = new Slice( count( $groups ), 0, self::GROUPS_PER_PAGE );
+		$counts = $this->shownCounts( $doc );
 		$rows = '';
 		$borderline = false;
 		foreach ( $slice->items( $groups ) as $group ) {
@@ -633,7 +663,7 @@ class ClustersRenderer {
 				Html::element( 'td', [], (string)$group->id ) .
 				Html::rawElement( 'td', [], $this->renderLabel( $group, 'span' ) ) .
 				Html::element( 'td', [ 'class' => 'ext-benangmerah-num' ],
-					$this->language->formatNum( $doc->getCombinedSize( $group ) ) ) .
+					$this->language->formatNum( $counts->size( $group ) ) ) .
 				Html::rawElement( 'td', [], Html::rawElement( 'ul', [ 'class' => 'ext-benangmerah-chips' ],
 					$this->statusChips( $group ) ) )
 			);
@@ -708,7 +738,8 @@ class ClustersRenderer {
 
 	/**
 	 * Priority groups, for {{#benangmerah:}} on an issue page. Labels, sizes,
-	 * languages and notes only: no excerpts.
+	 * languages and notes only: no excerpts. The sizes and languages are those
+	 * of the proposals a reader may see.
 	 *
 	 * @param ClustersDocument $doc
 	 * @return string HTML
@@ -730,20 +761,21 @@ class ClustersRenderer {
 				$this->msg( 'benangmerah-source-' . $doc->getSource() )->text() );
 		}
 		$html .= $this->renderChance( $doc );
+		$counts = $this->shownCounts( $doc );
 		$items = '';
 		foreach ( $doc->getPriorityGroups() as $group ) {
 			$languages = [];
-			foreach ( $doc->getCombinedLanguages( $group ) as $lang => $count ) {
+			foreach ( $counts->groupLanguages( $group ) ?? [] as $lang => $count ) {
 				$languages[] = $this->msg( 'benangmerah-language-count' )
 					->plaintextParams( $this->language->ucfirst( $this->languageName( $lang ) ) )
 					->numParams( $count )->escaped();
 			}
+			$size = $counts->size( $group );
 			$item = $this->renderLabel( $group, 'span', [ 'class' => 'ext-benangmerah-embed-label' ] ) . ' ' .
-				Html::rawElement( 'span', [ 'class' => 'ext-benangmerah-embed-facts' ],
-					$this->msg( 'benangmerah-embed-facts' )
-						->numParams( $doc->getCombinedSize( $group ) )
-						->rawParams( $this->language->commaList( $languages ) )
-						->escaped()
+				Html::rawElement( 'span', [ 'class' => 'ext-benangmerah-embed-facts' ], $languages
+					? $this->msg( 'benangmerah-embed-facts' )
+						->numParams( $size )->rawParams( $this->language->commaList( $languages ) )->escaped()
+					: $this->msg( 'benangmerah-group-size' )->numParams( $size )->escaped()
 				);
 			if ( ClustersDocument::getBorderline( $group ) ) {
 				$item .= Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-borderline' ],
@@ -1022,16 +1054,19 @@ class ClustersRenderer {
 	}
 
 	/**
-	 * The proposals of a group and of the groups merged into it: up to
-	 * GROUP_MEMBERS of them, and for a larger group, a link to the page that
-	 * lists them all.
+	 * The proposals of a group and of the groups merged into it that the reader
+	 * may see: up to GROUP_MEMBERS of them, and for a larger group, a link to
+	 * the page that lists them all.
 	 *
 	 * @param ClustersDocument $doc
 	 * @param stdClass $group
-	 * @return string HTML
+	 * @return string HTML, empty when the reader may see none of them
 	 */
 	private function renderMembers( ClustersDocument $doc, stdClass $group ): string {
-		$members = $doc->getCombinedMembers( $group );
+		$members = $this->shownCounts( $doc )->members( $group );
+		if ( !$members ) {
+			return '';
+		}
 		$slice = new Slice( count( $members ), 0, self::GROUP_MEMBERS );
 		$items = '';
 		foreach ( $slice->items( $members ) as $responseId ) {

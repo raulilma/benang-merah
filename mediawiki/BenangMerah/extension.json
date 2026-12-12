@@ -98,7 +98,8 @@
 			"services": [
 				"BenangMerah.WikithonPages",
 				"LanguageNameUtils",
-				"UserFactory"
+				"UserFactory",
+				"BenangMerah.ProposalLookup"
 			]
 		},
 		"answers": {
@@ -132,6 +133,7 @@
 		"MovePageIsValidMove": "main",
 		"ListDefinedTags": "main",
 		"ChangeTagsListActive": "main",
+		"OutputPageParserOutput": "main",
 		"ArticleViewFooter": "readingbox",
 		"RevisionDataUpdates": "answers",
 		"RevisionRecordInserted": "answers",

@@ -6,6 +6,7 @@ namespace MediaWiki\Extension\BenangMerah;
 use MediaWiki\Cache\LinkBatchFactory;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\LiveExcerpt;
+use MediaWiki\Extension\BenangMerah\Clusters\ShownCounts;
 use MediaWiki\Extension\BenangMerah\Export\ExportException;
 use MediaWiki\Extension\BenangMerah\Export\ResponseExporter;
 use MediaWiki\Page\PageStore;
@@ -190,6 +191,19 @@ class ProposalLookup {
 			}
 		}
 		return new ProposalSet( $shown, $texts, $canQuote, $named, $changed );
+	}
+
+	/**
+	 * What the views count: which of the given proposals the reader may see, as
+	 * load() decides it, without reading any words.
+	 *
+	 * @param Authority $reader Who the view is for
+	 * @param ClustersDocument $result The result that names the proposals
+	 * @param string[] $responseIds The proposals to count
+	 * @return ShownCounts
+	 */
+	public function count( Authority $reader, ClustersDocument $result, array $responseIds ): ShownCounts {
+		return new ShownCounts( $result, $this->load( $reader, $result, $responseIds, [] )->getShownIds() );
 	}
 
 	/**

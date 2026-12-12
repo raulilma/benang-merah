@@ -25,7 +25,8 @@ use stdClass;
  * choose each one, and one menu of where to move them. The proposals an import
  * suggested for a group are listed on that page too, each with a box, to move
  * them in or turn them down; each entry on the list of decisions an import
- * could not carry over has one menu of the groups to give them to.
+ * could not carry over has one menu of the groups to give them to. Every count
+ * leaves out the proposals the curator may not see.
  */
 class CurationForms {
 
@@ -123,7 +124,7 @@ class CurationForms {
 	 *  the group, outside the folded controls so that it shows, or nothing
 	 */
 	private function suggestionsLink( ClustersDocument $doc, stdClass $group ): string {
-		$count = count( $doc->getOpenSuggestions( $group ) );
+		$count = count( $this->renderer->shownCounts( $doc )->filter( $doc->getOpenSuggestions( $group ) ) );
 		if ( !$count ) {
 			return '';
 		}
@@ -458,7 +459,7 @@ class CurationForms {
 			? $this->msg( 'benangmerah-merge-option-unlabelled' )->plaintextParams( (string)$target->id )
 			: $this->msg( 'benangmerah-merge-option' )
 				->plaintextParams( (string)$target->id, self::FSI . $label . self::PDI );
-		$text = $message->numParams( $doc->getCombinedSize( $target ) )->text();
+		$text = $message->numParams( $this->renderer->shownCounts( $doc )->size( $target ) )->text();
 		if ( ClustersDocument::getBorderline( $target ) ) {
 			// A menu option holds text only, so the borderline mark is in words.
 			$text = $this->msg( 'benangmerah-merge-option-borderline' )->plaintextParams( $text )->text();

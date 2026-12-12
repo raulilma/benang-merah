@@ -208,6 +208,7 @@
 	"benangmerah-languages-language": "Language",
 	"benangmerah-languages-responses": "Proposals",
 	"benangmerah-languages-share": "Share",
+	"benangmerah-languages-unknown": "The mix of languages is not shown: the result does not give the language of every proposal that is not shown, so the mix of the others cannot be worked out.",
 	"benangmerah-group-size": "{{PLURAL:$1|$1 proposal|$1 proposals}}",
 	"benangmerah-group-id": "group $1",
 	"benangmerah-label-auto": "label suggested by the engine",

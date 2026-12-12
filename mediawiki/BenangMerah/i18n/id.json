@@ -208,6 +208,7 @@
 	"benangmerah-languages-language": "Bahasa",
 	"benangmerah-languages-responses": "Usulan",
 	"benangmerah-languages-share": "Porsi",
+	"benangmerah-languages-unknown": "Campuran bahasa tidak ditampilkan: hasil ini tidak menyebut bahasa setiap usulan yang tidak ditampilkan, jadi campuran usulan yang lain tidak bisa dihitung.",
 	"benangmerah-group-size": "$1 usulan",
 	"benangmerah-group-id": "kelompok $1",
 	"benangmerah-label-auto": "label yang disarankan mesin",
