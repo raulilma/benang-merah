@@ -48,7 +48,7 @@
         "duplicate_similarity": 0.9,
         "mismatch_min_words": 3,
         "mismatch_ratio": 3.0,
-        "placeholders": 42,
+        "placeholders": 50,
         "needs_care": {
           "entries": 35,
           "sha256": "265c634828d70411f64557167f5d6b35edf8e4c2abc3f6517dea379c87023ab8"
