@@ -47,10 +47,11 @@ Each part has its own workflow, which runs when a pull request touches that part
 
 A separate workflow, [`audit.yml`](.github/workflows/audit.yml), checks every lock file against public advisories (pip-audit for `engine/uv.lock` and `eval/uv.lock`, `composer audit` for the extension's development tools, `npm audit` for the site check) when a lock file changes and every Monday.
 
-Every pull request also runs these three checks, so run them locally before you push:
+Every pull request also runs these four checks, so run them locally before you push:
 
 ```sh
 python3 tools/check_text.py
+python3 tools/check_links.py
 uv run --no-project --with jsonschema --with rfc3339-validator python tools/validate_json.py
 python3 tools/check_versions.py
 ```

@@ -47,10 +47,11 @@ Setiap bagian punya workflow sendiri, yang berjalan ketika sebuah pull request m
 
 Workflow tersendiri, [`audit.yml`](.github/workflows/audit.yml), memeriksa setiap berkas lock terhadap daftar kerentanan publik (pip-audit untuk `engine/uv.lock` dan `eval/uv.lock`, `composer audit` untuk alat pengembangan ekstensi, `npm audit` untuk pemeriksaan situs) setiap kali berkas lock berubah dan setiap Senin.
 
-Setiap pull request juga menjalankan tiga pemeriksaan ini, jadi jalankan dulu di komputer Anda sebelum push:
+Setiap pull request juga menjalankan empat pemeriksaan ini, jadi jalankan dulu di komputer Anda sebelum push:
 
 ```sh
 python3 tools/check_text.py
+python3 tools/check_links.py
 uv run --no-project --with jsonschema --with rfc3339-validator python tools/validate_json.py
 python3 tools/check_versions.py
 ```

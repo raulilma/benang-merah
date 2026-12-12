@@ -17,6 +17,14 @@ jobs:
       - name: No dash punctuation
         run: python3 tools/check_text.py
 
+  links:
+    name: Links inside the repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Every link to a file, folder, heading or id in the repository resolves
+        run: python3 tools/check_links.py
+
   json:
     name: Schemas and examples
     runs-on: ubuntu-latest
