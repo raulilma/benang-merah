@@ -79,7 +79,7 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 
 | Field | Meaning |
 |---|---|
-| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline`, `keyword_langs` and `member_details` to groups, six flag reasons (`personal_data`, `link`, `needs_care`, `unscreened_script`, `too_long`, `unreadable_script`), the `masked` and `truncated` marks on excerpts, `closest_group` on unique voices, `neighbours`, `glosses` and `revisions`. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
+| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline`, `keyword_langs` and `member_details` to groups, six flag reasons (`personal_data`, `link`, `needs_care`, `unscreened_script`, `too_long`, `unreadable_script`) and `read_first`, which only a wiki writes (see [Flags](#flags)), the `masked` and `truncated` marks on excerpts, `closest_group` on unique voices, `neighbours`, `glosses` and `revisions`. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
 | `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. `settings.threshold` records how the threshold was chosen and the model's `floor`, below which no two proposals share a group (`null` when the model has none). With an ONNX model, `settings.machine` records the CPU, the vector instructions it offers and the ONNX Runtime version: the 8-bit models round a little differently on different CPUs, so two results can only be compared knowing where each was made. |
 | `wikithon` | The question, in the languages it was asked in, and `source`: `synthetic`, `nusax` or `wiki`. |
 | `summary` | Counts: total, grouped, unique, flagged, and proposals per original language. |
@@ -192,8 +192,11 @@ Excerpts quote only a few proposals of each group. So that whoever shows any pro
 | `unscreened_script` | A text has script that screening cannot read word by word: Lontara or Makasar, whose reading loses final consonants, or Balinese or Javanese written without spaces between words. The proposal is grouped as usual, but none of its words are quoted (since 1.1). |
 | `too_long` | A text or title is longer than the 20,000 characters the engine reads (see [Input](#input-responsesjsonl)), so the engine read and screened only its start. The proposal is grouped as usual on what was read, but none of its words are quoted (since 1.1). |
 | `unreadable_script` | Every text is in a script the matching model cannot read, even after the engine has written the scripts it knows in Latin letters, so the proposal is listed in `unique` for a person to read (since 1.1). |
+| `read_first` | Written by a wiki, never by the engine: the copy of a result that a wiki keeps gives it in place of `personal_data`, `link`, `needs_care`, `unscreened_script` and `too_long`, after the flag's other reasons, and drops the flag's `detail` and the `masked` mark of its excerpts (since 1.1). A flag with `read_first` gives none of the five and no `detail`. |
 
 Flags are suggestions for a human, not judgements, and nothing is deleted because of them. `personal_data`, `link`, `needs_care`, `unscreened_script` and `too_long` do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` says what kind of thing was found, and whether only the Latin reading of a traditional script showed it, or which script could not be read word by word, and never repeats it. `unreadable_script` says nothing about the writer or the script either, only about the model.
+
+Which of the five a proposal has, and the `detail`, still tell a reader something about it that its words do not show at a glance, and anyone who may read a wiki page may read its history and its raw text. So the [MediaWiki extension](../mediawiki/README.md#privacy) keeps them for curators only, apart from the result page, which gives the one neutral reason `read_first` instead. A proposal with `read_first` is held back from quotes as for the five.
 
 ## Licence
 

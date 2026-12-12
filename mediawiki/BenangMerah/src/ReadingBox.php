@@ -5,11 +5,13 @@ namespace MediaWiki\Extension\BenangMerah;
 
 use MediaWiki\Config\Config;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
+use MediaWiki\Extension\BenangMerah\Clusters\ReadingKeys;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Languages\LanguageNameUtils;
 use MediaWiki\Linker\LinkRenderer;
 use MediaWiki\Page\Article;
 use MediaWiki\Page\Hook\ArticleViewFooterHook;
+use MediaWiki\Permissions\Authority;
 use MediaWiki\Title\Title;
 use stdClass;
 
@@ -27,7 +29,9 @@ use stdClass;
  * withdrawn leaves the box at the next view, and a page that shows the box
  * tells browsers and caches not to keep it. The box appears only on a proposal
  * page that the views may show themselves, and only when its reader may see at
- * least one of the close proposals.
+ * least one of the close proposals. It reads only the results that the reading
+ * index (see ReadingIndex) says name the proposal, and only those its reader
+ * may read: a wiki can keep its results out of some readers' reach.
  *
  * Whether contributors want to see other people's proposals on their own page
  * is a question for the youth panel, so the box is off until a wiki turns it on.
@@ -44,6 +48,8 @@ class ReadingBox implements ArticleViewFooterHook {
 
 	private MovedPages $movedPages;
 
+	private ReadingIndex $readingIndex;
+
 	private LinkRenderer $linkRenderer;
 
 	private LanguageNameUtils $languageNameUtils;
@@ -54,6 +60,7 @@ class ReadingBox implements ArticleViewFooterHook {
 	 * @param ProposalLookup $lookup
 	 * @param WikithonPages $pages
 	 * @param MovedPages $movedPages
+	 * @param ReadingIndex $readingIndex
 	 * @param LinkRenderer $linkRenderer
 	 * @param LanguageNameUtils $languageNameUtils
 	 */
@@ -63,6 +70,7 @@ class ReadingBox implements ArticleViewFooterHook {
 		ProposalLookup $lookup,
 		WikithonPages $pages,
 		MovedPages $movedPages,
+		ReadingIndex $readingIndex,
 		LinkRenderer $linkRenderer,
 		LanguageNameUtils $languageNameUtils
 	) {
@@ -71,6 +79,7 @@ class ReadingBox implements ArticleViewFooterHook {
 		$this->lookup = $lookup;
 		$this->pages = $pages;
 		$this->movedPages = $movedPages;
+		$this->readingIndex = $readingIndex;
 		$this->linkRenderer = $linkRenderer;
 		$this->languageNameUtils = $languageNameUtils;
 	}
@@ -92,12 +101,12 @@ class ReadingBox implements ArticleViewFooterHook {
 		) {
 			return;
 		}
-		$found = $this->findReadingList( $page );
+		$context = $article->getContext();
+		$found = $this->findReadingList( $page, $context->getAuthority() );
 		if ( !$found ) {
 			return;
 		}
 		[ $result, $ownId, $pointers ] = $found;
-		$context = $article->getContext();
 		$ids = array_map( static fn ( stdClass $pointer ): string => (string)$pointer->response_id, $pointers );
 		$proposals = $this->lookup->load(
 			$context->getAuthority(), $result, array_merge( [ $ownId ], $ids ), [], $ids
@@ -130,32 +139,31 @@ class ReadingBox implements ArticleViewFooterHook {
 	/**
 	 * Find the proposal in a result: by the id of its page, or in a result made
 	 * before results named pages by id, under the title its page has now, or
-	 * under one it had when the result was made, if it was moved since.
-	 * ProposalLookup then checks that the id leads to this very page.
+	 * under one it had when the result was made, if it was moved since. Only the
+	 * results the reading index names for it are read, and only those the reader
+	 * may read. ProposalLookup then checks that the id leads to this very page.
 	 *
 	 * @param Title $page
+	 * @param Authority $reader
 	 * @return array{0:ClustersDocument,1:string,2:stdClass[]}|null The result, the id
 	 *  it knows the proposal by, and the close proposals the box may list; null when
-	 *  no result has any
+	 *  no result the reader may read has any
 	 */
-	private function findReadingList( Title $page ): ?array {
+	private function findReadingList( Title $page, Authority $reader ): ?array {
 		$titles = array_merge( [ $page->getPrefixedDBkey() ], $this->movedPages->formerTitles( $page ) );
-		$total = $this->pages->countResults();
-		for ( $offset = 0; $offset < $total; $offset += WikithonPages::LIST_LIMIT ) {
-			foreach ( $this->pages->listResults( $offset ) as $result ) {
-				$pinned = $result->document->getRevisions();
-				$ids = array_keys( array_filter( $pinned,
-					static fn ( array $read ) => $read[0] === $page->getArticleID() ) );
-				foreach ( $titles as $title ) {
-					if ( !isset( $pinned[$title] ) ) {
-						$ids[] = $title;
-					}
-				}
-				foreach ( $ids as $id ) {
-					$pointers = $result->document->getReadingList( (string)$id );
-					if ( $pointers ) {
-						return [ $result->document, (string)$id, $pointers ];
-					}
+		$pageId = $page->getArticleID();
+		foreach ( $this->readingIndex->find( ReadingKeys::forPage( $pageId, $titles ) ) as $resultPage ) {
+			if ( !$reader->definitelyCan( 'read', $resultPage ) ) {
+				continue;
+			}
+			$result = $this->pages->loadLatest( $resultPage );
+			if ( !$result ) {
+				continue;
+			}
+			foreach ( ReadingKeys::ids( $result->document, $pageId, $titles ) as $id ) {
+				$pointers = $result->document->getReadingList( $id );
+				if ( $pointers ) {
+					return [ $result->document, $id, $pointers ];
 				}
 			}
 		}

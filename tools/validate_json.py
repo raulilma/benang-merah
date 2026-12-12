@@ -8,6 +8,8 @@ group member, a unique voice, or flagged empty, exactly once. Neighbours, too,
 point only to responses placed in a group or among the unique voices, never to
 the response itself, and to each one once. Dictionary glosses are only for
 responses placed that way that no screening flag keeps from being quoted. A
+flag with read_first, which a wiki gives in place of the screening reasons,
+gives none of them and no detail. A
 group that gives its keywords' languages gives one per keyword. A group's
 member details name exactly its members, a unique voice's closest group is a
 group of the result, the record of proposals curators moved says where
@@ -31,6 +33,8 @@ from jsonschema import Draft202012Validator, FormatChecker
 ROOT = Path(__file__).resolve().parent.parent
 # Flags that keep a proposal's words from being quoted (docs/data-format.md#flags).
 SCREENING = {"personal_data", "link", "needs_care", "unscreened_script", "too_long"}
+# What a wiki's copy of a result gives in their place.
+READ_FIRST = "read_first"
 
 
 def load_validator(name: str) -> Draft202012Validator:
@@ -125,7 +129,10 @@ def accounting_errors(doc: dict) -> list[str]:
             errors.append(f"{rid} is listed as its own neighbour")
         if len(set(pointed)) != len(pointed):
             errors.append(f"neighbours of {rid} name a response more than once")
-    screened = {f["response_id"] for f in doc["flags"] if set(f["reasons"]) & SCREENING}
+    for f in doc["flags"]:
+        if READ_FIRST in f["reasons"] and (set(f["reasons"]) & SCREENING or "detail" in f):
+            errors.append(f"the flag of {f['response_id']} gives read_first with a screening reason or a detail")
+    screened = {f["response_id"] for f in doc["flags"] if set(f["reasons"]) & (SCREENING | {READ_FIRST})}
     for rid in doc.get("glosses", {}):
         if rid not in seen:
             errors.append(f"glosses for {rid}, which is neither in a group nor a unique voice")
