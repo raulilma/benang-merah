@@ -225,6 +225,10 @@
 			"value": "Benang Merah opt-out",
 			"description": "The category a response page joins when its author says no, with or without the namespace prefix. It wins over any yes, in both modes. The category page must exist, or the export stops."
 		},
+		"BenangMerahSubobjects": {
+			"value": false,
+			"description": "Whether a subobject of a page, such as one that Semantic MediaWiki's #subobject makes, may be a proposal. false, the default: each proposal needs a page of its own, since consent, the author and review are decided for a whole page. exportResponses.php leaves out every subobject that carries the Wikithon property and counts it, and Special:BenangMerah withdraws any that a result names. true lets a page hold several proposals that all share its consent, its author and its review: only for a Wikithon where that is so."
+		},
 		"BenangMerahReadingBox": {
 			"value": false,
 			"description": "Whether each proposal page shows a reading box: up to three proposals in other languages that the engine found close to it, linked, with their titles and languages, read from their pages at each view and withdrawn as in every view. Off by default: whether contributors want to see other people's proposals on their own page is a question for the youth panel."

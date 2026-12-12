@@ -98,7 +98,8 @@ return [
 					$services->get( 'BenangMerah.ProposalPolicy' ),
 					StoreFactory::getStore(),
 					$services->get( 'BenangMerah.RevisionData' ),
-					(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 )
+					(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 ),
+					(bool)$services->getMainConfig()->get( 'BenangMerahSubobjects' )
 				);
 			} catch ( InvalidArgumentException $e ) {
 				$logger->warning( '$wgBenangMerahFieldMap: {message}', [ 'message' => $e->getMessage() ] );
@@ -112,7 +113,8 @@ return [
 			$services->getPageStore(),
 			$services->getRevisionLookup(),
 			$source,
-			$logger
+			$logger,
+			(bool)$services->getMainConfig()->get( 'BenangMerahSubobjects' )
 		);
 	},
 
