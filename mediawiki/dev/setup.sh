@@ -232,5 +232,13 @@ if [ ! -f "$STATE/clusters-synthetic" ]; then
 	touch "$STATE/clusters-synthetic"
 fi
 
+# 8. A wiki built before results had a reading index fills it from the result
+# pages it holds; each save of a result keeps it up to date since.
+if [ ! -f "$STATE/reading-index" ]; then
+	log "Filling the reading index from the result pages"
+	run reading-index refreshLinks --namespace 2440
+	touch "$STATE/reading-index"
+fi
+
 log "Done. The wiki is in $MW, its accounts in $WORK/credentials.env."
 log "Serve it with: php -d opcache.jit=disable -S 127.0.0.1:8080 -t $MW"
