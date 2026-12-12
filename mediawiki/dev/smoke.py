@@ -4,11 +4,13 @@
 smoke.sh starts the web server and runs this script. It checks, over HTTP:
 
 - the list and result views, in English and Indonesian, for readers, and the
-  styles they load;
+  styles they load, with a flag's reasons in the reader's language and the
+  engine's own note, which is in English only, after them, labelled as such;
 - that each wide table of the extension, the list of results and the table of
   groups on a result page, sits in a box that scrolls on a narrow screen,
   with role="region", a tab stop and a name, and that this check fails when
-  the box loses any of them;
+  the box loses any of them; and that the page loads the script that keeps
+  the tab stop only while the box can scroll;
 - curator actions with login and CSRF token, through the API and through the
   form on Special:BenangMerah: each makes a new revision with the right edit
   summary, user and tag, a stale base revision is refused as a conflict, an
@@ -131,6 +133,7 @@ Needs the jsonschema package: uv run --no-project --with jsonschema
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import http.cookiejar
 import json
@@ -150,8 +153,9 @@ from html.parser import HTMLParser
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-import make_scale
 from jsonschema import Draft202012Validator, FormatChecker
+
+import make_scale
 
 EXAMPLE = "Wikithon:Contoh_Kesehatan_Mental_di_Sekolah"
 SYNTHETIC = "Wikithon:Sintetis_Berani_Bercerita_di_Sekolah"
@@ -530,7 +534,8 @@ def result_dump(pages: list[tuple[str, dict]], comment: str) -> str:
             f"      <comment>{escape(comment)}</comment>\n"
             "      <model>BenangMerahClusters</model>\n"
             "      <format>application/json</format>\n"
-            f'      <text xml:space="preserve">{escape(json.dumps(data, ensure_ascii=False))}</text>\n'
+            '      <text xml:space="preserve">'
+            f"{escape(json.dumps(data, ensure_ascii=False))}</text>\n"
             "    </revision>\n"
             "  </page>\n"
             for title, data in pages
@@ -645,6 +650,14 @@ def check_reader_views(anon: Session, smw: bool) -> None:
         status == 200 and "Ringkasan" in html and "Dengan kata-kata mereka sendiri" in html,
         "the result view speaks Indonesian with uselang=id",
     )
+    engine_note = html.find(
+        'Catatan mesin sendiri, dalam bahasa Inggris:</span> <bdi lang="en">No text in any language'
+    )
+    check(
+        0 < html.find("Tidak ada teks dalam bahasa apa pun") < engine_note,
+        "a flag's reasons are in Indonesian, and the engine's own note, which is in English only,"
+        " follows them, labelled and marked as English",
+    )
 
     status, _, _ = anon.get("index.php", title="Special:BenangMerah/Wikithon:Tidak_Ada")
     check(status == 404, "a Wikithon without a result answers 404")
@@ -687,6 +700,11 @@ def check_scroll_boxes(anon: Session) -> None:
                 status == 200 and f"wikitable {table}" in html and not problems,
                 f"{what} ({lang}): its wide table scrolls in a named box that takes focus",
                 "; ".join(problems),
+            )
+            check(
+                "ext.benangMerah.scroll" in html,
+                f"{what} ({lang}) loads the script that keeps the tab stop only while the box"
+                " scrolls",
             )
             pages[table] = html
 
@@ -736,6 +754,29 @@ def check_curation(base: str, mw: Path, credentials: dict[str, str]) -> None:
     # above could leave that render cached. Start the decision a second later.
     time.sleep(1.1)
 
+    # The label form has a field in the wiki's language (English here),
+    # Indonesian, English, and the curator's language when MediaWiki knows it.
+    fields: dict[str, set[str]] = {}
+    for lang in ("en", "jv", "qqx"):
+        _, _, html = curator.get(
+            "index.php", title=f"Special:BenangMerah/{EXAMPLE}", uselang=lang, **{"bm-group": "g1"}
+        )
+        label = form_for(html, "rename", "g1")
+        fields[lang] = {
+            name[len("bm-label[") : -1]
+            for name in (label["fields"] if label else {})
+            if name.startswith("bm-label[")
+        }
+    check(
+        fields["en"] >= {"en", "id"}
+        and fields["jv"] >= {"en", "id", "jv"}
+        and "jv" not in fields["en"]
+        and "qqx" not in fields["qqx"],
+        "the label form offers the wiki's language, Indonesian, English and the curator's own"
+        " language, but no field for a code that is not a language",
+        json.dumps({k: sorted(v) for k, v in fields.items()}),
+    )
+
     # A decision through the form on Special:BenangMerah.
     status, _, html = curator.get("index.php", title=f"Special:BenangMerah/{EXAMPLE}", uselang="en")
     review = next(
@@ -768,7 +809,12 @@ def check_curation(base: str, mw: Path, credentials: dict[str, str]) -> None:
     check(
         group(after, "g1")["curation"]["priority"] is True, "g1 is a priority in the saved result"
     )
-    check("Saved, with the edit summary" in html, "the result view confirms the save")
+    saved = section(html, "g1")
+    check(
+        "Saved, with the edit summary" in saved and 'role="status"' in saved,
+        "the result view confirms the save as a status, in the group it acted on, where the page"
+        " opens",
+    )
 
     # The embed follows once the job queue has run.
     run_maintenance(mw, "runJobs")
@@ -866,6 +912,20 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
     before = latest_revision(curator, SYNTHETIC_RESULT_PAGE)
     data = before["data"]
     engine = json.loads((work / "synthetic.clusters.json").read_text(encoding="utf-8"))
+    imported = curator.api(
+        action="query", prop="revisions", titles=SYNTHETIC_RESULT_PAGE, rvdir="newer", rvlimit="1"
+    )["query"]["pages"][0]["revisions"][0]
+    unique = engine["summary"]["responses_unique"]
+    check(
+        imported["comment"].startswith("Benang Merah: imported a grouping result (")
+        and f" {unique} unique voice{'' if unique == 1 else 's'}, " in imported["comment"]
+        and re.search(
+            r"made on \d\d:\d\d, \d+ \w+ \d{4} \(UTC\) by Benang Merah ", imported["comment"]
+        )
+        is not None,
+        "the import's edit summary counts in words and gives the date the result was made, in UTC",
+        imported["comment"],
+    )
     check(
         {g["id"]: g["members"] for g in data["groups"]}
         == {g["id"]: g["members"] for g in engine["groups"]}
@@ -926,6 +986,18 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
         f"the merge page of {merged_id} has one required menu of every other group,"
         " with an empty first choice",
     )
+    # An option holds text only, so a label in it is isolated from the words
+    # around it, as dir="auto" would: U+2068 before it, U+2069 after it.
+    labelled = [
+        text
+        for gid, text in re.findall(r'<option value="(g\d+)">(.*?)</option>', html)
+        if gid in {g["id"] for g in groups if any(g["label"]["text"].values())}
+    ]
+    check(
+        bool(labelled) and all(re.search(": \u2068[^\u2069]+\u2069 [(]", t) for t in labelled),
+        "each label in the merge menu is isolated from the words around it",
+        "; ".join(labelled[:2]),
+    )
     assert merge is not None
     status, _, html = submit(curator, base, merge, **{"bm-into": ""})
     check(
@@ -985,6 +1057,17 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
     check(
         undo is not None and ("bm-op", "unmerge") in undo["buttons"],
         "the curator sees Undo merge next to the merged group",
+    )
+    # A person who uses speech input says what they see, so the name a screen
+    # reader gets begins with the button's text (WCAG 2.5.3, Label in Name).
+    check(
+        re.search(
+            rf'<button\b[^>]*\baria-label="Undo merge of group {re.escape(merged_id)}"[^>]*>'
+            r"Undo merge</button>",
+            html,
+        )
+        is not None,
+        "the Undo merge button's accessible name begins with its text and names the group",
     )
     assert undo is not None
     status, final_url, html = submit(curator, base, undo, **{"bm-op": "unmerge"})
@@ -1432,8 +1515,14 @@ def check_consent(
 
     def export(*args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["php", "maintenance/run.php", "BenangMerah:exportResponses"]
-            + ["--wikithon", CONSENT_WIKITHON, *args],
+            [
+                "php",
+                "maintenance/run.php",
+                "BenangMerah:exportResponses",
+                "--wikithon",
+                CONSENT_WIKITHON,
+                *args,
+            ],
             cwd=mw,
             capture_output=True,
             text=True,
@@ -1624,10 +1713,9 @@ def check_consent(
             "both records are in the log, under the page however it moved",
         )
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def other_settings(work: Path, values: dict | None) -> None:
@@ -1677,8 +1765,14 @@ def import_result(
 def export_wikithon(mw: Path, wikithon: str, *args: str) -> subprocess.CompletedProcess:
     """exportResponses.php for one Wikithon, which may fail."""
     return subprocess.run(
-        ["php", "maintenance/run.php", "BenangMerah:exportResponses", "--wikithon", wikithon]
-        + list(args),
+        [
+            "php",
+            "maintenance/run.php",
+            "BenangMerah:exportResponses",
+            "--wikithon",
+            wikithon,
+            *args,
+        ],
         cwd=mw,
         capture_output=True,
         text=True,
@@ -1851,10 +1945,9 @@ def check_proposal_pages(
                     answer.stderr.strip()[-300:],
                 )
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def check_reviewed(
@@ -1991,10 +2084,9 @@ def check_reviewed(
         if smw:
             exported(SECOND_WORDS, "after the rebuild")
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def with_controls(text: str, first: str, last: str = "") -> str:
@@ -2144,9 +2236,9 @@ def check_direction_controls(
         isolated = {
             "the question": f'<q lang="en" dir="auto">{question["en"]}</q>',
             "the label": f'<span lang="id" dir="auto">{label}</span>',
-            "the keyword": f"<bdi>{keyword}</bdi>",
+            "the keyword": f'<bdi lang="id">{keyword}</bdi>',
             "the note": f'<span class="ext-benangmerah-note-text" dir="auto">{note}</span>',
-            "the flag's detail": f"<bdi>{detail}</bdi>",
+            "the flag's detail": f'<bdi lang="en">{detail}</bdi>',
         }
         missing = [what for what, value in isolated.items() if value not in reader]
         if not re.search(rf'<a [^>]*dir="auto"[^>]*>{re.escape(shown_title)}</a>', reader):
@@ -2221,10 +2313,9 @@ def check_direction_controls(
             json.dumps(group(noted, "g1").get("curation"), ensure_ascii=False),
         )
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def marks(entry: dict) -> set[str]:
@@ -2404,10 +2495,9 @@ def check_borderline(
             "a schema 1.0 result, which has no borderline field, shows its groups without a mark",
         )
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def import_data(mw: Path, work: Path, data: dict, *args: str) -> subprocess.CompletedProcess:
@@ -3190,10 +3280,9 @@ def check_reading_box(
                 ", ".join(listed),
             )
     finally:
-        try:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
             clean_up()
-        except SystemExit:
-            pass  # A failure above is the one to report.
 
 
 def check_extensions(anon: Session, smw: bool) -> None:
@@ -3307,8 +3396,15 @@ class BenchServer:
         base = f"http://127.0.0.1:{port}"
         with self.log.open("a") as log:
             self.process = subprocess.Popen(
-                ["php", "-d", f"max_execution_time={BENCH_TIME_LIMIT}"]
-                + ["-S", f"127.0.0.1:{port}", "-t", str(self.mw)],
+                [
+                    "php",
+                    "-d",
+                    f"max_execution_time={BENCH_TIME_LIMIT}",
+                    "-S",
+                    f"127.0.0.1:{port}",
+                    "-t",
+                    str(self.mw),
+                ],
                 stdout=log,
                 stderr=subprocess.STDOUT,
             )

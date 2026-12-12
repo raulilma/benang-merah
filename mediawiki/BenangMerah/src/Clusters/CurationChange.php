@@ -15,7 +15,8 @@ class CurationChange {
 	 * @param stdClass $data The result after the action
 	 * @param bool $changed False when the action left the result as it was
 	 * @param string $summaryKey Key of the edit summary message
-	 * @param array<int,string|int> $summaryParams Its parameters
+	 * @param array<int,string|int|TextList> $summaryParams Its parameters: a number
+	 *  as an int, so the summary writes it the way its language writes numbers
 	 */
 	public function __construct(
 		public readonly stdClass $data,

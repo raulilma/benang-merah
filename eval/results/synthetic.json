@@ -476,6 +476,83 @@
           }
         }
       }
+    },
+    "e5-small-fp32": {
+      "model": {
+        "name": "e5-small-fp32",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Multilingual E5 small in full precision: the same model as e5-small, without its 8-bit rounding.",
+        "licence": "MIT",
+        "upstream": "intfloat/multilingual-e5-small",
+        "upstream_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        "dim": 384,
+        "pooling": "mean",
+        "prefix": "query: ",
+        "max_tokens": 512,
+        "download_bytes": 487351263,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "Xenova/multilingual-e5-small",
+          "revision": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
+          "path": "onnx/model.onnx",
+          "bytes": 470268533,
+          "sha256": "4aa845c27760e06e9a686b9d8b5d440eae4b6612cd09e5b522b716d3941f77ff"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-12T00:40:03+00:00",
+        "repository_commit": "8c4a5d1115b4e0c9e558ac458463d5c85200f8d5",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "Apple M3 Pro",
+          "logical_cpus": 12,
+          "memory_bytes": 19327352832,
+          "system": "Darwin 25.5.0",
+          "python_architecture": "arm64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.13",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.28,
+            "prior": 0.1757,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 15,
+            "grouped_responses": 37,
+            "unique": 33,
+            "ari": 0.1497,
+            "nmi": 0.7396,
+            "pair_recall": 0.0944,
+            "pair_precision": 0.7391
+          },
+          "translation_threshold": {
+            "threshold": 0.28,
+            "prior": 0.33,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 15,
+            "grouped_responses": 37,
+            "unique": 33,
+            "ari": 0.1497,
+            "nmi": 0.7396,
+            "pair_recall": 0.0944,
+            "pair_precision": 0.7391
+          }
+        }
+      }
     }
   }
 }

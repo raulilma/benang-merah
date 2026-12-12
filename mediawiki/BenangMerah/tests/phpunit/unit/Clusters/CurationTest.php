@@ -10,6 +10,7 @@ use MediaWiki\Extension\BenangMerah\Clusters\CurationChange;
 use MediaWiki\Extension\BenangMerah\Clusters\CurationException;
 use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
 use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
+use MediaWiki\Extension\BenangMerah\Clusters\TextList;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 
@@ -17,6 +18,7 @@ use stdClass;
  * @covers \MediaWiki\Extension\BenangMerah\Clusters\Curation
  * @covers \MediaWiki\Extension\BenangMerah\Clusters\CurationChange
  * @covers \MediaWiki\Extension\BenangMerah\Clusters\CurationException
+ * @covers \MediaWiki\Extension\BenangMerah\Clusters\TextList
  */
 class CurationTest extends TestCase {
 
@@ -101,7 +103,11 @@ class CurationTest extends TestCase {
 			'whitespace is tidied and an empty language is removed'
 		);
 		$this->assertSame( 'benangmerah-editsummary-rename', $change->summaryKey );
-		$this->assertSame( [ 'g2', 'teman sebaya yang mendengar / kanca sing ngrungokake' ], $change->summaryParams );
+		$this->assertEquals(
+			[ 'g2', new TextList( TextList::SEMICOLON, [ 'teman sebaya yang mendengar', 'kanca sing ngrungokake' ] ) ],
+			$change->summaryParams,
+			'the labels go to the edit summary as a list, which the wiki\'s language joins its own way'
+		);
 		self::assertStillValid( $change );
 
 		$same = Curation::apply( $change->data, 'rename', 'g2', [ 'labels' => (array)$label->text ] );
@@ -187,8 +193,8 @@ class CurationTest extends TestCase {
 		] );
 		$this->assertSame( [ 'id' => 'teman sebaya 24 jam' ], (array)$renamed->data->groups[1]->label->text,
 			'a label of nothing but controls is no label' );
-		$this->assertSame( [ 'g2', 'teman sebaya 24 jam' ], $renamed->summaryParams,
-			'the edit summary has none either' );
+		$this->assertEquals( [ 'g2', new TextList( TextList::SEMICOLON, [ 'teman sebaya 24 jam' ] ) ],
+			$renamed->summaryParams, 'the edit summary has none either' );
 
 		$noted = Curation::apply( self::fixture(), 'note', 'g1', [
 			'note' => "Baca \u{2067}lagi\u{2069}, kelas 1\u{202E}2",
@@ -223,7 +229,8 @@ class CurationTest extends TestCase {
 		$first = Curation::apply( self::fixture(), 'merge', 'g2', [ 'into' => 'g3' ] );
 		$second = Curation::apply( $first->data, 'merge', 'g3', [ 'into' => 'g1' ] );
 		$this->assertSame( 'benangmerah-editsummary-merge-with', $second->summaryKey );
-		$this->assertSame( [ 'g3', 'g1', 1, 'g2' ], $second->summaryParams );
+		$this->assertEquals( [ 'g3', 'g1', 1, new TextList( TextList::COMMA, [ 'g2' ] ) ], $second->summaryParams,
+			'the count is a number and the groups that moved along are a list' );
 		$this->assertSame( 'g1', $second->data->groups[1]->curation->merged_into, 'no chains of merges' );
 		self::assertStillValid( $second );
 		$this->assertSame( 7, ( new ClustersDocument( $second->data ) )->getCombinedSize( $second->data->groups[0] ) );

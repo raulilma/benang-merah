@@ -222,6 +222,7 @@ class SpecialBenangMerah extends SpecialPage {
 			return;
 		}
 		$pager = $renderer->pager( $slice, 'results', $this->getPageTitle(), [], 'bm-offset' );
+		$out->addModules( [ 'ext.benangMerah.scroll' ] );
 		$headers = '';
 		foreach ( [ 'wikithon', 'responses', 'groups', 'unique', 'flagged', 'priority', 'changed' ] as $column ) {
 			// Messages: benangmerah-list-wikithon, benangmerah-list-responses, benangmerah-list-groups,
@@ -322,11 +323,13 @@ class SpecialBenangMerah extends SpecialPage {
 	private function lastChange( Title $title, RevisionRecord $revision ): string {
 		$user = $revision->getUser( RevisionRecord::FOR_THIS_USER, $this->getAuthority() );
 		$when = $this->getLanguage()->userTimeAndDate( $revision->getTimestamp(), $this->getUser() );
-		return $this->msg( 'benangmerah-list-changed-by' )->rawParams(
+		$message = $this->msg( 'benangmerah-list-changed-by' )->rawParams(
 			htmlspecialchars( $when ),
 			$user ? Linker::userLink( $user->getId(), $user->getName() ) : $this->msg( 'rev-deleted-user' )->escaped(),
 			$this->historyLink( $title )
-		)->escaped();
+		);
+		// The user name too, for languages whose words change with the editor's gender.
+		return $message->params( $user ? $user->getName() : '' )->escaped();
 	}
 
 	/**
@@ -443,10 +446,13 @@ class SpecialBenangMerah extends SpecialPage {
 		$doc = $result->document;
 		$wikithonId = $this->pages->getWikithonId( $result->title );
 		$out->addBacklinkSubtitle( $this->getPageTitle() );
+		// A failed action shows at the top, where the page opens. After a saved one
+		// the page opens at the group it acted on, so the notice is there too.
+		$notice = '';
 		if ( $error ) {
 			$out->addHTML( Html::errorBox( $this->statusHtml( $error ) ) );
 		} else {
-			$out->addHTML( $this->savedNotice( $result ) );
+			$notice = $this->savedNotice( $result );
 		}
 
 		$groups = $doc->getTopLevelGroups();
@@ -461,6 +467,10 @@ class SpecialBenangMerah extends SpecialPage {
 		$flags = $doc->getFlags();
 		$flagSlice = new Slice( count( $flags ), $request->getInt( 'bm-flags' ), self::FLAGS_PER_PAGE );
 		$pageGroups = $groupSlice->items( $groups );
+		if ( $notice !== '' && !in_array( $shown, $pageGroups, true ) ) {
+			$out->addHTML( $notice );
+			$notice = '';
+		}
 
 		// Only the proposals this page names or quotes are looked up.
 		$named = $doc->getFlaggedIds( $flagSlice->items( $flags ) );
@@ -503,7 +513,8 @@ class SpecialBenangMerah extends SpecialPage {
 				$this->msg( 'benangmerah-groups-intro' )->text() ) .
 			$groupsPager;
 		foreach ( $pageGroups as $group ) {
-			$html .= $renderer->renderGroup( $doc, $group, $forms, $openGroup === $group->id );
+			$html .= $renderer->renderGroup( $doc, $group, $forms, $openGroup === $group->id,
+				$group === $shown ? $notice : '' );
 		}
 		$html .= $groupsPager;
 		if ( !$groups ) {
@@ -614,23 +625,44 @@ class SpecialBenangMerah extends SpecialPage {
 	 * @return CurationForms The curator controls for the shown revision of the result
 	 */
 	private function newForms( LoadedResult $result, ClustersRenderer $renderer ): CurationForms {
+		// A label field in the wiki's language, Indonesian and English, and in the
+		// curator's language when MediaWiki knows it, so a label can be given in each.
+		$labelLanguages = array_filter( array_unique( [
+			$this->getContentLanguage()->getCode(),
+			'id',
+			'en',
+			$this->getLanguage()->getCode(),
+		] ), fn ( string $code ): bool => $this->languageNameUtils->isKnownLanguageTag( $code ) );
 		return new CurationForms(
 			$this->getContext(),
 			$renderer,
 			$this->getPageTitle( $this->pages->getWikithonId( $result->title ) ),
 			$this->getContext()->getCsrfTokenSet()->getToken()->toString(),
-			$result->revision->getId()
+			$result->revision->getId(),
+			$labelLanguages
 		);
 	}
 
 	/**
 	 * After a redirect from a curator action: what was saved, with links to
-	 * the change and to undo it.
+	 * the change and to undo it, as a status that screen readers can find.
 	 *
 	 * @param LoadedResult $result
-	 * @return string HTML
+	 * @return string HTML, empty when there is nothing to report
 	 */
 	private function savedNotice( LoadedResult $result ): string {
+		$notice = $this->savedBox( $result );
+		return $notice === '' ? '' : Html::rawElement( 'div', [
+			'class' => 'ext-benangmerah-notice',
+			'role' => 'status',
+		], $notice );
+	}
+
+	/**
+	 * @param LoadedResult $result
+	 * @return string HTML message box, or an empty string
+	 */
+	private function savedBox( LoadedResult $result ): string {
 		$request = $this->getRequest();
 		if ( $request->getCheck( 'bm-nochange' ) ) {
 			return Html::noticeBox( $this->msg( 'benangmerah-nochange' )->escaped(), 'ext-benangmerah-saved' );

@@ -1,6 +1,6 @@
 # Benang Merah
 
-**Menemukan benang merah dari tulisan anak muda, lintas bahasa daerah di Indonesia, langsung di wiki yang sudah mereka pakai, bila wiki itu bisa menjalankannya.**
+**Membantu menemukan benang merah dari tulisan anak muda, lintas bahasa daerah di Indonesia, langsung di wiki yang sudah mereka pakai, bila wiki itu bisa menjalankannya.**
 
 [![checks](https://github.com/raulilma/benang-merah/actions/workflows/checks.yml/badge.svg)](https://github.com/raulilma/benang-merah/actions/workflows/checks.yml)
 
@@ -27,7 +27,7 @@ Benang Merah membantu orang yang membaca usulan-usulan ini (sesama kontributor, 
 
 ## Yang dilakukan
 
-- **Mengelompokkan usulan berdasarkan gagasan, lintas bahasa.** Model multibahasa yang kecil, berjalan di server CPU biasa, menempatkan usulan yang bermakna sama secara berdekatan walaupun ditulis dalam bahasa berbeda. Usulan beraksara Bali, Jawa, Lontara, atau Makasar dibaca dalam huruf Latin dengan aturan tetap, hanya untuk pencocokan dan pemeriksaan sebelum dikutip.
+- **Menyarankan kelompok usulan, lintas bahasa.** Model multibahasa yang kecil, berjalan di server CPU biasa, menempatkan sebuah usulan dan terjemahannya secara berdekatan walaupun bahasanya berbeda. Usulan yang gagasannya sama tetapi ditulis dengan kata berbeda lebih sulit: pada Wikithon sintetis mesin hanya mengikat sedikit pasangan, dan sebagian besar pasangan yang diikatnya memang bergagasan sama (presisi pasangan 0,86, recall pasangan 0,10), jadi sebagian besar pengelompokan dikerjakan kurator ([evaluasi, dalam bahasa Inggris](docs/evaluation.md#choosing-the-grouping-rule)). Usulan beraksara Bali, Jawa, Lontara, atau Makasar dibaca dalam huruf Latin dengan aturan tetap, hanya untuk pencocokan dan pemeriksaan sebelum dikutip.
 - **Menjaga setiap suara.** Usulan yang tidak masuk kelompok mana pun ditampilkan sebagai suara unik. Tidak ada yang dibuang.
 - **Kata-kata asli lebih dulu.** Alat bantu baca, entah teks penulis sendiri dalam bahasa lain atau glosa per kata dari kamus komunitas, selalu diberi label dan tidak pernah disajikan sebagai kata-kata penulis.
 - **Menandai entri yang perlu dicek manusia.** Usulan kosong, terlalu pendek, judul templat, duplikat, dan teks yang masuk ke kolom bahasa yang salah diberi tanda, bukan dihapus. Begitu juga usulan yang memuat sesuatu yang tampak seperti data pribadi, tautan, atau kata dari daftar needs_care milik komunitas; kata-kata itu disembunyikan dalam kutipan sampai ada orang yang membaca usulannya. Usulan dengan aksara yang tidak bisa diperiksa mesin kata demi kata juga ditandai, tetap dikelompokkan, tetapi tidak dikutip; usulan dengan aksara yang tidak bisa dibaca model ditandai dan ditampilkan sebagai suara unik.
@@ -46,7 +46,7 @@ flowchart LR
 ```
 
 1. Skrip pemeliharaan membaca usulan untuk satu Wikithon lewat Semantic MediaWiki dan menuliskannya sebagai JSON Lines ([format](docs/data-format.md)). Di wiki, setiap halaman respons memuat satu usulan.
-2. Mesin mengubah setiap usulan menjadi vektor dengan model multibahasa terkuantisasi, mengelompokkan usulan berdasarkan makna, memilih usulan yang mewakili tiap kelompok, menyarankan label dari kata-kata penulis sendiri, dan menandai entri yang perlu dicek.
+2. Mesin mengubah setiap usulan menjadi vektor dengan model multibahasa terkuantisasi, hanya mengelompokkan usulan yang jelas dekat maknanya dan membiarkan sisanya sebagai suara unik, memilih usulan yang mewakili tiap kelompok, menyarankan label dari kata-kata penulis sendiri, dan menandai entri yang perlu dicek.
 3. Hasilnya disimpan di wiki sebagai halaman JSON, sehingga setiap perubahan punya riwayat.
 4. Kurator meninjau kelompok di `Special:BenangMerah`. Kelompok prioritas bisa disematkan di halaman yang memantau isu tersebut.
 
@@ -58,7 +58,7 @@ Perbandingan dengan alat-alat sejenis, dari Pol.is dan Decidim sampai U-Report d
 - **Kata-kata asli lebih dulu.** Terjemahan dan glosa adalah alat bantu baca, selalu diberi label.
 - **Manusia yang memutuskan.** Alat ini menyarankan, kurator yang memutuskan. Setiap tindakan bisa dibatalkan.
 - **Gagasan, bukan orang.** Alat ini mengelompokkan gagasan. Alat ini tidak memberi skor, memeringkat, atau memprofilkan siapa pun. Rentang usia dan sekolah tidak pernah masuk ke hasil. Kata kunci dan label hanya memakai kata yang ditulis sedikitnya dua orang dalam satu kelompok, dan tidak memakai kata yang ditulis seperti nama orang.
-- **Kecil dan murah.** Tanpa GPU. Mengelompokkan 1.000 usulan pendek butuh 4,3 sampai 12,1 detik di runner cloud x86 dengan dua thread, tergantung CPU yang didapat, dengan memori puncak sekitar 600 MB ([pengukuran, dalam bahasa Inggris](engine/README.md#on-x86)).
+- **Kecil dan murah.** Tanpa GPU. Mengelompokkan 1.000 usulan pendek butuh 4,0 sampai 12,5 detik di runner cloud x86 dengan dua thread, tergantung CPU yang didapat, dengan memori puncak sekitar 600 MB ([pengukuran, dalam bahasa Inggris](engine/README.md#on-x86)).
 
 Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md). Hanya batas aman singkat di bagian atasnya yang tetap; selebihnya masih rancangan sampai wiki tuan rumah dan panel anak muda mengesahkannya.
 

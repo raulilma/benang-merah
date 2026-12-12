@@ -1,0 +1,281 @@
+{
+  "script": "engine/scripts/benchmark.py",
+  "model": "e5-small",
+  "seed": 2027,
+  "machine": {
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "cpu_features": [
+      "avx",
+      "avx2",
+      "fma",
+      "f16c"
+    ],
+    "logical_cores": 4,
+    "system": "Linux 7.0.0-1020-azure x86_64",
+    "os_version": "#21-Ubuntu SMP PREEMPT Tue Oct 27 22:34:38 UTC 2026",
+    "python": {
+      "implementation": "CPython",
+      "version": "3.12.16",
+      "build": "Dec  1 2026 15:53:36",
+      "compiler": "Clang 23.1.3 "
+    },
+    "packages": {
+      "benang-merah": "0.1.0",
+      "onnxruntime": "1.32.0",
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "tokenizers": "0.23.3"
+    },
+    "threads": 2,
+    "load_average_at_start": [
+      3.3,
+      1.0,
+      0.3
+    ],
+    "load_average_at_end": [
+      2.7,
+      1.1,
+      0.4
+    ]
+  },
+  "summary": [
+    {
+      "case": "synthetic",
+      "responses": 72,
+      "texts_embedded": 81,
+      "groups": 15,
+      "unique": 34,
+      "flagged": 9,
+      "median_seconds": {
+        "imports_and_input": {
+          "wall": 0.29,
+          "cpu": 0.5
+        },
+        "model_load": {
+          "wall": 0.82,
+          "cpu": 0.87
+        },
+        "grouping": {
+          "wall": 0.71,
+          "cpu": 1.43
+        },
+        "total": {
+          "wall": 1.83,
+          "cpu": 2.81
+        }
+      },
+      "median_peak_rss_mb": 543.6,
+      "identical_output": true
+    },
+    {
+      "case": "1,000 recombined",
+      "responses": 1000,
+      "texts_embedded": 1166,
+      "groups": 153,
+      "unique": 17,
+      "flagged": 210,
+      "median_seconds": {
+        "imports_and_input": {
+          "wall": 0.3,
+          "cpu": 0.52
+        },
+        "model_load": {
+          "wall": 0.82,
+          "cpu": 0.85
+        },
+        "grouping": {
+          "wall": 10.32,
+          "cpu": 19.48
+        },
+        "total": {
+          "wall": 11.44,
+          "cpu": 20.86
+        }
+      },
+      "median_peak_rss_mb": 599.0,
+      "identical_output": true
+    }
+  ],
+  "runs": [
+    {
+      "case": "synthetic",
+      "attempt": 1,
+      "responses": 72,
+      "texts_embedded": 81,
+      "groups": 15,
+      "unique": 34,
+      "flagged": 9,
+      "threshold": 0.28,
+      "seconds": {
+        "imports_and_input": {
+          "wall": 0.318,
+          "cpu": 0.537
+        },
+        "model_load": {
+          "wall": 0.811,
+          "cpu": 0.85
+        },
+        "grouping": {
+          "wall": 0.711,
+          "cpu": 1.428
+        },
+        "total": {
+          "wall": 1.84,
+          "cpu": 2.815
+        }
+      },
+      "peak_rss_mb": 543.4,
+      "output_sha256": "2007a9908428ec32efbb08fd48391bc3dc1a7eea96594d1cac7fdc0dc67f2e8b"
+    },
+    {
+      "case": "synthetic",
+      "attempt": 2,
+      "responses": 72,
+      "texts_embedded": 81,
+      "groups": 15,
+      "unique": 34,
+      "flagged": 9,
+      "threshold": 0.28,
+      "seconds": {
+        "imports_and_input": {
+          "wall": 0.286,
+          "cpu": 0.492
+        },
+        "model_load": {
+          "wall": 0.826,
+          "cpu": 0.878
+        },
+        "grouping": {
+          "wall": 0.711,
+          "cpu": 1.428
+        },
+        "total": {
+          "wall": 1.822,
+          "cpu": 2.798
+        }
+      },
+      "peak_rss_mb": 543.6,
+      "output_sha256": "2007a9908428ec32efbb08fd48391bc3dc1a7eea96594d1cac7fdc0dc67f2e8b"
+    },
+    {
+      "case": "synthetic",
+      "attempt": 3,
+      "responses": 72,
+      "texts_embedded": 81,
+      "groups": 15,
+      "unique": 34,
+      "flagged": 9,
+      "threshold": 0.28,
+      "seconds": {
+        "imports_and_input": {
+          "wall": 0.289,
+          "cpu": 0.499
+        },
+        "model_load": {
+          "wall": 0.82,
+          "cpu": 0.868
+        },
+        "grouping": {
+          "wall": 0.717,
+          "cpu": 1.441
+        },
+        "total": {
+          "wall": 1.826,
+          "cpu": 2.808
+        }
+      },
+      "peak_rss_mb": 543.6,
+      "output_sha256": "2007a9908428ec32efbb08fd48391bc3dc1a7eea96594d1cac7fdc0dc67f2e8b"
+    },
+    {
+      "case": "1,000 recombined",
+      "attempt": 1,
+      "responses": 1000,
+      "texts_embedded": 1166,
+      "groups": 153,
+      "unique": 17,
+      "flagged": 210,
+      "threshold": 0.33,
+      "seconds": {
+        "imports_and_input": {
+          "wall": 0.297,
+          "cpu": 0.516
+        },
+        "model_load": {
+          "wall": 0.816,
+          "cpu": 0.855
+        },
+        "grouping": {
+          "wall": 10.644,
+          "cpu": 20.114
+        },
+        "total": {
+          "wall": 11.757,
+          "cpu": 21.485
+        }
+      },
+      "peak_rss_mb": 599.1,
+      "output_sha256": "7b4236156312fd8f251b35b94114b928d133ef1b19c3256055d9c5620c1c87bc"
+    },
+    {
+      "case": "1,000 recombined",
+      "attempt": 2,
+      "responses": 1000,
+      "texts_embedded": 1166,
+      "groups": 153,
+      "unique": 17,
+      "flagged": 210,
+      "threshold": 0.33,
+      "seconds": {
+        "imports_and_input": {
+          "wall": 0.299,
+          "cpu": 0.519
+        },
+        "model_load": {
+          "wall": 0.814,
+          "cpu": 0.853
+        },
+        "grouping": {
+          "wall": 10.321,
+          "cpu": 19.484
+        },
+        "total": {
+          "wall": 11.434,
+          "cpu": 20.855
+        }
+      },
+      "peak_rss_mb": 599.0,
+      "output_sha256": "7b4236156312fd8f251b35b94114b928d133ef1b19c3256055d9c5620c1c87bc"
+    },
+    {
+      "case": "1,000 recombined",
+      "attempt": 3,
+      "responses": 1000,
+      "texts_embedded": 1166,
+      "groups": 153,
+      "unique": 17,
+      "flagged": 210,
+      "threshold": 0.33,
+      "seconds": {
+        "imports_and_input": {
+          "wall": 0.303,
+          "cpu": 0.522
+        },
+        "model_load": {
+          "wall": 0.826,
+          "cpu": 0.865
+        },
+        "grouping": {
+          "wall": 10.314,
+          "cpu": 19.464
+        },
+        "total": {
+          "wall": 11.442,
+          "cpu": 20.852
+        }
+      },
+      "peak_rss_mb": 599.0,
+      "output_sha256": "7b4236156312fd8f251b35b94114b928d133ef1b19c3256055d9c5620c1c87bc"
+    }
+  ]
+}
