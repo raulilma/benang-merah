@@ -32,15 +32,17 @@ const id = {
       {
         zone: "wiki",
         title: "Ditulis di wiki",
-        body: "Seorang anak muda menulis usulan lewat formulir Wikithon, dalam bahasa apa pun yang disediakan formulir itu, dan usulannya tersimpan sebagai halaman tersendiri. Formulir itu juga menanyakan apakah usulannya boleh dipakai. Yang dihitung hanya jawaban ya dari penulisnya sendiri, dalam suntingannya sendiri, atau persetujuan yang dicatat kurator, misalnya dari orang tua atau wali.",
-        code: "Formulir dan templat milik wiki sendiri. Ekstensi membaca kolom-kolomnya lewat `$wgBenangMerahFieldMap`, jawaban ya lewat `$wgBenangMerahConsentCategory`, dan jawaban tidak lewat `$wgBenangMerahOptOutCategory`. `$wgBenangMerahConsentMode` bernilai `opt-in` kecuali wiki mengaturnya lain.",
-        docsLead: "Dokumentasi (bahasa Inggris)",
-        docs: [["Memetakan ke wiki", "repo:mediawiki/README.md#mapping-onto-a-semantic-mediawiki-and-page-forms-wiki"]],
+        body: "Seorang anak muda menulis usulan lewat formulir Wikithon, dalam bahasa apa pun yang disediakan formulir itu, dan usulannya tersimpan sebagai halaman tersendiri. Formulir itu juga menanyakan apakah usulannya boleh dipakai. Yang dihitung hanya jawaban ya dari penulisnya sendiri, dalam suntingannya sendiri, atau yang ia berikan di luar wiki, misalnya di atas kertas, lalu dicatat kurator. Secara bawaan, penulis yang belum 18 tahun, atau yang tidak mengisi rentang usia, juga memerlukan catatan kurator bahwa orang tua atau wali setuju. Catatan itu melengkapi jawaban ya dari penulisnya, tidak pernah menggantikannya.",
+        code: "Formulir dan templat milik wiki sendiri. Ekstensi membaca kolom-kolomnya lewat `$wgBenangMerahFieldMap`, jawaban ya lewat `$wgBenangMerahConsentCategory`, dan jawaban tidak lewat `$wgBenangMerahOptOutCategory`. `$wgBenangMerahConsentMode` bernilai `opt-in` dan `$wgBenangMerahGuardianRecord` bernilai `under18`, kecuali wiki mengaturnya lain.",
+        docs: [
+          ["Memetakan ke wiki (bahasa Inggris)", "repo:mediawiki/README.md#mapping-onto-a-semantic-mediawiki-and-page-forms-wiki"],
+          ["catatan wali", "repo:docs/runbook.id.md#catatan-wali"],
+        ],
       },
       {
         zone: "wiki",
         title: "Diekspor, hanya yang sudah setuju",
-        body: "Sebuah skrip pemeliharaan menulis semua usulan satu Wikithon ke satu berkas. Halaman tanpa persetujuan yang sah, dan halaman dalam kategori pilihan keluar, dilewati sebelum datanya dibaca, jadi tidak ada satu pun yang masuk ke berkas itu. Rentang usia, sekolah, dan nama pengguna tetap tinggal di wiki, kecuali wiki sengaja memetakannya, dan bahkan saat itu mesin tidak membacanya.",
+        body: "Sebuah skrip pemeliharaan menulis semua usulan satu Wikithon ke satu berkas. Halaman tanpa persetujuan yang sah, dan halaman dalam kategori pilihan keluar, dilewati sebelum datanya dibaca. Halaman yang masih menunggu catatan wali juga dilewati, jadi tidak ada satu pun yang masuk ke berkas itu. Rentang usia, sekolah, dan nama pengguna tetap tinggal di wiki, kecuali wiki sengaja memetakannya, dan bahkan saat itu mesin tidak membacanya.",
         note: "Sejak [#104](https://github.com/raulilma/benang-merah/pull/104), hanya usulan yang penulisnya menyatakan setuju yang dipakai ([keputusan 006](repo:docs/decisions/006-consent-by-default.id.md)). Mode pilihan keluar tetap ada sebagai pengaturan, untuk Wikithon yang semua penulisnya sudah dewasa.",
         code: "`exportResponses.php` menulis `responses.jsonl`.",
         docsLead: "Dokumentasi (bahasa Inggris)",
@@ -198,14 +200,17 @@ const en = {
       {
         zone: "wiki",
         title: "Written on the wiki",
-        body: "A young person writes a proposal in the Wikithon's form, in any language the form offers, and it is saved as a page of its own. The form also asks whether the proposal may be used. Only the author's own yes counts, given in an edit of their own, or consent that a curator records, such as a parent's or guardian's.",
-        code: "The wiki's own form and template. The extension reads their fields through `$wgBenangMerahFieldMap`, a yes through `$wgBenangMerahConsentCategory` and a no through `$wgBenangMerahOptOutCategory`. `$wgBenangMerahConsentMode` is `opt-in` unless the wiki sets otherwise.",
-        docs: [["Mapping onto a wiki", "repo:mediawiki/README.md#mapping-onto-a-semantic-mediawiki-and-page-forms-wiki"]],
+        body: "A young person writes a proposal in the Wikithon's form, in any language the form offers, and it is saved as a page of its own. The form also asks whether the proposal may be used. Only the author's own yes counts, given in an edit of their own, or outside the wiki, such as on paper, and recorded by a curator. By default, a writer under 18, or one who gives no age band, also needs a curator's record that a parent or guardian agreed, in addition to their own yes, never instead of it.",
+        code: "The wiki's own form and template. The extension reads their fields through `$wgBenangMerahFieldMap`, a yes through `$wgBenangMerahConsentCategory` and a no through `$wgBenangMerahOptOutCategory`. `$wgBenangMerahConsentMode` is `opt-in` and `$wgBenangMerahGuardianRecord` is `under18`, unless the wiki sets otherwise.",
+        docs: [
+          ["Mapping onto a wiki", "repo:mediawiki/README.md#mapping-onto-a-semantic-mediawiki-and-page-forms-wiki"],
+          ["the guardian's record", "repo:docs/runbook.md#the-guardians-record"],
+        ],
       },
       {
         zone: "wiki",
         title: "Exported, only with a yes",
-        body: "A maintenance script writes the proposals of one Wikithon to a single file. It leaves out every page without a yes that counts, and every page in the opt-out category, before reading any of its data, so none of them is in the file. Age bands, schools and user names stay on the wiki unless the wiki maps them on purpose, and even then the engine does not read them.",
+        body: "A maintenance script writes the proposals of one Wikithon to a single file. It leaves out every page without a yes that counts, and every page in the opt-out category, before reading any of its data. It also leaves out every page still waiting for a guardian's record, so none of them is in the file. Age bands, schools and user names stay on the wiki unless the wiki maps them on purpose, and even then the engine does not read them.",
         note: "Since [#104](https://github.com/raulilma/benang-merah/pull/104), only proposals whose authors said yes are used ([decision 006](repo:docs/decisions/006-consent-by-default.md)). Opt-out mode stays as a setting, for Wikithons where every writer is an adult.",
         code: "`exportResponses.php` writes `responses.jsonl`.",
         docs: [
