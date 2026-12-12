@@ -45,11 +45,14 @@ Setiap bagian punya workflow sendiri, yang berjalan ketika sebuah pull request m
 - `mediawiki/`: pemeriksaan ekstensi di PHP 8.1 dan 8.3, lint skrip wiki pengembangan, dan di wiki pengembangan smoke test serta pemeriksaan tampilan ekstensi di Vector 2022 dan MinervaNeue pada 320 px dan 1280 px, dengan axe-core untuk WCAG 2.2 A dan AA dan pengukuran kontras teksnya;
 - `site/`: kedua halaman di peramban headless, dengan axe-core untuk WCAG 2.2 A dan AA, pengukuran kontras semua teks, dan tanpa galat di konsol, permintaan ke luar situs, atau gulir ke samping; [`site/README.md`](site/README.md#check-it) menjelaskan cara menjalankannya sendiri.
 
-Setiap pull request juga menjalankan dua pemeriksaan ini, jadi jalankan dulu di komputer Anda sebelum push:
+Workflow tersendiri, [`audit.yml`](.github/workflows/audit.yml), memeriksa setiap berkas lock terhadap daftar kerentanan publik (pip-audit untuk `engine/uv.lock` dan `eval/uv.lock`, `composer audit` untuk alat pengembangan ekstensi, `npm audit` untuk pemeriksaan situs) setiap kali berkas lock berubah dan setiap Senin.
+
+Setiap pull request juga menjalankan tiga pemeriksaan ini, jadi jalankan dulu di komputer Anda sebelum push:
 
 ```sh
 python3 tools/check_text.py
 uv run --no-project --with jsonschema --with rfc3339-validator python tools/validate_json.py
+python3 tools/check_versions.py
 ```
 
 Setiap bagian proyek punya pengujian dan petunjuknya sendiri (dalam bahasa Inggris):
@@ -66,6 +69,14 @@ Setiap bagian proyek punya pengujian dan petunjuknya sendiri (dalam bahasa Inggr
 - Begitu panel anak muda terbentuk, pull request yang mengubah prinsip atau apa yang dilihat kontributor menunggu tinjauan panel ([caranya](GOVERNANCE.id.md#cara-panel-menahan-perubahan)).
 - Buat commit yang kecil dan bermakna.
 - Angka di dokumentasi harus berasal dari sebuah run yang skrip dan keluarannya ada di repositori.
+
+## Rilis
+
+Satu rilis butuh satu pull request dan satu tag:
+
+1. Di sebuah pull request, tulis versi baru di `engine/src/benang_merah/__init__.py`, `eval/pyproject.toml`, `mediawiki/BenangMerah/extension.json`, dan `CITATION.cff` (beserta `date-released`), lalu tambahkan catatannya ke [`CHANGELOG.md`](CHANGELOG.md) di bawah `## 1.2.3 (2026-12-31)`. `python3 tools/check_versions.py` memeriksa bahwa keempatnya sama, dan `python3 tools/build_release.py dist` membangun isi rilisnya.
+2. Setelah di-merge, beri tag `v1.2.3` pada commit merge itu lalu push tag-nya. [Workflow rilis](.github/workflows/release.yml) memeriksa bahwa versinya cocok dengan tag, membangun berkas di runner GitHub, membuat atestasinya, dan menyiapkan draf rilis berisi catatannya.
+3. Baca drafnya, lalu terbitkan.
 
 ## Lisensi
 

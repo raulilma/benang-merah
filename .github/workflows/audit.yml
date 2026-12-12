@@ -1,0 +1,74 @@
+# Checks every locked dependency against the public advisory databases:
+# pip-audit (PyPI and OSV) for the engine and the evaluation, composer audit
+# for the extension's development tools, and npm audit for the site check.
+# It runs when a lock file changes, every Monday, and by hand. A finding fails
+# the job. Fix it by updating the lock; if no fixed version exists yet, open an
+# issue that says why it cannot reach the code here.
+name: audit
+
+on:
+  pull_request:
+    paths:
+      - engine/uv.lock
+      - eval/uv.lock
+      - mediawiki/BenangMerah/composer.lock
+      - tools/site-check/package-lock.json
+      - .github/workflows/audit.yml
+  schedule:
+    - cron: "17 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Engine and evaluation (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Audit the exact versions and hashes of each lock
+        # The evaluation depends on the engine in this repository, which is
+        # audited on its own, so the export leaves it out.
+        run: |
+          for part in engine eval; do
+            echo "::group::$part/uv.lock"
+            (cd "$part" && uv export --frozen --format requirements-txt --no-emit-project \
+              --no-emit-package benang-merah --all-extras --all-groups) >"$RUNNER_TEMP/$part.txt"
+            uvx --from pip-audit==2.10.1 pip-audit --disable-pip --require-hashes \
+              --progress-spinner off -r "$RUNNER_TEMP/$part.txt"
+            echo "::endgroup::"
+          done
+
+  php:
+    name: Extension's development tools (composer audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.3"
+          tools: composer:v2
+          coverage: none
+      - name: Audit composer.lock
+        working-directory: mediawiki/BenangMerah
+        run: composer audit --locked --no-interaction
+
+  npm:
+    name: Site check's tools (npm audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Audit package-lock.json
+        working-directory: tools/site-check
+        run: npm audit --package-lock-only
