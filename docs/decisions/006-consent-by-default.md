@@ -7,6 +7,8 @@
 - **Date:** 2026-12
 - **Panel review:** not yet
 
+Since [#191](https://github.com/raulilma/benang-merah/pull/191), the consent a curator records is the writer's own, given outside the wiki, such as on paper, and a parent's or guardian's agreement is a record of its own. By default a proposal whose writer is under 18, or gives no age band, needs both: the guardian's record comes in addition to the writer's yes, never instead of it ([the guardian's record](../runbook.md#the-guardians-record)). So the consent given outside the wiki that the decision below names is the writer's, not a parent's or guardian's.
+
 ## Context
 
 The [safety floor](../principles.md#the-floor-that-stays-fixed) says that no real writing by young people is used without their consent, or without a parent's or guardian's when they are under 18. Yet the extension exported, grouped and quoted every proposal unless its page was in an opt-out category ([#90](https://github.com/raulilma/benang-merah/issues/90)). Anyone who could edit a page could take that category off, a moved page left it behind on a redirect, and a typo in the setting named an empty category while the export went on.

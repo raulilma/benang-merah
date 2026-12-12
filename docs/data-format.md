@@ -150,7 +150,7 @@ Excerpts quote only a few proposals of each group. So that whoever shows any pro
 }
 ```
 
-- A proposal may be quoted when it has text and no flag `personal_data`, `link`, `needs_care`, `unscreened_script` or `too_long`. A proposal with one of those flags gets no gloss, as it gets no quote. A proposal the export leaves out, because its author has not said yes or has said no, never reaches the engine.
+- A proposal may be quoted when it has text and no flag `personal_data`, `link`, `needs_care`, `unscreened_script` or `too_long`. A proposal with one of those flags gets no gloss, as it gets no quote. A proposal the export leaves out, because its author has not said yes, has said no, or still waits for a curator's record that a parent or guardian agreed, never reaches the engine.
 - A proposal gets an entry when its original is not in Indonesian, its author wrote no Indonesian version, and the dictionary knows some of its words. When the author wrote an Indonesian version, that version is the reading aid, and whoever shows the proposal reads it where it reads the proposal's words.
 - An entry is written and cut as an excerpt's gloss is, and the two are the same for a proposal that has both. `source` is always `dictionary`.
 - Without a dictionary the field is left out. An empty object means that the dictionary knows no word of any proposal that would get one.

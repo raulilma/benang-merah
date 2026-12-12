@@ -26,7 +26,7 @@ Yang belum ada: pemakaian di Wikithon sungguhan, suara anak muda dalam menentuka
 
 Supaya tanda-tanda itu bisa diperiksa:
 
-- di setidaknya satu wiki komunitas, kurator memakai Benang Merah untuk Wikithon sungguhan, dengan persetujuan kontributor yang usulannya dipakai, yang bisa ditarik kembali oleh masing-masing dari mereka;
+- di setidaknya satu wiki komunitas, kurator memakai Benang Merah untuk Wikithon sungguhan, dengan persetujuan kontributor yang usulannya dipakai, dan persetujuan orang tua atau wali bagi yang belum 18 tahun, yang bisa ditarik kembali oleh masing-masing dari mereka;
 - kontributor muda ikut memutuskan cara kerja bagian-bagian penting (cara menamai kelompok, apa yang dilihat kontributor, cara meminta persetujuan), dan panel anak muda meninjau setiap perubahan;
 - evaluasi mencakup bahasa yang benar-benar dipakai menulis di wiki itu, memakai set uji yang ditulis dan diperiksa penuturnya, dan diterbitkan dengan lisensi terbuka;
 - tim wiki sendiri bisa memasang, menjalankan, dan memperbarui alat ini tanpa pengelola.
