@@ -1816,7 +1816,7 @@ def check_consent(
                 "title": "Special:BenangMerahConsent",
                 "wpPage": WRITER_PAGE,
                 "wpRecord": "consent",
-                "wpReason": "Smoke test: not a curator",
+                "wpReason": "Smoke test: a classmate says the writer agreed on paper",
                 "wpEditToken": classmate.token(),
             },
         )
@@ -1824,14 +1824,18 @@ def check_consent(
             not offered and not records(curator),
             "a user without the curator right gets no consent form, and a post records nothing",
         )
-        record(WRITER_PAGE, "consent", "Smoke test: a guardian's consent, given on paper")
+        # The writer's own yes, given outside the wiki; a guardian's agreement is
+        # another record (see check_guardian).
+        reason = "Smoke test: the writer agreed on a paper form, which the school keeps"
+        record(WRITER_PAGE, "consent", reason)
         shown(WRITER_PAGE, "once a curator records consent given outside the wiki")
         entries = records(curator)
         check(
             len(entries) == 1
             and entries[0]["action"] == "consent"
-            and "guardian" in entries[0].get("comment", ""),
+            and entries[0].get("comment") == reason,
             "the record is in the Benang Merah log, with its reason",
+            json.dumps(entries)[:300],
         )
         check(not records(anon), "readers without the curator right do not see the log")
 
