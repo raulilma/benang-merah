@@ -10,7 +10,7 @@
 
 **Untuk siapa.** Staf, juri, dan sesama kontributor yang membaca usulan kebijakan sebuah Wikithon, di wiki komunitas yang memakai MediaWiki.
 
-**Yang sudah jalan.** Di CPU biasa, mesin menyarankan sedikit kelompok dan menyimpan setiap usulan lain sebagai suara unik. Pada Wikithon sintetis, 86% pasangan yang disatukannya memang berbagi gagasan, tetapi mesin hanya menemukan 10% dari pasangan seperti itu, jadi sebagian besar pengelompokan dikerjakan kurator ([evaluasi, dalam bahasa Inggris](docs/evaluation.md#choosing-the-grouping-rule)). Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, juga dalam bahasa Sasak, dan berapa biayanya, ada di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris). [Ekstensi MediaWiki](mediawiki/), yang diuji di rilis dukungan jangka panjang 1.43 dan 1.47, menyimpan hasilnya di wiki; di sana kurator mengonfirmasi, menolak, mengganti nama, menggabungkan, dan memecah kelompok serta memindahkan usulan, masing-masing sebagai suntingan biasa.
+**Yang sudah jalan.** Di CPU biasa, mesin menyarankan sedikit kelompok dan menyimpan setiap usulan lain sebagai suara unik. Pada Wikithon sintetis, 86% pasangan yang disatukannya memang berbagi gagasan, tetapi mesin hanya menemukan 10% dari pasangan seperti itu, jadi sebagian besar pengelompokan dikerjakan kurator ([evaluasi, dalam bahasa Inggris](docs/evaluation.md#choosing-the-grouping-rule)). Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, juga dalam bahasa Sasak, dan berapa biayanya, ada di [ringkasan evaluasi](docs/evaluation.id.md), dengan rinciannya di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris). [Ekstensi MediaWiki](mediawiki/), yang diuji di rilis dukungan jangka panjang 1.43 dan 1.47, menyimpan hasilnya di wiki; di sana kurator mengonfirmasi, menolak, mengganti nama, menggabungkan, dan memecah kelompok serta memindahkan usulan, masing-masing sebagai suntingan biasa.
 
 **Yang belum.** Alat ini belum pernah dipakai di Wikithon sungguhan, dan belum ada ambang yang ditala pada usulan asli. Penandanya hanya dugaan yang harus dicek orang. Satu usulan paling banyak masuk satu kelompok, jadi usulan yang meminta beberapa hal hanya terhitung untuk salah satunya. Yang dihitung usulan, bukan orang: orang yang menulis beberapa usulan dengan satu gagasan terhitung sekali untuk setiap usulannya. Alat ini tidak pernah menerjemahkan.
 
@@ -85,19 +85,19 @@ Teks lengkapnya ada di [docs/principles.id.md](docs/principles.id.md). Hanya bat
 | Lokasi | Isi |
 |---|---|
 | [`engine/`](engine/) | Mesin pengelompokan dan alat baris perintah (Python, ONNX Runtime di CPU) |
-| [`eval/`](eval/) | Evaluasi lintas bahasa dengan NusaX dan LoraxBench, dan waktu proses di CPU ([temuan, dalam bahasa Inggris](docs/evaluation.md)) |
+| [`eval/`](eval/) | Evaluasi lintas bahasa dengan NusaX dan LoraxBench, dan waktu proses di CPU ([ringkasan temuan](docs/evaluation.id.md)) |
 | [`mediawiki/`](mediawiki/) | Ekstensi MediaWiki dan wiki pengembangan |
 | [`site/`](site/) | Situs demo publik |
 | [`data/synthetic/`](data/synthetic/) | Wikithon sintetis untuk pengujian dan demo |
 | [`schema/`](schema/) | JSON Schema untuk masukan dan hasil |
-| [`docs/`](docs/) | [Format data](docs/data-format.md), [prinsip](docs/principles.id.md), [peta jalan](docs/roadmap.id.md), [catatan keputusan](docs/decisions/README.id.md), [evaluasi](docs/evaluation.md), [karya terkait](docs/related-work.id.md), [daftar periksa untuk wiki tuan rumah](docs/compatibility.id.md), [panduan menjalankan di wiki](docs/runbook.id.md) |
+| [`docs/`](docs/) | [Format data](docs/data-format.md), [prinsip](docs/principles.id.md), [peta jalan](docs/roadmap.id.md), [catatan keputusan](docs/decisions/README.id.md), [evaluasi](docs/evaluation.id.md), [karya terkait](docs/related-work.id.md), [daftar periksa untuk wiki tuan rumah](docs/compatibility.id.md), [panduan menjalankan di wiki](docs/runbook.id.md) |
 | [`tools/`](tools/) | Pemeriksaan repositori, [pemeriksaan situs](tools/site-check/), dan skrip yang mengambil gambar demo di atas |
 
 ## Data
 
 - **Tidak ada usulan asli di sini.** Tulisan anak muda tidak diterbitkan ulang di repositori ini, di pengujian, maupun di demo.
 - **Wikithon sintetis.** Pengujian dan demo memakai usulan rekaan yang ditandai sintetis di setiap berkas.
-- **NusaX** ([Winata dkk., 2023](https://aclanthology.org/2023.eacl-main.57/)) menyediakan kalimat yang sama dalam bahasa Indonesia, Inggris, dan sepuluh bahasa daerah. Korpus ini dipakai untuk mengukur apakah kalimat yang sama, ditulis dalam bahasa berbeda, berada berdekatan, dan seberapa sering terjemahan dari satu kalimat masuk ke satu kelompok ([temuan, dalam bahasa Inggris](docs/evaluation.md)).
+- **NusaX** ([Winata dkk., 2023](https://aclanthology.org/2023.eacl-main.57/)) menyediakan kalimat yang sama dalam bahasa Indonesia, Inggris, dan sepuluh bahasa daerah. Korpus ini dipakai untuk mengukur apakah kalimat yang sama, ditulis dalam bahasa berbeda, berada berdekatan, dan seberapa sering terjemahan dari satu kalimat masuk ke satu kelompok ([ringkasan temuan](docs/evaluation.id.md)).
 - **LoraxBench** ([Aji dan Cohn, 2025](https://aclanthology.org/2025.emnlp-main.881/)) menyediakan 251 kalimat bahasa Indonesia dari Wikipedia, berita, dan artikel web, yang berasal dari IndoNLI ([Mahendra dkk., 2021](https://aclanthology.org/2021.emnlp-main.821/)), diterjemahkan oleh penutur asli ke 19 bahasa di Indonesia. Korpus ini dipakai untuk mengukur bahasa Sasak, yang tidak ada di NusaX, dan empat bahasa NusaX sekali lagi: kalimat bahasa Sasak berada di dekat terjemahan bahasa Indonesianya (top 1 `e5-small` 0,988, selang kepercayaan 95% 0,974 sampai 0,998), tetapi pembanding yang hanya melihat ejaan pun sama baiknya. Kalimat yang diberi label bahasa Makassar di sana sebagian besar berbahasa Bugis, jadi bahasa Makassar belum diukur ([temuan](docs/evaluation.md#loraxbench-sasak-and-four-languages-again)).
 
 ## Langkah berikutnya
