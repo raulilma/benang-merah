@@ -12,7 +12,11 @@
   - site/next/assets/woven/{id,en}-{1,2,3}.svg: the woven end state in one, two
     and three rows, the picture readers see without JavaScript;
   - the question, that picture, the legend and the text summary between the
-    loom markers of site/next/index.html and site/next/en/index.html.
+    loom markers of site/next/index.html and site/next/en/index.html. The
+    summary says how the groups compare with the idea each synthetic proposal
+    was written to carry, with the pair precision and recall of the
+    evaluation's synthetic check in site/data/evaluation.json, and the tool
+    stops when that check counts other groups than the result.
 
   Colours come from site/next/assets/tokens.css and the picture's rules from
   site/next/assets/site.css, so the static picture matches the live one.
@@ -110,7 +114,26 @@ function picture(model, geo, lang, style) {
 /* A label in its own language, marked when that is not the page's. */
 const inLang = (text, lang, page) => (lang && lang !== page ? `<span lang="${esc(lang)}">${esc(text)}</span>` : esc(text));
 
-function block(page, model, doc, pictures) {
+/*
+  The evaluation's check of the engine as shipped on the same synthetic
+  Wikithon: how many of the pairs it groups share the idea they were written
+  to carry (precision), and how many of those pairs it groups (recall). It must
+  count the groups and unique voices that the result holds.
+*/
+function qualityOf(evaluation, counts) {
+  const check = evaluation && evaluation.headline && evaluation.headline.synthetic && evaluation.headline.synthetic.data_driven;
+  const share = (x) => typeof x === "number" && x >= 0 && x <= 1;
+  if (!check || !share(check.pair_precision) || !share(check.pair_recall)) {
+    throw new Error("site/data/evaluation.json has no pair precision and recall for the synthetic Wikithon");
+  }
+  if (check.groups !== counts.groups || check.unique !== counts.unique) {
+    throw new Error(`the evaluation's synthetic check counts ${check.groups} groups and ${check.unique} unique voices, ` +
+      `the result ${counts.groups} and ${counts.unique}: make both from the same run`);
+  }
+  return { precision: check.pair_precision, recall: check.pair_recall };
+}
+
+function block(page, model, doc, pictures, quality) {
   const S = STRINGS[page.lang];
   const c = model.counts;
   const asked = (doc.wikithon && doc.wikithon.question) || {};
@@ -146,6 +169,7 @@ function block(page, model, doc, pictures) {
     "<div class=\"summary\" id=\"loom-summary\">",
     `  <p id="loom-received">${esc(S.received(c))}</p>`,
     `  <p id="loom-grouped">${esc(S.grouped(c))}</p>`,
+    `  <p id="loom-quality">${esc(S.quality(quality))} <a href="#ev-synthetic">${esc(S.qualityMore)}</a></p>`,
     "  <details>",
     `    <summary>${esc(S.groupsTitle(c))}</summary>`,
     "    <ol>",
@@ -160,6 +184,7 @@ function block(page, model, doc, pictures) {
 
 function main() {
   const doc = JSON.parse(read("site/data/synthetic.clusters.json"));
+  const evaluation = JSON.parse(read("site/data/evaluation.json"));
   const proposals = proposalsFrom(read("data/synthetic/responses.jsonl"), doc);
   const values = tokens(read("site/next/assets/tokens.css"));
   const style = pictureStyle(read("site/next/assets/site.css"), values);
@@ -179,7 +204,8 @@ function main() {
     const endMark = "<!-- loom:end -->";
     const end = html.indexOf(endMark, start);
     if (start < 0 || end < 0) throw new Error(`${page.file} has no loom markers`);
-    outputs.set(page.file, html.slice(0, start) + block(page, model, doc, pictures) + html.slice(end + endMark.length));
+    const quality = qualityOf(evaluation, model.counts);
+    outputs.set(page.file, html.slice(0, start) + block(page, model, doc, pictures, quality) + html.slice(end + endMark.length));
   }
 
   const stale = [];

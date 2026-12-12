@@ -264,6 +264,37 @@ a:hover {
   background: var(--paper-raised);
 }
 
+/* The page's sections in reading order, between the opening and the loom */
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-s);
+  margin-top: var(--space-l);
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--rule);
+  font: var(--step--1)/1.5 var(--font-sans);
+}
+
+.toc__title {
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.toc ul {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-s);
+  padding: 0;
+  list-style: none;
+}
+
+/* Tall enough to tap, with the list's rows close together. */
+.toc a {
+  display: inline-block;
+  padding-block: 0.2rem;
+}
+
 /* The loom, under the question every proposal answers */
 
 .loom__title {
@@ -665,6 +696,77 @@ a:hover {
 
 .summary details p {
   margin-top: var(--space-xs);
+}
+
+/*
+  Batasan (Limitations) and Memakainya (Using it), written by hand in both
+  pages: a title like the other sections', then short notes, each under a
+  rule, two side by side where they fit.
+*/
+.part {
+  padding-block: var(--space-xl) var(--space-2xl);
+  border-top: 1px solid var(--rule);
+}
+
+.part__title {
+  max-width: 46rem;
+  font-size: var(--step-3);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.part__kicker {
+  display: block;
+  margin-bottom: 0.5rem;
+  font: 600 var(--step--1)/1.4 var(--font-sans);
+  letter-spacing: 0;
+  color: var(--ink-soft);
+}
+
+.part__lede {
+  max-width: var(--measure);
+  margin-top: var(--space-s);
+}
+
+.part__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-m) var(--space-l);
+  max-width: 62rem;
+  margin-top: var(--space-l);
+  padding: 0;
+  list-style: none;
+}
+
+.part__list li {
+  padding-top: var(--space-xs);
+  border-top: 2px solid var(--rule-strong);
+}
+
+.part__list h3 {
+  font: 650 var(--step-0)/1.35 var(--font-sans);
+}
+
+.part__list p {
+  margin-top: 0.35rem;
+  font: var(--step--1)/1.6 var(--font-sans);
+  color: var(--ink-soft);
+}
+
+.part__list p a {
+  color: var(--ink);
+}
+
+/* The steps of Using it carry their number. */
+.use .part__list {
+  counter-reset: step;
+}
+
+.use .part__list h3::before {
+  counter-increment: step;
+  content: counter(step) ". ";
+  color: var(--thread);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Footer */

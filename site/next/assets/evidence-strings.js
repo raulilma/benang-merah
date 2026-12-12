@@ -1,7 +1,6 @@
 /*
-  Every text of the two evidence sections of the /next/ pages, Seberapa baik
-  hasilnya (How well it works) and Lintas bahasa (Across languages), in both
-  languages. tools/site_evidence.mjs reads it to write the charts, tables and
+  Every text of the two evidence sections of the /next/ pages, Evaluasi (The
+  evaluation) and Lintas bahasa (Across languages), in both languages. tools/site_evidence.mjs reads it to write the charts, tables and
   notes into both pages; assets/across.js reads it for the live explorer. A
   change here goes into both halves.
 
@@ -15,6 +14,7 @@ function formats(locale) {
   const wholePercent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 });
   const similarity = new Intl.NumberFormat(locale, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
   const tenth = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const hundredth = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const whole = new Intl.NumberFormat(locale);
   const list = new Intl.ListFormat(locale, { type: "conjunction" });
   return {
@@ -23,6 +23,7 @@ function formats(locale) {
     percent: (x) => wholePercent.format(x),
     sim: (x) => similarity.format(x),
     tenth: (x) => tenth.format(x),
+    hundredth: (x) => hundredth.format(x),
     num: (n) => whole.format(n),
     list: (items) => list.format(items),
   };
@@ -127,6 +128,19 @@ const id = {
     spoken: (title, low, parts) => `Grafik ${title}, per bahasa${low ? `, dengan skala yang dimulai dari ${idf.percent(low)}` : ""}. ${parts.join(" ")}`,
     spokenGroup: (name, rows) => `${name}: ${rows.join("; ")}.`,
     spokenRow: (name, model, interval, base) => `${name}, model ${idf.share(model)}${interval ? ` (interval ${idf.share(interval[0])} sampai ${idf.share(interval[1])})` : ""}, ejaan saja ${idf.share(base)}`,
+    /* The engine as shipped on the synthetic Wikithon: the numbers come from eval/results/rules.json. */
+    synthetic: {
+      title: "Wikithon sintetis",
+      sub: (scored, ideas) => `${idf.num(scored)} usulannya, yang ditulis seputar ${idf.num(ideas)} gagasan`,
+      lead: (ideas) => "Terjemahan adalah kasus yang mudah, sebab usulan yang berbagi gagasan biasanya ditulis dengan kata yang berbeda. " +
+        `Usulan sintetis ditulis seperti itu, masing-masing untuk membawa satu dari ${idf.num(ideas)} gagasan, jadi usulan itu menunjukkan cara mesin mengelompokkan tulisan semacam itu, dengan pengaturan seperti saat dirilis.`,
+      precision: (p) => [["b", { class: "ev-pairs__n" }, idf.percent(p)], " pasangan usulan yang disatukan mesin dalam satu kelompok memang ditulis untuk membawa gagasan yang sama (presisi pasangan)."],
+      recall: (r) => [["b", { class: "ev-pairs__n" }, idf.percent(r)], " pasangan usulan yang ditulis untuk membawa gagasan yang sama berakhir di satu kelompok (recall pasangan)."],
+      f1: (f1, low, high, confidence) => `F1 pasangan, yang menimbang keduanya, ${idf.hundredth(f1)} (interval ${idf.percent(confidence)}: ${idf.hundredth(low)} sampai ${idf.hundredth(high)}). ` +
+        "Jadi mesin menyarankan sedikit kelompok yang biasanya tepat, membiarkan setiap usulan lain tetap tampil sebagai suara unik, dan menyerahkan sebagian besar pengelompokan kepada kurator.",
+      checks: (proposals, pairs, floor, close, chance) => `Mesin tetap bisa salah: ${idf.num(proposals)} usulan dengan topik yang tidak saling berkaitan masih membentuk ${idf.num(pairs)} pasangan. ` +
+        `Selain itu, usulan yang berbagi gagasan dengan kata lain umumnya tidak lebih dekat daripada kalimat yang tidak berkaitan: Wikithon sintetis memuat ${idf.num(close)} pasangan dengan kemiripan paling sedikit ${idf.hundredth(floor)}, padahal kalimat yang berbeda sudah memberi ${idf.num(chance)} secara kebetulan.`,
+    },
     limitsLead: "Baca angka ini bersama batasannya:",
     derived: (dataset, licence) => ["Diturunkan dari ", dataset, ", dengan lisensi ", licence, ": "],
     indonesian: "Kalimat bahasa Indonesianya berasal dari IndoNLI:",
@@ -227,6 +241,18 @@ const en = {
     spoken: (title, low, parts) => `${title} chart, by language${low ? `, on a scale that starts at ${enf.percent(low)}` : ""}. ${parts.join(" ")}`,
     spokenGroup: (name, rows) => `${name}: ${rows.join("; ")}.`,
     spokenRow: (name, model, interval, base) => `${name}, model ${enf.share(model)}${interval ? ` (interval ${enf.share(interval[0])} to ${enf.share(interval[1])})` : ""}, spelling only ${enf.share(base)}`,
+    synthetic: {
+      title: "The synthetic Wikithon",
+      sub: (scored, ideas) => `${enf.num(scored)} of its proposals, written around ${enf.num(ideas)} ideas`,
+      lead: (ideas) => "Translations are the easy case: proposals that share an idea are usually written in different words. " +
+        `The synthetic proposals were written that way, each to carry one of ${enf.num(ideas)} ideas, so they show how the engine groups writing like that, set up as it ships.`,
+      precision: (p) => [["b", { class: "ev-pairs__n" }, enf.percent(p)], " of the pairs of proposals the engine puts in one group were written to carry the same idea (pair precision)."],
+      recall: (r) => [["b", { class: "ev-pairs__n" }, enf.percent(r)], " of the pairs of proposals written to carry the same idea end up in one group (pair recall)."],
+      f1: (f1, low, high, confidence) => `Pair F1, which weighs both, is ${enf.hundredth(f1)} (${enf.percent(confidence)} interval ${enf.hundredth(low)} to ${enf.hundredth(high)}). ` +
+        "So the engine suggests a few groups that are usually right, keeps every other proposal visible as a unique voice, and leaves most of the grouping to curators.",
+      checks: (proposals, pairs, floor, close, chance) => `It still makes mistakes: ${enf.num(proposals)} proposals on unrelated topics form ${enf.num(pairs)} pairs. ` +
+        `And proposals that share an idea in other words are mostly no closer than unrelated sentences: the synthetic Wikithon holds ${enf.num(close)} pairs with a similarity of at least ${enf.hundredth(floor)}, where different sentences would give ${enf.num(chance)} by chance.`,
+    },
     limitsLead: "Read these numbers with their limits:",
     derived: (dataset, licence) => ["Derived from ", dataset, ", under ", licence, ": "],
     indonesian: "Its Indonesian sentences come from IndoNLI:",
