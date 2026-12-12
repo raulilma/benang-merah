@@ -36,6 +36,12 @@ class ProposalRule {
 	public const LEFT_UNREVIEWED = 'unreviewed';
 	/** Left out: the revision it would be read from is hidden or suppressed, or cannot be read */
 	public const LEFT_HIDDEN = 'hidden';
+	/**
+	 * Left out: a subobject of a page, not a page of its own. Consent, its author
+	 * and its review are decided for a whole page, so a wiki needs one page per
+	 * proposal, unless $wgBenangMerahSubobjects lets it keep several on one page.
+	 */
+	public const LEFT_SUBOBJECT = 'subobject';
 
 	/**
 	 * What revision deletion hides that keeps a revision from being read: its

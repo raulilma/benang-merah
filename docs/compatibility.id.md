@@ -47,7 +47,7 @@ Benang Merah dimaksudkan untuk berjalan di dalam wiki yang sudah dipakai sebuah 
 
 ### 5. Memasang ekstensi dan menjalankan skrip pemeliharaan
 
-- **Kenapa penting.** Memasang ekstensi berarti menaruh foldernya di `extensions/` dan menambah satu baris di `LocalSettings.php` ([pemasangan](../mediawiki/README.md#install)). Setiap Wikithon lalu membutuhkan dua skrip pemeliharaan yang dijalankan di server wiki: `exportResponses.php` sebelum pengelompokan dan `importClusters.php` sesudahnya ([cara memakai](../mediawiki/README.md#using-it)). Satu perintah, `round.sh`, menjalankan keduanya dengan mesin di antaranya, dengan tangan atau setiap malam, dan [panduan menjalankannya](runbook.id.md) menuntun tim wiki langkah demi langkah. Bila usulan disimpan di ruang nama sendiri, `rebuildData` dari Semantic MediaWiki juga dijalankan sekali. Hasil memakai nomor ruang nama 2440 dan 2441, dan wiki yang sudah memakai nomor itu bisa memilih nomor lain ([ruang nama](../mediawiki/README.md#namespace)).
+- **Kenapa penting.** Memasang ekstensi berarti menaruh foldernya di `extensions/` dan menambah satu baris di `LocalSettings.php`, lalu menjalankan `update.php`, yang membuat tabelnya, dan `recordConsentAnswers.php` sekali ([pemasangan](../mediawiki/README.md#install)). Setiap Wikithon lalu membutuhkan dua skrip pemeliharaan yang dijalankan di server wiki: `exportResponses.php` sebelum pengelompokan dan `importClusters.php` sesudahnya ([cara memakai](../mediawiki/README.md#using-it)). Satu perintah, `round.sh`, menjalankan keduanya dengan mesin di antaranya, dengan tangan atau setiap malam, dan [panduan menjalankannya](runbook.id.md) menuntun tim wiki langkah demi langkah. Bila usulan disimpan di ruang nama sendiri, `rebuildData` dari Semantic MediaWiki juga dijalankan sekali. Hasil memakai nomor ruang nama 2440 dan 2441, dan wiki yang sudah memakai nomor itu bisa memilih nomor lain ([ruang nama](../mediawiki/README.md#namespace)).
 - **Tanpanya.** Ekstensi tidak bisa dipasang, dan tidak ada usulan yang bisa diekspor. Kurator tidak pernah perlu menyentuh server: pekerjaan mereka ada di `Special:BenangMerah`.
 - **Jalan keluar.** Tidak ada di Benang Merah. Wiki yang layanan hostingnya tidak mengizinkan komunitas menambah ekstensi atau menjalankan skrip harus meminta kepada pengelola hosting itu.
 
@@ -99,7 +99,7 @@ Jadi pengukuran ini mengarah ke server dengan 2 vCPU dan memori kosong 1 GB untu
 - **Lebih dari 1.000 usulan.** Belum ada masukan yang lebih besar yang diukur, dan 1.000 usulan itu adalah kalimat-kalimat dari usulan sintetis yang disusun ulang.
 - **Usulan panjang.** Memori bertambah seiring panjang teks. Evaluasi mengukurnya untuk modelnya saja: 100 paragraf yang masing-masing sekitar 360 token, satu per satu, mencapai puncak 681 MB ([biaya](evaluation.md#cost)).
 
-Uji yang sebenarnya adalah jalan pertama di komputer tuan rumah sendiri, dan `generator.settings.machine` dalam hasilnya mencatat CPU yang dipakai. Di server wiki, ekstensi ini tidak menambah tabel basis data ataupun layanan sendiri.
+Uji yang sebenarnya adalah jalan pertama di komputer tuan rumah sendiri, dan `generator.settings.machine` dalam hasilnya mencatat CPU yang dipakai. Di server wiki, ekstensi ini tidak menambah layanan sendiri, dan hanya menambah satu tabel basis data kecil, yang mencatat, untuk setiap revisi halaman usulan, apakah revisi itu berkata ya atau tidak saat disimpan.
 
 ## Membaca jawabannya
 

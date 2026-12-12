@@ -208,6 +208,48 @@ class ConsentRuleTest extends TestCase {
 			'a yes counts only when both revisions carry it' );
 	}
 
+	public static function provideAnswers(): array {
+		return [
+			'a recorded yes, though the templates say no now' => [ true, false, false, true ],
+			'a recorded no, though the templates say yes now' => [ false, false, true, false ],
+			'a recorded yes of a revision saved before' => [ true, true, false, true ],
+			'a recorded no of a revision saved before' => [ false, true, true, false ],
+			'saved before answers were recorded, without one: read now' => [ null, true, true, true ],
+			'saved before, read now, no' => [ null, true, false, false ],
+			'saved before, cannot be read now' => [ null, true, null, null ],
+			'saved since, without an answer: not read' => [ null, false, true, null ],
+		];
+	}
+
+	/**
+	 * @dataProvider provideAnswers
+	 */
+	public function testAnswer( ?bool $recorded, bool $savedBefore, ?bool $now, ?bool $expected ): void {
+		$read = 0;
+		$answer = ConsentRule::answer( $recorded, $savedBefore, static function () use ( $now, &$read ) {
+			$read++;
+			return $now;
+		} );
+		$this->assertSame( $expected, $answer );
+		$this->assertSame( $recorded === null && $savedBefore ? 1 : 0, $read,
+			'only a revision saved before answers were recorded, without one, is read now' );
+	}
+
+	public function testATemplateChangeDoesNotMakeAnAuthor(): void {
+		// The author saved a no, another user then saved a yes. A template that now
+		// says yes for every revision would make the author's revision start the yes.
+		[ $revisions ] = self::history( [ [ self::AUTHOR, false ], [ self::OTHER, true ] ] );
+		$recorded = [ 1 => false, 2 => true ];
+		$this->assertFalse( ConsentRule::recordedByAuthor(
+			$revisions,
+			static fn ( int $id ) => ConsentRule::answer( $recorded[$id], false, static fn () => true )
+		), 'the recorded answers decide, not the templates as they are now' );
+		$this->assertTrue( ConsentRule::recordedByAuthor(
+			$revisions,
+			static fn ( int $id ) => ConsentRule::answer( null, true, static fn () => true )
+		), 'as rendering both revisions with such a template would have it' );
+	}
+
 	public function testHistoryUntil(): void {
 		[ $revisions ] = self::history( [ [ self::AUTHOR, true ], [ self::AUTHOR, true ], [ self::OTHER, true ] ] );
 		$this->assertSame( array_slice( $revisions, 0, 2 ), ConsentRule::historyUntil( $revisions, 2 ),
