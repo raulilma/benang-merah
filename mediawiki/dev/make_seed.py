@@ -75,8 +75,9 @@ def property_pages() -> list[tuple[str, str]]:
         ),
         (
             "Property:Response age band",
-            "The age band a contributor gave. It stays on the wiki: Benang Merah's export leaves "
-            "it out unless a wiki maps it in <code>$wgBenangMerahFieldMap['meta']</code>."
+            "The age band a contributor gave. It is public: anyone can read it on the page, in "
+            "its history and in queries. Benang Merah's export leaves it out unless a wiki maps "
+            "it in <code>$wgBenangMerahFieldMap['meta']</code>."
             "\n\n[[Has type::Text]]",
         ),
     ]

@@ -10,10 +10,11 @@ use Wikimedia\Rdbms\IConnectionProvider;
 
 /**
  * The curators' records of consent given outside the wiki, such as a parent's
- * or guardian's, and of consent withdrawn. Each record is an entry in the
- * Benang Merah log, with the curator's reason. Only curators can read that
- * log ($wgLogRestrictions), since a guardian's consent says that a writer is
- * under 18.
+ * or guardian's, of consent withdrawn, and that a writer is 18 or over. Each
+ * record is an entry in the Benang Merah log, with the curator's reason. Only
+ * curators can read that log ($wgLogRestrictions), since a guardian's consent
+ * says that a writer is under 18, and the record of 18 or over says that a
+ * writer is not.
  *
  * Records are kept by page id, so they stay with a proposal whose page is
  * moved. The latest record for a page is the one that counts.
@@ -38,7 +39,8 @@ class ConsentLog {
 	 * @param UserIdentity $curator Who records it
 	 * @param Title $page The proposal's page
 	 * @param string $record ConsentRule::RECORD_CONSENT, ConsentRule::RECORD_WITHDRAW,
-	 *  GuardianRecord::RECORD or GuardianRecord::RECORD_WITHDRAW
+	 *  GuardianRecord::RECORD, GuardianRecord::RECORD_ADULT or
+	 *  GuardianRecord::RECORD_WITHDRAW
 	 * @param string $reason The curator's reason
 	 * @return int The id of the log entry
 	 */
@@ -62,11 +64,16 @@ class ConsentLog {
 
 	/**
 	 * @param int[] $pageIds
-	 * @return array<int,string> The latest guardian's record of each page that has one, by
-	 *  page id: GuardianRecord::RECORD or GuardianRecord::RECORD_WITHDRAW
+	 * @return array<int,string> The latest record of each page that has one, by page id,
+	 *  among those that answer whether it needs a guardian's agreement:
+	 *  GuardianRecord::RECORD, GuardianRecord::RECORD_ADULT or
+	 *  GuardianRecord::RECORD_WITHDRAW, which takes back either of the others
 	 */
 	public function getLatestGuardian( array $pageIds ): array {
-		return $this->latest( $pageIds, [ GuardianRecord::RECORD, GuardianRecord::RECORD_WITHDRAW ] );
+		return $this->latest(
+			$pageIds,
+			[ GuardianRecord::RECORD, GuardianRecord::RECORD_ADULT, GuardianRecord::RECORD_WITHDRAW ]
+		);
 	}
 
 	/**

@@ -98,15 +98,23 @@ yes, though rendering its author's first revision now would say yes; once the
 author saves a yes, it is used. A proposal written with a temporary account,
 whose yes is not taken as its author's, is withdrawn too, though opt-out mode
 uses it. With Semantic MediaWiki, the export agrees, and leaves out a proposal
-kept as a subobject of a page, counted as such.
+kept as a subobject of a page, counted as such. recordConsentAnswers.php skips
+a page of Writer's, saved without an answer before the setting named its
+namespace, until the page is named with --pages, after a warning; named again,
+it records nothing.
 
 Then the guardian's record: with the default rule turned on, a proposal
 whose writer gives an age band under 18 waits for a curator's record that a
 parent or guardian agreed, while one whose writer is 18 or over is used (on
 1.47, without Semantic MediaWiki, no age band can be read, so it waits too);
-once a curator records the agreement for both pages at once, each in the
-log with who recorded it, both are used, and a recorded withdrawal takes the
-first out again. A value the setting does not know keeps every proposal out.
+an age band of 18 or over that Classmate saves on the first page spares it
+nothing, nor does one its writer saves later. With no age band property set,
+both wait, and a curator's record that the writer is 18 or over lets the
+second be used. A page the curator may not read, named on the consent page,
+is skipped in the words a title without a page gets. Once a curator records
+the agreement for both pages at once, each in the log with who recorded it,
+both are used, and a recorded withdrawal takes the first out again. A value
+the setting does not know keeps every proposal out.
 
 Then which pages are proposals: a page in Writer's user space that uses the
 response template, in a result next to a proposal, is neither quoted, linked
@@ -292,6 +300,8 @@ GUARDIAN_RESULT_PAGE = f"BenangMerah:{GUARDIAN_WIKITHON}"
 YOUNG_PAGE = "WikithonResponse:Smoke_test_young_writer"
 ADULT_PAGE = "WikithonResponse:Smoke_test_adult_writer"
 YOUNG_WORDS = "Usulan sintetis dari penulis yang belum 18 tahun"
+NO_SUCH_PAGE = "WikithonResponse:Smoke_test_page_that_was_never_written"
+NOT_READABLE = "this title does not name a page you may read: {}."
 GUARDIAN_NOTE = "is shown only once a curator also recorded that a parent or guardian agreed"
 NO_GUARDIAN = "no parent's or guardian's agreement recorded"
 # The file in the work folder where LocalSettings.dev.php finds other settings
@@ -2237,16 +2247,22 @@ def check_answers(
 def check_guardian(
     base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
 ) -> None:
-    """A proposal of a writer under 18, or without an age band, waits for a
-    curator's record that a parent or guardian agreed, then is used."""
+    """A proposal whose page gave an age band under 18, or none, waits for a
+    curator's record that a parent or guardian agreed, or that its writer is 18
+    or over, then is used. Only the band the writer saved counts, one way."""
     admin = Session(base)
     admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
     writer = Session(base)
     writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    classmate = Session(base)
+    classmate.login(credentials["CLASSMATE_USER"], credentials["CLASSMATE_PASS"])
     curator = Session(base)
     curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
     anon = Session(base)
     path = f"Special:BenangMerah/{GUARDIAN_WIKITHON}"
+    under18 = {"BenangMerahGuardianRecord": "under18"}
+    # A wiki that keeps age bands off its pages, as one open to school pupils should.
+    no_bands = under18 | {"BenangMerahAgeBandProperty": None}
 
     def view() -> str:
         status, _, html = anon.get("index.php", title=path, uselang="en")
@@ -2257,22 +2273,48 @@ def check_guardian(
     def young_out(html: str) -> bool:
         return WITHDRAWN in html and YOUNG_WORDS not in html and not names(html, YOUNG_PAGE)
 
-    def write(title: str, words: str, age_band: str) -> None:
-        summary = f"Smoke test: a proposal whose writer gives the age band {age_band}"
-        write_proposal(writer, title, GUARDIAN_WIKITHON, words, summary, age_band=age_band)
+    def write(title: str, words: str, age_band: str, session: Session | None = None) -> None:
+        summary = f"Smoke test: a proposal that gives the age band {age_band}"
+        write_proposal(
+            session or writer, title, GUARDIAN_WIKITHON, words, summary, age_band=age_band
+        )
 
-    def record(kind: str, titles: list[str], reason: str) -> None:
-        """A curator records it on Special:BenangMerahConsent, for several pages at once."""
+    def send(kind: str, titles: list[str], reason: str) -> str:
+        """What a curator gets once they record it on Special:BenangMerahConsent,
+        for one page or several at once."""
         _, _, html = curator.get("index.php", title="Special:BenangMerahConsent", uselang="en")
         form = next((f for f in forms_of(html) if "wpReason" in f["fields"]), None)
         check(form is not None, "a curator gets the form on Special:BenangMerahConsent")
         assert form is not None
         values = {"wpPage": "", "wpPages": "\n".join(titles), "wpRecord": kind, "wpReason": reason}
-        _, _, html = submit(curator, base, form, **values)
+        return submit(curator, base, form, **values)[2]
+
+    def record(kind: str, titles: list[str], reason: str) -> None:
+        html = send(kind, titles, reason)
         check(
             "ext-benangmerah-consent-saved" in html and all(names(html, t) for t in titles),
-            f"the curator records {kind} for {len(titles)} pages at once, with a reason",
+            f"the curator records {kind}, with a reason, for "
+            + ("several pages at once" if len(titles) > 1 else "one page"),
         )
+
+    def text_of(html: str) -> str:
+        return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
+
+    def logged(kind: str, reason: str) -> set[str]:
+        """The pages that the curator's entries of this kind, with this reason, are for."""
+        entries = curator.api(
+            action="query",
+            list="logevents",
+            letype="benangmerah",
+            leaction=f"benangmerah/{kind}",
+            leprop="title|user|comment",
+            lelimit="50",
+        )["query"]["logevents"]
+        return {
+            entry["title"].replace(" ", "_")
+            for entry in entries
+            if entry.get("user") == credentials["CURATOR_USER"] and entry.get("comment") == reason
+        }
 
     def exported(when: str, *expected: str) -> list[str]:
         if not smw:
@@ -2302,7 +2344,7 @@ def check_guardian(
             "with no guardian's record asked for, as in the development wiki, a yes is enough",
         )
 
-        other_settings(work, {"BenangMerahGuardianRecord": "under18"})
+        other_settings(work, under18)
         html = view()
         check(GUARDIAN_NOTE in html, "the note under the result says who needs a guardian's record")
         check(young_out(html), "a proposal whose writer is under 18 waits for a guardian's record")
@@ -2315,6 +2357,70 @@ def check_guardian(
             )
         exported("while it waits", f"{NO_GUARDIAN}: {YOUNG_PAGE}", "Guardian's record: needed")
 
+        # Only the age band the writer saved counts, and only one way: once the page
+        # gave a band under 18, no later band spares it the record.
+        write(YOUNG_PAGE, YOUNG_WORDS, "18 or over", classmate)
+        check(
+            young_out(view()),
+            "an age band of 18 or over that another account saves on the page spares nothing",
+        )
+        # Another value, since saving the same text again makes no revision.
+        write(YOUNG_PAGE, YOUNG_WORDS, "18+")
+        check(
+            young_out(view()),
+            "nor does one the writer saves later, once the page gave a band under 18",
+        )
+        exported("once the age band changed", f"{NO_GUARDIAN}: {YOUNG_PAGE}")
+
+        # With no age band on the wiki, every proposal waits for a curator's record,
+        # which may say that the writer is 18 or over, from the host's own registration.
+        other_settings(work, no_bands)
+        html = view()
+        check(
+            young_out(html) and not names(html, ADULT_PAGE),
+            "with no age band read, the proposal whose writer gave 18 or over waits too",
+        )
+        reason = "Smoke test: the host's registration shows the writer is 18 or over"
+        record("adult", [ADULT_PAGE], reason)
+        html = view()
+        check(
+            names(html, ADULT_PAGE) and young_out(html),
+            "a record that the writer is 18 or over lets that proposal be used, and only that one",
+        )
+        check(
+            ADULT_PAGE in logged("adult", reason),
+            "the record is in the consent log, with who recorded it",
+        )
+        if smw:
+            ids = exported("once 18 or over is recorded")
+            check(
+                ADULT_PAGE in ids and YOUNG_PAGE not in ids,
+                "exportResponses.php exports that proposal only",
+            )
+
+        # A page the curator may not read is skipped in the words a title without a
+        # page gets, so that the form never tells whether a page exists.
+        other_settings(work, no_bands | {"BenangMerahDevLocked": [YOUNG_PAGE]})
+        reason = "Smoke test: a page the curator may not read"
+        for title, what in (
+            (YOUNG_PAGE, "a page the curator may not read"),
+            (NO_SUCH_PAGE, "a title without a page"),
+        ):
+            text = text_of(send("guardian", [title], reason))
+            check(
+                "Nothing was recorded: " + NOT_READABLE.format(title) in text,
+                f"{what} is not recorded, in the same words",
+                text[-600:],
+            )
+        html = send("guardian", [ADULT_PAGE, YOUNG_PAGE], reason)
+        check(
+            "ext-benangmerah-consent-saved" in html
+            and "Not recorded: " + NOT_READABLE.format(YOUNG_PAGE) in text_of(html)
+            and logged("guardian", reason) == {ADULT_PAGE},
+            "named with a page the curator may read, it is skipped and the other is recorded",
+        )
+        other_settings(work, no_bands)
+
         reason = "Smoke test: the guardians agreed on paper, which the school keeps"
         record("guardian", [YOUNG_PAGE, ADULT_PAGE], reason)
         html = view()
@@ -2322,21 +2428,8 @@ def check_guardian(
             names(html, YOUNG_PAGE) and names(html, ADULT_PAGE) and not young_out(html),
             "once the agreement is recorded, both proposals are used",
         )
-        entries = curator.api(
-            action="query",
-            list="logevents",
-            letype="benangmerah",
-            leaction="benangmerah/guardian",
-            leprop="title|user|comment",
-            lelimit="50",
-        )["query"]["logevents"]
-        logged = {
-            entry["title"].replace(" ", "_")
-            for entry in entries
-            if entry.get("user") == credentials["CURATOR_USER"] and entry.get("comment") == reason
-        }
         check(
-            {YOUNG_PAGE, ADULT_PAGE} <= logged,
+            {YOUNG_PAGE, ADULT_PAGE} <= logged("guardian", reason),
             "each page gets an entry of its own in the consent log, with who recorded it",
         )
         if smw:
@@ -2353,6 +2446,72 @@ def check_guardian(
             and "$wgBenangMerahGuardianRecord" in html
             and not names(html, ADULT_PAGE),
             "a value the setting does not know keeps every proposal out, and the view says why",
+        )
+    finally:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
+            clean_up()
+
+
+def check_answer_script(base: str, mw: Path, work: Path, credentials: dict[str, str]) -> None:
+    """recordConsentAnswers.php reads with the templates as they are now only what
+    nothing else can tell, unless a page is named: by default it skips a revision
+    saved since Benang Merah records answers that has none."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    title = f"User:{credentials['WRITER_USER']}/Smoke_test_page_without_an_answer"
+    listed = work / "smoke.answer-pages.txt"
+
+    def run(*args: str) -> str:
+        return run_maintenance(mw, "BenangMerah:recordConsentAnswers", *args).stdout
+
+    def clean_up() -> None:
+        other_settings(work, None)
+        listed.unlink(missing_ok=True)
+        delete_pages(admin, title)
+
+    clean_up()
+    try:
+        # Saved outside the proposal namespaces, in neither consent category, the page
+        # gets no answer; then the setting names its namespace, as a wiki may.
+        answer = writer.api(
+            action="edit",
+            title=title,
+            text="Smoke test: a page saved without an answer.",
+            summary="Smoke test: write a page outside the proposal namespaces",
+            token=writer.token(),
+        )
+        check(
+            "newrevid" in answer.get("edit", {}),
+            "Writer saves a page in their user space",
+            str(answer),
+        )
+        other_settings(work, {"BenangMerahProposalNamespaces": ["WikithonResponse", 2]})
+        output = run()
+        skipped = re.search(
+            r"saved since Benang Merah records answers, without one: (\d+)\.", output
+        )
+        check(
+            skipped is not None and int(skipped.group(1)) >= 1 and "Warning: " not in output,
+            "by default, recordConsentAnswers.php skips a revision saved since answers are"
+            " recorded that has none, and says so",
+            output[-600:],
+        )
+        listed.write_text(f"{title}\n", encoding="utf-8")
+        output = run("--pages", str(listed))
+        check(
+            "Warning: " in output and "Pages: 1. Revisions recorded: 1." in output,
+            "named with --pages, the page's revision is read with the templates as they are now,"
+            " after a warning that says so",
+            output[-600:],
+        )
+        output = run("--pages", str(listed))
+        check(
+            "Revisions recorded: 0." in output,
+            "an answer once recorded is kept: named again, nothing is recorded",
+            output[-600:],
         )
     finally:
         # A failure above is the one to report.
@@ -6000,6 +6159,7 @@ def main() -> None:
         check_export_needs_smw(args.mw)
     check_consent(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_answers(args.base, args.mw, args.root, args.work, credentials, args.smw)
+    check_answer_script(args.base, args.mw, args.work, credentials)
     check_guardian(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_proposal_pages(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_reviewed(args.base, args.mw, args.root, args.work, credentials, args.smw)

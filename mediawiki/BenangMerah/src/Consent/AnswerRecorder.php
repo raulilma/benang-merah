@@ -14,12 +14,12 @@ use MediaWiki\Title\Title;
 
 /**
  * Records what each new revision answers as it is saved: whether it puts its
- * page in the consent category and in the opt-out category (see
- * RevisionAnswers). It runs with the other updates MediaWiki makes after a
- * save, such as the page's category links, from the same rendering of the
- * revision, with the templates as they are at that moment. A page imported
- * from another wiki gets its revisions recorded the same way, as each becomes
- * the page's latest.
+ * page in the consent category and in the opt-out category, and whether the
+ * age band it gives is 18 or over (see RevisionAnswers and AgeBands). It runs
+ * with the other updates MediaWiki makes after a save, such as the page's
+ * category links, from the same rendering of the revision, with the templates
+ * as they are at that moment. A page imported from another wiki gets its
+ * revisions recorded the same way, as each becomes the page's latest.
  *
  * It records the revisions of pages in the proposal namespaces, and of any
  * other page while it is in one of the two categories, so that a proposal
@@ -40,6 +40,8 @@ class AnswerRecorder implements RevisionDataUpdatesHook, RevisionRecordInsertedH
 
 	private ConsentHistory $history;
 
+	private AgeBands $ageBands;
+
 	/** @var array<int,true> The revisions saved in this request, by id */
 	private array $saved = [];
 
@@ -47,11 +49,18 @@ class AnswerRecorder implements RevisionDataUpdatesHook, RevisionRecordInsertedH
 	 * @param ProposalPolicy $policy
 	 * @param RevisionAnswers $answers
 	 * @param ConsentHistory $history
+	 * @param AgeBands $ageBands
 	 */
-	public function __construct( ProposalPolicy $policy, RevisionAnswers $answers, ConsentHistory $history ) {
+	public function __construct(
+		ProposalPolicy $policy,
+		RevisionAnswers $answers,
+		ConsentHistory $history,
+		AgeBands $ageBands
+	) {
 		$this->policy = $policy;
 		$this->answers = $answers;
 		$this->history = $history;
+		$this->ageBands = $ageBands;
 	}
 
 	/**
@@ -86,17 +95,23 @@ class AnswerRecorder implements RevisionDataUpdatesHook, RevisionRecordInsertedH
 		}
 		$proposalNamespace = in_array( $title->getNamespace(), $this->policy->getPages()->getNamespaces(), true );
 		$updates[] = new MWCallableUpdate(
-			function () use ( $renderedRevision, $revision, $revId, $categories, $proposalNamespace ) {
+			function () use ( $title, $renderedRevision, $revision, $revId, $categories, $proposalNamespace ) {
+				// A revision that holds what the revision before it held, as when a page is
+				// moved, gives what that one gave.
 				$before = $this->history->sameContentBefore( $revision );
 				$beforeId = $before ? (int)$before->getId() : 0;
 				$answers = $before ? $this->answers->get( [ $beforeId ], $categories )[$beforeId] ?? [] : [];
-				if ( count( $answers ) !== count( $categories ) ) {
-					$names = $renderedRevision->getRevisionParserOutput( [ 'generate-html' => false ] )
-						->getCategoryNames();
-					$answers = RevisionAnswers::membership( array_map( 'strval', $names ), $categories );
+				$adult = $before ? $this->answers->getAdult( [ $beforeId ] )[$beforeId] ?? null : null;
+				if ( count( $answers ) !== count( $categories ) || $adult === null ) {
+					$output = $renderedRevision->getRevisionParserOutput( [ 'generate-html' => false ] );
+					if ( count( $answers ) !== count( $categories ) ) {
+						$names = array_map( 'strval', $output->getCategoryNames() );
+						$answers = RevisionAnswers::membership( $names, $categories );
+					}
+					$adult ??= $this->ageBands->isAdultOutput( $title, $output );
 				}
 				if ( $proposalNamespace || in_array( true, $answers, true ) ) {
-					$this->answers->record( $revId, $answers );
+					$this->answers->record( $revId, $answers, $adult );
 				}
 			},
 			__METHOD__

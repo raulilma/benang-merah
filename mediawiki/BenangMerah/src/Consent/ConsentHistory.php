@@ -5,6 +5,7 @@ namespace MediaWiki\Extension\BenangMerah\Consent;
 
 use Exception;
 use MediaWiki\Extension\BenangMerah\ProposalRule;
+use MediaWiki\Parser\ParserOutput;
 use MediaWiki\Revision\RevisionLookup;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\RevisionRenderer;
@@ -80,10 +81,11 @@ class ConsentHistory {
 
 	/**
 	 * @param int[] $pageIds
-	 * @return array<int,array<int,array{id:int,actor:int,named:bool}>> The revisions of
-	 *  each page, oldest first, by page id. A revision is named when it was made by a
-	 *  user name, rather than an IP address or a temporary account, which ConsentRule
-	 *  treats alike on purpose (see ConsentRule::recordedByAuthor()).
+	 * @return array<int,array<int,array{id:int,actor:int,named:bool,hidden:bool}>> The
+	 *  revisions of each page, oldest first, by page id. A revision is named when it was
+	 *  made by a user name, rather than an IP address or a temporary account, which
+	 *  ConsentRule treats alike on purpose (see ConsentRule::recordedByAuthor()), and
+	 *  hidden when its text is hidden or it was suppressed (see ProposalRule::isHidden()).
 	 */
 	public function getRevisions( array $pageIds ): array {
 		$pageIds = array_values( array_unique( array_filter( $pageIds ) ) );
@@ -91,7 +93,7 @@ class ConsentHistory {
 			return [];
 		}
 		$rows = $this->dbProvider->getReplicaDatabase()->newSelectQueryBuilder()
-			->select( [ 'rev_page', 'rev_id', 'rev_actor', 'actor_name' ] )
+			->select( [ 'rev_page', 'rev_id', 'rev_actor', 'rev_deleted', 'actor_name' ] )
 			->from( 'revision' )
 			->join( 'actor', null, 'actor_id = rev_actor' )
 			->where( [ 'rev_page' => $pageIds ] )
@@ -105,6 +107,7 @@ class ConsentHistory {
 				'actor' => (int)$row->rev_actor,
 				'named' => !IPUtils::isIPAddress( (string)$row->actor_name )
 					&& !$this->userNameUtils->isTemp( (string)$row->actor_name ),
+				'hidden' => ProposalRule::isHidden( (int)$row->rev_deleted ),
 			];
 		}
 		return $revisions;
@@ -240,24 +243,33 @@ class ConsentHistory {
 	 *  or null when it cannot be read
 	 */
 	public function renderCategories( RevisionRecord $revision ): ?array {
+		$output = $this->render( $revision );
+		return $output ? array_map( 'strval', $output->getCategoryNames() ) : null;
+	}
+
+	/**
+	 * Render a revision with the templates as they are now, as for its page's
+	 * links, for renderCategories() and recordConsentAnswers.php, which reads its
+	 * categories and its age band from the same rendering. The caller checks that
+	 * the revision may be read, and takes only answers from it, never the text.
+	 *
+	 * @param RevisionRecord $revision
+	 * @return ParserOutput|null The rendering, or null when the revision cannot be read
+	 */
+	public function render( RevisionRecord $revision ): ?ParserOutput {
 		try {
-			// Rendered as for the page's links; a hidden or suppressed revision never
-			// gets here. Only the categories leave this class, never the text.
+			// A hidden or suppressed revision never gets here.
 			$rendered = $this->revisionRenderer->getRenderedRevision( $revision, null, null, [
 				'audience' => RevisionRecord::RAW,
 				'for-links-update' => true,
 			] );
-			if ( !$rendered ) {
-				return null;
-			}
-			$names = $rendered->getRevisionParserOutput( [ 'generate-html' => false ] )->getCategoryNames();
+			return $rendered ? $rendered->getRevisionParserOutput( [ 'generate-html' => false ] ) : null;
 		} catch ( Exception $e ) {
-			$this->logger->warning( 'Cannot read the categories of revision {revId}: {message}', [
+			$this->logger->warning( 'Cannot render revision {revId}: {message}', [
 				'revId' => $revision->getId(),
 				'message' => $e->getMessage(),
 			] );
 			return null;
 		}
-		return array_map( 'strval', $names );
 	}
 }
