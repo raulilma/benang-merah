@@ -7,6 +7,8 @@
 - **Tanggal:** 2026-12
 - **Tinjauan panel:** belum
 
+Sejak [#157](https://github.com/raulilma/benang-merah/pull/157), wiki yang membutuhkan kelompok yang sama di setiap CPU bisa memakai `e5-small-fp32`, model yang sama dalam berkas presisi penuhnya, dengan waktu sekitar dua kali lipat, memori sekitar 365 MB lebih banyak, dan unduhan 3,6 kali lebih besar ([kelompok yang sama di CPU mana pun](../../engine/README.md#the-same-groups-on-any-cpu), bahasa Inggris). Bawaannya tetap `e5-small`.
+
 ## Latar belakang
 
 Benang Merah dimaksudkan berjalan di server milik komunitas sendiri ([prinsip 4](../principles.id.md#4-tetap-di-rumah-sendiri)), dan sebuah komunitas semestinya bisa terus menjalankannya tanpa GPU, akun cloud, atau vendor ([prinsip 9](../principles.id.md#9-kecil-dan-terjangkau)). Model yang lebih besar, atau layanan berbayar, mungkin mengelompokkan sebagian bahasa dengan lebih baik, tetapi membuat alat ini tidak terjangkau oleh wiki kecil, atau mengirim usulan keluar dari servernya.
