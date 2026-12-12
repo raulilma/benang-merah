@@ -42,7 +42,7 @@ Setiap bagian punya workflow sendiri, yang berjalan ketika sebuah pull request m
 
 - `engine/`: lint, pemeriksaan tipe, dan pengujian di Python 3.11 dan 3.13;
 - `eval/`: lint, pemeriksaan tipe, pengujian luring, dan checksum berkas NusaX;
-- `mediawiki/`: pemeriksaan ekstensi di PHP 8.1 dan 8.3, dan smoke test wiki pengembangan;
+- `mediawiki/`: pemeriksaan ekstensi di PHP 8.1 dan 8.3, lint skrip wiki pengembangan, dan di wiki pengembangan smoke test serta pemeriksaan tampilan ekstensi di Vector 2022 dan MinervaNeue pada 320 px dan 1280 px, dengan axe-core untuk WCAG 2.2 A dan AA dan pengukuran kontras teksnya;
 - `site/`: kedua halaman di peramban headless, dengan axe-core untuk WCAG 2.2 A dan AA, pengukuran kontras semua teks, dan tanpa galat di konsol, permintaan ke luar situs, atau gulir ke samping; [`site/README.md`](site/README.md#check-it) menjelaskan cara menjalankannya sendiri.
 
 Setiap pull request juga menjalankan dua pemeriksaan ini, jadi jalankan dulu di komputer Anda sebelum push:

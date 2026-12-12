@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Build the Benang Merah development wiki: MediaWiki on SQLite with Semantic
-# MediaWiki, Page Forms, Approved Revs and ParserFunctions, the BenangMerah
-# extension linked in, the synthetic Wikithon from data/synthetic as
+# MediaWiki, Page Forms, Approved Revs and ParserFunctions, the skins Vector
+# and MinervaNeue, the BenangMerah extension linked in, the synthetic
+# Wikithon from data/synthetic as
 # WikithonResponse pages, and two grouping results: the example from
 # docs/examples, and the synthetic Wikithon as the engine in engine/ groups it
 # on this machine.
@@ -57,6 +58,21 @@ sha256() {
 	fi
 }
 
+# The MediaWiki release tarball, downloaded when it is not here yet, and
+# checked against its SHA-256 either way.
+tarball="$WORK/downloads/mediawiki-$MW_VERSION.tar.gz"
+fetch_mediawiki() {
+	mkdir -p "$WORK/downloads"
+	if [ ! -f "$tarball" ] || [ "$(sha256 "$tarball")" != "$MW_SHA256" ]; then
+		log "Downloading MediaWiki $MW_VERSION"
+		curl -fsSL --retry 3 -o "$tarball" "$MW_URL"
+	fi
+	if [ "$(sha256 "$tarball")" != "$MW_SHA256" ]; then
+		echo "[setup] $tarball does not match the expected SHA-256; stopping." >&2
+		exit 1
+	fi
+}
+
 mkdir -p "$STATE" "$WORK/data" "$WORK/cache" "$WORK/logs"
 # smoke.sh fails on PHP warnings and deprecation notices from the extension
 # that MediaWiki logged since this build started; LocalSettings.dev.php sends
@@ -67,29 +83,32 @@ rm -f "$WORK/consent-settings.json"
 
 # 1. MediaWiki, without what the dev wiki does not use.
 if [ ! -f "$STATE/mediawiki-$MW_VERSION" ]; then
-	tarball="$WORK/downloads/mediawiki-$MW_VERSION.tar.gz"
-	mkdir -p "$WORK/downloads"
-	if [ ! -f "$tarball" ] || [ "$(sha256 "$tarball")" != "$MW_SHA256" ]; then
-		log "Downloading MediaWiki $MW_VERSION"
-		curl -fsSL --retry 3 -o "$tarball" "$MW_URL"
-	fi
-	if [ "$(sha256 "$tarball")" != "$MW_SHA256" ]; then
-		echo "[setup] $tarball does not match the expected SHA-256; stopping." >&2
-		exit 1
-	fi
+	fetch_mediawiki
 	log "Unpacking MediaWiki $MW_VERSION"
 	rm -rf "$MW" "$WORK/mediawiki-$MW_VERSION"
 	tar -xzf "$tarball" -C "$WORK"
 	mv "$WORK/mediawiki-$MW_VERSION" "$MW"
 	rm -rf "$WORK/downloads"
 	# Keep the wiki small: no tests, no bundled extensions or skins besides
-	# ParserFunctions and Vector, and interface languages English and
-	# Indonesian only.
+	# ParserFunctions, Vector and MinervaNeue, and interface languages
+	# English and Indonesian only.
 	rm -rf "$MW/tests"
 	find "$MW/extensions" -mindepth 1 -maxdepth 1 ! -name ParserFunctions -exec rm -rf {} +
-	find "$MW/skins" -mindepth 1 -maxdepth 1 -type d ! -name Vector -exec rm -rf {} +
+	find "$MW/skins" -mindepth 1 -maxdepth 1 -type d ! -name Vector ! -name MinervaNeue -exec rm -rf {} +
 	find "$MW/languages/i18n" -type f -name '*.json' ! -name en.json ! -name id.json ! -name qqq.json -delete
 	touch "$STATE/mediawiki-$MW_VERSION"
+fi
+
+# MinervaNeue, the skin of Wikimedia's mobile sites, which ships with
+# MediaWiki: a11y.sh checks every view in it as well as in Vector 2022. A wiki
+# built before the dev wiki kept it gets it from the same tarball.
+if [ ! -f "$MW/skins/MinervaNeue/skin.json" ]; then
+	fetch_mediawiki
+	log "Adding the MinervaNeue skin from MediaWiki $MW_VERSION"
+	rm -rf "$WORK/mediawiki-$MW_VERSION" "$MW/skins/MinervaNeue"
+	tar -xzf "$tarball" -C "$WORK" "mediawiki-$MW_VERSION/skins/MinervaNeue"
+	mv "$WORK/mediawiki-$MW_VERSION/skins/MinervaNeue" "$MW/skins/MinervaNeue"
+	rm -rf "$WORK/mediawiki-$MW_VERSION" "$WORK/downloads"
 fi
 
 # 2. Semantic MediaWiki, where this MediaWiki has it, Page Forms and Approved

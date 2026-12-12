@@ -30,6 +30,34 @@ class ClustersDocumentTest extends TestCase {
 		$this->assertCount( 2, $doc->getFlags() );
 	}
 
+	public function testKeywordLanguages() {
+		$doc = self::fixture();
+		$data = $doc->getData();
+		$this->assertSame( [ [ 'ruang BK', null ], [ 'aman', null ] ],
+			ClustersDocument::getKeywordLanguages( $data->groups[0] ), 'a schema 1.0 result gives no languages' );
+
+		$data->groups[0]->keyword_langs = [ 'id', 'jv' ];
+		$data->groups[2]->keyword_langs = [ 'ban', 'id' ];
+		$data->groups[2]->curation = (object)[ 'status' => 'merged', 'merged_into' => 'g1' ];
+		$doc = new ClustersDocument( $data );
+		$this->assertSame(
+			[ [ 'ruang BK', 'id' ], [ 'aman', 'jv' ], [ 'anonim', 'ban' ] ],
+			$doc->getCombinedKeywordLanguages( $data->groups[0] ),
+			'a merged group adds its new keywords, each with its own language'
+		);
+		$this->assertSame( [ 'ruang BK', 'aman', 'anonim' ], $doc->getCombinedKeywords( $data->groups[0] ) );
+
+		$data->groups[1]->keyword_langs = [ 'id' ];
+		$this->assertSame( [ [ 'teman', null ], [ 'dengar', null ] ],
+			ClustersDocument::getKeywordLanguages( $data->groups[1] ), 'not one language per keyword: none' );
+		$data->groups[1]->keyword_langs = [ 'id', "jv\n" ];
+		$this->assertSame( [ [ 'teman', 'id' ], [ 'dengar', null ] ],
+			ClustersDocument::getKeywordLanguages( $data->groups[1] ), 'a code the schema refuses is no language' );
+		$data->groups[1]->keywords = [ '2026', 'dengar' ];
+		$this->assertSame( [ '2026', 'dengar' ], $doc->getCombinedKeywords( $data->groups[1] ),
+			'a keyword made of digits stays a string' );
+	}
+
 	public function testScreened() {
 		$doc = self::fixture();
 		$this->assertSame( [], $doc->getScreened(), 'empty and duplicate do not hold back a quote' );

@@ -55,6 +55,15 @@ $wgExtraNamespaces[NS_WIKITHON_TALK] = 'Wikithon_talk';
 $wgExtraNamespaces[NS_WIKITHONRESPONSE] = 'WikithonResponse';
 $wgExtraNamespaces[NS_WIKITHONRESPONSE_TALK] = 'WikithonResponse_talk';
 
+// MinervaNeue, the skin of Wikimedia's mobile sites, which ships with
+// MediaWiki: a11y.sh checks every view in it as well as in Vector 2022. Pick
+// it with ?useskin=minerva.
+if ( is_dir( "$IP/skins/MinervaNeue" ) ) {
+	wfLoadSkin( 'MinervaNeue' );
+}
+// Vector 2022 fits a narrow screen, as on a wiki that turns this on, so that
+// a11y.sh checks the views at 320 px wide and not the skin's minimum width.
+$wgVectorResponsive = true;
 wfLoadExtension( 'ParserFunctions' );
 
 // Semantic MediaWiki, where setup.sh installed it. The MediaWiki 1.47 wiki
