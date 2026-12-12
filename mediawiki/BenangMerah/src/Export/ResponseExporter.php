@@ -36,13 +36,15 @@ use stdClass;
  * only counted, by the reason it was left out: one that is not a proposal page,
  * such as a user page that carries the property, the same way.
  *
- * A proposal is read from the revision ProposalPolicy chose. Where a reviewer
- * accepted it, on a page that FlaggedRevs or Approved Revs reviews, that is
- * what the revision's own text says (RevisionData), since Semantic MediaWiki's
- * data for the page may hold another revision; a property that Semantic
- * MediaWiki records itself when it stores a page, such as Creation date, is
- * not in any revision's text and comes from that data. Elsewhere the latest
- * revision is used, which is what Semantic MediaWiki holds.
+ * A proposal is read from the revision ProposalPolicy chose: the one a
+ * reviewer accepted, on a page that FlaggedRevs or Approved Revs reviews, and
+ * the latest one elsewhere. Its words are what that revision's own text says
+ * (RevisionData), not Semantic MediaWiki's data for the page, which may hold
+ * another revision; so each record can name the page and the revision it was
+ * read from, and a view can tell whether a proposal still says what the
+ * engine screened. A property that Semantic MediaWiki records itself when it
+ * stores a page, such as Creation date, is not in any revision's text and
+ * comes from that data.
  *
  * Only class names that Semantic MediaWiki 5, 6 and 7 all provide are used.
  */
@@ -146,20 +148,28 @@ class ResponseExporter {
 			if ( isset( $records[$id] ) ) {
 				continue;
 			}
-			$read = $this->dataOf( $page, $decision->accepted ? $decision->revision : 0 );
-			if ( !$read ) {
+			$data = $this->dataOf( $page, $decision->revision );
+			if ( !$data ) {
 				$leftOut[ProposalRule::LEFT_HIDDEN][$pageId] = true;
 				continue;
 			}
-			if ( $wikithonId !== null && $read[1] && !in_array( $wikithonId,
-				$this->texts( $read[0], $this->fieldMap->getWikithonProperty(), true, $read[1] ), true )
+			if ( $wikithonId !== null && !in_array( $wikithonId,
+				$this->texts( $data, $this->fieldMap->getWikithonProperty(), true, $page ), true )
 			) {
-				// Only an edit that waits for review makes it answer this Wikithon.
-				$leftOut[ProposalRule::LEFT_UNREVIEWED][$pageId] = true;
+				if ( $decision->pending ) {
+					// Only an edit that waits for review makes it answer this Wikithon.
+					$leftOut[ProposalRule::LEFT_UNREVIEWED][$pageId] = true;
+				} else {
+					$warnings[] = "$id answers another Wikithon in revision {$decision->revision}, " .
+						"which Semantic MediaWiki has not stored yet, so it was not exported.";
+				}
 				continue;
 			}
-			$record = $this->buildRecord( $id, $read[0], $read[1], $wikithonId, $warnings );
+			$record = $this->buildRecord( $id, $data, $page, $wikithonId, $warnings );
 			$record->url = $title->getCanonicalURL();
+			// What a view checks before it quotes the proposal: still this revision.
+			$record->page_id = $title->getArticleID();
+			$record->revision_id = $decision->revision;
 			$records[$id] = $record;
 			if ( $decision->pending ) {
 				$pending[$pageId] = true;
@@ -184,16 +194,16 @@ class ResponseExporter {
 	 * may be used or who may read it; the caller does.
 	 *
 	 * @param Title $page A response page, or a subobject of one as "Page#name"
-	 * @param int $accepted The revision a reviewer accepted, which ProposalPolicy
-	 *  chose to read, or 0 to read the latest one
+	 * @param int $revision The revision of the page to read, as ProposalPolicy chose it
 	 * @return array<string,string> Language code => text, in the order of the
 	 *  field map, for the languages that have text; none when the revision cannot
 	 *  be read
 	 * @throws ExportException When a property in the field map is not usable
 	 */
-	public function readTexts( Title $page, int $accepted = 0 ): array {
-		$read = $this->dataOf( DIWikiPage::newFromTitle( $page ), $accepted );
-		return $read ? $this->languageTexts( $read[0], $this->fieldMap->getTextProperties(), $read[1] ) : [];
+	public function readTexts( Title $page, int $revision ): array {
+		$item = DIWikiPage::newFromTitle( $page );
+		$data = $this->dataOf( $item, $revision );
+		return $data ? $this->languageTexts( $data, $this->fieldMap->getTextProperties(), $item ) : [];
 	}
 
 	/**
@@ -202,14 +212,15 @@ class ResponseExporter {
 	 * look at whether the page may be used or who may read it; the caller does.
 	 *
 	 * @param Title $page A response page
-	 * @param int $accepted As for readTexts()
+	 * @param int $revision As for readTexts()
 	 * @return array<string,string> Language code => title, in the order of the
 	 *  field map, for the languages that have one
 	 * @throws ExportException When a property in the field map is not usable
 	 */
-	public function readTitles( Title $page, int $accepted = 0 ): array {
-		$read = $this->dataOf( DIWikiPage::newFromTitle( $page ), $accepted );
-		return $read ? $this->languageTexts( $read[0], $this->fieldMap->getTitleProperties(), $read[1] ) : [];
+	public function readTitles( Title $page, int $revision ): array {
+		$item = DIWikiPage::newFromTitle( $page );
+		$data = $this->dataOf( $item, $revision );
+		return $data ? $this->languageTexts( $data, $this->fieldMap->getTitleProperties(), $item ) : [];
 	}
 
 	/**
@@ -271,22 +282,17 @@ class ResponseExporter {
 
 	/**
 	 * @param DIWikiPage $page A response page, or a subobject of one
-	 * @param int $accepted The revision a reviewer accepted, to read it from the
-	 *  revision itself, or 0 to read Semantic MediaWiki's data for the page
-	 * @return array{0:SemanticData,1:?DIWikiPage}|null What the page or the revision
-	 *  says, and for a revision, the page whose data in Semantic MediaWiki holds the
-	 *  properties it records itself (see values()); null when the revision cannot be read
+	 * @param int $revision The revision of the page to read
+	 * @return SemanticData|null What that revision's text says, for the page or the
+	 *  subobject, or null when it cannot be read
 	 */
-	private function dataOf( DIWikiPage $page, int $accepted ): ?array {
-		if ( $accepted <= 0 ) {
-			return [ $this->store->getSemanticData( $page ), null ];
-		}
+	private function dataOf( DIWikiPage $page, int $revision ): ?SemanticData {
 		$title = $page->getTitle();
-		$data = $title ? $this->revisions->get( $title->createFragmentTarget( '' ), $accepted ) : null;
+		$data = $title && $revision > 0 ? $this->revisions->get( $title->createFragmentTarget( '' ), $revision ) : null;
 		if ( $data && $page->getSubobjectName() !== '' ) {
 			$data = $data->findSubSemanticData( $page->getSubobjectName() );
 		}
-		return $data ? [ $data, $page ] : null;
+		return $data instanceof SemanticData ? $data : null;
 	}
 
 	/**

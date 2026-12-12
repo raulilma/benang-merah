@@ -4,31 +4,50 @@
 namespace MediaWiki\Extension\BenangMerah;
 
 use MediaWiki\Cache\LinkBatchFactory;
+use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\LiveExcerpt;
 use MediaWiki\Extension\BenangMerah\Export\ExportException;
 use MediaWiki\Extension\BenangMerah\Export\ResponseExporter;
+use MediaWiki\Page\PageStore;
 use MediaWiki\Permissions\Authority;
+use MediaWiki\Revision\RevisionLookup;
+use MediaWiki\Title\Title;
 use MediaWiki\Title\TitleFactory;
 use Psr\Log\LoggerInterface;
+use Throwable;
 
 /**
  * Decides, each time a view is made, what a reader may see of the proposals a
  * result names, and reads the words of the ones it quotes from their pages.
  * A result page keeps pointers only, so this is the one place words come from.
  *
- * A proposal whose page was moved is followed to where it is now (see
- * MovedPages). It is shown only while its page exists, ProposalPolicy says it
- * may be used (it is a proposal page; where the wiki reviews pages, a reviewer
+ * A result names the page each proposal was read from by its id, and the
+ * revision it was read from (revisions, since schema 1.1). The page is found
+ * by that id, so a move keeps it, and a page deleted and created again, or
+ * another page at its title, is not it. A result made before has titles only:
+ * MovedPages follows them, and counts a page only if it is older than the
+ * result.
+ *
+ * A proposal is shown only while its page exists, ProposalPolicy says it may
+ * be used (it is a proposal page; where the wiki reviews pages, a reviewer
  * accepted a revision of it; the revision it is read from is neither hidden
  * nor suppressed; and its consent counts on that revision), and the reader may
  * read it. Otherwise it is withdrawn: not linked, not named and not quoted. A
  * quoted proposal whose revision has no words in any language is withdrawn too.
  *
+ * A proposal that is shown is quoted, and its title shown, only while the
+ * revision ProposalPolicy chose is still the one the result was made from, or
+ * one with the same text, as a move or a change of protection leaves it: those
+ * are the words the engine screened. After an edit, or once a reviewer accepts
+ * a later revision, the views link to it instead, as changed since the
+ * result, until the next result. For a result made before results named
+ * revisions, a revision saved before the result counts as screened, and a
+ * later one only with the text the page had then.
+ *
  * Words are read with the field map, exactly as exportResponses.php reads
- * them: through Semantic MediaWiki, from the revision ProposalPolicy chose,
- * which is the one a reviewer accepted where pages are reviewed, even while a
- * later edit waits for review. A wiki without Semantic MediaWiki has no such
- * source: views then link to each proposal that is shown instead of quoting it.
+ * them: from that revision, through Semantic MediaWiki. A wiki without
+ * Semantic MediaWiki has no such source: views then link to each proposal that
+ * is shown instead of quoting it.
  */
 class ProposalLookup {
 
@@ -40,6 +59,10 @@ class ProposalLookup {
 
 	private TitleFactory $titleFactory;
 
+	private PageStore $pageStore;
+
+	private RevisionLookup $revisionLookup;
+
 	private ?ResponseExporter $source;
 
 	private LoggerInterface $logger;
@@ -49,6 +72,8 @@ class ProposalLookup {
 	 * @param MovedPages $movedPages
 	 * @param LinkBatchFactory $linkBatchFactory
 	 * @param TitleFactory $titleFactory
+	 * @param PageStore $pageStore
+	 * @param RevisionLookup $revisionLookup
 	 * @param ResponseExporter|null $source Where words are read, or null when this wiki has no source
 	 * @param LoggerInterface $logger
 	 */
@@ -57,6 +82,8 @@ class ProposalLookup {
 		MovedPages $movedPages,
 		LinkBatchFactory $linkBatchFactory,
 		TitleFactory $titleFactory,
+		PageStore $pageStore,
+		RevisionLookup $revisionLookup,
 		?ResponseExporter $source,
 		LoggerInterface $logger
 	) {
@@ -64,45 +91,60 @@ class ProposalLookup {
 		$this->movedPages = $movedPages;
 		$this->linkBatchFactory = $linkBatchFactory;
 		$this->titleFactory = $titleFactory;
+		$this->pageStore = $pageStore;
+		$this->revisionLookup = $revisionLookup;
 		$this->source = $source;
 		$this->logger = $logger;
 	}
 
 	/**
 	 * @param Authority $reader Who the view is for
+	 * @param ClustersDocument $result The result that names the proposals
 	 * @param string[] $responseIds Every proposal the view names
 	 * @param string[] $quotedIds The proposals it quotes
 	 * @param string[] $titledIds The proposals whose titles it shows, as the reading box does
 	 * @return ProposalSet
 	 */
 	public function load(
-		Authority $reader, array $responseIds, array $quotedIds, array $titledIds = []
+		Authority $reader, ClustersDocument $result, array $responseIds, array $quotedIds, array $titledIds = []
 	): ProposalSet {
+		$pinned = $result->getRevisions();
+		$madeAt = $result->getGeneratedAt();
+		$ids = array_map( 'strval', array_unique( array_merge( $responseIds, $quotedIds, $titledIds ) ) );
+		$pages = $this->pagesById( array_intersect_key( $pinned, array_flip( $ids ) ) );
 		$titles = [];
-		foreach ( array_unique( array_merge( $responseIds, $quotedIds, $titledIds ) ) as $id ) {
-			$title = $this->titleFactory->newFromText( (string)$id );
+		foreach ( $ids as $id ) {
+			if ( isset( $pinned[$id] ) ) {
+				continue;
+			}
+			$title = $this->titleFactory->newFromText( $id );
 			// Only a page of this wiki can be checked; anything else counts as withdrawn.
 			if ( $title && $title->canExist() ) {
-				$titles[(string)$id] = $title;
+				$titles[$id] = $title;
 			}
 		}
 		if ( $titles ) {
 			// One query for every page instead of one per page.
 			$this->linkBatchFactory->newLinkBatch( array_values( $titles ) )->setCaller( __METHOD__ )->execute();
+			$pages += $this->movedPages->resolve( $titles, $madeAt );
 		}
-		$pages = $this->movedPages->resolve( $titles );
 		$decisions = $this->policy->decide( $pages );
 
 		$shown = [];
-		// The revision a reviewer accepted, for each proposal read from one.
-		$accepted = [];
+		// The revision each proposal that is shown would be read from now.
+		$revisions = [];
 		foreach ( $pages as $id => $page ) {
 			$decision = $decisions[$page->getArticleID()] ?? null;
-			if ( $decision && $decision->used && $reader->definitelyCan( 'read', $page ) ) {
-				$shown[$id] = $page;
-				$accepted[$id] = $decision->accepted ? $decision->revision : 0;
+			if ( !$decision || !$decision->used || !$reader->definitelyCan( 'read', $page ) ) {
+				continue;
 			}
+			$shown[$id] = $page;
+			$revisions[$id] = $decision->revision;
 		}
+		// Only words and titles need the screened revision; a link or a name does not.
+		$wanted = array_flip( array_map( 'strval', array_merge( $quotedIds, $titledIds ) ) );
+		$read = array_intersect_key( $revisions, $wanted );
+		$changed = $this->changedSince( $pinned, $madeAt, $read, $shown );
 
 		$texts = [];
 		$named = [];
@@ -110,15 +152,15 @@ class ProposalLookup {
 		if ( $this->source ) {
 			try {
 				foreach ( array_unique( $titledIds ) as $id ) {
-					if ( isset( $shown[$id] ) ) {
-						$named[$id] = $this->source->readTitles( $shown[$id], $accepted[$id] );
+					if ( isset( $shown[$id] ) && !isset( $changed[$id] ) ) {
+						$named[$id] = $this->source->readTitles( $shown[$id], $revisions[$id] );
 					}
 				}
 				foreach ( array_unique( $quotedIds ) as $id ) {
-					if ( !isset( $shown[$id] ) ) {
+					if ( !isset( $shown[$id] ) || isset( $changed[$id] ) ) {
 						continue;
 					}
-					$words = $this->source->readTexts( $shown[$id], $accepted[$id] );
+					$words = $this->source->readTexts( $shown[$id], $revisions[$id] );
 					if ( LiveExcerpt::fromTexts( '', $words ) ) {
 						$texts[$id] = $words;
 					} else {
@@ -136,6 +178,101 @@ class ProposalLookup {
 				$canQuote = false;
 			}
 		}
-		return new ProposalSet( $shown, $texts, $canQuote, $named );
+		return new ProposalSet( $shown, $texts, $canQuote, $named, $changed );
+	}
+
+	/**
+	 * @param array<string,array{0:int,1:int}> $pinned [ page id, revision id ] the result
+	 *  names, by response id
+	 * @param string $madeAt When the result was made (its generated_at)
+	 * @param array<string,int> $revisions The revision each proposal would be read from
+	 *  now, by response id
+	 * @param array<string,Title> $pages Their pages, by response id
+	 * @return array<string,true> Those whose words now are not the ones the engine
+	 *  screened, by response id
+	 */
+	private function changedSince( array $pinned, string $madeAt, array $revisions, array $pages ): array {
+		$screened = [];
+		$unpinned = [];
+		foreach ( $revisions as $id => $revision ) {
+			if ( isset( $pinned[$id] ) ) {
+				$screened[$id] = $pinned[$id][1];
+			} else {
+				$unpinned[$id] = $revision;
+			}
+		}
+		if ( $unpinned ) {
+			// A result made before results named revisions: a revision saved before
+			// it counts as the one the engine screened; after a later one, the page's
+			// last revision before it does.
+			$older = $this->movedPages->savedBefore( $unpinned, $madeAt );
+			$edited = [];
+			foreach ( $unpinned as $id => $revision ) {
+				if ( isset( $older[$revision] ) ) {
+					$screened[$id] = $revision;
+				} else {
+					$edited[$id] = $pages[$id]->getArticleID();
+				}
+			}
+			$before = $edited ? $this->movedPages->lastRevisionsBefore( $edited, $madeAt ) : [];
+			foreach ( $edited as $id => $pageId ) {
+				$screened[$id] = $before[$pageId] ?? 0;
+			}
+		}
+		$changed = [];
+		foreach ( $revisions as $id => $revision ) {
+			if ( $screened[$id] !== $revision && !$this->sameText( $screened[$id], $revision ) ) {
+				$changed[(string)$id] = true;
+			}
+		}
+		return $changed;
+	}
+
+	/**
+	 * @param int $screened The revision the engine screened, or 0 when there is none
+	 * @param int $now The revision a view would read now
+	 * @return bool Whether both hold the same text, so that the words read now are
+	 *  the ones the engine screened
+	 */
+	private function sameText( int $screened, int $now ): bool {
+		if ( $screened <= 0 ) {
+			return false;
+		}
+		try {
+			$then = $this->revisionLookup->getRevisionById( $screened );
+			$current = $this->revisionLookup->getRevisionById( $now );
+			return $then && $current && $then->getSha1() === $current->getSha1();
+		} catch ( Throwable $e ) {
+			return false;
+		}
+	}
+
+	/**
+	 * @param array<string,array{0:int,1:int}> $pinned [ page id, revision id ], by response id
+	 * @return array<string,Title> The page each of them names, by response id, for the
+	 *  pages that exist and are not redirects; a page someone turned into a redirect
+	 *  by editing it is not the proposal any more
+	 */
+	private function pagesById( array $pinned ): array {
+		if ( !$pinned ) {
+			return [];
+		}
+		$found = [];
+		$records = $this->pageStore->newSelectQueryBuilder()
+			->wherePageIds( array_values( array_unique( array_column( $pinned, 0 ) ) ) )
+			->caller( __METHOD__ )
+			->fetchPageRecords();
+		foreach ( $records as $record ) {
+			if ( !$record->isRedirect() ) {
+				$found[$record->getId()] = $this->titleFactory->newFromPageIdentity( $record );
+			}
+		}
+		$pages = [];
+		foreach ( $pinned as $id => [ $pageId ] ) {
+			if ( isset( $found[$pageId] ) ) {
+				$pages[(string)$id] = $found[$pageId];
+			}
+		}
+		return $pages;
 	}
 }

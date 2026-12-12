@@ -1,0 +1,13 @@
+# Dependabot proposes updates to the actions the workflows use. Every action is
+# pinned by its full commit SHA with its version in a comment (#171), so a
+# moved tag cannot change what CI runs; Dependabot keeps the pins current.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"
