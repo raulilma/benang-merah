@@ -18,6 +18,8 @@ from typing import Any
 import pytest
 from conftest import REPO
 
+from benang_merah.responses import LANG_KEY
+
 # A language code, with a script as MediaWiki writes it (ban-bali) and no region.
 LANG = "^[a-z]{2,3}(-[a-z]{4})?$(?![\\s\\S])"
 # Values each pattern in the schemas must accept, and values it must refuse.
@@ -78,6 +80,12 @@ def test_every_pattern_ends_where_the_string_ends(name):
                 assert not re.search(pattern, end + value), (where, end + value)
         for value in REFUSE[pattern]:
             assert not re.search(pattern, value), (where, value)
+
+
+def test_the_engine_takes_the_language_keys_the_schemas_take():
+    values = [*ACCEPT[LANG], *REFUSE[LANG]]
+    for value in [*values, *(value + end for value in ACCEPT[LANG] for end in LINE_ENDS)]:
+        assert bool(LANG_KEY.match(value)) == bool(re.search(LANG, value)), value
 
 
 def rename(mapping: dict[str, Any], key: str, new: str) -> None:
