@@ -57,7 +57,7 @@ The second prototype. Since 0.1.0 the engine says plainly how far its groups can
 - What a host settles before real proposals go through it ([#199](https://github.com/raulilma/benang-merah/pull/199)), whether it fits a wiki ([#124](https://github.com/raulilma/benang-merah/pull/124)), who decides ([#84](https://github.com/raulilma/benang-merah/pull/84)), runbooks in both languages, and related work ([#102](https://github.com/raulilma/benang-merah/pull/102)).
 - Issue forms and a pull request template that open with the ground rules: no real proposals, no personal data, vulnerabilities reported privately ([#222](https://github.com/raulilma/benang-merah/pull/222)).
 - An Indonesian summary of the evaluation, with a way in for language experts and speakers ([#243](https://github.com/raulilma/benang-merah/pull/243)).
-- Before the release, every published figure and claim was checked against its source and against every other place that states it ([#257](https://github.com/raulilma/benang-merah/pull/257), [#261](https://github.com/raulilma/benang-merah/pull/261)).
+- Before the release, the published figures and claims were checked against their sources and against each other, and the ones that disagreed were fixed ([#257](https://github.com/raulilma/benang-merah/pull/257), [#261](https://github.com/raulilma/benang-merah/pull/261)).
 
 #### CI
 - Every action pinned by its commit SHA, kept current by Dependabot ([#182](https://github.com/raulilma/benang-merah/pull/182)). The extension's development tools are locked ([#200](https://github.com/raulilma/benang-merah/pull/200)).
