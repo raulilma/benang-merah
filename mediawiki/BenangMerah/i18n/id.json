@@ -111,6 +111,7 @@
 	"benangmerah-left-out-hidden": "revisinya disembunyikan atau tidak bisa dibaca",
 	"benangmerah-left-out-missing": "halamannya sudah tidak ada",
 	"benangmerah-left-out-settings": "pengaturan tidak bisa dipakai",
+	"benangmerah-left-out-subobject": "subobjek, bukan halaman tersendiri",
 	"benangmerah-left-out-elsewhere": "bukan halaman usulan",
 	"benangmerahconsent": "Catat persetujuan untuk usulan",
 	"benangmerahconsent-summary": "Catat persetujuan untuk usulan yang diberikan di luar wiki, misalnya persetujuan orang tua atau wali, atau catat bahwa persetujuan sudah ditarik. Catatan terbaru untuk sebuah usulan berlaku sejak tampilan dan ekspor berikutnya: persetujuan yang dicatat membuat Benang Merah boleh memakai usulan yang penulisnya belum menyatakan \"ya\" di wiki, dan penarikan yang dicatat membuat usulan tidak dipakai walaupun penulisnya sudah menyatakan \"ya\". Usulan yang halamannya menyatakan tidak tetap tidak dipakai. Hanya kurator yang bisa membaca catatan ini, di [[Special:Log/benangmerah|log persetujuan Benang Merah]].",

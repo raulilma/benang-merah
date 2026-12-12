@@ -97,6 +97,14 @@
 				"LanguageNameUtils"
 			]
 		},
+		"answers": {
+			"class": "MediaWiki\\Extension\\BenangMerah\\Consent\\AnswerRecorder",
+			"services": [
+				"BenangMerah.ProposalPolicy",
+				"BenangMerah.RevisionAnswers",
+				"BenangMerah.ConsentHistory"
+			]
+		},
 		"readingbox": {
 			"class": "MediaWiki\\Extension\\BenangMerah\\ReadingBox",
 			"services": [
@@ -108,6 +116,9 @@
 				"LinkRenderer",
 				"LanguageNameUtils"
 			]
+		},
+		"schema": {
+			"class": "MediaWiki\\Extension\\BenangMerah\\SchemaHooks"
 		}
 	},
 	"Hooks": {
@@ -116,7 +127,10 @@
 		"MovePageIsValidMove": "main",
 		"ListDefinedTags": "main",
 		"ChangeTagsListActive": "main",
-		"ArticleViewFooter": "readingbox"
+		"ArticleViewFooter": "readingbox",
+		"RevisionDataUpdates": "answers",
+		"RevisionRecordInserted": "answers",
+		"LoadExtensionSchemaUpdates": "schema"
 	},
 	"MessagesDirs": {
 		"BenangMerah": [
@@ -210,6 +224,10 @@
 		"BenangMerahOptOutCategory": {
 			"value": "Benang Merah opt-out",
 			"description": "The category a response page joins when its author says no, with or without the namespace prefix. It wins over any yes, in both modes. The category page must exist, or the export stops."
+		},
+		"BenangMerahSubobjects": {
+			"value": false,
+			"description": "Whether a subobject of a page, such as one that Semantic MediaWiki's #subobject makes, may be a proposal. false, the default: each proposal needs a page of its own, since consent, the author and review are decided for a whole page. exportResponses.php leaves out every subobject that carries the Wikithon property and counts it, and Special:BenangMerah withdraws any that a result names. true lets a page hold several proposals that all share its consent, its author and its review: only for a Wikithon where that is so."
 		},
 		"BenangMerahReadingBox": {
 			"value": false,

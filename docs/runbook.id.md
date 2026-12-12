@@ -65,7 +65,17 @@ Lalu tambahkan baris ini di akhir `/var/www/mediawiki/LocalSettings.php`:
 wfLoadExtension( 'BenangMerah' );
 ```
 
-Sebelum ekspor pertama, atur di `LocalSettings.php` juga di ruang nama mana usulan berada, properti mana yang memuat setiap kolom usulan, dan mode persetujuannya. Semua itu dijelaskan di [README ekstensi](../mediawiki/README.md#configuration), termasuk bagian [Privasi](../mediawiki/README.md#privacy), yang wajib dibaca dulu. Ekstensi ini tidak punya tabel basis data, jadi `update.php` tidak perlu dijalankan untuknya.
+Sebelum ekspor pertama, atur di `LocalSettings.php` juga di ruang nama mana usulan berada, properti mana yang memuat setiap kolom usulan, dan mode persetujuannya. Semua itu dijelaskan di [README ekstensi](../mediawiki/README.md#configuration), termasuk bagian [Privasi](../mediawiki/README.md#privacy), yang wajib dibaca dulu.
+
+Lalu jalankan `update.php`, yang membuat tabel tempat Benang Merah mencatat jawaban setiap revisi baru sebuah usulan saat revisi itu disimpan, dan catat jawaban revisi yang disimpan sebelumnya, sekali saja, sebelum ada yang mengubah templat tanggapan:
+
+```sh
+cd /var/www/mediawiki
+sudo -u www-data php maintenance/run.php update --quick
+sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers
+```
+
+Perintah kedua membaca setiap revisi lama halaman usulan dengan templat seperti sekarang, lalu menyimpan jawabannya, supaya perubahan templat kelak tidak bisa mengubahnya. Di wiki yang belum punya usulan, perintah ini tidak mengerjakan apa pun.
 
 ### 3. Pasang mesinnya
 
@@ -339,6 +349,7 @@ sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
 
 - `git pull` memperbarui ekstensi, mesin, dan `round.sh` sekaligus, karena wiki memakai ekstensi lewat tautan ke folder ini. Baca dulu perubahan di [README ekstensi](../mediawiki/README.md), terutama bagian Pengaturan dan Privasi.
 - `uv sync --locked` menyamakan paket Python mesin dengan versi barunya.
+- Jalankan `update.php` setiap kali memperbarui, seperti untuk ekstensi apa pun: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. Pembaruan yang pertama kali mencatat jawaban persetujuan setiap revisi saat disimpan membuat tabel untuk itu; tepat setelah pembaruan tersebut, jalankan `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` sekali, sebelum ada yang mengubah templat tanggapan. Kalau dijalankan lagi, perintah ini hanya mencatat yang masih kurang.
 - Kalau `--check` bilang modelnya belum diunduh, berarti versi baru memakai model lain: jalankan `--fetch-model` sekali lagi.
 - Kalau `benang-merah-round.service` atau `.timer` di folder `mediawiki/round` berubah, salin lagi ke `/etc/systemd/system/` dan jalankan `sudo systemctl daemon-reload`.
 
@@ -361,6 +372,8 @@ sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
    ```sh
    sudo rm /var/www/mediawiki/extensions/BenangMerah
    ```
+
+   Lalu hapus tabelnya, yang hanya memuat, untuk setiap revisi halaman usulan, apakah revisi itu berkata ya atau tidak saat disimpan: `DROP TABLE benangmerah_answer;` di basis data wiki, dengan awalan tabel wiki di depan namanya kalau ada (`sudo -u www-data php maintenance/run.php sql` membuka prompt untuk itu).
 
 4. **Hapus pengaturan, folder kerja, dan kodenya.** Folder kerja memuat log dan model.
 
