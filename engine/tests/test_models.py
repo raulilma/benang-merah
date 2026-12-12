@@ -57,6 +57,18 @@ def test_e5_models_use_the_query_prefix():
         assert spec.prefix == ("query: " if spec.name.startswith("e5-") else "")
 
 
+@pytest.mark.parametrize("name", ["e5-small-fp32", "e5-small-fp16"])
+def test_other_exports_of_e5_small_are_the_same_model(name):
+    # Only the ONNX file differs, so the vectors differ by rounding alone (#69).
+    small, other = MODELS["e5-small"], MODELS[name]
+    assert other.onnx.repo == small.onnx.repo and other.onnx.revision == small.onnx.revision
+    assert other.onnx.path != small.onnx.path
+    assert other.tokenizer == small.tokenizer
+    for field in ("dim", "pooling", "prefix", "max_tokens", "upstream", "upstream_revision"):
+        assert getattr(other, field) == getattr(small, field), field
+    assert other.licence == small.licence
+
+
 def test_hash_entry_needs_no_files():
     spec = MODELS["hash"]
     assert spec.backend == "hash"
