@@ -114,6 +114,17 @@ def test_joiners_inside_a_word_change_nothing() -> None:
     assert read("ꦱ꧀\u200cꦏꦺꦴꦭ") == read("ꦱ꧀ꦏꦺꦴꦭ") == "skola"
 
 
+def test_a_repeat_sign_repeats_the_word_before_it_and_no_more() -> None:
+    """Each pangrangkep repeats what was read since the word started, or since
+    the sign before it, never what a sign before it repeated: a run of signs
+    once doubled the reading with every sign, so twenty of them made a reading
+    of two million letters."""
+    assert read("ꦧꦺꦴꦕꦃꧏ") == "bocah-bocah"
+    assert read("ꦧꦺꦴꦕꦃꧏꦩꦔꦤ꧀ꧏ") == "bocah-bocahmangan-mangan"
+    assert read("ꦧꦺꦴꦕꦃꧏ꧈ꦧꦺꦴꦕꦃꧏ") == "bocah-bocah, bocah-bocah"
+    assert read("ꦧꦺꦴꦕꦃ" + "ꧏ" * 20) == "bocah-bocah"
+
+
 def test_scripts_in() -> None:
     assert scripts_in("ᬩᬮᬶ ꦗꦮ") == ["bali", "jawa"]
     assert scripts_in("ᨅᨘᨁᨗ 𑻥𑻠𑻰𑻭") == ["lontara", "makasar"]
