@@ -269,7 +269,7 @@
 	"benangmerah-voice-closest": "closest group: $1, at a similarity of $2",
 	"benangmerah-voice-closest-below": "closest group: $1, at a similarity of $2, below the grouping threshold of $3",
 	"benangmerah-new": "new",
-	"benangmerah-suggested-link": "{{PLURAL:$1|One proposal is|$1 proposals are}} suggested for group $2 since the last import",
+	"benangmerah-suggested-link": "{{PLURAL:$1|$1 proposal is|$1 proposals are}} suggested for group $2 since the last import",
 	"benangmerah-suggested-heading": "Suggested for this group",
 	"benangmerah-suggested-intro": "The last import found these proposals together with proposals of this group. They stay where they are until a curator moves them here, from the list they are in now.",
 	"benangmerah-suggested-in-group": "now in group $1",
