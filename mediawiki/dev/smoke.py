@@ -227,6 +227,7 @@ import json
 import os
 import re
 import socket
+import sqlite3
 import statistics
 import subprocess
 import sys
@@ -265,6 +266,18 @@ WITHDRAWN = "This proposal was withdrawn, so its words are not shown."
 # the result was made, which the engine has not screened.
 CHANGED = "Not quoted here: this proposal changed since the last round"
 ELSEWHERE = "Read the author's own words on the proposal's page."
+# The example result again, for another Wikithon, with the page and revision
+# of each proposal, as the engine makes a result from an export of this wiki:
+# the views keep which of its proposals are used (see DecisionCache), and a
+# page that embeds it.
+CACHED_WIKITHON = "Wikithon:Smoke_test_cached"
+CACHED_RESULT_PAGE = f"BenangMerah:{CACHED_WIKITHON}"
+CACHED_EMBED_PAGE = "Smoke_test_cached_result"
+EXAMPLE_PROPOSALS = (
+    "WikithonResponse:Contoh_judul_templat",
+    "WikithonResponse:Contoh_konselor_teman",
+    "WikithonResponse:Contoh_ruang_curhat",
+)
 # A result brought in by an XML import, and taken out again afterwards.
 IMPORTED_WIKITHON = "Wikithon:Smoke_test_import"
 IMPORTED_PAGE = f"BenangMerah:{IMPORTED_WIKITHON}"
@@ -1508,9 +1521,14 @@ def check_pointers_only(
         raise SystemExit(f"FAILED: could not delete {IMPORTED_PAGE}: {answer}")
 
 
-def check_withdrawal(base: str, mw: Path, credentials: dict[str, str], smw: bool) -> None:
+def check_withdrawal(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
     """A quoted proposal that is opted out, or whose page is deleted, is withdrawn at
-    once: no view quotes, names or counts it."""
+    once: no view quotes, names or counts it. So it is for a result that names the
+    page and revision of each proposal, of which the views keep which proposals are
+    used: a change to a proposal's page drops what they keep of every result that
+    names it."""
     admin = Session(base)
     admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
     curator = Session(base)
@@ -1519,15 +1537,28 @@ def check_withdrawal(base: str, mw: Path, credentials: dict[str, str], smw: bool
     path = f"Special:BenangMerah/{EXAMPLE}"
     # The embed lists g1 while it is a priority, as check_curation leaves it.
     if not group(latest_revision(curator, RESULT_PAGE), "g1")["curation"].get("priority"):
-        answer = curator.api(
-            action="benangmerah",
-            wikithon=EXAMPLE,
-            op="setpriority",
-            group="g1",
-            token=curator.token(),
-        )
-        if answer.get("benangmerah", {}).get("result") != "Success":
-            raise SystemExit(f"FAILED: could not mark g1 as a priority: {answer}")
+        set_priority(curator, EXAMPLE)
+    # The example result again, with the page and revision of each proposal, and a
+    # page that embeds it.
+    import_result(mw, root, work, CACHED_WIKITHON, {}, pinned_to(admin, *EXAMPLE_PROPOSALS))
+    set_priority(curator, CACHED_WIKITHON)
+    edit = admin.api(
+        action="edit",
+        title=CACHED_EMBED_PAGE,
+        text=f"{{{{#benangmerah:{CACHED_WIKITHON}}}}}",
+        summary="Smoke test: embed a result that names its proposals' pages",
+        token=admin.token(),
+    )
+    if edit.get("edit", {}).get("result") != "Success":
+        raise SystemExit(f"FAILED: could not embed {CACHED_WIKITHON}: {edit}")
+    _, _, html = anon.get("index.php", title=f"Special:BenangMerah/{CACHED_WIKITHON}", uselang="en")
+    cached_page = page_info(admin, CACHED_RESULT_PAGE)[0]["pageid"]
+    check(
+        stats(html).get("Proposals") == "3" and kept_decisions(work, cached_page),
+        "the views keep which proposals of a result that names their pages and revisions"
+        " are used, in the object cache",
+        ", ".join(kept_decisions(work)),
+    )
 
     def view(lang: str = "en") -> str:
         status, _, html = anon.get("index.php", title=path, uselang=lang)
@@ -1537,21 +1568,30 @@ def check_withdrawal(base: str, mw: Path, credentials: dict[str, str], smw: bool
 
     def counted(when: str, html: str, total: int, size: int) -> None:
         """The result view, the result page and the embed count the proposals
-        that may be shown: the example's three, or two without the quoted one."""
-        _, _, page = anon.get("index.php", title=RESULT_PAGE, uselang="en")
-        _, _, issue = anon.get("index.php", title=ISSUE_PAGE, uselang="en")
+        that may be shown: the example's three, or two without the quoted one.
+        So do those of the result that names its proposals' pages, at once."""
         proposals = f"{size} proposal{'' if size == 1 else 's'}"
-        check(
-            stats(html).get("Proposals") == str(total)
-            and stats(html).get("In a group") == str(size)
-            and f"<li>{proposals}</li>" in section(html, "g1")
-            and f"All {proposals} in this group" in section(html, "g1")
-            and stats(page).get("Proposals") == str(total)
-            and [facts.split(":")[0] for facts in embed_facts(issue)] == [proposals],
-            f"{when}, the result view, the result page and the embed count {total} proposals,"
-            f" {size} of them in g1",
-            json.dumps([stats(html), stats(page), embed_facts(issue)]),
-        )
+        for wikithon, result_page, embed_page, what in (
+            (EXAMPLE, RESULT_PAGE, ISSUE_PAGE, ""),
+            (CACHED_WIKITHON, CACHED_RESULT_PAGE, CACHED_EMBED_PAGE, " of the pinned result"),
+        ):
+            if wikithon != EXAMPLE:
+                _, _, html = anon.get(
+                    "index.php", title=f"Special:BenangMerah/{wikithon}", uselang="en"
+                )
+            _, _, page = anon.get("index.php", title=result_page, uselang="en")
+            _, _, issue = anon.get("index.php", title=embed_page, uselang="en")
+            check(
+                stats(html).get("Proposals") == str(total)
+                and stats(html).get("In a group") == str(size)
+                and f"<li>{proposals}</li>" in section(html, "g1")
+                and f"All {proposals} in this group" in section(html, "g1")
+                and stats(page).get("Proposals") == str(total)
+                and [facts.split(":")[0] for facts in embed_facts(issue)] == [proposals],
+                f"{when}, the result view, the result page and the embed{what} count"
+                f" {total} proposals, {size} of them in g1",
+                json.dumps([stats(html), stats(page), embed_facts(issue)]),
+            )
 
     def shown(when: str) -> None:
         html = view()
@@ -1688,6 +1728,30 @@ def check_withdrawal(base: str, mw: Path, credentials: dict[str, str], smw: bool
             f"no revision of {title} carries a proposal's words",
             "revisions " + ", ".join(carrying),
         )
+
+
+def set_priority(curator: Session, wikithon: str) -> None:
+    """A curator marks g1 of the Wikithon's result as a priority, so that an embed lists it."""
+    answer = curator.api(
+        action="benangmerah", wikithon=wikithon, op="setpriority", group="g1", token=curator.token()
+    )
+    if answer.get("benangmerah", {}).get("result") != "Success":
+        raise SystemExit(f"FAILED: could not mark g1 of {wikithon} as a priority: {answer}")
+
+
+def kept_decisions(work: Path, page_id: int | None = None) -> list[str]:
+    """The keys under which the development wiki keeps which proposals of a
+    result are used (see DecisionCache), all of them or those of the result on
+    one page, from its object cache, which is in the database."""
+    path = work / "data" / "wikicache.sqlite"
+    with contextlib.closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as db:
+        keys = [
+            str(row[0])
+            for row in db.execute(
+                "SELECT keyname FROM objectcache WHERE keyname LIKE ?", ("%:benangmerah-used:%",)
+            )
+        ]
+    return [key for key in keys if page_id is None or f":benangmerah-used:1:{page_id}:" in key]
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -2251,7 +2315,9 @@ def check_guardian(
 ) -> None:
     """A proposal whose page gave an age band under 18, or none, waits for a
     curator's record that a parent or guardian agreed, or that its writer is 18
-    or over, then is used. Only the band the writer saved counts, one way."""
+    or over, then is used. Only the band the writer saved counts, one way. The
+    result names the page and revision of each proposal, so the views keep which
+    are used, and each record changes their counts at once."""
     admin = Session(base)
     admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
     writer = Session(base)
@@ -2271,6 +2337,11 @@ def check_guardian(
         if status != 200:
             raise SystemExit(f"FAILED: {path} answered {status}")
         return html
+
+    def counted(html: str) -> list[str | None]:
+        """What the result view and the result page count."""
+        _, _, page = anon.get("index.php", title=GUARDIAN_RESULT_PAGE, uselang="en")
+        return [stats(html).get("Proposals"), stats(page).get("Proposals")]
 
     def young_out(html: str) -> bool:
         return WITHDRAWN in html and YOUNG_WORDS not in html and not names(html, YOUNG_PAGE)
@@ -2338,12 +2409,21 @@ def check_guardian(
         write(YOUNG_PAGE, YOUNG_WORDS, "16-17")
         write(ADULT_PAGE, "Usulan sintetis dari penulis yang sudah dewasa", "18-19")
         import_result(
-            mw, root, work, GUARDIAN_WIKITHON, {QUOTED_RESPONSE: YOUNG_PAGE, KONSELOR: ADULT_PAGE}
+            mw,
+            root,
+            work,
+            GUARDIAN_WIKITHON,
+            {QUOTED_RESPONSE: YOUNG_PAGE, KONSELOR: ADULT_PAGE},
+            pinned_to(admin, YOUNG_PAGE, ADULT_PAGE, EXAMPLE_PROPOSALS[0]),
         )
         html = view()
         check(
             names(html, YOUNG_PAGE) and GUARDIAN_NOTE not in html,
             "with no guardian's record asked for, as in the development wiki, a yes is enough",
+        )
+        check(
+            bool(kept_decisions(work, page_info(admin, GUARDIAN_RESULT_PAGE)[0]["pageid"])),
+            "the views keep which of its proposals are used",
         )
 
         other_settings(work, under18)
@@ -2423,12 +2503,22 @@ def check_guardian(
         )
         other_settings(work, no_bands)
 
+        check(
+            counted(view()) == ["1", "1"],
+            "before it, the result view and the result page count the one proposal used",
+            json.dumps(counted(view())),
+        )
         reason = "Smoke test: the guardians agreed on paper, which the school keeps"
         record("guardian", [YOUNG_PAGE, ADULT_PAGE], reason)
         html = view()
         check(
             names(html, YOUNG_PAGE) and names(html, ADULT_PAGE) and not young_out(html),
             "once the agreement is recorded, both proposals are used",
+        )
+        check(
+            counted(html) == ["2", "2"],
+            "and at once the result view and the result page count both",
+            json.dumps(counted(html)),
         )
         check(
             {YOUNG_PAGE, ADULT_PAGE} <= logged("guardian", reason),
@@ -2439,7 +2529,13 @@ def check_guardian(
             check(YOUNG_PAGE in ids and ADULT_PAGE in ids, "exportResponses.php exports both")
 
         record("guardian-withdraw", [YOUNG_PAGE], "Smoke test: a guardian withdrew")
-        check(young_out(view()), "a recorded withdrawal takes the proposal out again")
+        html = view()
+        check(young_out(html), "a recorded withdrawal takes the proposal out again")
+        check(
+            counted(html) == ["1", "1"],
+            "and at once out of the counts of the result view and the result page",
+            json.dumps(counted(html)),
+        )
 
         other_settings(work, {"BenangMerahGuardianRecord": "sometimes"})
         html = view()
@@ -5631,6 +5727,8 @@ SCALE_OVER_LIMIT = 8000
 LARGE_RESULTS = 50
 LARGE_RESULT_SIZE = 1000
 LARGE_PREFIX = "Wikithon:Besar_"
+# How many bytes of results a page of the list reads at most (WikithonPages::LIST_BYTES).
+LIST_BYTES = 2 * 2**20
 # PHP stops a request of the measurements after this many seconds.
 BENCH_TIME_LIMIT = 120
 
@@ -5914,10 +6012,10 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
             f" page and the page that embeds it answer, under 1 MB, up to {largest:,} proposals",
         )
         check(
-            large["status"] == 200 and large["listed"] > 0,
+            large["status"] == 200 and 0 < large["listed"] < LARGE_RESULTS,
             f"the first page of a list of {LARGE_RESULTS} results of {LARGE_RESULT_SIZE:,}"
-            " proposals each answers",
-            view_cell(large),
+            f" proposals each answers, and lists only as many as fit in {LIST_BYTES // 2**20} MiB",
+            view_cell(large) + f", {large['listed']} listed",
         )
         check(
             refused
@@ -6316,7 +6414,7 @@ def main() -> None:
     check_carry_over(args.base, args.mw, args.work, credentials)
     check_read_only(args.base, args.mw, args.root, args.work, credentials)
     check_empty_results(args.base, args.mw, args.root, args.work, credentials, args.smw)
-    check_withdrawal(args.base, args.mw, credentials, args.smw)
+    check_withdrawal(args.base, args.mw, args.root, args.work, credentials, args.smw)
     if args.smw:
         check_export(args.mw, args.root, args.work)
     else:
