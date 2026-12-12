@@ -27,4 +27,11 @@ class ExportResultTest extends TestCase {
 			'a page outside the proposal namespaces names it too'
 		);
 	}
+
+	public function testPending() {
+		$this->assertSame( 0, ( new ExportResult( [], [], [], [] ) )->pending,
+			'no record read from an older accepted revision unless the export says so' );
+		$record = (object)[ 'id' => 'WikithonResponse:Uji_01' ];
+		$this->assertSame( 1, ( new ExportResult( [ $record ], [], [], [], 1 ) )->pending );
+	}
 }

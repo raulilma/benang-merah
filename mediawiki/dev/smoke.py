@@ -76,11 +76,12 @@ nor named, and the export leaves it out and only counts it, until the setting
 names the User namespace too; a category narrows the proposal pages down; and
 a namespace or category setting that cannot be used keeps every proposal out
 and stops the export. Then reviewed revisions, on a proposal that Approved
-Revs reviews: it is withdrawn until an administrator approves it, withdrawn
-as soon as its author changes it, back when the change is undone, and quoted
-with its new words once the change is approved and Semantic MediaWiki has
-rebuilt the page's data. Other settings go in a file that LocalSettings.dev.php
-reads, removed again whether the checks pass or not.
+Revs reviews: it is withdrawn until an administrator approves it, still quoted
+with the approved words while a change by its author waits for review, and
+counted as such by the export, withdrawn at once when a change that waits says
+no, and quoted with its new words as soon as the change is approved, without
+rebuilding Semantic MediaWiki's data. Other settings go in a file that
+LocalSettings.dev.php reads, removed again whether the checks pass or not.
 
 Then direction controls, on a proposal whose words, Indonesian version and
 title hold them, and a result whose question, label, keyword, note and flag
@@ -1736,13 +1737,16 @@ def other_settings(work: Path, values: dict | None) -> None:
         path.write_text(json.dumps(values), encoding="utf-8")
 
 
-def write_proposal(session: Session, title: str, wikithon: str, words: str, summary: str) -> int:
-    """A proposal in Indonesian whose writer says yes; the id of the revision it makes."""
+def write_proposal(
+    session: Session, title: str, wikithon: str, words: str, summary: str, consent: str = "yes"
+) -> int:
+    """A proposal in Indonesian whose writer says yes, unless told otherwise; the id
+    of the revision it makes."""
     params = {
         "wikithon": wikithon,
         "title_id": "Usulan sintetis",
         "text_id": f"{words}.",
-        "consent": "yes",
+        "consent": consent,
         "synthetic": "yes",
     }
     text = "{{WikithonResponse\n" + "".join(f"|{k}={v}\n" for k, v in params.items()) + "}}"
@@ -1962,7 +1966,8 @@ def check_reviewed(
     base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
 ) -> None:
     """Where Approved Revs reviews a proposal's page, Benang Merah uses the
-    proposal only while what its page says now is what a reviewer accepted."""
+    revision a reviewer accepted, its words and its consent, also while a later
+    edit waits for review, and a no in that edit counts at once."""
     admin = Session(base)
     admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
     writer = Session(base)
@@ -1976,8 +1981,8 @@ def check_reviewed(
                 action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
             )
 
-    def write(words: str, summary: str) -> int:
-        return write_proposal(writer, REVIEWED_PAGE, REVIEW_WIKITHON, words, summary)
+    def write(words: str, summary: str, consent: str = "yes") -> int:
+        return write_proposal(writer, REVIEWED_PAGE, REVIEW_WIKITHON, words, summary, consent)
 
     def approve(revision: int) -> None:
         """Admin, who has the approverevisions right, approves a revision."""
@@ -1995,10 +2000,11 @@ def check_reviewed(
             raise SystemExit(f"FAILED: {path} answered {status}")
         return html
 
-    def shown(words: str, when: str) -> None:
+    def shown(words: str, other: str, when: str) -> None:
+        """Quoted with the words a reviewer accepted, never with the other version."""
         html = view()
         check(
-            (words in html if smw else ELSEWHERE in html)
+            (words in html and other not in html if smw else ELSEWHERE in html)
             and names(html, REVIEWED_PAGE)
             and WITHDRAWN not in html,
             f"{when}, Special:BenangMerah "
@@ -2016,16 +2022,18 @@ def check_reviewed(
             " or its name",
         )
 
-    def exported(words: str, when: str) -> None:
+    def exported(words: str, pending: int, when: str) -> None:
         answer = export_wikithon(mw, REVIEW_WIKITHON)
         records = records_of(answer)
         check(
             answer.returncode == 0
             and [record["id"] for record in records] == [REVIEWED_PAGE]
             and records[0]["text"].get("id") == f"{words}."
-            and "Reviewed revisions, through Approved Revs:" in answer.stderr,
-            f"{when}, exportResponses.php exports the words a reviewer accepted",
-            answer.stderr.strip()[-300:],
+            and "Reviewed revisions, through Approved Revs:" in answer.stderr
+            and f"while a later edit waits for review: {pending}\n" in answer.stderr,
+            f"{when}, exportResponses.php exports the words a reviewer accepted, and counts"
+            f" {pending} from an older accepted revision",
+            answer.stderr.strip()[-400:],
         )
 
     def left_out(reason: str, when: str) -> None:
@@ -2049,48 +2057,39 @@ def check_reviewed(
             left_out("not reviewed yet", "before a reviewer accepts it")
 
         approve(first)
-        shown(FIRST_WORDS, "once a reviewer accepts it")
+        shown(FIRST_WORDS, SECOND_WORDS, "once a reviewer accepts it")
         if smw:
-            exported(FIRST_WORDS, "once a reviewer accepts it")
+            exported(FIRST_WORDS, 0, "once a reviewer accepts it")
 
-        # No job runs between an edit and the view that follows it: a change
-        # waits for a reviewer at once.
+        # No job runs between an edit and the view that follows it: the words a
+        # reviewer accepted stay in use at once, and the new ones are not used.
         write(SECOND_WORDS, "Smoke test: change the proposal")
-        withdrawn("as soon as its author changes it, until a reviewer accepts the change")
+        shown(FIRST_WORDS, SECOND_WORDS, "as soon as its author changes it, while the change waits")
         if smw:
-            left_out("changed since its last review", "while the change waits for a reviewer")
+            exported(FIRST_WORDS, 1, "while the change waits for a reviewer")
 
-        write(FIRST_WORDS, "Smoke test: undo the change")
-        run_maintenance(mw, "runJobs")
-        shown(FIRST_WORDS, "once the change is undone, back to the words a reviewer accepted")
+        # A no needs no reviewer: it counts at once, even in an edit that waits.
+        write(SECOND_WORDS, "Smoke test: say no in a change that waits", consent="no")
+        withdrawn("as soon as its author says no in a change that waits for a reviewer")
         if smw:
-            exported(FIRST_WORDS, "once the change is undone")
+            left_out("opted out", "while the author's no waits for a reviewer")
+
+        write(FIRST_WORDS, "Smoke test: undo the changes")
+        run_maintenance(mw, "runJobs")
+        shown(FIRST_WORDS, SECOND_WORDS, "once the changes are undone")
+        if smw:
+            exported(FIRST_WORDS, 1, "once the changes are undone")
 
         second = write(SECOND_WORDS, "Smoke test: change the proposal again")
-        withdrawn("when its author changes it again")
+        shown(FIRST_WORDS, SECOND_WORDS, "when its author changes it again")
+        # Approving a revision saved earlier leaves Semantic MediaWiki's data for
+        # the page with the words approved before (Approved Revs 2.4.2 and
+        # Semantic MediaWiki 7.4). Benang Merah reads the approved revision
+        # itself, so the new words show at once, without rebuilding that data.
         approve(second)
+        shown(SECOND_WORDS, FIRST_WORDS, "once a reviewer accepts the change, without a rebuild")
         if smw:
-            # Semantic MediaWiki skips the update that Approved Revs makes when it
-            # approves a revision saved earlier, since it already stored data for
-            # that revision: the words approved before. Those are quoted until its
-            # data for the page is rebuilt; words nobody accepted never are.
-            html = view()
-            check(
-                (FIRST_WORDS in html or SECOND_WORDS in html)
-                and names(html, REVIEWED_PAGE)
-                and WITHDRAWN not in html,
-                "once a reviewer accepts the change, Special:BenangMerah quotes words a reviewer"
-                " accepted",
-            )
-            run_maintenance(mw, "SemanticMediaWiki:rebuildData", f"--page={REVIEWED_PAGE}")
-            run_maintenance(mw, "runJobs")
-        shown(
-            SECOND_WORDS,
-            "once a reviewer accepts the change"
-            + (" and Semantic MediaWiki rebuilds the page's data" if smw else ""),
-        )
-        if smw:
-            exported(SECOND_WORDS, "after the rebuild")
+            exported(SECOND_WORDS, 0, "once a reviewer accepts the change, without a rebuild")
     finally:
         # A failure above is the one to report.
         with contextlib.suppress(SystemExit):

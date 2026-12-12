@@ -10,6 +10,7 @@ use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
 use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\Export\FieldMap;
 use MediaWiki\Extension\BenangMerah\Export\ResponseExporter;
+use MediaWiki\Extension\BenangMerah\Export\RevisionData;
 use MediaWiki\Extension\BenangMerah\MovedPages;
 use MediaWiki\Extension\BenangMerah\ProposalLookup;
 use MediaWiki\Extension\BenangMerah\ProposalPages;
@@ -89,6 +90,7 @@ return [
 					new FieldMap( (array)$services->getMainConfig()->get( 'BenangMerahFieldMap' ) ),
 					$services->get( 'BenangMerah.ProposalPolicy' ),
 					StoreFactory::getStore(),
+					$services->get( 'BenangMerah.RevisionData' ),
 					(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 )
 				);
 			} catch ( InvalidArgumentException $e ) {
@@ -99,7 +101,6 @@ return [
 			$services->get( 'BenangMerah.ProposalPolicy' ),
 			$services->get( 'BenangMerah.MovedPages' ),
 			$services->getLinkBatchFactory(),
-			$services->getConnectionProvider(),
 			$services->getTitleFactory(),
 			$source,
 			$logger
@@ -127,9 +128,18 @@ return [
 			$services->get( 'BenangMerah.ConsentPolicy' ),
 			new ReviewedRevisions(
 				array_filter( ReviewedRevisions::EXTENSIONS, [ $registry, 'isLoaded' ] ),
-				$services->getRevisionLookup(),
+				$services->getConnectionProvider(),
 				LoggerFactory::getInstance( 'BenangMerah' )
 			)
+		);
+	},
+
+	'BenangMerah.RevisionData' => static function ( MediaWikiServices $services ): RevisionData {
+		return new RevisionData(
+			$services->getRevisionLookup(),
+			$services->getParserOutputAccess(),
+			$services->getWikiPageFactory(),
+			LoggerFactory::getInstance( 'BenangMerah' )
 		);
 	},
 
