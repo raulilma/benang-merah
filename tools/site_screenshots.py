@@ -2,8 +2,9 @@
 
 For each page (Indonesian at /, English at /en/) it serves site/ locally,
 opens the page in a headless Chromium at 1280 px wide, in the light scheme
-and with reduced motion, and keeps its opening, from the title to the end
-of the loom of the synthetic Wikithon, once the live loom is drawn. Each picture is reduced to 256 colours, like
+and with reduced motion, and keeps its opening, from the top of the title
+and the box beside it to the end of the loom of the synthetic Wikithon,
+once the live loom is drawn. Each picture is reduced to 256 colours, like
 the MediaWiki screenshots, and written to docs/img/site-id.png and
 docs/img/site-en.png. A page that logs an error stops the run.
 
@@ -29,7 +30,8 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGES = {"id": "/", "en": "/en/"}
 WIDTH = 1280
 MARGIN = 24
-TITLE = "main h1"
+# The title and the box beside it; the box can reach higher than the title.
+OPENING = "main .hero__head"
 LOOM = "figure.loom"
 # The live loom has drawn its threads and knots once these exist.
 DRAWN = "figure.loom .loom-key"
@@ -61,7 +63,7 @@ def shrink(png: bytes) -> Image.Image:
 
 
 def shoot(browser: Browser, url: str, target: Path) -> None:
-    """Save the opening of the page at url, from its title to the end of the loom."""
+    """Save the opening of the page at url, from its top to the end of the loom."""
     page = browser.new_page(
         viewport={"width": WIDTH, "height": 900},
         color_scheme="light",
@@ -74,7 +76,7 @@ def shoot(browser: Browser, url: str, target: Path) -> None:
     )
     page.goto(url, wait_until="networkidle")
     page.wait_for_selector(DRAWN, state="attached")
-    top = page.locator(TITLE).bounding_box()
+    top = page.locator(OPENING).bounding_box()
     loom = page.locator(LOOM).bounding_box()
     if not top or not loom:
         raise SystemExit(f"{url}: the loom did not render")
