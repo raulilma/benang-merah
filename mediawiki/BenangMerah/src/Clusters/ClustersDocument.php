@@ -77,8 +77,13 @@ class ClustersDocument {
 	/** The reading box on a proposal's page lists at most this many close proposals. */
 	public const READING_LIST = 3;
 
-	/** A language code as the schema takes it: two or three lowercase letters, and nothing after. */
-	public const LANGUAGE_CODE = '/^[a-z]{2,3}$/D';
+	/**
+	 * A language code as the schema takes it, written as MediaWiki writes it: two or
+	 * three lowercase letters, optionally a script of four (ban-bali is Balinese in
+	 * Balinese script), and nothing after. There is no region: MediaWiki has no
+	 * code with a region for a language of Indonesia.
+	 */
+	public const LANGUAGE_CODE = '/^[a-z]{2,3}(-[a-z]{4})?$/D';
 
 	/**
 	 * Where a proposal that is in no group is: among the unique voices. Group ids

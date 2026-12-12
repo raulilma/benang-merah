@@ -18,6 +18,10 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   undo works, and readers without the right are refused;
 - that an issue page with {{#benangmerah:}} follows a curator decision at
   once, before any job runs, since it is made again at each view;
+- that a curator can give a label in Balinese script, coded ban-bali as
+  MediaWiki codes it, and that a reader of Balinese script then sees it, the
+  Latin Balinese label when there is none, and the Indonesian one when there
+  is neither, along MediaWiki's fallbacks;
 - on the engine's result for the synthetic Wikithon: that it accounts for
   every response, that the wiki keeps the closest proposals in other
   languages that the engine found, as pointers, that a merge through the
@@ -1065,6 +1069,112 @@ def check_curation(base: str, mw: Path, credentials: dict[str, str]) -> None:
     check(
         latest_revision(curator, RESULT_PAGE)["revid"] == undone["revid"],
         "refused calls changed nothing",
+    )
+
+
+# Synthetic labels for g1: one word in Balinese script, and the same word in Latin letters.
+BALI_LABEL = "\u1b27\u1b17\u1b44\u1b2d\u1b38\u1b17\u1b38"
+LATIN_BALINESE_LABEL = "pangrungu"
+
+
+def check_script_labels(base: str, credentials: dict[str, str]) -> None:
+    """A label in a language code with a script, ban-bali, is saved and shown.
+
+    MediaWiki falls back from ban-bali to ban and from ban to id, so a reader of
+    Balinese script sees the label in Balinese script, otherwise the Latin
+    Balinese one, otherwise the Indonesian one. The result is put back as it was.
+    """
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    special = f"Special:BenangMerah/{EXAMPLE}"
+
+    def shown(lang: str) -> tuple[str, str] | None:
+        """The language and text of the label that heads g1's card for a reader of ``lang``."""
+        _, _, html = curator.get("index.php", title=special, uselang=lang)
+        head = r'<h3 id="ext-benangmerah-g1-label"><span lang="([^"]*)" dir="auto">([^<]*)</span>'
+        found = re.search(head, html)
+        return (found.group(1), unescape(found.group(2))) if found else None
+
+    def rename(lang: str, label: str) -> None:
+        answer = curator.api(
+            action="benangmerah",
+            wikithon=EXAMPLE,
+            op="rename",
+            group="g1",
+            lang=lang,
+            label=label,
+            token=curator.token(),
+        )
+        if answer.get("benangmerah", {}).get("result") != "Success":
+            raise SystemExit(f"FAILED: could not set the {lang} label of g1: {answer}")
+
+    # Start from a known state, so a second run counts the same checks.
+    for lang in ("ban-bali", "ban"):
+        if lang in group(latest_revision(curator, RESULT_PAGE), "g1")["label"]["text"]:
+            rename(lang, "")
+    start = latest_revision(curator, RESULT_PAGE)
+    indonesian = group(start, "g1")["label"]["text"]["id"]
+
+    seen = shown("ban-bali")
+    check(
+        seen == ("id", indonesian),
+        "a reader of Balinese script sees the Indonesian label when there is no Balinese one",
+        repr(seen),
+    )
+
+    # The label form offers a field in the curator's language, ban-bali.
+    _, _, html = curator.get("index.php", title=special, uselang="ban-bali", **{"bm-group": "g1"})
+    form = form_for(html, "rename", "g1") or {"fields": {}}
+    check(
+        "bm-label[ban-bali]" in form["fields"],
+        "the label form offers a field in Balinese script to a curator who reads it",
+        json.dumps(sorted(form["fields"])),
+    )
+    status, final_url, _ = submit(curator, base, form, **{"bm-label[ban-bali]": BALI_LABEL})
+    saved = group(latest_revision(curator, RESULT_PAGE), "g1")["label"]["text"]
+    check(
+        status == 200
+        and "bm-saved=" in final_url
+        and saved.get("ban-bali") == BALI_LABEL
+        and saved.get("id") == indonesian,
+        "the form saves the label in Balinese script under ban-bali, next to the Indonesian one",
+        json.dumps(saved, ensure_ascii=False),
+    )
+    seen, english = shown("ban-bali"), shown("en")
+    check(
+        seen == ("ban-bali", BALI_LABEL) and english == ("id", indonesian),
+        "a reader of Balinese script sees that label, and a reader of English the Indonesian one",
+        repr((seen, english)),
+    )
+    _, _, html = curator.get("index.php", title=special, uselang="en", **{"bm-group": "g1"})
+    check(
+        "Label in Balinese (ban-bali)" in html,
+        "the label form names the language of that field with its script code",
+    )
+
+    # Without a label in Balinese script, the Latin Balinese one comes first.
+    rename("ban", LATIN_BALINESE_LABEL)
+    rename("ban-bali", "")
+    seen = shown("ban-bali")
+    check(
+        seen == ("ban", LATIN_BALINESE_LABEL),
+        "a reader of Balinese script sees the Latin Balinese label when there is no Balinese one",
+        repr(seen),
+    )
+
+    # Put the result back as it was.
+    last = latest_revision(curator, RESULT_PAGE)
+    answer = curator.api(
+        action="edit",
+        title=RESULT_PAGE,
+        undo=str(last["revid"]),
+        undoafter=str(start["revid"]),
+        token=curator.token(),
+    )
+    check(
+        answer.get("edit", {}).get("result") == "Success"
+        and latest_revision(curator, RESULT_PAGE)["data"] == start["data"],
+        "undo puts the result back as it was before the labels in Balinese",
     )
 
 
@@ -5845,6 +5955,7 @@ def main() -> None:
     check_scroll_boxes(Session(args.base))
     check_pointers_only(args.base, args.mw, args.root, args.work, credentials)
     check_curation(args.base, args.mw, credentials)
+    check_script_labels(args.base, credentials)
     check_merge(args.base, args.root, args.work, credentials)
     check_unreadable_pages(args.base, args.mw, args.root, args.work, credentials)
     check_moves(args.base, args.mw, args.root, args.work, credentials)

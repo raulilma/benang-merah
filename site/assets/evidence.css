@@ -616,9 +616,14 @@
   opacity: 1;
 }
 
+/* A name keeps a paper edge, like the scale's values, so a thread it crosses runs under its letters. */
 .across-label {
   fill: var(--ink);
   font: var(--step--1)/1 var(--font-sans);
+  stroke: var(--paper);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
 .across-label__rank {
@@ -756,6 +761,11 @@
   .across-label,
   .across-ring__label {
     fill: CanvasText;
+  }
+
+  .across-label,
+  .across-ring__label {
+    stroke: Canvas;
   }
 
   .across-key:focus-visible circle {

@@ -798,21 +798,27 @@ class ClustersRenderer {
 
 	/**
 	 * @param string $code Language code
-	 * @return string The language's name in the output language, or the code when unknown
+	 * @return string The language's name in the output language, or the code when unknown.
+	 *  A code with a script, such as ban-bali, is named by its language with the code
+	 *  after it, "Balinese (ban-bali)", so the name says which script is meant.
 	 */
 	public function languageName( string $code ): string {
-		if ( preg_match( '/^[a-z]{2,3}$/D', $code ) ) {
-			// Messages: benangmerah-lang-id, benangmerah-lang-en, benangmerah-lang-jv and so on
-			$message = $this->msg( "benangmerah-lang-$code" );
-			if ( $message->exists() ) {
-				return $message->text();
-			}
-			$name = $this->languageNameUtils->getLanguageName( $code, $this->language->getCode() );
-			if ( $name !== '' ) {
-				return $name;
-			}
+		if ( !preg_match( ClustersDocument::LANGUAGE_CODE, $code ) ) {
+			return $code;
 		}
-		return $code;
+		$language = explode( '-', $code, 2 )[0];
+		// Messages: benangmerah-lang-id, benangmerah-lang-en, benangmerah-lang-jv and so on
+		$message = $this->msg( "benangmerah-lang-$language" );
+		$name = $message->exists()
+			? $message->text()
+			: $this->languageNameUtils->getLanguageName( $language, $this->language->getCode() );
+		if ( $name === '' ) {
+			return $code;
+		}
+		if ( $language === $code ) {
+			return $name;
+		}
+		return $this->msg( 'benangmerah-lang-script' )->plaintextParams( $name, $code )->text();
 	}
 
 	/**

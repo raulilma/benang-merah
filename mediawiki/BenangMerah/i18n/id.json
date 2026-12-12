@@ -44,7 +44,7 @@
 	"benangmerah-error-merged": "Kelompok $1 sudah digabungkan ke kelompok $2. Batalkan penggabungannya dulu.",
 	"benangmerah-error-not-merged": "Kelompok $1 tidak sedang digabungkan ke kelompok lain.",
 	"benangmerah-error-priority-rejected": "Kelompok $1 sudah ditolak, jadi tidak bisa dijadikan prioritas.",
-	"benangmerah-error-label-lang": "\"$1\" bukan kode bahasa. Gunakan dua atau tiga huruf kecil, misalnya id atau jv.",
+	"benangmerah-error-label-lang": "\"$1\" bukan kode bahasa. Gunakan dua atau tiga huruf kecil, misalnya id atau jv. Untuk aksara, tambahkan tanda hubung dan empat huruf, seperti ban-bali.",
 	"benangmerah-error-label-long": "Label paling panjang $1 karakter.",
 	"benangmerah-error-label-empty": "Tulis label setidaknya dalam satu bahasa.",
 	"benangmerah-error-note-long": "Catatan paling panjang $1 karakter.",
@@ -430,5 +430,6 @@
 	"benangmerah-lang-mad": "bahasa Madura",
 	"benangmerah-lang-min": "bahasa Minangkabau",
 	"benangmerah-lang-nij": "bahasa Ngaju",
+	"benangmerah-lang-script": "$1 ($2)",
 	"benangmerah-lang-su": "bahasa Sunda"
 }
