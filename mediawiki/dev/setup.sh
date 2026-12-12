@@ -233,4 +233,4 @@ if [ ! -f "$STATE/clusters-synthetic" ]; then
 fi
 
 log "Done. The wiki is in $MW, its accounts in $WORK/credentials.env."
-log "Serve it with: php -S 127.0.0.1:8080 -t $MW"
+log "Serve it with: php -d opcache.jit=disable -S 127.0.0.1:8080 -t $MW"
