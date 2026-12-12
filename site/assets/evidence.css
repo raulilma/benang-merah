@@ -520,8 +520,8 @@
   stroke: var(--ink);
 }
 
+/* No margin of its own, so the count starts where the buttons do when it wraps. */
 .across__count {
-  margin-left: var(--space-2xs);
   font: 600 var(--step--1)/1.2 var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
