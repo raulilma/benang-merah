@@ -134,6 +134,8 @@ The namespaces that hold proposal pages, as a list of numbers or names, such as 
 
 Only pages in these namespaces are proposals. `exportResponses.php` reads no other page, and only counts the other pages that carry the Wikithon property; `Special:BenangMerah` neither quotes, links nor names them, even when a result names them. A user page or a sandbox that uses the response template, on purpose or by mistake, therefore stays out. While the setting is not a list, or names a namespace the wiki does not have (a typo, say), no proposal is used and the export stops, with a message that names the setting.
 
+Benang Merah records the consent answer of every revision saved in these namespaces, and elsewhere only of a revision that says yes or no (see [Privacy](#privacy)). When the list gains a namespace that already holds proposals, run `php maintenance/run.php BenangMerah:recordConsentAnswers` once: until then, a revision saved there that said neither has no answer, so a yes given in a later revision is not confirmed.
+
 ### `$wgBenangMerahProposalCategory`
 
 A category that proposal pages are in, for a wiki whose proposal namespace also holds other pages. Default: `null`, no category. When a wiki names one, a proposal page must be both in one of `$wgBenangMerahProposalNamespaces` and in this category, with or without the `Category:` prefix. Like the consent categories, it must name a category that has a page, or no proposal is used and the export stops. Anyone who can edit a page can put it in a category, and a template may put every page that uses it there, as the development wiki's does with `Category:WikithonResponse`; the namespaces are what keep user pages out.
