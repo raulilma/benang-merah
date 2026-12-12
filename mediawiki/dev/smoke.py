@@ -2179,7 +2179,7 @@ def check_direction_controls(
         isolated = {
             "the question": f'<q lang="en" dir="auto">{question["en"]}</q>',
             "the label": f'<span lang="id" dir="auto">{label}</span>',
-            "the keyword": f"<bdi>{keyword}</bdi>",
+            "the keyword": f'<bdi lang="id">{keyword}</bdi>',
             "the note": f'<span class="ext-benangmerah-note-text" dir="auto">{note}</span>',
             "the flag's detail": f'<bdi lang="en">{detail}</bdi>',
         }
