@@ -34,7 +34,7 @@ class ClustersValidator {
 	 * Raise this with any change to the rules in this class, so that the answers
 	 * kept in an object cache (see getFingerprint()) are made again.
 	 */
-	private const RULES_VERSION = 1;
+	private const RULES_VERSION = 2;
 
 	private SchemaValidator $schema;
 
@@ -136,6 +136,27 @@ class ClustersValidator {
 				$errors[] = [ 'benangmerah-validation-repeated', [ $excerpt->response_id ] ];
 			}
 			$seen[$excerpt->response_id] = true;
+			$closest = $excerpt->closest_group->id ?? null;
+			if ( $closest !== null && !isset( $groupIds[$closest] ) ) {
+				$errors[] = [ 'benangmerah-validation-closest-unknown', [ $excerpt->response_id, $closest ] ];
+			}
+		}
+		foreach ( $doc->getGroups() as $group ) {
+			foreach ( $group->representatives as $excerpt ) {
+				if ( isset( $excerpt->closest_group ) ) {
+					$errors[] = [
+						'benangmerah-validation-closest-quoted', [ $excerpt->response_id, (string)$group->id ],
+					];
+				}
+			}
+			if ( isset( $group->member_details ) ) {
+				$named = array_map( 'strval', array_keys( get_object_vars( $group->member_details ) ) );
+				if ( count( $named ) !== count( $group->members )
+					|| array_diff( $named, $group->members ) || array_diff( $group->members, $named )
+				) {
+					$errors[] = [ 'benangmerah-validation-member-details', [ (string)$group->id ] ];
+				}
+			}
 		}
 		$empty = [];
 		$flagged = [];
