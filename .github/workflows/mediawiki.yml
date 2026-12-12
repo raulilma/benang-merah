@@ -9,6 +9,7 @@ on:
       - "schema/**"
       - "data/synthetic/**"
       - "docs/examples/**"
+      - "tools/site-check/**"
       - ".github/workflows/mediawiki.yml"
   pull_request:
     paths:
@@ -17,6 +18,7 @@ on:
       - "schema/**"
       - "data/synthetic/**"
       - "docs/examples/**"
+      - "tools/site-check/**"
       - ".github/workflows/mediawiki.yml"
 
 permissions:
@@ -86,11 +88,14 @@ jobs:
   wiki:
     # Each MediaWiki release on the oldest PHP it supports; the development
     # Mac runs a newer one. The 1.47 wiki goes without Semantic MediaWiki,
-    # which does not support 1.47 yet (see mediawiki/dev/versions.sh).
+    # which does not support 1.47 yet (see mediawiki/dev/versions.sh). Before
+    # the smoke test, a11y.sh checks the extension's views in a headless
+    # Chromium, with the axe-core and Playwright that the site check uses, so
+    # the smoke test's check for PHP notices covers those views too.
     name: Development wiki and smoke test (MediaWiki ${{ matrix.mediawiki }}, PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
     # The smoke test ends with measurements on 3,000 synthetic proposal pages.
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -118,8 +123,20 @@ jobs:
         with:
           path: ~/.cache/benang-merah/models
           key: benang-merah-models-${{ hashFiles('engine/src/benang_merah/models.py') }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: tools/site-check/package-lock.json
+      - name: Install axe-core and Playwright from the lock file, and the Chromium headless shell
+        working-directory: tools/site-check
+        run: |
+          npm ci
+          npx playwright-core install --with-deps --only-shell chromium
       - name: Build the dev wiki (Page Forms, Semantic MediaWiki where supported, synthetic data grouped by the engine)
         run: bash mediawiki/dev/setup.sh
+      - name: Accessibility of the views in Vector 2022 and MinervaNeue at 320 and 1280 px (axe-core, contrast, width)
+        run: bash mediawiki/dev/a11y.sh
       - name: Smoke test
         run: bash mediawiki/dev/smoke.sh
       - name: One command for a grouping round (round.sh)
