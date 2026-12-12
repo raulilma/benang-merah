@@ -1,5 +1,5 @@
 /*
-  The proposal reader on the /next/ pages: one synthetic proposal at a time,
+  The proposal reader on both pages: one synthetic proposal at a time,
   its author's words first, then the author's own versions and the
   dictionary glosses, each labelled, then the closest proposals in other
   languages. tools/site_reader.mjs writes its markup and assets/reader.js

@@ -1,21 +1,16 @@
 # Demo site
 
-The public demo at https://raulilma.github.io/benang-merah/, in Indonesian ([`index.html`](index.html)) and English ([`en/index.html`](en/index.html)). It explains the problem, shows the engine's result on the synthetic Wikithon, simulates the curator view, lets readers explore NusaX sentences across languages, and presents the evaluation.
+The public demo at https://raulilma.github.io/benang-merah/, in Indonesian ([`index.html`](index.html)) and English ([`en/index.html`](en/index.html)), in a design called Tenun Suara (a weave of voices). It weaves the engine's result on the synthetic Wikithon into a loom, shows how the engine centres each language, lets a reader read proposals across languages, follows one proposal from the wiki and back, presents the evaluation and a NusaX explorer, and ends with the tool's limits and how to use it.
 
 ## What is here
 
 | Path | What |
 |---|---|
-| `index.html`, `en/index.html` | The two pages. All prose is in the HTML, so the pages read without JavaScript. |
-| `assets/main.js` | Loads the data and starts the interactive parts. |
-| `assets/wikithon.js` | The synthetic Wikithon and the simulated curator view. |
-| `assets/explorer.js` | The NusaX explorer. |
-| `assets/evaluation.js` | The tables and charts of the evaluation. |
-| `assets/strings.js` | Every text the scripts show, in both languages. |
-| `assets/lib.js` | Small helpers the scripts share. |
-| `assets/style.css` | Styles, light and dark. |
+| `index.html`, `en/index.html` | The two pages. All prose is in the HTML, so the pages read without JavaScript; the files under `assets/` are listed under [The pages](#the-pages). |
+| `assets/favicon.svg` | The tab icon. |
 | `data/` | The data the pages read, below. |
-| `share/` | The link preview cards of the /next/ pages, kept outside `next/` (see [Link previews](#link-previews)). |
+| `share/` | The link preview cards (see [Link previews](#link-previews)). |
+| `next/index.html`, `next/en/index.html` | Where the pages were built. They send a visitor on to the pages, with no script, and stay out of search engines. |
 
 ## Where the data comes from
 
@@ -26,15 +21,28 @@ The interactive parts take every number they show from these files:
 | `data/synthetic.clusters.json` | The engine on the synthetic Wikithon, with the command under [Group responses](../engine/README.md#group-responses) |
 | `data/evaluation.json` | A copy of [`eval/results/summary.json`](../eval/results/summary.json) |
 | `data/explorer.json` | A copy of [`eval/results/explorer.json`](../eval/results/explorer.json) |
+| `data/synthetic.proposals.json` | [`tools/site_loom.mjs`](../tools/site_loom.mjs), from the result and the synthetic proposals (below) |
 | `data/layout.json` | [`eval/src/benang_merah_eval/layout.py`](../eval/src/benang_merah_eval/layout.py): positions on a flat picture before and after centring by language, for the language lens ([fields](../eval/README.md#layoutjson)) |
 
 When the engine or the evaluation changes, update these files in the same pull request, so the site never shows a number that the repository cannot reproduce. When the synthetic result changes, also take the [pictures in the READMEs](#pictures-in-the-readmes) again.
 
-## The new design at /next/
+## The pages
 
-[`next/`](next/) holds the pages of the new design, Tenun Suara (a weave of voices), in Indonesian ([`next/index.html`](next/index.html)) and English ([`next/en/index.html`](next/en/index.html)). They are built step by step under [#58](https://github.com/raulilma/benang-merah/issues/58), keep a `noindex` robots tag until they replace the pages above, and link nowhere from them yet.
+The pages were built at /next/ under [#58](https://github.com/raulilma/benang-merah/issues/58) and then took the place of the first design at the same addresses. Every address of a section of that first design still leads to the matching part of these pages, through an id on the element or an empty anchor just before it:
 
-Their opening says what Benang Merah does and that every proposal on them is synthetic, and lists the page's sections in reading order, each with its own address: the loom, the language lens, the proposal reader, how it works, the evaluation, the explorer across languages, the limitations, the design questions and how to use it. Under it is a loom drawn from the engine's synthetic result: each proposal is a thread, dyed and patterned by its original language; the red thread ties the proposals of each suggested group into a knot, with the group's label on a tag where it fits; unique voices stay single threads, each with a small knot at its end. Pointing at a thread, tapping it or reaching it with the keyboard shows the start of its author's words with the Synthetic tag, or a short note under the proposal's id when it [may not be quoted](#what-may-be-quoted), and a knot leads to its group in the current demo. Without JavaScript, or until it runs, the page shows the same loom as a static picture, and a text summary of the groups is always there. The summary also says how the groups compare with the idea each synthetic proposal was written to carry: the pair precision and recall of the evaluation's synthetic check in `data/evaluation.json`, which must count the same groups and unique voices as the result.
+| First design | Indonesian | English |
+|---|---|---|
+| About the problem | `#tentang`, the opening | `#about`, the opening |
+| The synthetic Wikithon, and each of its groups | `#wikithon`, the loom; `#grp-g1` and so on, the group's line in the summary | the same |
+| The curator view | `#kurator`, the proposal reader | `#curator`, the proposal reader |
+| The explorer | `#lintas-bahasa` | `#explorer`, Across languages |
+| The evaluation, how it works, the limitations | `#evaluasi`, `#cara-kerja`, `#batasan` | `#evaluation`, `#how-it-works`, `#limitations` |
+| The principles | `#prinsip`, how it works | `#principles`, how it works |
+| The footer's data, licences and privacy | `#kaki-data`, `#kaki-lisensi`, `#kaki-privasi` | `#foot-data`, `#foot-licences`, `#foot-privacy` |
+
+/next/ and /next/en/ now hold only a short page each that sends the visitor on to the page with a meta refresh, names it as the canonical address and keeps a `noindex` robots tag. A meta refresh cannot carry the part of an address after `#`, so a link to a section of a /next/ page lands at the top of its new page.
+
+Their opening says what Benang Merah does and that every proposal on them is synthetic, and lists the page's sections in reading order, each with its own address: the loom, the language lens, the proposal reader, how it works, the evaluation, the explorer across languages, the limitations, the design questions and how to use it. Under it is a loom drawn from the engine's synthetic result: each proposal is a thread, dyed and patterned by its original language; the red thread ties the proposals of each suggested group into a knot, with the group's label on a tag where it fits; unique voices stay single threads, each with a small knot at its end. Pointing at a thread, tapping it or reaching it with the keyboard shows the start of its author's words with the Synthetic tag, or a short note under the proposal's id when it [may not be quoted](#what-may-be-quoted), and a knot leads to its group's line in the summary under the loom, which opens first; the line links to each of the group's proposals in the proposal reader. Without JavaScript, or until it runs, the page shows the same loom as a static picture, and a text summary of the groups is always there. The summary also says how the groups compare with the idea each synthetic proposal was written to carry: the pair precision and recall of the evaluation's synthetic check in `data/evaluation.json`, which must count the same groups and unique voices as the result.
 
 Below it, the language lens shows the step that lets proposals gather by idea rather than by language. Every synthetic proposal the engine embeds is a mark, in its thread's dye and with a shape for its language, on a flat picture of the engine's vectors before and after it subtracts each language's mean vector, from `data/layout.json`; the red thread ties the proposals of each suggested group, so a reader can see where its members sat before the step. A switch moves the marks from one state to the other, at once when the reader asks for less motion, and pointing at a mark, tapping it or reaching it with the keyboard shows the start of its proposal with the Synthetic tag, or the same note as the loom when it may not be quoted, and lights up its group. Beside the picture are the shares of nearest neighbours in the same language before and after, and what chance would give; below it, the same two states for NusaX translations, a caution that a flat picture only approximates the engine's distances, and a table of each picture. Without JavaScript, both states are there as two pictures with all their text.
 
@@ -48,30 +56,29 @@ Then *Evaluasi* (The evaluation) shows how often the engine's model matches a se
 
 | Path | What |
 |---|---|
-| `next/index.html`, `next/en/index.html` | The two pages. |
-| `next/assets/tokens.css` | The design tokens: colour, type, space and motion, light and dark. |
-| `next/assets/site.css` | Styles of the /next/ pages. |
-| `next/assets/icons.svg` | The icons drawn for the project. Open the file in a browser to see them all. |
-| `next/assets/weave.js` | Lays the loom out from the result, for the page and for the tool below. |
-| `next/assets/quoting.js` | Decides whether a proposal may be quoted, for the loom, the lens and the tools below. |
-| `next/assets/loom.js` | Draws the live loom, weaves it once on load and answers pointer, touch and keyboard. |
-| `next/assets/strings.js` | Every text of the loom, in both languages. |
-| `next/assets/result.js` | Reads the engine's result and the proposals' first words once, for the loom and the lens. |
-| `next/assets/woven/` | The loom's end state as static pictures in one, two and three rows. Written by the tool below. |
-| `next/data/synthetic.proposals.json` | The original language and first words of each synthetic proposal that may be quoted, for the cards. Written by the tool below. |
-| `next/assets/lens.css` | Styles of the language lens. |
-| `next/assets/lens.js` | Makes the lens live: the switch, the move between the two states, and the cards. |
-| `next/assets/lens-strings.js` | Every text of the lens, in both languages. |
-| `next/assets/reader.css` | Styles of the proposal reader. |
-| `next/assets/reader.js` | Shows one proposal of the reader at a time and moves between them. |
-| `next/assets/reader-strings.js` | Every text of the reader, in both languages. Only the tool below reads it: the page shows what the tool wrote. |
-| `next/assets/how.css` | Styles of *How it works* and the design sketches. |
-| `next/assets/how-strings.js` | Every text of both sections, in both languages. No page script loads it; the tool below does. |
-| `next/assets/evidence.css` | Styles of the evaluation and the explorer. |
-| `next/assets/evidence.js` | Starts the evaluation and the explorer: folds the charts' tables away and loads the explorer when the reader comes near it. |
-| `next/assets/across.js` | Draws the live explorer and answers buttons, pointer, touch and keyboard. Loaded only near its section. |
-| `next/assets/evidence-strings.js` | Every text of the evaluation and the explorer, in both languages. |
-| `next/assets/evidence-view.js` | The explorer's sentence, result and table, built the same way for the page and for its tool. |
+| `assets/tokens.css` | The design tokens: colour, type, space and motion, light and dark. |
+| `assets/site.css` | Styles of both pages. |
+| `assets/icons.svg` | The icons drawn for the project. Open the file in a browser to see them all. |
+| `assets/weave.js` | Lays the loom out from the result, for the page and for the tool below. |
+| `assets/quoting.js` | Decides whether a proposal may be quoted, for the loom, the lens and the tools below. |
+| `assets/loom.js` | Draws the live loom, weaves it once on load and answers pointer, touch and keyboard. |
+| `assets/strings.js` | Every text of the loom, in both languages. |
+| `assets/result.js` | Reads the engine's result and the proposals' first words once, for the loom and the lens. |
+| `assets/woven/` | The loom's end state as static pictures in one, two and three rows. Written by the tool below. |
+| `data/synthetic.proposals.json` | The original language and first words of each synthetic proposal that may be quoted, for the cards. Written by the tool below. |
+| `assets/lens.css` | Styles of the language lens. |
+| `assets/lens.js` | Makes the lens live: the switch, the move between the two states, and the cards. |
+| `assets/lens-strings.js` | Every text of the lens, in both languages. |
+| `assets/reader.css` | Styles of the proposal reader. |
+| `assets/reader.js` | Shows one proposal of the reader at a time and moves between them. |
+| `assets/reader-strings.js` | Every text of the reader, in both languages. Only the tool below reads it: the page shows what the tool wrote. |
+| `assets/how.css` | Styles of *How it works* and the design sketches. |
+| `assets/how-strings.js` | Every text of both sections, in both languages. No page script loads it; the tool below does. |
+| `assets/evidence.css` | Styles of the evaluation and the explorer. |
+| `assets/evidence.js` | Starts the evaluation and the explorer: folds the charts' tables away and loads the explorer when the reader comes near it. |
+| `assets/across.js` | Draws the live explorer and answers buttons, pointer, touch and keyboard. Loaded only near its section. |
+| `assets/evidence-strings.js` | Every text of the evaluation and the explorer, in both languages. |
+| `assets/evidence-view.js` | The explorer's sentence, result and table, built the same way for the page and for its tool. |
 
 [`tools/site_loom.mjs`](../tools/site_loom.mjs) writes the generated files, and the question, legend and text summary between the `loom:start` and `loom:end` markers of both pages, from `data/synthetic.clusters.json` and [`data/synthetic/responses.jsonl`](../data/synthetic/responses.jsonl), with the same layout code as the page, and the pair precision and recall from `data/evaluation.json`. After a change to any of these files, or to `weave.js`, `strings.js`, `tokens.css` or the picture's rules in `site.css`, run it from the repository root and commit what it writes:
 
@@ -115,30 +122,25 @@ The site workflow runs it with `--check` too. Both charts draw the model's inter
 
 ### What may be quoted
 
-One function, `mayQuote` in [`next/assets/quoting.js`](next/assets/quoting.js), decides whether a proposal's words may be shown, and everything on the /next/ pages that shows them asks it: the loom's and the lens's cards in the page, and the proposal reader, the design sketches and the loom's data file that the tools below write. A proposal may be quoted when the engine's result places it, in a group or among the unique voices, and holds nothing back: no flag that waits for a person to read the proposal first (`personal_data`, `link`, `needs_care` or `unscreened_script`, see [docs/data-format.md](../docs/data-format.md#flags)) and no masked quote. Otherwise none of its words are shown, not even masked ones: a short note and the proposal's id stand in. The rule reads only the result, so it holds for any result the pages are pointed at. On the cards, the words come only from the proposals' own data, never from the result's quotes, so a proposal whose author opted out after the result was made shows its id and a note that its words are not in the page's data; the reader's tool refuses such a pair of files.
+One function, `mayQuote` in [`assets/quoting.js`](assets/quoting.js), decides whether a proposal's words may be shown, and everything on the pages that shows them asks it: the loom's and the lens's cards in the page, and the proposal reader, the design sketches and the loom's data file that the tools below write. A proposal may be quoted when the engine's result places it, in a group or among the unique voices, and holds nothing back: no flag that waits for a person to read the proposal first (`personal_data`, `link`, `needs_care` or `unscreened_script`, see [docs/data-format.md](../docs/data-format.md#flags)) and no masked quote. Otherwise none of its words are shown, not even masked ones: a short note and the proposal's id stand in. The rule reads only the result, so it holds for any result the pages are pointed at. On the cards, the words come only from the proposals' own data, never from the result's quotes, so a proposal whose author opted out after the result was made shows its id and a note that its words are not in the page's data; the reader's tool refuses such a pair of files.
 
 ### Link previews
 
-A link to either /next/ page, shared in a chat app, an email or a social post, shows a card: a picture of 1200 by 630 pixels, the page's title and its description. The picture is drawn from the loom: every thread of the engine's synthetic result, dyed and patterned by its original language, the red thread with the knot of each suggested group, and the unique voices with their small knots, under the project's name and one line about what it does. A "Synthetic data" label sits beside the name, and the counts of synthetic proposals, groups and unique voices run along the foot. Each page has its own card, in its own language.
+A link to either page, shared in a chat app, an email or a social post, shows a card: a picture of 1200 by 630 pixels, the page's title and its description. The picture is drawn from the loom: every thread of the engine's synthetic result, dyed and patterned by its original language, the red thread with the knot of each suggested group, and the unique voices with their small knots, under the project's name and one line about what it does. A "Synthetic data" label sits beside the name, and the counts of synthetic proposals, groups and unique voices run along the foot. Each page has its own card, in its own language.
 
 | Path | What |
 |---|---|
 | `share/benang-merah-id.png`, `share/benang-merah-en.png` | The cards: indexed PNGs of at most 256 colours, about 55 KB each. |
 
-[`tools/site_share.mjs`](../tools/site_share.mjs) draws each card as an HTML page, with the loom's own layout code, from `data/synthetic.clusters.json` and `next/data/synthetic.proposals.json`, the colours of `next/assets/tokens.css`, the woven picture's rules in `next/assets/site.css` and the knot of `next/assets/icons.svg`. It renders that page in Google Chrome headless, one pixel per CSS pixel and in sRGB, and stores it as an indexed PNG that carries the SHA-256 of the HTML in a text chunk. It also writes the Open Graph and Twitter card tags between the `share:start` and `share:end` markers in the head of both pages: the title and description repeat the page's own, and the picture's alternative text describes the loom with the same counts as the page. After a change to any of these files, to a page's title or description, or to `weave.js` or `strings.js`, run it from the repository root and commit what it writes. It needs Google Chrome or Chromium, and looks in the usual places unless `CHROME_PATH` names one:
+[`tools/site_share.mjs`](../tools/site_share.mjs) draws each card as an HTML page, with the loom's own layout code, from `data/synthetic.clusters.json` and `data/synthetic.proposals.json`, the colours of `assets/tokens.css`, the woven picture's rules in `assets/site.css` and the knot of `assets/icons.svg`. It renders that page in Google Chrome headless, one pixel per CSS pixel and in sRGB, and stores it as an indexed PNG that carries the SHA-256 of the HTML in a text chunk. It also writes the Open Graph and Twitter card tags between the `share:start` and `share:end` markers in the head of both pages: the title and description repeat the page's own, and the picture's alternative text describes the loom with the same counts as the page. After a change to any of these files, to a page's title or description, or to `weave.js` or `strings.js`, run it from the repository root and commit what it writes. It needs Google Chrome or Chromium, and looks in the usual places unless `CHROME_PATH` names one:
 
 ```sh
 node tools/site_share.mjs
 ```
 
-The site workflow runs it with `--check`, which needs no browser. The check fails when the tags are out of date; when a card was drawn from other data than its page shows now, which the digest in the card tells; when a tag points to a file that does not exist, that is not the 1200 by 630 pixels the tags say, or that is larger than 100 KB; when `og:url` is not the page's address after the move below; or when a card's address is under `next/`. The browser never reads these tags, only the apps that show link previews do, so the pages still request nothing outside the site.
+The site workflow runs it with `--check`, which needs no browser. The check fails when the tags are out of date; when a card was drawn from other data than its page shows now, which the digest in the card tells; when a tag points to a file that does not exist, that is not the 1200 by 630 pixels the tags say, or that is larger than 100 KB; or when `og:url` is not the page's own address. The browser never reads these tags, only the apps that show link previews do, so the pages still request nothing outside the site.
 
-**Why these addresses.** A link preview needs absolute addresses, and a chat app keeps showing a card for a link long after it was shared. The /next/ pages will replace the current ones by moving from /next/ to /, so every address in the tags is already the one that holds after that move:
-
-- The cards live in `share/`, outside `next/`, so the move leaves them where they are: https://raulilma.github.io/benang-merah/share/benang-merah-id.png and https://raulilma.github.io/benang-merah/share/benang-merah-en.png are right before it and after it.
-- `og:url` names the address each page will have after the move: https://raulilma.github.io/benang-merah/ and https://raulilma.github.io/benang-merah/en/. Until then, an app that follows `og:url`, as Facebook does, shows a link to /next/ as the current page at that address, which has no card; apps that read the tags of the page they fetched show the new card at once.
-
-When the pages move, the paths in the tool change like those in the other tools, and no address in the tags or the cards changes. The titles and descriptions follow whatever the pages say then.
+**Why these addresses.** A link preview needs absolute addresses, and a chat app keeps showing a card for a link long after it was shared. The cards live in `share/`, at https://raulilma.github.io/benang-merah/share/benang-merah-id.png and https://raulilma.github.io/benang-merah/share/benang-merah-en.png, and `og:url` names each page's own address, https://raulilma.github.io/benang-merah/ and https://raulilma.github.io/benang-merah/en/. These addresses did not change when the pages moved from /next/, so a card shared while they were built still shows. The titles and descriptions follow whatever the pages say.
 
 ## Preview it
 
@@ -148,11 +150,11 @@ The pages load their data and scripts over HTTP, so open them through a local se
 python3 -m http.server --directory site 8000
 ```
 
-Then open http://localhost:8000/ for Indonesian or http://localhost:8000/en/ for English, and http://localhost:8000/next/ or http://localhost:8000/next/en/ for the new design.
+Then open http://localhost:8000/ for Indonesian or http://localhost:8000/en/ for English.
 
 ## Check it
 
-[`tools/site-check/`](../tools/site-check/) loads both pages and both /next/ pages in a headless Chromium, in light and dark, at 320 px and 1280 px, first as loaded and then with every disclosure open and a toggle pressed in each interactive part. In the curator that toggle saves a revision, so the history shows its restore button; on a /next/ page the language lens shows its picture after centring with its first proposal lit, the proposal reader moves to the closest proposal to the one it shows first, and the first thread of the loom takes the focus, so both cards show. Before that second run it scrolls to each part that loads only when the reader comes near, such as the explorer (marked `data-lazy`), waits until it is drawn, and steps the explorer to a sentence with a broken thread. It fails when:
+[`tools/site-check/`](../tools/site-check/) loads both pages in a headless Chromium, in light and dark, at 320 px and 1280 px, first as loaded and then with every disclosure open: the language lens shows its picture after centring with its first proposal lit, the proposal reader moves to the closest proposal to the one it shows first, and the first thread of the loom takes the focus, so both cards show. Before that second run it scrolls to each part that loads only when the reader comes near, such as the explorer (marked `data-lazy`), waits until it is drawn, and steps the explorer to a sentence with a broken thread. It fails when:
 
 - axe-core finds a WCAG 2.0, 2.1 or 2.2 violation at level A or AA;
 - text has less contrast than WCAG AA asks for: 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold);
@@ -160,7 +162,8 @@ Then open http://localhost:8000/ for Indonesian or http://localhost:8000/en/ for
 - a page requests anything from outside the site;
 - a page is wider than the window, so it scrolls sideways;
 - a part that loads on scrolling never gets ready;
-- a /next/ page has no `noindex` robots tag, or loads more than 250 KB on first load, or more than 40 KB of scripts, gzipped as GitHub Pages serves them.
+- a page has a `noindex` robots tag, or loads more than 250 KB on first load, or more than 40 KB of scripts, gzipped as GitHub Pages serves them;
+- /next/ or /next/en/ no longer sends a visitor on to its page with a meta refresh, names that page as canonical and keeps out of search engines.
 
 [`.github/workflows/site.yml`](../.github/workflows/site.yml) runs it on every pull request that changes `site/`. To run it yourself you need Node.js 20 or newer, and Python 3 to serve the site. From the repository root:
 
@@ -179,7 +182,7 @@ axe-core leaves the contrast of text over the decorative layers, like the thread
 
 ## Pictures in the READMEs
 
-[`tools/site_screenshots.py`](../tools/site_screenshots.py) takes the pictures of this site that the top-level READMEs show, `docs/img/site-id.png` and `docs/img/site-en.png`. It serves this folder on a local port, opens each page in a headless Chromium 1280 px wide, in the light scheme and with reduced motion, and keeps the synthetic Wikithon from its question to the end of its first group, reduced to 256 colours. It stops if a page logs an error. From the repository root, with the path to a Chromium headless shell, such as the one the [check](#check-it) installs:
+[`tools/site_screenshots.py`](../tools/site_screenshots.py) takes the pictures of this site that the top-level READMEs show, `docs/img/site-id.png` and `docs/img/site-en.png`. It serves this folder on a local port, opens each page in a headless Chromium 1280 px wide, in the light scheme and with reduced motion, and keeps its opening, from the title to the end of the loom once the live loom is drawn, reduced to 256 colours. It stops if a page logs an error. From the repository root, with the path to a Chromium headless shell, such as the one the [check](#check-it) installs:
 
 ```sh
 uv run --no-project --with playwright==1.64.1 --with pillow==12.3.0 \

@@ -1,7 +1,7 @@
 /*
   The engine's synthetic result and the first words of each proposal, read
-  once for every part of a /next/ page that shows them (the loom and the
-  language lens), so the page asks for each file only once.
+  once for every part of a page that shows them (the loom and the language
+  lens), so the page asks for each file only once.
 
   result() resolves to [the clusters document, the proposals file]. The
   proposals file only adds the authors' first words, so if it cannot be read
@@ -9,7 +9,7 @@
   the promise rejects and each part keeps its static picture.
 */
 
-const CLUSTERS = new URL("../../data/synthetic.clusters.json", import.meta.url);
+const CLUSTERS = new URL("../data/synthetic.clusters.json", import.meta.url);
 const PROPOSALS = new URL("../data/synthetic.proposals.json", import.meta.url);
 
 async function load(url) {

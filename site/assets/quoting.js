@@ -1,6 +1,6 @@
 /*
   Whether a proposal's words may be quoted: one rule for every part of the
-  /next/ pages that shows them, the loom and the language lens in the page
+  pages that shows them, the loom and the language lens in the page
   and the proposal reader that tools/site_reader.mjs writes, as on the wiki.
 
   A proposal may be quoted when the engine's result places it, in a group or

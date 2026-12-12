@@ -1,11 +1,11 @@
 /*
-  Write the language lens into the /next/ pages, so it reads without JavaScript.
+  Write the language lens into both pages, so it reads without JavaScript.
 
   The lens shows every synthetic proposal the engine embeds as a mark on a flat
   picture, before and after the engine subtracts each language's mean vector,
   with the positions in site/data/layout.json (eval/src/benang_merah_eval/
   layout.py). This tool writes, between the lens markers of
-  site/next/index.html and site/next/en/index.html:
+  site/index.html and site/en/index.html:
 
   - both pictures as inline SVG, each mark dyed and shaped by its language,
     and a red thread from each group the engine suggests (site/data/
@@ -19,7 +19,7 @@
   neighbours in the same language by the engine's own distances come from
   layout.json; what chance would give, and the shares on the picture, are
   computed here from the points and checked against what layout.json says.
-  The texts are in site/next/assets/lens-strings.js, which the live lens
+  The texts are in site/assets/lens-strings.js, which the live lens
   (assets/lens.js) reads too.
 
   Marks keep their size at any width: positions are percentages of a square
@@ -34,16 +34,16 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LANGS, buildModel } from "../site/next/assets/weave.js";
-import { STRINGS } from "../site/next/assets/strings.js";
-import { LENS, against } from "../site/next/assets/lens-strings.js";
+import { LANGS, buildModel } from "../site/assets/weave.js";
+import { STRINGS } from "../site/assets/strings.js";
+import { LENS, against } from "../site/assets/lens-strings.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const at = (...parts) => join(ROOT, ...parts);
 const CHECK = process.argv.includes("--check");
 const PAGES = [
-  { lang: "id", file: "site/next/index.html" },
-  { lang: "en", file: "site/next/en/index.html" },
+  { lang: "id", file: "site/index.html" },
+  { lang: "en", file: "site/en/index.html" },
 ];
 const START = "<!-- lens:start -->";
 const END = "<!-- lens:end -->";
@@ -412,7 +412,7 @@ function block(page, s) {
 function main() {
   const layout = JSON.parse(read("site/data/layout.json"));
   const doc = JSON.parse(read("site/data/synthetic.clusters.json"));
-  const proposals = JSON.parse(read("site/next/data/synthetic.proposals.json")).proposals;
+  const proposals = JSON.parse(read("site/data/synthetic.proposals.json")).proposals;
   const s = measure(layout, doc, proposals);
   if (against(s.syn.vectors.before, s.syn.chance) !== "above") {
     console.warn("Before centring, proposals sit no more among their own language than chance: the lens's text assumes they do.");

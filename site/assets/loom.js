@@ -1,5 +1,5 @@
 /*
-  The loom on the /next/ pages.
+  The loom at the top of both pages.
 
   It reads the engine's result and the proposals' own words, draws the loom
   with weave.js for the width of its stage, weaves it once when it comes into
@@ -61,7 +61,12 @@ function labelText(label) {
 
 function weave(figure, model) {
   const stage = figure.querySelector("[data-loom-stage]");
-  const groupHref = figure.dataset.groupHref || "#";
+  /* A knot leads to its group's line in the summary under the loom, which opens first. */
+  const groupHref = (group) => `#grp-${group.id}`;
+  const openGroups = () => {
+    const list = document.querySelector("#loom-summary details");
+    if (list) list.open = true;
+  };
   const total = model.groups.length;
   const card = h("div", { class: "loom-card", id: "loom-card", role: "tooltip", hidden: "" });
   (figure.querySelector("figcaption") || figure).append(h("p", { class: "loom__hint", id: "loom-hint" }, S.hint));
@@ -126,7 +131,7 @@ function weave(figure, model) {
         const knot = geo.knots.find((k) => k.group === unit);
         const node = svg(["a", {
           class: "loom-key loom-key--knot",
-          href: groupHref,
+          href: groupHref(unit),
           tabindex: "-1",
           "aria-label": S.knotName(unit, total),
           "aria-describedby": "loom-card",
@@ -196,12 +201,20 @@ function weave(figure, model) {
     if (event.pointerType === "mouse" && !pinned) hide();
   });
 
+  /* A knot, chosen by pointer or with Enter, opens the summary before the page moves to its group. */
+  stage.addEventListener("click", (event) => {
+    if (event.target.closest?.(".loom-key--knot")) openGroups();
+  });
+
   /* A tag leads to its group, like its knot. */
   stage.addEventListener("click", (event) => {
     if (!geo || card.contains(event.target) || event.target.closest?.(".loom-key--knot")) return;
     const { x, y } = local(event);
     const i = pick(x, y);
-    if (i >= 0 && items[i].kind === "knot") location.assign(groupHref);
+    if (i >= 0 && items[i].kind === "knot") {
+      openGroups();
+      location.assign(groupHref(items[i].group));
+    }
   });
 
   stage.addEventListener("pointerdown", (event) => {
@@ -479,6 +492,23 @@ function weave(figure, model) {
     });
   }).observe(stage);
 }
+
+/*
+  An address of a group, #grp-g1 and so on, points into the summary under the
+  loom, whose list is folded. Not every browser unfolds it for the address,
+  so this does, and brings the group's line into view.
+*/
+function showGroupAsked() {
+  if (!/^#grp-[\w-]+$/.test(location.hash)) return;
+  const line = document.getElementById(location.hash.slice(1));
+  const list = line?.closest("details");
+  if (!list || list.open) return;
+  list.open = true;
+  line.scrollIntoView();
+}
+
+addEventListener("hashchange", showGroupAsked);
+showGroupAsked();
 
 async function start() {
   const figure = document.querySelector("[data-loom]");
