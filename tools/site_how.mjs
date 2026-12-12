@@ -31,7 +31,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LANGS, excerpt, labelOf, shortId } from "../site/assets/weave.js";
+import { LANGS, borderlineOf, excerpt, labelOf, shortId } from "../site/assets/weave.js";
 import { mayQuote } from "../site/assets/quoting.js";
 import { STRINGS } from "../site/assets/strings.js";
 import { HOW } from "../site/assets/how-strings.js";
@@ -185,11 +185,16 @@ function icon(page, name) {
   return `<svg class="icon" aria-hidden="true" focusable="false"><use href="${page.assets}icons.svg#${name}"/></svg>`;
 }
 
-/* A group label, marked with its own language when that is not the page's. */
+/*
+  A group label, marked with its own language when that is not the page's,
+  and followed by the extension's borderline mark when the engine marked the
+  group so: a hint about the grouping only.
+*/
 function label(page, group) {
   const found = labelOf(group.label, group.keywords, page.lang);
-  if (!found) return esc(HOW[page.lang].probes.unnamed(group.id));
-  return found.lang && found.lang !== page.lang ? `<span lang="${esc(found.lang)}">${esc(found.text)}</span>` : esc(found.text);
+  const mark = borderlineOf(group) ? ` <span class="tag">${esc(STRINGS[page.lang].borderline)}</span>` : "";
+  if (!found) return esc(HOW[page.lang].probes.unnamed(group.id)) + mark;
+  return (found.lang && found.lang !== page.lang ? `<span lang="${esc(found.lang)}">${esc(found.text)}</span>` : esc(found.text)) + mark;
 }
 
 const langAttr = (page, lang) => (lang && lang !== page.lang && lang !== "und" ? ` lang="${esc(lang)}"` : "");
