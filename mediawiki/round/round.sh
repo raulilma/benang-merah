@@ -68,8 +68,8 @@ from the wiki, groups them with the engine, and saves the result on the wiki.
   --config FILE   the settings (default: /etc/benang-merah/round.conf)
   --wikithon ID   group this Wikithon instead of the one in the settings
   --dry-run       check the new result without saving it on the wiki
-  --force         save it even over a result that curators have worked on;
-                  their decisions stay in the page history
+  --force         start again from the engine's result instead of carrying
+                  the curators' work over; it stays in the page history
   --quiet         print nothing unless something goes wrong (for cron)
   --check         only check the settings, PHP, the wiki and the engine
   --fetch-model   download the engine's model, once, ahead of the first round

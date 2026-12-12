@@ -98,7 +98,11 @@
       "curation": {
         "status": "confirmed",
         "priority": true,
-        "note": "Catatan sintetis untuk uji tampilan: bandingkan dengan panduan di https://example.org/panduan/ruang-tenang-sekolah/versi-terbaru-untuk-semua-jenjang-pendidikan-dasar-dan-menengah sebelum rapat berikutnya.\nBaris kedua catatan ini juga sintetis."
+        "note": "Catatan sintetis untuk uji tampilan: bandingkan dengan panduan di https://example.org/panduan/ruang-tenang-sekolah/versi-terbaru-untuk-semua-jenjang-pendidikan-dasar-dan-menengah sebelum rapat berikutnya.\nBaris kedua catatan ini juga sintetis.",
+        "suggested": [
+          "WikithonResponse:Accessibility_check_10",
+          "WikithonResponse:Accessibility_check_06"
+        ]
       }
     },
     {
@@ -339,6 +343,31 @@
   "curation": {
     "moved": {
       "WikithonResponse:Accessibility_check_13": "g1"
-    }
+    },
+    "new": [
+      "WikithonResponse:Accessibility_check_03",
+      "WikithonResponse:Accessibility_check_10"
+    ],
+    "uncarried": [
+      {
+        "group": "g7",
+        "status": "confirmed",
+        "label": {
+          "id": "Kantin sehat (sintetis)",
+          "jv": "Kantin sehat (sintetis)"
+        },
+        "note": "Catatan sintetis yang tidak terbawa ke hasil baru.",
+        "priority": true,
+        "proposals": [
+          "WikithonResponse:Accessibility_check_06",
+          "WikithonResponse:Accessibility_check_10"
+        ]
+      },
+      {
+        "group": "g8",
+        "note": "Catatan sintetis kedua, tanpa usulan yang tersisa.",
+        "proposals": []
+      }
+    ]
   }
 }

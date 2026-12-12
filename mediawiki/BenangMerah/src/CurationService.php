@@ -157,7 +157,7 @@ class CurationService {
 			}
 		}
 		if ( $op === 'move' || $op === 'split' ) {
-			$withdrawn = $this->countWithdrawn( $performer, $args['proposals'] ?? [] );
+			$withdrawn = $this->countWithdrawn( $performer, $current->document, $args['proposals'] ?? [] );
 			if ( $withdrawn ) {
 				return StatusValue::newFatal( 'benangmerah-error-move-withdrawn', $withdrawn );
 			}
@@ -190,10 +190,11 @@ class CurationService {
 
 	/**
 	 * @param Authority $performer
+	 * @param ClustersDocument $result The result the proposals are in
 	 * @param mixed $proposals Response ids, as the curator sent them
 	 * @return int How many of them are withdrawn, or not for the curator to read
 	 */
-	private function countWithdrawn( Authority $performer, $proposals ): int {
+	private function countWithdrawn( Authority $performer, ClustersDocument $result, $proposals ): int {
 		$ids = array_values( array_unique( array_filter(
 			is_array( $proposals ) ? $proposals : [],
 			static fn ( $id ) => is_string( $id ) && $id !== ''
@@ -202,7 +203,7 @@ class CurationService {
 			// Curation::apply() says what is wrong with the choice.
 			return 0;
 		}
-		$set = $this->proposals->load( $performer, $ids, [] );
+		$set = $this->proposals->load( $performer, $result, $ids, [] );
 		return count( array_filter( $ids, static fn ( string $id ) => !$set->getPage( $id ) ) );
 	}
 

@@ -75,6 +75,23 @@ class ClustersDocumentTest extends TestCase {
 		], ( new ClustersDocument( $data ) )->getScreened() );
 	}
 
+	public function testRevisions() {
+		$doc = self::fixture();
+		$this->assertSame( [], $doc->getRevisions(), 'a result made before revisions names none' );
+		$data = $doc->getData();
+		$data->revisions = (object)[
+			'WikithonResponse:Uji_01' => (object)[ 'page_id' => 12, 'revision_id' => 345 ],
+			'WikithonResponse:Uji_02' => (object)[ 'page_id' => 13 ],
+			'WikithonResponse:Uji_03' => (object)[ 'page_id' => '14', 'revision_id' => 346 ],
+			'WikithonResponse:Uji_04' => (object)[ 'page_id' => 0, 'revision_id' => 347 ],
+		];
+		$this->assertSame(
+			[ 'WikithonResponse:Uji_01' => [ 12, 345 ] ],
+			( new ClustersDocument( $data ) )->getRevisions(),
+			'only a page and a revision that both are ids count'
+		);
+	}
+
 	public function testMergeIndex() {
 		$data = self::fixture()->getData();
 		$data->groups[1]->curation = (object)[ 'status' => 'merged', 'merged_into' => 'g1' ];

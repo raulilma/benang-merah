@@ -347,17 +347,19 @@ class ClustersRenderer {
 	/**
 	 * Proposals of a group as a numbered list of links, for the page that lists
 	 * them all. For a curator, each proposal that is not withdrawn has a box to
-	 * choose it, named by its link, and a line on how close it is.
+	 * choose it, named by its link, a line on how close it is, and a mark when
+	 * it is new since the last import.
 	 *
 	 * @param string[] $responseIds
 	 * @param int $start Position of the first, counted from 1
 	 * @param array<string,string> $notes A line of HTML under some of them, by response id
 	 * @param array<string,true>|null $chosen The proposals whose box is checked, or
 	 *  null for a list without boxes
+	 * @param array<string,true> $new The proposals to mark as new since the last import
 	 * @return string HTML
 	 */
 	public function renderMemberList(
-		array $responseIds, int $start = 1, array $notes = [], ?array $chosen = null
+		array $responseIds, int $start = 1, array $notes = [], ?array $chosen = null, array $new = []
 	): string {
 		$items = '';
 		$position = $start;
@@ -374,6 +376,10 @@ class ClustersRenderer {
 					'aria-labelledby' => "$boxId-name",
 				] + ( isset( $chosen[$responseId] ) ? [ 'checked' => '' ] : [] ) ) .
 					Html::rawElement( 'span', [ 'id' => "$boxId-name" ], $item );
+			}
+			if ( isset( $new[$responseId] ) ) {
+				$item .= ' ' . Html::element( 'strong', [ 'class' => 'ext-benangmerah-new' ],
+					$this->msg( 'benangmerah-new' )->text() );
 			}
 			if ( isset( $notes[$responseId] ) ) {
 				$item .= Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-member-note' ], $notes[$responseId] );
@@ -846,8 +852,10 @@ class ClustersRenderer {
 	 * a proposal in a script it cannot check word by word. The wiki reads the
 	 * words from the page instead, so it does not quote such a proposal at all:
 	 * a note and a link to its page stand in for the words, so that a person
-	 * reads it there first. A long quote stops after LiveExcerpt::MAX_CHARS
-	 * characters, with a note.
+	 * reads it there first. A proposal whose page changed since the result was
+	 * made is not quoted either, since the engine has not screened its new words:
+	 * a note says so, next to a link to its page. A long quote stops after
+	 * LiveExcerpt::MAX_CHARS characters, with a note.
 	 *
 	 * @param stdClass $excerpt A pointer to a proposal
 	 * @param bool $screened Whether the engine flagged the proposal for words to read first
@@ -863,6 +871,11 @@ class ClustersRenderer {
 		if ( $screened ) {
 			return Html::element( 'p', [ 'class' => 'ext-benangmerah-screened' ],
 				$this->msg( 'benangmerah-excerpt-screened' )->text() ) .
+				$this->excerptSource( $lang, $page );
+		}
+		if ( $this->proposals->isChanged( $responseId ) ) {
+			return Html::element( 'p', [ 'class' => 'ext-benangmerah-changed' ],
+				$this->msg( 'benangmerah-excerpt-changed' )->text() ) .
 				$this->excerptSource( $lang, $page );
 		}
 		if ( !$this->proposals->canQuote() ) {

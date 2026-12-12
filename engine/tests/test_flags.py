@@ -261,9 +261,12 @@ def test_every_reason_is_in_the_schema_and_the_report():
         assert list(strings["reasons"]) == list(REASONS), lang
 
 
-def test_only_text_fields_are_screened():
+def test_titles_are_screened_as_texts_are():
+    # A wiki shows a proposal's title in its reading box, so a title is screened too.
     answer = r("a", {"id": "Sekolah perlu ruang BK yang nyaman."}, title={"id": "WA 081200001234"})
-    assert reasons([answer]) == {}
+    assert reasons([answer]) == {"a": ["personal_data"]}
+    plain = r("b", {"id": "Sekolah perlu ruang BK yang nyaman."}, title={"id": "Ruang BK"})
+    assert reasons([plain]) == {}
 
 
 def test_screening_reasons_come_after_the_others():
