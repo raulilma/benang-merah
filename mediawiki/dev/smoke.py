@@ -3940,7 +3940,8 @@ def check_screening_reasons(
         )
         dump = run_maintenance(mw, "dumpBackup", "--full", "--quiet").stdout
         check(
-            REASONS_RESULT_PAGE.split(":", 1)[1] in dump and REASONS_NOTE not in dump,
+            f"<title>{REASONS_RESULT_PAGE.replace('_', ' ')}</title>" in dump
+            and REASONS_NOTE not in dump,
             "an XML dump of the wiki holds the result page, and not the engine's note",
         )
 
