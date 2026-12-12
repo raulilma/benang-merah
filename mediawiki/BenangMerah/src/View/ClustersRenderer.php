@@ -615,6 +615,23 @@ class ClustersRenderer {
 	}
 
 	/**
+	 * For curators, above the flagged proposals: one line that says that the
+	 * engine's duplicate check stopped at its limit on work, so some proposals
+	 * nearly the same as an earlier one may not be flagged. It gives no count,
+	 * since the engine's count would include proposals withdrawn since.
+	 *
+	 * @param ClustersDocument $doc
+	 * @return string HTML, empty when the check compared every proposal
+	 */
+	public function renderUnchecked( ClustersDocument $doc ): string {
+		if ( $doc->getCount( 'responses_unchecked_for_duplicates' ) < 1 ) {
+			return '';
+		}
+		return Html::element( 'p', [ 'class' => 'ext-benangmerah-unchecked' ],
+			$this->msg( 'benangmerah-flags-unchecked' )->text() );
+	}
+
+	/**
 	 * What readers who are not curators see in place of the flagged proposals:
 	 * one line that says that some proposals are not quoted and can be read on
 	 * their pages, when the engine held any back. It names none of them.

@@ -164,6 +164,11 @@ chance, one whose check did not run and one without the field takes the note
 away from every view, the embed included, once the job queue has run, with no
 purge.
 
+Then the note that the engine's duplicate check stopped at its limit on work:
+on a copy whose summary says so, a curator reads it once, above the flagged
+proposals, in English and Indonesian, and a reader does not; a new import of
+a copy without the count takes it away.
+
 Then what the engine's screening found, on a result whose flags give each of
 its reasons, with a note, and a quote it masked: importClusters.php saves
 read_first in their place, without the note or the mask, and says so; no
@@ -382,6 +387,18 @@ CHANCE_NUMBERS = (
     "Chance alone gives as many or more 39% of the time; the engine counts proposals as more"
     " alike than chance only below 5%.",
 )
+# A copy of the engine's synthetic result whose duplicate check stopped at its
+# limit on work, and what curators read about it.
+UNCHECKED_WIKITHON = "Wikithon:Smoke_test_unchecked"
+UNCHECKED_RESULT_PAGE = f"BenangMerah:{UNCHECKED_WIKITHON}"
+UNCHECKED_NOTE = {
+    "en": "The engine reached its limit on work before it had compared every proposal with all"
+    " the earlier ones, so some proposals that are nearly the same as an earlier one may not be"
+    " flagged here.",
+    "id": "Mesin mencapai batas kerjanya sebelum selesai membandingkan setiap usulan dengan"
+    " semua usulan sebelumnya, jadi sebagian usulan yang hampir sama dengan usulan sebelumnya"
+    " mungkin tidak ditandai di sini.",
+}
 # The reading box: a proposal whose page shows it, a close one in Javanese, one
 # the result flags for personal data, one that waits for a reviewer (Approved
 # Revs reviews only titles that start with Smoke_test_reviewed), and one without
@@ -3658,6 +3675,89 @@ def check_chance(base: str, mw: Path, work: Path, credentials: dict[str, str]) -
             clean_up()
 
 
+def check_unchecked_duplicates(
+    base: str, mw: Path, work: Path, credentials: dict[str, str]
+) -> None:
+    """When the engine's duplicate check stopped at its limit on work, the
+    curators' list of flagged proposals says so above the list: some proposals
+    nearly the same as an earlier one may not be flagged. Other readers get no
+    such line, and a result whose check compared every proposal has none."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    anon = Session(base)
+    special = f"Special:BenangMerah/{UNCHECKED_WIKITHON}"
+    engine = latest_revision(anon, SYNTHETIC_RESULT_PAGE)["data"]
+
+    def view(session: Session, lang: str = "en") -> str:
+        status, _, html = session.get("index.php", title=special, uselang=lang)
+        if status != 200:
+            raise SystemExit(f"FAILED: {special} answered {status}")
+        return html
+
+    def load(unchecked: int | None) -> None:
+        """Import the copy with ``unchecked`` in its summary, or without the count."""
+        data = json.loads(json.dumps(engine))
+        data["wikithon"]["id"] = UNCHECKED_WIKITHON
+        # No curator decisions, so that each import replaces the one before.
+        data.pop("curation", None)
+        for entry in data["groups"]:
+            entry["curation"] = {"status": "auto"}
+        data["summary"].pop("responses_unchecked_for_duplicates", None)
+        if unchecked is not None:
+            data["summary"]["responses_unchecked_for_duplicates"] = unchecked
+        imported = import_data(mw, work, data)
+        summary = latest_revision(admin, UNCHECKED_RESULT_PAGE)["data"]["summary"]
+        check(
+            summary.get("responses_unchecked_for_duplicates") == unchecked,
+            "the result page holds the copy "
+            + ("without the count" if unchecked is None else f"with {unchecked} unchecked"),
+            f"it holds {summary}; the import said: {(imported.stdout + imported.stderr)[-500:]}",
+        )
+
+    delete_pages(admin, UNCHECKED_RESULT_PAGE)
+    try:
+        load(5)
+        html = view(curator)
+        heading, note = html.find('id="ext-benangmerah-flags"'), html.find(UNCHECKED_NOTE["en"])
+        # The flagged proposals this curator may see, or the line that says there are none.
+        listed = min(
+            (
+                at
+                for at in (
+                    html.find('class="wikitable ext-benangmerah-flags"'),
+                    html.find("No proposal was flagged."),
+                )
+                if at >= 0
+            ),
+            default=-1,
+        )
+        check(
+            html.count(UNCHECKED_NOTE["en"]) == 1 and 0 <= heading < note < listed,
+            "a curator reads, once and above the flagged proposals, that the duplicate check"
+            " stopped at its limit on work",
+            f"heading at {heading}, note at {note}, list at {listed}",
+        )
+        check(
+            UNCHECKED_NOTE["id"] in view(curator, "id"),
+            "the note on the duplicate check speaks Indonesian with uselang=id",
+        )
+        check(
+            UNCHECKED_NOTE["en"] not in view(anon),
+            "a reader who is not a curator does not get the note on the duplicate check",
+        )
+        load(None)
+        check(
+            UNCHECKED_NOTE["en"] not in view(curator),
+            "a new import of a result whose check compared every proposal takes the note away",
+        )
+    finally:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
+            delete_pages(admin, UNCHECKED_RESULT_PAGE)
+
+
 def import_data(mw: Path, work: Path, data: dict, *args: str) -> subprocess.CompletedProcess:
     """importClusters.php with a result, which may fail."""
     path = work / "smoke.clusters.json"
@@ -6167,6 +6267,7 @@ def main() -> None:
     check_direction_controls(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_borderline(args.base, args.mw, args.root, args.work, credentials)
     check_chance(args.base, args.mw, args.work, credentials)
+    check_unchecked_duplicates(args.base, args.mw, args.work, credentials)
     check_screening_reasons(args.base, args.mw, args.root, args.work, credentials)
     check_reading_box(args.base, args.mw, args.root, args.work, credentials, args.smw)
     bench_scale(args.mw, args.work, credentials, args.smw)
