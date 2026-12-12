@@ -1,0 +1,306 @@
+/*
+  What the checks in this folder measure in a page in a headless Chromium,
+  shared by check.mjs, which checks the demo site, and wiki.mjs, which checks
+  the extension's views on the development wiki: axe-core for WCAG 2.0, 2.1
+  and 2.2 at levels A and AA, the contrast of all text, measured from a
+  DOMSnapshot of the page, and whether anything is wider than the window.
+*/
+
+import { chromium } from "playwright-core";
+
+/* axe-core 4.14 has no rule tagged wcag22a; the tag is here for any that a later release adds. */
+export const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
+/* What the contrast measurement reads for every layout object of the page. */
+const SNAPSHOT_STYLES = [
+  "-webkit-text-fill-color", "fill", "fill-opacity", "background-color", "opacity", "visibility",
+  "clip", "clip-path", "overflow-x", "overflow-y", "content-visibility", "font-size", "font-weight",
+];
+const SVG_SHAPES = new Set(["circle", "ellipse", "path", "polygon", "polyline", "rect"]);
+const SVG_TEXT = new Set(["text", "textpath", "tspan"]);
+/* What Chromium paints under the page's own backgrounds, in each colour scheme. */
+const CANVAS = { light: [255, 255, 255, 1], dark: [18, 18, 18, 1] };
+/* The attribute that marks the parts of a page a scoped check looks at. */
+export const SCOPE_ATTRIBUTE = "data-check-scope";
+
+export async function launch() {
+  const executablePath = process.env.CHROMIUM_PATH || undefined;
+  try {
+    return await chromium.launch({ executablePath });
+  } catch (error) {
+    const where = executablePath ? ` from CHROMIUM_PATH (${executablePath})` : "";
+    throw new Error(
+      `could not start Chromium${where}: ${error.message.split("\n")[0]}\n` +
+      "Install the headless shell with npx playwright-core install --only-shell chromium, or set CHROMIUM_PATH.");
+  }
+}
+
+/* Two animation frames, so views that redraw on resize have drawn. */
+export function settle(page) {
+  return page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+/*
+  Runs in the page: how much wider than the window it is, and the innermost
+  elements that stick out. With a scope, the name of an attribute that marks
+  the parts to check, only elements inside a marked part count, and they count
+  whether or not the page scrolls: a part that clips what sticks out, instead
+  of scrolling, hides it from the reader all the same.
+*/
+function measureOverflow(scope) {
+  const root = document.documentElement;
+  const width = root.clientWidth;
+  if (!scope && root.scrollWidth <= width) return null;
+  const out = [];
+  const scrolls = (style) => style.overflowX === "auto" || style.overflowX === "scroll";
+  const walk = (parent) => {
+    for (const el of parent.children) {
+      if (el.getBoundingClientRect().right > width + 0.5) out.push(el);
+      const style = getComputedStyle(el);
+      if (style.overflowX === "visible" || (scope && !scrolls(style))) walk(el);
+    }
+  };
+  walk(document.body);
+  let innermost = out.filter((el) => !out.some((other) => other !== el && el.contains(other)));
+  if (scope) {
+    innermost = innermost.filter((el) => el.closest(`[${scope}]`));
+    if (!innermost.length) return null;
+  }
+  const name = (el) => el.tagName.toLowerCase() + (el.id ? `#${el.id}` : "") + [...el.classList].slice(0, 2).map((c) => `.${c}`).join("");
+  return { page: root.scrollWidth, window: width, parts: innermost.slice(0, 3).map(name) };
+}
+
+/* axe-core's violations, on the whole page or, given CSS selectors, on the parts they match; axe-core must be in the page. */
+export async function axeProblems(page, include) {
+  const violations = await page.evaluate(async ({ tags, include }) => {
+    const context = include ? { include: include.map((selector) => [selector]) } : document;
+    const result = await window.axe.run(context, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] });
+    return result.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, targets: v.nodes.map((node) => node.target.join(" ")) }));
+  }, { tags: TAGS, include });
+  return violations.map((v) => {
+    const more = v.targets.length > 3 ? ` and ${v.targets.length - 3} more` : "";
+    return `axe ${v.id} (${v.impact}): ${v.help}, at ${v.targets.slice(0, 3).join(", ")}${more}`;
+  });
+}
+
+/* What makes the page scroll sideways or, with a scope (see measureOverflow), what in the marked parts is wider than the window. */
+export async function overflowProblems(page, scope) {
+  const overflow = await page.evaluate(measureOverflow, scope ?? null);
+  if (!overflow) return [];
+  if (scope) return [`wider than the ${overflow.window} px window, so it scrolls sideways or is cut off: ${overflow.parts.join(", ")}`];
+  const parts = overflow.parts.length ? `; sticking out: ${overflow.parts.join(", ")}` : "";
+  return [`sideways scrolling: the page is ${overflow.page} px wide in a ${overflow.window} px window${parts}`];
+}
+
+/* A computed colour as [r, g, b, alpha], or null when it is in a form the check does not read. */
+function parseColor(value) {
+  const rgb = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/.exec(value);
+  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), rgb[4] === undefined ? 1 : Number(rgb[4])];
+  const srgb = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)$/.exec(value);
+  if (srgb) return [srgb[1] * 255, srgb[2] * 255, srgb[3] * 255, srgb[4] === undefined ? 1 : Number(srgb[4])];
+  return null;
+}
+
+/* One colour painted over another. */
+function over(top, under) {
+  const alpha = top[3] + under[3] * (1 - top[3]);
+  if (alpha === 0) return [0, 0, 0, 0];
+  const mix = (k) => (top[k] * top[3] + under[k] * under[3] * (1 - top[3])) / alpha;
+  return [mix(0), mix(1), mix(2), alpha];
+}
+
+/* Relative luminance and contrast ratio, as WCAG defines them. */
+function luminance(color) {
+  const channel = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * channel(color[0] / 255) + 0.7152 * channel(color[1] / 255) + 0.0722 * channel(color[2] / 255);
+}
+
+function contrast(a, b) {
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+const hex = (color) => `#${color.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+/* Two decimals; a ratio below its threshold is cut, not rounded, so 4.499 never reads as 4.50. */
+const ratio = (value, need) => `${((value < need ? Math.floor(value * 100) : Math.round(value * 100)) / 100).toFixed(2)}:1`;
+
+/*
+  The contrast of all text the page draws: text nodes, SVG text, and generated
+  content such as counters and list markers. For each line of text, every box
+  that paints a colour over the same area (a background, or the fill of an SVG
+  shape) is composited in paint order over the canvas. What is painted before
+  the text is behind it; what is painted after it covers text and background
+  alike, and an opaque box over a whole line, such as a card that opens over
+  a picture, hides it. The opacity of an element and its ancestors multiplies into the alpha
+  of its colours, which is close to what a browser draws but not exact; the
+  site sets no opacity on text. Text that is visually hidden, drawn outside the
+  page or not drawn at all, like the content of a closed <details>, is left
+  out. With a scope, the name of an attribute that marks the parts to check,
+  only text inside a marked part counts, over whatever the page paints under
+  it. Returns, for each element, the line of text with the least contrast for
+  its threshold.
+*/
+export async function measureContrast(cdp, scheme, scope) {
+  const snapshot = await cdp.send("DOMSnapshot.captureSnapshot", { computedStyles: SNAPSHOT_STYLES, includePaintOrder: true });
+  const { strings } = snapshot;
+  const { nodes, layout, textBoxes } = snapshot.documents[0];
+  const parent = (n) => nodes.parentIndex[n];
+  const tag = (n) => strings[nodes.nodeName[n]].toLowerCase();
+  const pseudo = new Map(nodes.pseudoType.index.map((n, k) => [n, strings[nodes.pseudoType.value[k]]]));
+  const styles = layout.styles.map((values) => (values.length ? Object.fromEntries(SNAPSHOT_STYLES.map((name, k) => [name, strings[values[k]]])) : null));
+  /* A node's first layout object is its own box; generated text follows it. */
+  const box = new Map();
+  layout.nodeIndex.forEach((n, i) => {
+    if (!box.has(n)) box.set(n, i);
+  });
+  const lineage = (n) => {
+    const list = [];
+    for (let p = n; p >= 0; p = parent(p)) if (box.has(p) && styles[box.get(p)]) list.push(styles[box.get(p)]);
+    return list;
+  };
+  const opacity = (n) => lineage(n).reduce((product, s) => product * Number(s.opacity), 1);
+  const attribute = (n, name) => {
+    const list = nodes.attributes[n] ?? [];
+    for (let k = 0; k < list.length; k += 2) if (strings[list[k]] === name) return strings[list[k + 1]];
+    return null;
+  };
+  const marked = new Map();
+  const inScope = (n) => {
+    if (!scope || n < 0) return !scope;
+    if (!marked.has(n)) marked.set(n, attribute(n, scope) !== null || inScope(parent(n)));
+    return marked.get(n);
+  };
+  const describe = (n) => {
+    const host = pseudo.has(n) ? parent(n) : n;
+    const id = attribute(host, "id");
+    const classes = (attribute(host, "class") ?? "").split(/\s+/).filter(Boolean).slice(0, 2);
+    const name = tag(host) + (id ? `#${id}` : "") + classes.map((c) => `.${c}`).join("");
+    return pseudo.has(n) ? `${name}::${pseudo.get(n)}` : name;
+  };
+  /* Not drawn: inside a box at most 1 px wide or high that clips its content
+     (the visually hidden pattern), under content-visibility: hidden, or in a
+     closed <details> outside its first <summary>. Chromium may still lay such
+     content out, for instance after axe-core has measured it. */
+  const summaries = new Map();
+  nodes.parentIndex.forEach((p, n) => {
+    if (p >= 0 && tag(p) === "details" && tag(n) === "summary" && !summaries.has(p)) summaries.set(p, n);
+  });
+  const undrawn = new Map();
+  const hidden = (n) => {
+    if (n < 0) return false;
+    if (!undrawn.has(n)) {
+      const p = parent(n);
+      const s = box.has(n) ? styles[box.get(n)] : null;
+      const [, , w, h] = box.has(n) ? layout.bounds[box.get(n)] : [];
+      const clips = s && (s.clip !== "auto" || s["clip-path"] !== "none" || s["overflow-x"] !== "visible" || s["overflow-y"] !== "visible");
+      const squeezed = Boolean(clips) && (w <= 1 || h <= 1);
+      const closed = p >= 0 && tag(p) === "details" && attribute(p, "open") === null && summaries.get(p) !== n;
+      undrawn.set(n, squeezed || closed || s?.["content-visibility"] === "hidden" || hidden(p));
+    }
+    return undrawn.get(n);
+  };
+
+  const layers = [];
+  for (const [n, i] of box) {
+    const s = styles[i];
+    if (layout.text[i] >= 0 || !s || s.visibility !== "visible" || hidden(n)) continue;
+    const shape = SVG_SHAPES.has(tag(n));
+    const paint = shape ? s.fill : s["background-color"];
+    if (paint === "none") continue;
+    const color = parseColor(paint);
+    if (color) color[3] *= (shape ? Number(s["fill-opacity"]) : 1) * opacity(n);
+    const [x, y, w, h] = layout.bounds[i];
+    if ((!color || color[3] > 0) && w > 0 && h > 0) layers.push({ n, x, y, w, h, shape, color, paint, order: layout.paintOrders[i] });
+  }
+
+  const lines = new Map();
+  textBoxes.layoutIndex.forEach((i, k) => {
+    if (!lines.has(i)) lines.set(i, []);
+    lines.get(i).push(textBoxes.bounds[k]);
+  });
+  const worst = new Map();
+  const keep = (result) => {
+    const kept = worst.get(result.element);
+    if (!kept || result.unknown || (!kept.unknown && result.value / result.need < kept.value / kept.need)) worst.set(result.element, result);
+  };
+  layout.nodeIndex.forEach((n, i) => {
+    const content = layout.text[i] >= 0 ? strings[layout.text[i]].trim() : "";
+    const s = styles[i];
+    if (!content || !s || s.visibility !== "visible") return;
+    /* A text node belongs to its element; generated text to its pseudo-element. */
+    const element = nodes.nodeType[n] === 3 ? parent(n) : n;
+    if (hidden(element) || !inScope(element)) return;
+    const svg = SVG_TEXT.has(tag(element));
+    const paint = svg ? s.fill : s["-webkit-text-fill-color"];
+    if (paint === "none") return;
+    const found = { element, name: describe(element), sample: content.slice(0, 40) };
+    const color = parseColor(paint);
+    if (!color) return keep({ ...found, unknown: `text colour ${paint}` });
+    color[3] *= (svg ? Number(s["fill-opacity"]) : 1) * opacity(element);
+    if (color[3] === 0) return;
+    const size = parseFloat(s["font-size"]);
+    const need = size >= 24 || (Number(s["font-weight"]) >= 700 && size >= 18.66) ? 3 : 4.5;
+    const order = layout.paintOrders[i];
+    for (const [x, y, w, h] of lines.get(i) ?? [layout.bounds[i]]) {
+      if (w <= 0 || h <= 0 || x + w <= 0 || y + h <= 0) continue;
+      const hits = layers.filter((l) => l.x < x + w && x < l.x + l.w && l.y < y + h && y < l.y + l.h);
+      const unread = hits.find((l) => !l.color);
+      if (unread) return keep({ ...found, unknown: `${describe(unread.n)} paints ${unread.paint}` });
+      hits.sort((a, b) => a.order - b.order || a.n - b.n);
+      let background = CANVAS[scheme];
+      const above = [];
+      for (const l of hits) {
+        /* In one paint layer, boxes paint before text, and SVG paints in document order. */
+        if (l.order < order || (l.order === order && (!l.shape || l.n < n))) background = over(l.color, background);
+        else above.push(l);
+      }
+      /* An opaque box over the whole line hides it; over part of it, it hides that part, and the rest reads as measured. */
+      const opaque = above.filter((l) => l.color[3] >= 1);
+      if (opaque.some((l) => l.x <= x && l.y <= y && l.x + l.w >= x + w && l.y + l.h >= y + h)) continue;
+      let foreground = over(color, background);
+      for (const l of above) {
+        if (l.color[3] >= 1) continue;
+        foreground = over(l.color, foreground);
+        background = over(l.color, background);
+      }
+      /* Whole channel values, as the screen shows them, so the ratio is the one for the two colours reported. */
+      [foreground, background] = [foreground, background].map((c) => c.map((v, k) => (k < 3 ? Math.round(v) : v)));
+      keep({ ...found, need, value: contrast(foreground, background), foreground, background });
+    }
+  });
+  return [...worst.values()];
+}
+
+/* Problems from the measured contrast, with like elements grouped, and the lowest ratio for its threshold. */
+export function contrastReport(measured) {
+  const problems = [];
+  const below = new Map();
+  let lowest = null;
+  for (const m of measured) {
+    if (m.unknown) {
+      problems.push(`contrast not measured: ${m.name} "${m.sample}", ${m.unknown}`);
+      continue;
+    }
+    if (!lowest || m.value / m.need < lowest.value / lowest.need) lowest = m;
+    if (m.value >= m.need) continue;
+    const key = `${m.name} ${hex(m.foreground)} ${hex(m.background)} ${m.need}`;
+    const group = below.get(key);
+    if (!group) below.set(key, { ...m, count: 1 });
+    else {
+      group.count += 1;
+      if (m.value < group.value) Object.assign(group, { value: m.value, sample: m.sample });
+    }
+  }
+  const groups = [...below.values()].sort((a, b) => a.value / a.need - b.value / b.need);
+  for (const g of groups.slice(0, 5)) {
+    const count = g.count > 1 ? ` (${g.count} elements)` : "";
+    problems.push(`contrast ${ratio(g.value, g.need)}, below ${g.need}:1: ${g.name} "${g.sample}", ${hex(g.foreground)} on ${hex(g.background)}${count}`);
+  }
+  const rest = groups.slice(5).reduce((sum, g) => sum + g.count, 0);
+  if (rest) problems.push(`contrast below the threshold in ${rest} more elements`);
+  return { problems, lowest };
+}
+
+/* The lowest contrast for its threshold, as "6.14:1 at span.tag", saying so when it is large text. */
+export function lowestOf(m) {
+  return `${ratio(m.value, m.need)} at ${m.name}${m.need === 3 ? ", large text" : ""}`;
+}
