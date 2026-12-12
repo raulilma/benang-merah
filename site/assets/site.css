@@ -253,6 +253,11 @@ a:hover {
   font-weight: 650;
 }
 
+/* What the prototype is, then how consent works: two short paragraphs on one rule. */
+.status p + p {
+  margin-top: var(--space-2xs);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -708,6 +713,8 @@ a:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* Why the loom shows no proposal in some of the languages the evaluation measures, and the live loom's hint. */
+.legend__note,
 .loom__hint {
   max-width: 46rem;
   margin-top: var(--space-xs);

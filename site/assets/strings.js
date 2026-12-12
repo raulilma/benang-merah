@@ -53,6 +53,16 @@ const id = {
   legendKnot: "Kelompok saran mesin, diikat simpul merah",
   legendSingle: "Suara unik, benang tunggal yang tetap tampil",
   legendBorderline: "Di ambang batas, labelnya bergaris putus-putus",
+  /* Under the legend: languages the evaluation focuses on that no synthetic proposal is written in, and why, in three parts: the middle one links to the roadmap. */
+  notWoven(codes) {
+    const them = codes.length > 1 ? "bahasa-bahasa itu" : "bahasa itu";
+    return [`Bahasa ${listOf(this.locale, codes.map((code) => this.langName(code)))} belum punya usulan di sini: usulan sintetis dalam ${them} perlu ditulis oleh penuturnya, dan `,
+      "peta jalan", " merencanakannya pada Juni sampai Agustus 2027."];
+  },
+  roadmap: "https://github.com/raulilma/benang-merah/blob/main/docs/roadmap.id.md#kuartal-1-juni-sampai-agustus-2027-memahami-dan-merancang-bersama",
+  notWovenMore(codes) {
+    return codes.length > 1 ? "Bagian evaluasi sudah mengukur bahasa-bahasa itu." : "Bagian evaluasi sudah mengukur bahasa itu.";
+  },
   received(c) {
     const rest = c.empty ? `; ${this.num(c.empty)} lainnya kosong dan ditandai.` : ".";
     return `Wikithon sintetis ini menerima ${this.num(c.total)} usulan. Sebanyak ${this.num(c.woven)} berisi teks dan ditenun di sini: ${this.byLang(c.byLang)}${rest}`;
@@ -71,6 +81,11 @@ const id = {
   qualityMore: "Cara mengukurnya ada di bagian evaluasi.",
   /* The engine's note when the proposals look no more alike than chance, above the loom. */
   chance: "Usulan-usulan ini tidak lebih mirip daripada teks yang tidak berkaitan, yang hanya mirip secara kebetulan; anggap kelompok yang disarankan sebagai petunjuk lemah.",
+  /* Right after it: how the groups can be mostly right, as the opening says, and still weak hints. */
+  chanceAndQuality(k, q) {
+    return `Kelompok itu bisa kebanyakan tepat sekaligus tetap menjadi petunjuk lemah: ${percentOf(this.locale, q.precision)} pasangan yang disatukan mesin memang berbagi gagasan, ` +
+      `tetapi mesin hanya menemukan ${percentOf(this.locale, q.recall)} dari pasangan seperti itu, dan kumpulan sekecil ini memuat pasangan yang mirip hampir sebanyak yang muncul secara kebetulan (${this.num(k.close)} berbanding sekitar ${this.num(k.about)}).`;
+  },
   chanceMore: "Cara mesin membandingkannya dengan kebetulan",
   chanceNumbers(k) {
     return `Sebanyak ${this.num(k.close)} dari ${this.num(k.pairs)} pasangan usulan yang dibandingkan mesin punya kemiripan paling sedikit ${this.num(k.floor)}, ` +
@@ -171,6 +186,16 @@ const en = {
   legendKnot: "Groups the engine suggests, tied by a red knot",
   legendSingle: "Unique voices, single threads that stay",
   legendBorderline: "Borderline groups, their tags outlined in dashes",
+  notWoven(codes) {
+    const have = codes.length > 1 ? "have" : "has";
+    const them = codes.length > 1 ? "them" : "it";
+    return [`${listOf(this.locale, codes.map((code) => this.langName(code)))} ${have} no proposals here yet: speakers have to write synthetic proposals in ${them}, which `,
+      "the roadmap", " plans for June to August 2027."];
+  },
+  roadmap: "https://github.com/raulilma/benang-merah/blob/main/docs/roadmap.md#quarter-1-june-to-august-2027-understand-and-co-design",
+  notWovenMore(codes) {
+    return codes.length > 1 ? "The evaluation already measures these languages." : "The evaluation already measures this language.";
+  },
   received(c) {
     const rest = c.empty ? `; the other ${this.num(c.empty)} are empty and flagged.` : ".";
     return `This synthetic Wikithon received ${this.num(c.total)} proposals. The ${this.num(c.woven)} with text are woven here: ${this.byLang(c.byLang)}${rest}`;
@@ -187,6 +212,10 @@ const en = {
   },
   qualityMore: "How this was measured is in the evaluation.",
   chance: "These proposals are not more alike than unrelated texts would be by chance; read the suggested groups as weak hints.",
+  chanceAndQuality(k, q) {
+    return `The groups can be mostly right and still weak hints: ${percentOf(this.locale, q.precision)} of the pairs the engine puts together share an idea, ` +
+      `but it finds only ${percentOf(this.locale, q.recall)} of such pairs, and a set this small holds about as many close pairs as chance would give (${this.num(k.close)} against about ${this.num(k.about)}).`;
+  },
   chanceMore: "How the engine compared them with chance",
   chanceNumbers(k) {
     return `${this.num(k.close)} of the ${this.num(k.pairs)} pairs of proposals the engine compared have a similarity of at least ${this.num(k.floor)}, ` +
