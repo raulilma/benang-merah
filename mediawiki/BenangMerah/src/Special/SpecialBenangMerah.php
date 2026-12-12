@@ -262,13 +262,18 @@ class SpecialBenangMerah extends SpecialPage {
 	}
 
 	/**
-	 * The list of results, a page at a time.
+	 * The list of results, a page at a time: as many as fit in
+	 * WikithonPages::LIST_LIMIT results and WikithonPages::LIST_BYTES, since
+	 * each row counts the proposals of its result.
 	 */
 	private function showList(): void {
 		$out = $this->getOutput();
 		$authority = $this->getAuthority();
-		$slice = new Slice(
-			$this->pages->countResults(), $this->getRequest()->getInt( 'bm-offset' ), WikithonPages::LIST_LIMIT
+		$slice = Slice::bySize(
+			$this->pages->listSizes(),
+			$this->getRequest()->getInt( 'bm-offset' ),
+			WikithonPages::LIST_LIMIT,
+			WikithonPages::LIST_BYTES
 		);
 		$renderer = $this->newRenderer( null );
 		$rows = '';
@@ -344,7 +349,7 @@ class SpecialBenangMerah extends SpecialPage {
 			$doc->getTopLevelGroups(),
 			static fn ( stdClass $group ) => ClustersDocument::getStatus( $group ) !== 'rejected'
 		);
-		$shown = $this->countAll( $doc )->summary();
+		$shown = $this->countAll( $result )->summary();
 		$lang = $this->getLanguage();
 		$cells = Html::rawElement( 'td', [], $name );
 		foreach ( [
@@ -539,7 +544,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$groupSlice = $index !== false
 			? Slice::containing( count( $groups ), $index, ClustersRenderer::GROUPS_PER_PAGE )
 			: new Slice( count( $groups ), $request->getInt( 'bm-groups' ), ClustersRenderer::GROUPS_PER_PAGE );
-		$counts = $this->countAll( $doc );
+		$counts = $this->countAll( $result );
 		$unique = $counts->unique();
 		$uniqueSlice = new Slice( count( $unique ), $request->getInt( 'bm-unique' ), self::UNIQUE_PER_PAGE );
 		// The flagged proposals are for curators only: no other reader gets them.
@@ -565,9 +570,10 @@ class SpecialBenangMerah extends SpecialPage {
 		foreach ( $uniqueSlice->items( $unique ) as $excerpt ) {
 			$quoted[] = (string)( $excerpt->response_id ?? '' );
 		}
-		$renderer = $this->newRenderer(
-			$this->proposalLookup->load( $this->getAuthority(), $doc, $named, $quoted ), $counts
-		);
+		// Decided once more for what this page shows, its counts follow suit.
+		$proposals = $this->proposalLookup->load( $this->getAuthority(), $doc, $named, $quoted );
+		$counts = $counts->withDecided( $proposals->getDecidedIds(), $proposals->getShownIds() );
+		$renderer = $this->newRenderer( $proposals, $counts );
 		$forms = $canCurate ? $this->newForms( $result, $renderer ) : null;
 		if ( $forms && $error && $request->wasPosted() ) {
 			// The action was refused: what the curator typed stays in its form.
@@ -655,7 +661,7 @@ class SpecialBenangMerah extends SpecialPage {
 		if ( $error ) {
 			$out->addHTML( Html::errorBox( $this->statusHtml( $error ) ) );
 		}
-		$counts = $this->countAll( $doc );
+		$counts = $this->countAll( $result );
 		$renderer = $this->newRenderer( null, $counts );
 		$forms = $this->newForms( $result, $renderer );
 		$size = $counts->size( $group );
@@ -716,15 +722,17 @@ class SpecialBenangMerah extends SpecialPage {
 		$suggested = $canCurate && $group ? $doc->getOpenSuggestions( $group ) : [];
 		$declined = $canCurate && $group && ClustersDocument::getStatus( $group ) !== 'merged'
 			? $doc->getOpenDeclined( $group ) : [];
-		// Every proposal of the result, as the menu of where to move them gives the
-		// size of each group.
-		$proposals = $this->proposalLookup->load(
-			$this->getAuthority(), $doc, array_merge( $doc->getResponseIds(), $suggested, $declined ), []
-		);
-		$counts = new ShownCounts( $doc, $proposals->getShownIds() );
+		// Every proposal of the result is counted, as the menu of where to move them
+		// gives the size of each group; only those this page names are read.
+		$counts = $this->countAll( $result );
 		$members = $counts->filter( $members );
 		$slice = new Slice( count( $members ), $request->getInt( 'bm-offset' ), self::MEMBERS_PER_PAGE );
 		$shown = $slice->items( $members );
+		$proposals = $this->proposalLookup->load(
+			$this->getAuthority(), $doc, array_merge( $shown, $suggested, $declined ), []
+		);
+		$counts = $counts->withDecided( $proposals->getDecidedIds(), $proposals->getShownIds() );
+		$shown = $counts->filter( $shown );
 		$renderer = $this->newRenderer( $proposals, $counts );
 		$pager = $renderer->pager( $slice, 'members', $this->getPageTitle( $wikithonId ),
 			[ 'bm-members' => $id ], 'bm-offset' );
@@ -1156,11 +1164,14 @@ class SpecialBenangMerah extends SpecialPage {
 	 * What the reader may see of every proposal a result names: one look at
 	 * each of their pages, without reading any words.
 	 *
-	 * @param ClustersDocument $doc
+	 * @param LoadedResult $result
 	 * @return ShownCounts
 	 */
-	private function countAll( ClustersDocument $doc ): ShownCounts {
-		return $this->proposalLookup->count( $this->getAuthority(), $doc, $doc->getResponseIds() );
+	private function countAll( LoadedResult $result ): ShownCounts {
+		$doc = $result->document;
+		return $this->proposalLookup->count(
+			$this->getAuthority(), $doc, $doc->getResponseIds(), $result->title->getArticleID()
+		);
 	}
 
 	/**
