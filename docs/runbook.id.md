@@ -198,6 +198,8 @@ Tentukan bersama tuan rumah usulan mana yang memerlukan catatan itu, dengan `$wg
 
 ## Putaran pertama
 
+Sebelum putaran pertama dengan usulan asli, periksa [Sebelum usulan asli](before-real-data.id.md) bersama tuan rumah: keputusan tuan rumah dan panel anak muda, pengaturan yang aman, apa yang perlu dilindungi, dan cara menjalankan putaran.
+
 1. **Uji coba tanpa menyimpan.** Putaran berjalan seperti biasa, tetapi langkah 3 hanya memeriksa hasilnya:
 
    ```sh

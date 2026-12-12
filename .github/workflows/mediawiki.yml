@@ -28,7 +28,8 @@ jobs:
   extension:
     # Each MediaWiki release on the oldest PHP it supports, with the JSON
     # Schema library it ships, which the extension's save checks use. These
-    # checks do not load MediaWiki itself.
+    # checks do not load MediaWiki itself. The other development tools come
+    # from composer.lock, resolved for PHP 8.1 (#181).
     name: Extension lint and unit tests (MediaWiki ${{ matrix.mediawiki }}, PHP ${{ matrix.php }}, json-schema ${{ matrix.json-schema }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -58,9 +59,18 @@ jobs:
       - name: Use the JSON Schema library that MediaWiki ${{ matrix.mediawiki }} ships
         working-directory: mediawiki/BenangMerah
         run: composer require --dev --no-update --no-interaction "justinrainbow/json-schema:${{ matrix.json-schema }}"
-      - name: Install the development tools
+      - name: Install the development tools from the lock file, with that library
+        # composer install would take json-schema from the lock file and
+        # ignore the version asked for above. This moves json-schema, and
+        # what it needs, to that version; every other tool stays as locked.
         working-directory: mediawiki/BenangMerah
-        run: composer install --no-interaction --no-progress
+        run: composer update justinrainbow/json-schema --with-all-dependencies --no-interaction --no-progress
+      - name: The JSON Schema library installed is ${{ matrix.json-schema }}
+        working-directory: mediawiki/BenangMerah
+        run: |
+          installed=$(php -r 'require "vendor/autoload.php"; echo Composer\InstalledVersions::getPrettyVersion("justinrainbow/json-schema");')
+          echo "justinrainbow/json-schema $installed is installed"
+          test "$installed" = "${{ matrix.json-schema }}"
       - name: Code style, file modes and unit tests
         working-directory: mediawiki/BenangMerah
         run: composer test
