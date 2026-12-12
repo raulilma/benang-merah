@@ -224,11 +224,11 @@
 		},
 		"BenangMerahConsentCategory": {
 			"value": "Benang Merah consent",
-			"description": "The category a response page joins when its author says yes, with or without the namespace prefix. Used in opt-in mode. The category page must exist, or the export stops."
+			"description": "The category a proposal page joins when its author says yes, with or without the namespace prefix. Used in opt-in mode. The category page must exist, or the export stops."
 		},
 		"BenangMerahOptOutCategory": {
 			"value": "Benang Merah opt-out",
-			"description": "The category a response page joins when its author says no, with or without the namespace prefix. It wins over any yes, in both modes. The category page must exist, or the export stops."
+			"description": "The category a proposal page joins when its author says no, with or without the namespace prefix. It wins over any yes, in both modes. The category page must exist, or the export stops."
 		},
 		"BenangMerahSubobjects": {
 			"value": false,
