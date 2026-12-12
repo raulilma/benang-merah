@@ -1,28 +1,33 @@
 name: benchmark
 
-# Measures the time and peak memory of a grouping run on GitHub's standard
-# Linux runner (x86_64), with the same script that produced the Mac numbers in
-# engine/README.md. It also checks the model's vectors against the published
-# reference vectors on this CPU, and groups the synthetic Wikithon so the result
-# can be compared with other machines. It also saves the response vectors the
-# engine groups, for the synthetic Wikithon and the 1,000 recombined responses,
-# so a change to the threshold search can be checked against every CPU seen
-# here without running again (scripts/threshold_scan.py compare). Started by
-# hand only; the outputs are kept as an artifact.
+# Measures the time and peak memory of a grouping run on GitHub's runners, with
+# the same script that produced the Mac numbers in engine/README.md. It also
+# checks each model's vectors against the published reference vectors on that
+# CPU, and groups the synthetic Wikithon so the result can be compared with
+# other machines. It also saves the response vectors the engine groups, for the
+# synthetic Wikithon and the 1,000 recombined responses, so the groups of every
+# CPU seen here can be compared without running again
+# (scripts/threshold_scan.py compare).
+#
+# Each job runs on one machine and measures every model named, so the models
+# meet the same CPU. GitHub's x86 runners do not all have the same CPU, so name
+# ubuntu-latest several times to meet more of them, and macos-latest for Apple
+# silicon. Started by hand only; each job keeps its outputs as an artifact.
 
 on:
   workflow_dispatch:
     inputs:
-      model:
-        description: Embedding model from the registry
-        type: choice
+      models:
+        description: >-
+          Registry models, separated by spaces. A model with +KEY=VALUE after it
+          only saves its vectors again with that ONNX Runtime option
+          (scripts/threshold_scan.py)
+        type: string
         default: e5-small
-        options:
-          - e5-small
-          - minilm-l12
-          - e5-base
-          - labse
-          - bge-m3
+      runners:
+        description: Runner labels, separated by spaces, one job each
+        type: string
+        default: ubuntu-latest
       threads:
         description: ONNX Runtime threads
         type: choice
@@ -40,12 +45,35 @@ permissions:
   contents: read
 
 jobs:
-  benchmark:
-    name: Grouping time, memory and parity (${{ inputs.model }}, ${{ inputs.threads }} threads)
+  plan:
+    name: One job per runner
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - id: plan
+        env:
+          RUNNERS: ${{ inputs.runners }}
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'EOF'
+          import json
+          import os
+
+          labels = os.environ["RUNNERS"].split() or ["ubuntu-latest"]
+          print("jobs=" + json.dumps([{"runner": r, "copy": n + 1} for n, r in enumerate(labels)]))
+          EOF
+
+  benchmark:
+    name: ${{ matrix.runner }} (job ${{ matrix.copy }}), ${{ inputs.threads }} threads
+    needs: plan
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
     env:
-      MODEL: ${{ inputs.model }}
+      MODELS: ${{ inputs.models }}
       THREADS: ${{ inputs.threads }}
       THRESHOLD: ${{ inputs.threshold }}
     defaults:
@@ -60,53 +88,75 @@ jobs:
           cache-dependency-glob: engine/uv.lock
       - name: Install from the lock file
         run: uv sync --locked
-      - name: Download and verify the model
-        run: uv run benang-merah models --fetch "$MODEL"
+      - name: Download and verify the models
+        run: |
+          for run in $MODELS; do
+            uv run benang-merah models --fetch "${run%%+*}"
+          done
       - name: Compare the vectors with the reference vectors on this CPU
         run: |
-          uv run pytest -m onnx -s -q \
-            "tests/test_onnx_parity.py::test_onnx_matches_sentence_transformers[$MODEL]"
+          for run in $MODELS; do
+            case "$run" in *+*) continue ;; esac
+            uv run pytest -m onnx -s -q \
+              "tests/test_onnx_parity.py::test_onnx_matches_sentence_transformers[$run]"
+          done
       - name: Group the synthetic Wikithon
         run: |
-          uv run benang-merah group ../data/synthetic/responses.jsonl \
-            --wikithon ../data/synthetic/wikithon.json \
-            --dictionary ../data/synthetic/dictionary.tsv \
-            --model "$MODEL" --threshold "$THRESHOLD" -o "$RUNNER_TEMP/synthetic.clusters.json"
+          mkdir -p "$RUNNER_TEMP/out"
+          for run in $MODELS; do
+            case "$run" in *+*) continue ;; esac
+            uv run benang-merah group ../data/synthetic/responses.jsonl \
+              --wikithon ../data/synthetic/wikithon.json \
+              --dictionary ../data/synthetic/dictionary.tsv \
+              --model "$run" --threshold "$THRESHOLD" \
+              -o "$RUNNER_TEMP/out/$run.synthetic.clusters.json"
+          done
       - name: Save the response vectors the engine groups
         run: |
-          uv run python scripts/threshold_scan.py save --model "$MODEL" \
-            -o "$RUNNER_TEMP/synthetic.vectors.npz"
-          uv run python scripts/threshold_scan.py save --model "$MODEL" --input 1000 \
-            -o "$RUNNER_TEMP/recombined-1000.vectors.npz"
+          for run in $MODELS; do
+            model="${run%%+*}"
+            options=()
+            IFS='+' read -ra parts <<< "${run#"$model"}"
+            for part in "${parts[@]}"; do
+              if [ -n "$part" ]; then options+=(--ort-option "$part"); fi
+            done
+            name="$(printf '%s' "$run" | tr -c 'A-Za-z0-9._-' '_')"
+            uv run python scripts/threshold_scan.py save --model "$model" "${options[@]}" \
+              -o "$RUNNER_TEMP/out/$name.synthetic.vectors.npz"
+            uv run python scripts/threshold_scan.py save --model "$model" "${options[@]}" \
+              --input 1000 -o "$RUNNER_TEMP/out/$name.recombined-1000.vectors.npz"
+          done
       - name: Run the benchmark
         run: |
-          uv run python scripts/benchmark.py --model "$MODEL" --threads "$THREADS" \
-            --output "$RUNNER_TEMP/cpu-linux-x86_64.json"
+          for run in $MODELS; do
+            case "$run" in *+*) continue ;; esac
+            uv run python scripts/benchmark.py --model "$run" --threads "$THREADS" \
+              --output "$RUNNER_TEMP/out/$run.benchmark.json"
+          done
       - name: Summarise
         run: |
-          uv run python - "$RUNNER_TEMP/cpu-linux-x86_64.json" >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          uv run python - "$RUNNER_TEMP"/out/*.benchmark.json >> "$GITHUB_STEP_SUMMARY" <<'EOF'
           import json
           import sys
 
-          doc = json.load(open(sys.argv[1], encoding="utf-8"))
-          machine = doc["machine"]
-          print(f"### {doc['model']} on {machine['cpu']}, {machine['threads']} threads\n")
-          print(f"Vector instructions: {' '.join(machine['cpu_features']) or 'none found'}\n")
-          print("| Case | Responses | Groups | Unique | Flagged | Wall s | CPU s | Peak MB | Same output |")
-          print("|---|---|---|---|---|---|---|---|---|")
-          for row in doc["summary"]:
-              total = row["median_seconds"]["total"]
-              print(
-                  f"| {row['case']} | {row['responses']} | {row['groups']} | {row['unique']} "
-                  f"| {row['flagged']} | {total['wall']} | {total['cpu']} "
-                  f"| {row['median_peak_rss_mb']} | {row['identical_output']} |"
-              )
+          for path in sys.argv[1:]:
+              doc = json.load(open(path, encoding="utf-8"))
+              machine = doc["machine"]
+              print(f"### {doc['model']} on {machine['cpu']}, {machine['threads']} threads\n")
+              print(f"Vector instructions: {' '.join(machine['cpu_features']) or 'none found'}\n")
+              print("| Case | Responses | Groups | Unique | Flagged | Wall s | CPU s | Peak MB | Same output |")
+              print("|---|---|---|---|---|---|---|---|---|")
+              for row in doc["summary"]:
+                  total = row["median_seconds"]["total"]
+                  print(
+                      f"| {row['case']} | {row['responses']} | {row['groups']} | {row['unique']} "
+                      f"| {row['flagged']} | {total['wall']} | {total['cpu']} "
+                      f"| {row['median_peak_rss_mb']} | {row['identical_output']} |"
+                  )
+              print()
           EOF
       - uses: actions/upload-artifact@v7
         with:
-          name: benchmark-${{ inputs.model }}-${{ inputs.threads }}-threads
-          path: |
-            ${{ runner.temp }}/cpu-linux-x86_64.json
-            ${{ runner.temp }}/synthetic.clusters.json
-            ${{ runner.temp }}/*.vectors.npz
+          name: benchmark-${{ matrix.copy }}-${{ matrix.runner }}
+          path: ${{ runner.temp }}/out/
           if-no-files-found: error
