@@ -52,7 +52,7 @@ const id = {
   legendLead: "Satu benang untuk setiap usulan, berwarna dan berpola menurut bahasa aslinya.",
   legendKnot: "Kelompok saran mesin, diikat simpul merah",
   legendSingle: "Suara unik, benang tunggal yang tetap tampil",
-  legendBorderline: "Di ambang batas, labelnya bergaris putus-putus",
+  legendBorderline: "Kelompok di ambang batas, labelnya bergaris putus-putus",
   /* Under the legend: languages the evaluation focuses on that no synthetic proposal is written in, and why, in three parts: the middle one links to the roadmap. */
   notWoven(codes) {
     const them = codes.length > 1 ? "bahasa-bahasa itu" : "bahasa itu";
@@ -84,7 +84,7 @@ const id = {
   /* Right after it: how the groups can be mostly right, as the opening says, and still weak hints. */
   chanceAndQuality(k, q) {
     return `Kelompok yang kebanyakan tepat tetap bisa menjadi petunjuk lemah: ${percentOf(this.locale, q.precision)} pasangan yang disatukan mesin memang berbagi gagasan, ` +
-      `tetapi mesin hanya menemukan ${percentOf(this.locale, q.recall)} dari pasangan seperti itu, dan kumpulan sekecil ini memuat pasangan yang mirip hampir sebanyak yang muncul secara kebetulan (${this.num(k.close)} berbanding sekitar ${this.num(k.about)}).`;
+      `tetapi mesin hanya menemukan ${percentOf(this.locale, q.recall)} dari pasangan seperti itu, dan kumpulan sekecil ini memuat pasangan yang mirip kira-kira sebanyak yang muncul secara kebetulan (${this.num(k.close)} berbanding sekitar ${this.num(k.about)}).`;
   },
   chanceMore: "Cara mesin membandingkannya dengan kebetulan",
   chanceNumbers(k) {

@@ -131,7 +131,7 @@ const id = {
     /* The engine as shipped on the synthetic Wikithon: the numbers come from eval/results/rules.json. */
     synthetic: {
       title: "Wikithon sintetis",
-      sub: (scored, ideas) => `${idf.num(scored)} usulannya, yang ditulis seputar ${idf.num(ideas)} gagasan`,
+      sub: (scored, ideas) => `${idf.num(scored)} dari usulannya, yang ditulis seputar ${idf.num(ideas)} gagasan`,
       lead: (ideas) => "Terjemahan adalah kasus yang mudah, sebab usulan yang berbagi gagasan biasanya ditulis dengan kata yang berbeda. " +
         `Usulan sintetis ditulis seperti itu, masing-masing untuk membawa satu dari ${idf.num(ideas)} gagasan, jadi usulan itu menunjukkan cara mesin mengelompokkan tulisan semacam itu, dengan pengaturan seperti saat dirilis.`,
       precision: (p) => ["Sebanyak ", ["b", { class: "ev-pairs__n" }, idf.percent(p)], " pasangan usulan yang disatukan mesin dalam satu kelompok memang ditulis untuk membawa gagasan yang sama (presisi pasangan)."],

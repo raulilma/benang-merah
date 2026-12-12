@@ -133,7 +133,7 @@ const id = {
     const x = s.nusax;
     const local = x.languages - 2;
     return `NusaX memuat kalimat yang sama dalam bahasa Indonesia, Inggris, dan ${this.count(local)} bahasa daerah, diterjemahkan oleh penutur asli. ` +
-      `Di sini ${x.sentences} kalimat ujinya tampil dalam semua ${x.languages} bahasa itu, ${x.n} teks, masing-masing ditempatkan seolah-olah sebuah usulan. ` +
+      `Di sini ${x.sentences} kalimat dari bagian ujinya tampil dalam semua ${x.languages} bahasa itu, ${x.n} teks, masing-masing ditempatkan seolah-olah sebuah usulan. ` +
       `Terjemahan sudah berdekatan bahkan sebelum pemusatan: ${this.pct(x.sentence.vectors.before)} dari ${this.count(s.k)} tetangga terdekat setiap teks adalah versi lain dari kalimat yang sama, padahal peluang acak hanya ${this.pct(x.sentence.chance)}. ` +
       `Sesudah pemusatan, ${this.pct(x.sentence.vectors.after)}. Teks yang sebahasa justru jarang bertetangga: ${this.pct(x.language.vectors.before)} sebelum pemusatan, sedangkan peluang acak ${this.pct(x.language.chance)}.`;
   },

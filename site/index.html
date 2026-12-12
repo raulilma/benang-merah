@@ -98,7 +98,7 @@
       <!-- Written by tools/site_loom.mjs from the engine's synthetic result: change the tool or assets/strings.js, then run it again. -->
       <h2 class="loom__title" id="tenun-judul"><span class="loom__kicker">Sebuah Wikithon sintetis bertanya:</span> <q>Apa yang bisa dilakukan sekolah supaya siswa berani bercerita saat sedang tidak baik-baik saja?</q></h2>
       <div class="loom__chance" id="loom-chance">
-        <p>Usulan-usulan ini tidak lebih mirip daripada teks yang tidak berkaitan, yang hanya mirip secara kebetulan; anggap kelompok yang disarankan sebagai petunjuk lemah. Kelompok yang kebanyakan tepat tetap bisa menjadi petunjuk lemah: 86% pasangan yang disatukan mesin memang berbagi gagasan, tetapi mesin hanya menemukan 10% dari pasangan seperti itu, dan kumpulan sekecil ini memuat pasangan yang mirip hampir sebanyak yang muncul secara kebetulan (33 berbanding sekitar 31).</p>
+        <p>Usulan-usulan ini tidak lebih mirip daripada teks yang tidak berkaitan, yang hanya mirip secara kebetulan; anggap kelompok yang disarankan sebagai petunjuk lemah. Kelompok yang kebanyakan tepat tetap bisa menjadi petunjuk lemah: 86% pasangan yang disatukan mesin memang berbagi gagasan, tetapi mesin hanya menemukan 10% dari pasangan seperti itu, dan kumpulan sekecil ini memuat pasangan yang mirip kira-kira sebanyak yang muncul secara kebetulan (33 berbanding sekitar 31).</p>
         <details>
           <summary>Cara mesin membandingkannya dengan kebetulan</summary>
           <p>Sebanyak 33 dari 2.209 pasangan usulan yang dibandingkan mesin punya kemiripan paling sedikit 0,28, sementara kalimat yang berbeda sudah memberi sekitar 31 pasangan seperti itu secara kebetulan. Peluang kebetulan saja memberi sebanyak itu atau lebih adalah 39%; mesin baru menganggap usulan lebih mirip daripada kebetulan bila peluang itu di bawah 5%. <a href="#ev-synthetic">Cara pemeriksaan ini diukur ada di bagian evaluasi.</a></p>
@@ -121,7 +121,7 @@
           </ul>
           <ul class="legend__marks">
             <li><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#knot"/></svg>Kelompok saran mesin, diikat simpul merah <b>15</b></li>
-            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#borderline"/></svg>Di ambang batas, labelnya bergaris putus-putus <b>1</b></li>
+            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#borderline"/></svg>Kelompok di ambang batas, labelnya bergaris putus-putus <b>1</b></li>
             <li><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#single"/></svg>Suara unik, benang tunggal yang tetap tampil <b>34</b></li>
           </ul>
           <p class="legend__note">Bahasa Bali, Banjar, Bugis, dan Madura belum punya usulan di sini: usulan sintetis dalam bahasa-bahasa itu perlu ditulis oleh penuturnya, dan <a href="https://github.com/raulilma/benang-merah/blob/main/docs/roadmap.id.md#kuartal-1-juni-sampai-agustus-2027-memahami-dan-merancang-bersama">peta jalan</a> merencanakannya pada Juni sampai Agustus 2027. <a href="#evaluasi">Bagian evaluasi sudah mengukur bahasa-bahasa itu.</a></p>
@@ -413,7 +413,7 @@
       </div>
       <div class="lens-nusax">
         <h3 class="lens-nusax__title" id="lens-nusax-title">NusaX: satu kalimat dalam dua belas bahasa</h3>
-        <p>NusaX memuat kalimat yang sama dalam bahasa Indonesia, Inggris, dan sepuluh bahasa daerah, diterjemahkan oleh penutur asli. Di sini 24 kalimat ujinya tampil dalam semua 12 bahasa itu, 288 teks, masing-masing ditempatkan seolah-olah sebuah usulan. Terjemahan sudah berdekatan bahkan sebelum pemusatan: 85% dari lima tetangga terdekat setiap teks adalah versi lain dari kalimat yang sama, padahal peluang acak hanya 4%. Sesudah pemusatan, 91%. Teks yang sebahasa justru jarang bertetangga: 6% sebelum pemusatan, sedangkan peluang acak 8%.</p>
+        <p>NusaX memuat kalimat yang sama dalam bahasa Indonesia, Inggris, dan sepuluh bahasa daerah, diterjemahkan oleh penutur asli. Di sini 24 kalimat dari bagian ujinya tampil dalam semua 12 bahasa itu, 288 teks, masing-masing ditempatkan seolah-olah sebuah usulan. Terjemahan sudah berdekatan bahkan sebelum pemusatan: 85% dari lima tetangga terdekat setiap teks adalah versi lain dari kalimat yang sama, padahal peluang acak hanya 4%. Sesudah pemusatan, 91%. Teks yang sebahasa justru jarang bertetangga: 6% sebelum pemusatan, sedangkan peluang acak 8%.</p>
         <p>Setiap bahasa di sini memuat kalimat yang sama, jadi hanya sedikit yang perlu dibenahi pemusatan. Usulan sintetis di atas, yang ditulis terpisah dalam setiap bahasa, adalah kasus yang lebih sulit.</p>
         <figure class="lens__figure lens__figure--nusax">
           <div class="lens__pair">
@@ -3309,7 +3309,7 @@
         </details>
       </figure>
       <div class="ev-synthetic" id="ev-synthetic">
-        <h3 class="ev-chart__title" id="ev-synthetic-title">Wikithon sintetis <span class="ev-chart__sub">63 usulannya, yang ditulis seputar 14 gagasan</span></h3>
+        <h3 class="ev-chart__title" id="ev-synthetic-title">Wikithon sintetis <span class="ev-chart__sub">63 dari usulannya, yang ditulis seputar 14 gagasan</span></h3>
         <p>Terjemahan adalah kasus yang mudah, sebab usulan yang berbagi gagasan biasanya ditulis dengan kata yang berbeda. Usulan sintetis ditulis seperti itu, masing-masing untuk membawa satu dari 14 gagasan, jadi usulan itu menunjukkan cara mesin mengelompokkan tulisan semacam itu, dengan pengaturan seperti saat dirilis.</p>
         <ul class="ev-pairs">
           <li>Sebanyak <b class="ev-pairs__n">86%</b> pasangan usulan yang disatukan mesin dalam satu kelompok memang ditulis untuk membawa gagasan yang sama (presisi pasangan).</li>
