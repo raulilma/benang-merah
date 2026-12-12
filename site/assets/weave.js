@@ -265,8 +265,10 @@ function seeded(seed) {
 /*
   Tags hang under the loom where they fit, each on a string from its group's
   fringe, never over another tag or across another string. Many orders are
-  tried; the one that hangs the most tags wins, then the one that labels the
-  bigger groups, then the one with the shorter strings.
+  tried; the one that hangs the tags of borderline groups wins, since the
+  legend shows their mark at every width, then the one that hangs the most
+  tags, then the one that labels the bigger groups, then the one with the
+  shorter strings.
 */
 function placeTags(row, tiers, bounds) {
   const groups = row.groups
@@ -287,6 +289,8 @@ function placeTags(row, tiers, bounds) {
     }
     orders.push(order);
   }
+  /* Last, so the orders above keep their sides: borderline groups first, then the bigger ones. */
+  orders.push(groups.slice().sort((a, b) => Number(Boolean(b.group.borderline)) - Number(Boolean(a.group.borderline)) || b.threads.length - a.threads.length || a.x - b.x));
   const boxFor = (g, tier, side) => {
     const left = side > 0 ? g.x - TAG.hang : side < 0 ? g.x + TAG.hang - g.w : g.x - g.w / 2;
     return { x: left, y: row.tagTop + tier * TIER, w: g.w, h: TAG.height };
@@ -313,7 +317,7 @@ function placeTags(row, tiers, bounds) {
       }
       if (spot) placed.push(spot);
     }
-    const score = placed.reduce((sum, p) => sum + 1000 + p.size * 10 - p.tier, 0);
+    const score = placed.reduce((sum, p) => sum + (p.group.borderline ? 100000 : 0) + 1000 + p.size * 10 - p.tier, 0);
     if (score > best.score) best = { score, placed };
   });
   return best.placed.sort((a, b) => a.x - b.x);

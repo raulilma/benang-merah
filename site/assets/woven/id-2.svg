@@ -216,27 +216,21 @@
       </g>
       <g class="tag" data-g="5">
         <path class="tag__string" d="M271.6 210V219"/>
-        <rect class="tag__card" x="263.6" y="219" width="33" height="19" rx="2"/>
+        <rect class="tag__card" x="246.6" y="219" width="33" height="19" rx="2"/>
         <circle class="tag__eyelet" cx="271.6" cy="219.5" r="2"/>
-        <text class="tag__text" x="270.6" y="232.2">BK</text>
+        <text class="tag__text" x="253.6" y="232.2">BK</text>
       </g>
       <g class="tag" data-g="8">
         <path class="tag__string" d="M371.5 210V219"/>
-        <rect class="tag__card" x="363.5" y="219" width="56" height="19" rx="2"/>
+        <rect class="tag__card" x="323.5" y="219" width="56" height="19" rx="2"/>
         <circle class="tag__eyelet" cx="371.5" cy="219.5" r="2"/>
-        <text class="tag__text" x="370.5" y="232.2">mental</text>
+        <text class="tag__text" x="330.5" y="232.2">mental</text>
       </g>
-      <g class="tag" data-g="11">
-        <path class="tag__string" d="M471.4 210V219"/>
-        <rect class="tag__card" x="431.4" y="219" width="48" height="19" rx="2"/>
-        <circle class="tag__eyelet" cx="471.4" cy="219.5" r="2"/>
-        <text class="tag__text" x="438.4" y="232.2">tugas</text>
-      </g>
-      <g class="tag" data-g="12">
-        <path class="tag__string" d="M504.7 210V219"/>
-        <rect class="tag__card" x="496.7" y="219" width="41" height="19" rx="2"/>
-        <circle class="tag__eyelet" cx="504.7" cy="219.5" r="2"/>
-        <text class="tag__text" x="503.7" y="232.2">tidur</text>
+      <g class="tag tag--borderline" data-g="10">
+        <path class="tag__string" d="M438.1 210V219"/>
+        <rect class="tag__card" x="430.1" y="219" width="77" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="438.1" cy="219.5" r="2"/>
+        <text class="tag__text" x="437.1" y="232.2">wali kelas</text>
       </g>
       <g class="tag" data-g="14">
         <path class="tag__string" d="M571.3 210V244"/>
