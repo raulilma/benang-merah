@@ -93,7 +93,7 @@ How this compares with nearby tools, from Pol.is and Decidim to U-Report and Wik
 - **Original words first.** Translations and glosses are reading aids, always labelled.
 - **People decide.** The tool suggests; curators decide. Every action can be undone.
 - **Ideas, not people.** The tool groups ideas. It does not score, rank or profile anyone. Age band and school never reach the results. Keywords and labels use only words found in at least two proposals of a group, and leave out words written like names.
-- **Small and cheap.** No GPU. Grouping 1,000 short proposals took 4.0 to 12.5 seconds on a two-thread x86 cloud runner, depending on the CPU it got, with a peak memory of about 600 MB ([measurements](engine/README.md#on-x86)).
+- **Small and cheap.** No GPU. Grouping 1,000 short proposals took 4.0 to 12.5 seconds, with a peak memory of about 600 MB ([measurements](engine/README.md#on-x86)). That was on a shared GitHub cloud computer with an x86 processor, the common kind in servers, and the time depends on which CPU it got. The engine used two threads, that is, it worked on two things at once.
 
 The full text is in [docs/principles.md](docs/principles.md). Only its short safety floor is fixed; the rest is a draft until the host wiki and a youth panel ratify it.
 
