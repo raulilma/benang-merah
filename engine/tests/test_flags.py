@@ -85,6 +85,13 @@ def test_filler(text):
         "Write your proposal here",
         "Proposal title",
         "Your proposal",
+        # A form may name it a policy proposal.
+        "Judul Usulan Kebijakan",
+        "Usulan kebijakan",
+        "Tulis usulan kebijakanmu di sini",
+        "Policy proposal title",
+        "Write your policy proposal here",
+        "Your policy proposal",
     ],
 )
 def test_proposal_form_defaults_are_filler_next_to_the_old_ones(text):
@@ -95,7 +102,14 @@ def test_proposal_form_defaults_are_filler_next_to_the_old_ones(text):
 
 
 @pytest.mark.parametrize(
-    "text", ["Ruang BK yang nyaman", "Jawaban saya tentang BK", "Usulan saya tentang BK", "aa"]
+    "text",
+    [
+        "Ruang BK yang nyaman",
+        "Jawaban saya tentang BK",
+        "Usulan saya tentang BK",
+        "Usulan kebijakan tentang ruang BK",
+        "aa",
+    ],
 )
 def test_not_filler(text):
     assert not is_filler(text, FlagRules())

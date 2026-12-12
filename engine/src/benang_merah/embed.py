@@ -25,7 +25,7 @@ Two backends share this interface:
 ``hash``
     Character n-gram feature hashing. Deterministic, offline and instant, so
     the tests and CI need no model. It only sees shared spelling: it cannot
-    tell that two answers in different languages mean the same thing.
+    tell that two proposals in different languages mean the same thing.
 """
 
 from __future__ import annotations

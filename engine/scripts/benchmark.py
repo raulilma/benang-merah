@@ -6,7 +6,7 @@ and writing the JSON. There are two inputs:
 
 * ``synthetic``: the 72 responses in data/synthetic/.
 * ``1000``: 1,000 responses made by recombining sentences of the synthetic
-  answers with a fixed seed. Each new response copies the language fields of
+  proposals with a fixed seed. Each new response copies the language fields of
   a random synthetic response and fills each field with one to three random
   sentences in that language. The result reads as nonsense; it exists only
   to time a larger input.
@@ -57,7 +57,7 @@ _THREAD_VARIABLES = (
 
 
 def recombined(count: int, seed: int = SEED) -> list[dict[str, Any]]:
-    """``count`` response records built from sentences of the synthetic answers."""
+    """``count`` response records built from sentences of the synthetic proposals."""
     wikithon = json.loads((SYNTHETIC / "wikithon.json").read_text(encoding="utf-8"))["id"]
     lines = (SYNTHETIC / "responses.jsonl").read_text(encoding="utf-8").splitlines()
     pools: dict[str, list[str]] = {}

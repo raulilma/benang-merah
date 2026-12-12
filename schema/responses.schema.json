@@ -56,9 +56,10 @@
   },
   "$defs": {
     "multitext": {
+      "description": "Text per language code, as MediaWiki writes the codes: two or three lowercase letters, such as id or jv, and since 1.1 optionally a script of four, such as ban-bali for Balinese in Balinese script.",
       "type": "object",
       "propertyNames": {
-        "pattern": "^[a-z]{2,3}$(?![\\s\\S])"
+        "pattern": "^[a-z]{2,3}(-[a-z]{4})?$(?![\\s\\S])"
       },
       "additionalProperties": {
         "type": "string"

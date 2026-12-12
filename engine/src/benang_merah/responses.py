@@ -32,12 +32,22 @@ from typing import Any
 
 log = logging.getLogger(__name__)
 
-LANG_KEY = re.compile(r"^[a-z]{2,3}\Z")
+LANG_KEY = re.compile(r"^[a-z]{2,3}(?:-[a-z]{4})?\Z")
+"""A language key: two or three lower case letters, optionally followed by a
+script of four, written as MediaWiki writes it (``ban-bali`` is Balinese in
+Balinese script). There is no region: MediaWiki has no code with a region for
+a language of Indonesia."""
 NATIONAL = ("id", "en")
 SOURCES = ("synthetic", "nusax", "wiki")
 FIELDS = ("id", "wikithon", "title", "text", "created", "url", "page_id", "revision_id", "meta")
 # Field names as someone might type them in Indonesian, for a hint.
-_INDONESIAN_FIELDS = {"teks": "text", "jawaban": "text", "isi": "text", "judul": "title"}
+_INDONESIAN_FIELDS = {
+    "teks": "text",
+    "usulan": "text",
+    "jawaban": "text",
+    "isi": "text",
+    "judul": "title",
+}
 
 ALIASES: dict[str, str] = {
     # ISO 639-2 and 639-3 codes of languages that have a two-letter code. NusaX
@@ -88,12 +98,12 @@ class InputError(ValueError):
 
 @dataclass(frozen=True)
 class Response:
-    """One answer, as written by its author."""
+    """One proposal, as written by its author."""
 
     id: str
     wikithon: str
     text: dict[str, str]
-    """Answer per language, in the order the fields appear in the input."""
+    """The proposal per language, in the order the fields appear in the input."""
     title: dict[str, str] = field(default_factory=dict)
     created: datetime | None = None
     url: str | None = None
@@ -109,7 +119,7 @@ class Response:
 
     @property
     def texts(self) -> dict[str, str]:
-        """Non-empty answer fields, stripped, in input order."""
+        """Non-empty text fields, stripped, in input order."""
         return {lang: value.strip() for lang, value in self.text.items() if value.strip()}
 
     @property
@@ -125,15 +135,17 @@ class Response:
         local language and also gives their own Indonesian or English version,
         the local language text is taken as the original. A code the engine
         does not know (a typo, or test data such as ``zzz``) never outranks
-        Indonesian or English.
+        Indonesian or English. A key with a script counts as its language, so
+        ``ban-bali`` is local as ``ban`` is.
         """
         texts = self.texts
         for lang in texts:
-            if lang in LOCAL_LANGUAGES:
+            if language_of(lang) in LOCAL_LANGUAGES:
                 return lang
-        for lang in NATIONAL:
-            if lang in texts:
-                return lang
+        for national in NATIONAL:
+            for lang in texts:
+                if language_of(lang) == national:
+                    return lang
         return next(iter(texts), None)
 
     @property
@@ -281,18 +293,29 @@ def _did_you_mean(word: str, choices: Sequence[str]) -> str:
     return f" (did you mean {close[0]}?)" if close else ""
 
 
+def language_of(key: str) -> str:
+    """The language a key names, without its script: ``ban`` for ``ban-bali``."""
+    return key.partition("-")[0]
+
+
 def language_key(key: Any, where: str, name: str) -> str:
-    """``key`` as the engine stores it: two or three lower case letters, aliases mapped."""
+    """``key`` as the engine stores it (see ``LANG_KEY``), aliases mapped."""
     if isinstance(key, str) and LANG_KEY.match(key):
-        return ALIASES.get(key, key)
+        language, dash, script = key.partition("-")
+        return ALIASES.get(language, language) + dash + script
     hint = ""
     if isinstance(key, str):
-        primary = re.split(r"[-_\s]", key.strip(), maxsplit=1)[0].lower()
-        if LANG_KEY.match(primary):
-            hint = f" (did you mean {ALIASES.get(primary, primary)}?)"
+        # ban-Bali as BCP 47 writes it, ban_bali, or a region such as id-ID.
+        parts = re.split(r"[-_\s]", key.strip().lower())
+        language = ALIASES.get(parts[0], parts[0])
+        scripts = [part for part in parts[1:2] if re.fullmatch("[a-z]{4}", part)]
+        guess = "-".join([language, *scripts])
+        if LANG_KEY.match(guess):
+            hint = f" (did you mean {guess}?)"
     raise InputError(
         f"{where}: {name} has an invalid language key {key!r}: use two or three "
-        f"lower case letters, such as id or jv{hint}"
+        "lower case letters, such as id or jv, and for a script four more, as in "
+        f"ban-bali{hint}"
     )
 
 
@@ -332,7 +355,7 @@ def _multitext(
                     "half of a character (often an emoji cut in two) was replaced with U+FFFD"
                 )
         if notes is not None:
-            if lang not in KNOWN_LANGUAGES:
+            if language_of(lang) not in KNOWN_LANGUAGES:
                 notes.add(
                     f"language key {lang!r} is not one the engine knows, so it does not "
                     "outrank Indonesian or English as the original language; see "

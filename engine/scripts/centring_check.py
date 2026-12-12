@@ -1,7 +1,7 @@
 """Sanity check of per-language centring on the synthetic Wikithon.
 
 Each synthetic response carries ``meta.intended_idea``, the idea its invented
-answer was written to express. This script compares response vectors built
+proposal was written to express. This script compares response vectors built
 without and with centring (the engine's own ``response_vectors``), on the 63
 responses that are not deliberate noise:
 
@@ -13,7 +13,7 @@ responses that are not deliberate noise:
   pairs with different ideas in the same language. When the second is higher,
   the model is grouping by language rather than by idea.
 
-The scores describe invented answers only. As data/synthetic/README.md says,
+The scores describe invented proposals only. As data/synthetic/README.md says,
 they are not evidence that the tool works on real Wikithons; the evaluation
 in issue #2 is where models are measured. The engine itself never reads
 ``meta``; only this script does.
@@ -99,7 +99,7 @@ def main() -> int:
     results = {model: check(model) for model in args.models}
     report = {
         "script": "engine/scripts/centring_check.py",
-        "data": "data/synthetic/responses.jsonl (invented answers, sanity check only)",
+        "data": "data/synthetic/responses.jsonl (invented proposals, sanity check only)",
         "centre_prior": CENTRE_PRIOR,
         "results": results,
     }

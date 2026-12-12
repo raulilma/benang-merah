@@ -59,7 +59,7 @@ def test_earliest_uses_time_then_file_order(tmp_path):
     path = tmp_path / "responses.jsonl"
     path.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
     responses = load_responses(path)
-    # 10:00 at +07:00 is 03:00 UTC, so b came first; undated answers follow in file order.
+    # 10:00 at +07:00 is 03:00 UTC, so b came first; undated proposals follow in file order.
     assert [r.id for r in sorted(responses, key=lambda r: r.order)] == ["b", "a", "c", "d"]
 
 
@@ -183,13 +183,46 @@ def test_half_an_emoji_is_replaced_and_warned_about(tmp_path, caplog):
 
 
 @pytest.mark.parametrize(
-    ("key", "hint"), [("id\n", "id"), ("ID", "id"), ("id-ID", "id"), ("JAV", "jv")]
+    ("key", "hint"),
+    [
+        ("id\n", "id"),
+        ("ID", "id"),
+        ("id-ID", "id"),
+        ("JAV", "jv"),
+        # A script as BCP 47 writes it, and a region, which the format leaves out.
+        ("ban-Bali", "ban-bali"),
+        ("ban_bali", "ban-bali"),
+        ("ban-bali\n", "ban-bali"),
+        ("zh-Hans-CN", "zh-hans"),
+        ("en-gb", "en"),
+    ],
 )
 def test_language_keys_must_match_whole(tmp_path, key, hint):
     line = json.dumps({"id": "a", "wikithon": "w", "text": {key: "Saya setuju"}})
     with pytest.raises(InputError, match="two or three lower case letters, such as id or jv") as e:
         load_responses(write(tmp_path, line + "\n"))
     assert f"did you mean {hint}?" in str(e.value)
+
+
+def test_a_language_key_can_name_a_script_as_mediawiki_writes_it(tmp_path, caplog):
+    # Synthetic texts: "Basa Bali" in Balinese script, which MediaWiki codes ban-bali, and
+    # "Bahasa Melayu" in Jawi, ms-arab.
+    records = [
+        {"id": "a", "wikithon": "w", "text": {"id": "Saya setuju", "ban-bali": "ᬩᬲᬩᬮᬶ"}},
+        {"id": "b", "wikithon": "w", "text": {"ban": "Basa Bali", "ban-bali": "ᬩᬲᬩᬮᬶ"}},
+        {"id": "c", "wikithon": "w", "text": {"en": "I agree", "msa-arab": "بهاس ملايو"}},
+        {"id": "d", "wikithon": "w", "text": {"zzz-bali": "ᬩᬲᬩᬮᬶ", "id": "Saya setuju"}},
+    ]
+    path = write(tmp_path, "".join(json.dumps(r) + "\n" for r in records))
+    with caplog.at_level(logging.INFO):
+        a, b, c, d = load_responses(path)
+    # A script does not change the language: ban-bali is local, as ban is.
+    assert (a.original_lang, b.original_lang) == ("ban-bali", "ban")
+    assert c.original_lang == "ms-arab" and list(c.text) == ["en", "ms-arab"]
+    assert "language key 'msa-arab' is read as 'ms-arab'" in caplog.text
+    assert d.original_lang == "id"
+    assert "language key 'zzz-bali' is not one the engine knows" in caplog.text
+    assert "'ban-bali' is not one" not in caplog.text
 
 
 def test_language_aliases_are_read_as_the_usual_keys(tmp_path, caplog):
@@ -227,6 +260,14 @@ def test_unknown_language_codes_and_fields_are_warned_about(tmp_path, caplog):
         InputError, match=r"text is required \(the line has 'teks'; did you mean text"
     ):
         load_responses(path)
+
+
+@pytest.mark.parametrize("name", ["usulan", "jawaban"])
+def test_a_field_named_for_the_proposal_hints_at_text(tmp_path, caplog, name):
+    record = {"id": "a", "wikithon": "w", "text": {"id": "Saya setuju"}, name: {"id": "Saya"}}
+    with caplog.at_level(logging.WARNING):
+        load_responses(write(tmp_path, json.dumps(record) + "\n"))
+    assert f"unknown field '{name}' was left out (did you mean text?)" in caplog.text
 
 
 def test_ids_are_normalised_and_must_be_plain_text(tmp_path):

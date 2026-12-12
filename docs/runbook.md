@@ -198,6 +198,8 @@ Choose with the host which proposals need the record, with `$wgBenangMerahGuardi
 
 ## The first round
 
+Before the first round with real proposals, go through [Before real proposals](before-real-data.md) with the host: the decisions for the host and the youth panel, the safe settings, what to protect and how to run rounds.
+
 1. **A dry run.** The round runs as usual, but step 3 only checks the result:
 
    ```sh

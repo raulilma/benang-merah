@@ -10,7 +10,7 @@ Benang Merah has one input format and one output format. Both are defined as JSO
 
 ## Language codes
 
-Text is keyed by language. Keys are BCP 47 primary language subtags: the two-letter ISO 639-1 code where one exists, otherwise the three-letter ISO 639-3 code.
+Text is keyed by language. Keys are BCP 47 primary language subtags: the two-letter ISO 639-1 code where one exists, otherwise the three-letter ISO 639-3 code. Since schema 1.1 a key may add a script, in lower case as MediaWiki writes it, so that a label or a keyword can be given for readers of one script: `ban-bali` is Balinese in Balinese script, and MediaWiki falls back from it to `ban` and then to `id`.
 
 | Language | Key | Language | Key |
 |---|---|---|---|
@@ -20,7 +20,7 @@ Text is keyed by language. Keys are BCP 47 primary language subtags: the two-let
 | Sundanese | `su` | Makassarese | `mak` |
 | Madurese | `mad` | Sasak | `sas` |
 
-A key is two or three lower case letters, nothing more. Codes that some corpora and programs use are read as the usual key: `ind`, `eng`, `jav` and `sun` (as in NusaX) and `msa` as `id`, `en`, `jv`, `su` and `ms`, and the withdrawn `in` and `jw` as `id` and `jv`.
+A key is two or three lower case letters, optionally followed by a hyphen and a script of four lower case letters (`ban-bali`, `ms-arab`), nothing more. There is no region: MediaWiki has no code with a region for a language of Indonesia, and a reader whose language has one, such as `en-gb`, falls back to a code without it. A key with a script counts as its language: `ban-bali` is a local language, as `ban` is. Codes that some corpora and programs use are read as the usual key: `ind`, `eng`, `jav` and `sun` (as in NusaX) and `msa` as `id`, `en`, `jv`, `su` and `ms`, and the withdrawn `in` and `jw` as `id` and `jv`.
 
 Besides the table, the engine knows the other NusaX languages, Acehnese (`ace`), Minangkabau (`min`), Toba Batak (`bbc`) and Ngaju (`nij`), and the other languages that the [Unicode CLDR](https://cldr.unicode.org/) lists for Indonesia: `ms`, `bew`, `ljp`, `rej`, `gor`, `kge`, `aoz`, `kvr`, `lbw`, `gay`, `rob`, `mdr`, `sxn`, `sly`, `mwv`, `kaw` and `zh`. Any other code is kept, with a warning, but never outranks Indonesian or English as the original language (see below).
 
@@ -38,7 +38,7 @@ Save the file as UTF-8; a byte order mark at the start is fine, and so is UTF-16
 |---|---|---|
 | `id` | yes | Stable identifier, normally the wiki page title. Read in Unicode NFC without spaces around it, as a wiki reads titles, and unique after that. It must not be only spaces or hold control or invisible characters. |
 | `wikithon` | yes | The Wikithon the proposal was written for. |
-| `text` | yes | The proposal, per language, in any script. The language key names the language, not the script: Javanese in Javanese script is still `jv`. Empty strings are allowed: they are flagged, never dropped. |
+| `text` | yes | The proposal, per language, in any script. The language key names the language, not the script: Javanese in Javanese script is still `jv`. Add the script (`ban-bali`) only where the wiki's form keeps two scripts of one language apart. Empty strings are allowed: they are flagged, never dropped. |
 | `title` | no | The author's title, per language. It may be empty or a form default. |
 | `created` | no | RFC 3339 timestamp. |
 | `url` | no | Link back to the response page on its wiki: a full `http` or `https` address, without spaces, quotes or the brackets `<>[]{}`. Anything else is left out, with a warning. |
