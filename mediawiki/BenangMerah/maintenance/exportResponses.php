@@ -95,7 +95,8 @@ class ExportResponses extends Maintenance {
 			$policy,
 			StoreFactory::getStore(),
 			$this->getServiceContainer()->get( 'BenangMerah.RevisionData' ),
-			(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 )
+			(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 ),
+			(bool)$this->getConfig()->get( 'BenangMerahSubobjects' )
 		);
 		$wikithon = $this->getOption( 'wikithon' );
 		try {
@@ -223,7 +224,8 @@ class ExportResponses extends Maintenance {
 			// Messages: benangmerah-left-out-opted-out, benangmerah-left-out-withdrawn,
 			// benangmerah-left-out-no-consent, benangmerah-left-out-not-author,
 			// benangmerah-left-out-unreviewed, benangmerah-left-out-hidden,
-			// benangmerah-left-out-missing, benangmerah-left-out-settings
+			// benangmerah-left-out-missing, benangmerah-left-out-settings,
+			// benangmerah-left-out-subobject
 			$labels[$reason] = wfMessage( "benangmerah-left-out-$reason" )->text();
 			$count = count( $result->leftOut[$reason] ?? [] );
 			$total += $count;

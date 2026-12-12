@@ -58,6 +58,8 @@ class ResponseExporter {
 
 	private RevisionData $revisions;
 
+	private bool $subobjects;
+
 	private int $maxResults;
 
 	/** @var array<string,DIProperty> */
@@ -69,19 +71,23 @@ class ResponseExporter {
 	 * @param Store $store
 	 * @param RevisionData $revisions Where accepted revisions are read
 	 * @param int $maxResults The most pages one query may return ($smwgQMaxLimit)
+	 * @param bool $subobjects Whether a subobject of a page may be a proposal
+	 *  ($wgBenangMerahSubobjects). When not, the export leaves each one out.
 	 */
 	public function __construct(
 		FieldMap $fieldMap,
 		ProposalPolicy $policy,
 		Store $store,
 		RevisionData $revisions,
-		int $maxResults
+		int $maxResults,
+		bool $subobjects = false
 	) {
 		$this->fieldMap = $fieldMap;
 		$this->policy = $policy;
 		$this->store = $store;
 		$this->revisions = $revisions;
 		$this->maxResults = $maxResults;
+		$this->subobjects = $subobjects;
 	}
 
 	/**
@@ -145,6 +151,12 @@ class ResponseExporter {
 				continue;
 			}
 			$id = $page->getSubobjectName() === '' ? $pageId : $pageId . '#' . $page->getSubobjectName();
+			if ( $id !== $pageId && !$this->subobjects ) {
+				// Consent, the author and the review belong to the whole page, so each
+				// proposal needs a page of its own.
+				$leftOut[ProposalRule::LEFT_SUBOBJECT][$id] = true;
+				continue;
+			}
 			if ( isset( $records[$id] ) ) {
 				continue;
 			}

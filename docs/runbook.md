@@ -65,7 +65,17 @@ Then add this line at the end of `/var/www/mediawiki/LocalSettings.php`:
 wfLoadExtension( 'BenangMerah' );
 ```
 
-Before the first export, also set in `LocalSettings.php` which namespaces hold proposals, which properties hold each field of a proposal, and the consent mode. The [extension's README](../mediawiki/README.md#configuration) explains all of it, with the [Privacy](../mediawiki/README.md#privacy) section, which comes first. The extension has no database tables, so `update.php` is not needed for it.
+Before the first export, also set in `LocalSettings.php` which namespaces hold proposals, which properties hold each field of a proposal, and the consent mode. The [extension's README](../mediawiki/README.md#configuration) explains all of it, with the [Privacy](../mediawiki/README.md#privacy) section, which comes first.
+
+Then run `update.php`, which makes the table where Benang Merah records what each new revision of a proposal answers as it is saved, and record the answers of the revisions saved before, once, before anyone changes the response template:
+
+```sh
+cd /var/www/mediawiki
+sudo -u www-data php maintenance/run.php update --quick
+sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers
+```
+
+The second command reads each older revision of the proposal pages with the templates as they are now and keeps its answer, so that a later change to a template cannot change it. On a wiki without proposals yet it has nothing to do.
 
 ### 3. Install the engine
 
@@ -339,6 +349,7 @@ sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
 
 - `git pull` updates the extension, the engine and `round.sh` at once, since the wiki uses the extension through a link to this folder. Read the changes in the [extension's README](../mediawiki/README.md) first, the Configuration and Privacy sections above all.
 - `uv sync --locked` brings the engine's Python packages in line with the new version.
+- Run `update.php` after every update, as for any extension: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. The update that first records each revision's consent answer as it is saved makes a table for it; right after that update, run `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` once, before anyone changes the response template. Running it again records only what is still missing.
 - When `--check` says the model is not downloaded, the new version uses another model: run `--fetch-model` once more.
 - When `benang-merah-round.service` or `.timer` in the folder `mediawiki/round` changed, copy them to `/etc/systemd/system/` again and run `sudo systemctl daemon-reload`.
 
@@ -361,6 +372,8 @@ sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
    ```sh
    sudo rm /var/www/mediawiki/extensions/BenangMerah
    ```
+
+   Then drop its table, which holds, for each revision of a proposal page, whether it said yes or no when it was saved, and nothing else: `DROP TABLE benangmerah_answer;` with the wiki's table prefix in front of the name, if it has one, in the wiki's database (`sudo -u www-data php maintenance/run.php sql` opens a prompt for it).
 
 4. **Delete the settings, the work folder and the code.** The work folder holds the log and the model.
 

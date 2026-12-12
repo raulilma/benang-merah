@@ -111,6 +111,7 @@
 	"benangmerah-left-out-hidden": "revision hidden or cannot be read",
 	"benangmerah-left-out-missing": "page no longer there",
 	"benangmerah-left-out-settings": "settings not usable",
+	"benangmerah-left-out-subobject": "a subobject, not a page of its own",
 	"benangmerah-left-out-elsewhere": "not a proposal page",
 	"benangmerahconsent": "Record consent for a proposal",
 	"benangmerahconsent-summary": "Record consent for a proposal that was given outside the wiki, such as a parent's or guardian's consent, or record that consent was withdrawn. The latest record for a proposal counts from the next view and the next export: recorded consent lets Benang Merah use a proposal whose author did not say yes on the wiki, and a recorded withdrawal keeps a proposal out even when its author said yes. A proposal whose page says no stays out either way. Only curators can read these records, in [[Special:Log/benangmerah|the Benang Merah consent log]].",

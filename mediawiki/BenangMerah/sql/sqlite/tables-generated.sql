@@ -2,6 +2,14 @@
 -- Source: BenangMerah/sql/tables.json
 -- Do not modify this file directly.
 -- See https://www.mediawiki.org/wiki/Manual:Schema_changes
+CREATE TABLE /*_*/benangmerah_answer (
+  bma_rev INTEGER UNSIGNED NOT NULL,
+  bma_category BLOB NOT NULL,
+  bma_member SMALLINT UNSIGNED DEFAULT 0 NOT NULL,
+  PRIMARY KEY(bma_rev, bma_category)
+);
+
+
 CREATE TABLE /*_*/benangmerah_reading (
   bmrd_key BLOB NOT NULL,
   bmrd_result INTEGER UNSIGNED NOT NULL,

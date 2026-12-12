@@ -2,6 +2,14 @@
 -- Source: BenangMerah/sql/tables.json
 -- Do not modify this file directly.
 -- See https://www.mediawiki.org/wiki/Manual:Schema_changes
+CREATE TABLE /*_*/benangmerah_answer (
+  bma_rev INT UNSIGNED NOT NULL,
+  bma_category VARBINARY(255) NOT NULL,
+  bma_member TINYINT UNSIGNED DEFAULT 0 NOT NULL,
+  PRIMARY KEY(bma_rev, bma_category)
+) /*$wgDBTableOptions*/;
+
+
 CREATE TABLE /*_*/benangmerah_reading (
   bmrd_key VARBINARY(41) NOT NULL,
   bmrd_result INT UNSIGNED NOT NULL,

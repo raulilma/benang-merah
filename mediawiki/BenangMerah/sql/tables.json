@@ -1,5 +1,31 @@
 [
 	{
+		"name": "benangmerah_answer",
+		"comment": "What a revision of a proposal page answered when it was saved: whether it put its page in the consent category and in the opt-out category, one row for each. Benang Merah decides consent from these rows, so that a later change to a template cannot change what an old revision said.",
+		"columns": [
+			{
+				"name": "bma_rev",
+				"comment": "The revision (rev_id)",
+				"type": "integer",
+				"options": { "unsigned": true, "notnull": true }
+			},
+			{
+				"name": "bma_category",
+				"comment": "The category, as its title's database key without the namespace, as cl_to holds it",
+				"type": "binary",
+				"options": { "length": 255, "notnull": true }
+			},
+			{
+				"name": "bma_member",
+				"comment": "1 when the revision put its page in the category, 0 when it did not",
+				"type": "mwtinyint",
+				"options": { "unsigned": true, "notnull": true, "default": 0 }
+			}
+		],
+		"indexes": [],
+		"pk": [ "bma_rev", "bma_category" ]
+	},
+	{
 		"name": "benangmerah_reading",
 		"comment": "Which results list close proposals in other languages for which proposal, so that the reading box on a proposal's page reads only the results that name it. Made again from a result page each time a revision of it is saved.",
 		"columns": [

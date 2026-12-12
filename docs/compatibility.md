@@ -47,7 +47,7 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 
 ### 5. Installing and running maintenance scripts
 
-- **Why it matters.** Installing the extension means adding its folder to `extensions/` and one line to `LocalSettings.php` ([install](../mediawiki/README.md#install)). Each Wikithon then needs two maintenance scripts run on the wiki server: `exportResponses.php` before grouping and `importClusters.php` after it ([using it](../mediawiki/README.md#using-it)). One command, `round.sh`, runs both with the engine in between, by hand or every night, and the [runbook](runbook.md) takes the wiki's team through it. If proposals live in a namespace of their own, Semantic MediaWiki's `rebuildData` runs once as well. Results use the namespace numbers 2440 and 2441, and a wiki that already uses them picks others ([namespace](../mediawiki/README.md#namespace)).
+- **Why it matters.** Installing the extension means adding its folder to `extensions/` and one line to `LocalSettings.php`, then running `update.php`, which makes its table, and `recordConsentAnswers.php` once ([install](../mediawiki/README.md#install)). Each Wikithon then needs two maintenance scripts run on the wiki server: `exportResponses.php` before grouping and `importClusters.php` after it ([using it](../mediawiki/README.md#using-it)). One command, `round.sh`, runs both with the engine in between, by hand or every night, and the [runbook](runbook.md) takes the wiki's team through it. If proposals live in a namespace of their own, Semantic MediaWiki's `rebuildData` runs once as well. Results use the namespace numbers 2440 and 2441, and a wiki that already uses them picks others ([namespace](../mediawiki/README.md#namespace)).
 - **Without it.** The extension cannot be installed, and no proposal can be exported. Curators never need the server: their work happens on `Special:BenangMerah`.
 - **Workaround.** None in Benang Merah. A wiki whose hosting does not let the community add extensions or run scripts has to ask whoever runs that hosting.
 
@@ -99,7 +99,7 @@ So the measurements point to a server with 2 vCPUs and 1 GB of memory free for t
 - **More than 1,000 proposals.** No larger input was measured, and the 1,000 are sentences of the synthetic proposals recombined.
 - **Long proposals.** Memory grows with the length of a text. The evaluation measured that for the model alone: 100 paragraphs of about 360 tokens, one at a time, peaked at 681 MB ([cost](evaluation.md#cost)).
 
-The first run on the host's own machine is the real test, and `generator.settings.machine` in its result records the CPU it ran on. On the wiki server, the extension adds no database table and no service of its own.
+The first run on the host's own machine is the real test, and `generator.settings.machine` in its result records the CPU it ran on. On the wiki server, the extension adds no service of its own, and one small database table, which records, for each revision of a proposal page, whether it said yes or no when it was saved.
 
 ## Reading the answers
 
