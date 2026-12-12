@@ -69,6 +69,7 @@ On MediaWiki 1.47, `setup.sh` and the smoke test do the same as on 1.43, apart f
 
    It reads each revision of the pages in the proposal namespaces that has no answer yet with the templates as they are now, and keeps the answer. Until it has run, Benang Merah reads those revisions again whenever it needs their answers, as earlier versions did. On a wiki without proposals yet it has nothing to do.
 5. Give curators the right (see [Rights](#rights)), and read [Privacy](#privacy) before the first export.
+6. Before real proposals from young people go through it, go through the host's checklist, [Before real proposals](../docs/before-real-data.md) ([Bahasa Indonesia](../docs/before-real-data.id.md)): the decisions for the host and the youth panel, the safe settings, what to protect and how to run rounds.
 
 The SQL for the tables, for MySQL and MariaDB, SQLite and PostgreSQL, is generated from [`sql/tables.json`](BenangMerah/sql/tables.json) with MediaWiki's `maintenance/generateSchemaSql.php`; `benangmerah_reading` and `benangmerah_screening`, which came after `benangmerah_answer`, also have a file each, made from [`sql/abstractSchemaChanges`](BenangMerah/sql/abstractSchemaChanges), for a wiki that has the first table already. To remove the extension, drop the tables after taking it out of `LocalSettings.php`.
 
@@ -545,7 +546,9 @@ composer install
 composer test   # php -l, MediaWiki code style, file modes, unit tests
 ```
 
-The CI workflow [`mediawiki.yml`](../.github/workflows/mediawiki.yml) runs `php -l` on every PHP file, and the code style and unit tests on PHP 8.1 with `justinrainbow/json-schema` 5.3.4, as MediaWiki 1.43 ships it, and on PHP 8.3 with 6.14.0, as 1.47 ships it. It builds the full development wiki and runs the smoke test and `smoke_round.sh` on MediaWiki 1.43 with PHP 8.1, and on MediaWiki 1.47 with PHP 8.3, and builds another on each for `a11y.sh`. It lints and formats the development wiki's Python scripts as the engine's are, with the engine's ruff and settings. It also runs ShellCheck on `round.sh` and its tests under dash, the `/bin/sh` of Debian and Ubuntu, and under bash, and checks that the example systemd units load.
+`composer install` takes the development tools, and everything they need, from `composer.lock`, which is resolved for PHP 8.1 (`config.platform.php` in `composer.json`), so every PHP from 8.1 on gets the same versions.
+
+The CI workflow [`mediawiki.yml`](../.github/workflows/mediawiki.yml) runs `php -l` on every PHP file, and the code style and unit tests on PHP 8.1 with `justinrainbow/json-schema` 5.3.4, as MediaWiki 1.43 ships it, and on PHP 8.3 with 6.14.0, as 1.47 ships it: each run asks for its version with `composer require --no-update` and installs it with `composer update justinrainbow/json-schema --with-all-dependencies`, which leaves every other tool as the lock file has it. It builds the full development wiki and runs the smoke test and `smoke_round.sh` on MediaWiki 1.43 with PHP 8.1, and on MediaWiki 1.47 with PHP 8.3, and builds another on each for `a11y.sh`. It lints and formats the development wiki's Python scripts as the engine's are, with the engine's ruff and settings. It also runs ShellCheck on `round.sh` and its tests under dash, the `/bin/sh` of Debian and Ubuntu, and under bash, and checks that the example systemd units load.
 
 ### Reviewed revisions with FlaggedRevs
 

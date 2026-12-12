@@ -105,6 +105,7 @@ Uji yang sebenarnya adalah jalan pertama di komputer tuan rumah sendiri, dan `ge
 
 - Baris 1, 2, dan 5 menentukan apakah wiki bisa menjalankan ekstensinya, dan baris 6, 7, dan 8 apakah tuan rumah bisa menjalankan mesinnya di komputer miliknya sendiri.
 - Baris 9 diselesaikan sebelum usulan asli mana pun diekspor. Uji coba pertama di Wikithon sungguhan menunggu sampai tuan rumah menyetujuinya dan panel anak muda meninjau teks persetujuan dan pilihan keluar ([tata kelola](../GOVERNANCE.id.md#yang-berlaku-sekarang-selama-panel-belum-ada)).
+- Setelah semua baris cocok, [Sebelum usulan asli](before-real-data.id.md) adalah daftar periksa sebelum putaran pertama dengan usulan asli: keputusan tuan rumah dan panel anak muda, pengaturan yang aman, apa yang perlu dilindungi, dan cara menjalankan putaran.
 - Baris yang belum cocok, dan tidak punya jalan keluar yang bisa diterima tuan rumah, layak dijadikan issue di repositori ini.
 
 ## Lisensi
