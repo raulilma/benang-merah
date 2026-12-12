@@ -24,9 +24,6 @@ use stdClass;
  */
 class CurationForms {
 
-	/** Label languages always offered, so a label can be given in both. */
-	private const LABEL_LANGUAGES = [ 'id', 'en' ];
-
 	/** First strong isolate: what follows, up to PDI, takes its own direction. */
 	private const FSI = "\u{2068}";
 
@@ -43,21 +40,30 @@ class CurationForms {
 
 	private int $baseRevId;
 
+	/** @var string[] */
+	private array $labelLanguages;
+
 	/**
 	 * @param MessageLocalizer $localizer
 	 * @param ClustersRenderer $renderer For language names and labels
 	 * @param Title $action Where the forms post to
 	 * @param string $token CSRF token
 	 * @param int $baseRevId The revision shown to the curator
+	 * @param string[] $labelLanguages Languages a label field is offered in even when
+	 *  the group has no label in them, such as the wiki's language, Indonesian and
+	 *  English; those the schema cannot store are left out
 	 */
 	public function __construct(
-		MessageLocalizer $localizer, ClustersRenderer $renderer, Title $action, string $token, int $baseRevId
+		MessageLocalizer $localizer, ClustersRenderer $renderer, Title $action, string $token, int $baseRevId,
+		array $labelLanguages = [ 'id', 'en' ]
 	) {
 		$this->localizer = $localizer;
 		$this->renderer = $renderer;
 		$this->action = $action;
 		$this->token = $token;
 		$this->baseRevId = $baseRevId;
+		$this->labelLanguages = array_values( array_filter( $labelLanguages,
+			static fn ( string $lang ): bool => (bool)preg_match( ClustersDocument::LANGUAGE_CODE, $lang ) ) );
 	}
 
 	/**
@@ -147,7 +153,7 @@ class CurationForms {
 		$id = (string)$group->id;
 		// Shown as the view shows them; Curation leaves direction controls out of a saved label too.
 		$labels = DirectionControls::stripAll( ClustersDocument::getLabels( $group ) );
-		$languages = array_values( array_unique( array_merge( self::LABEL_LANGUAGES, array_keys( $labels ) ) ) );
+		$languages = array_values( array_unique( array_merge( $this->labelLanguages, array_keys( $labels ) ) ) );
 		$fields = '';
 		foreach ( $languages as $lang ) {
 			$inputId = "bm-$id-label-$lang";

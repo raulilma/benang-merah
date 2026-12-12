@@ -558,12 +558,21 @@ class SpecialBenangMerah extends SpecialPage {
 	 * @return CurationForms The curator controls for the shown revision of the result
 	 */
 	private function newForms( LoadedResult $result, ClustersRenderer $renderer ): CurationForms {
+		// A label field in the wiki's language, Indonesian and English, and in the
+		// curator's language when MediaWiki knows it, so a label can be given in each.
+		$labelLanguages = array_filter( array_unique( [
+			$this->getContentLanguage()->getCode(),
+			'id',
+			'en',
+			$this->getLanguage()->getCode(),
+		] ), fn ( string $code ): bool => $this->languageNameUtils->isKnownLanguageTag( $code ) );
 		return new CurationForms(
 			$this->getContext(),
 			$renderer,
 			$this->getPageTitle( $this->pages->getWikithonId( $result->title ) ),
 			$this->getContext()->getCsrfTokenSet()->getToken()->toString(),
-			$result->revision->getId()
+			$result->revision->getId(),
+			$labelLanguages
 		);
 	}
 

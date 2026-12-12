@@ -14,6 +14,7 @@ use MediaWiki\Html\Html;
 use MediaWiki\Language\Language;
 use MediaWiki\Languages\LanguageNameUtils;
 use MediaWiki\Linker\LinkRenderer;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Message\Message;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Title\Title;
@@ -61,6 +62,9 @@ class ClustersRenderer {
 
 	/** @var array<string,Title> Pages linked from the output, by prefixed DB key */
 	private array $linkedTitles = [];
+
+	/** @var string[]|null */
+	private ?array $preferredLanguages = null;
 
 	/**
 	 * @param MessageLocalizer $localizer Messages in the language of the output
@@ -1033,10 +1037,21 @@ class ClustersRenderer {
 	}
 
 	/**
-	 * @return string[] Language codes to prefer when a text is given in several
+	 * @return string[] Language codes to prefer when a text is given in several: the
+	 *  reader's language and those MediaWiki falls back to from it, as for messages,
+	 *  then the wiki's language and its fallbacks, then Indonesian and English. So a
+	 *  reader of Javanese gets the Indonesian label when there is no Javanese one.
 	 */
 	private function preferredLanguages(): array {
-		return array_values( array_unique( [ $this->language->getCode(), 'id', 'en' ] ) );
+		if ( $this->preferredLanguages === null ) {
+			$code = $this->language->getCode();
+			[ $own, $site ] = MediaWikiServices::getInstance()->getLanguageFallback()
+				->getAllIncludingSiteLanguage( $code );
+			$this->preferredLanguages = array_values( array_unique(
+				array_merge( [ $code ], $own, $site, [ 'id', 'en' ] )
+			) );
+		}
+		return $this->preferredLanguages;
 	}
 
 	/**

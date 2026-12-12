@@ -708,6 +708,29 @@ def check_curation(base: str, mw: Path, credentials: dict[str, str]) -> None:
     # above could leave that render cached. Start the decision a second later.
     time.sleep(1.1)
 
+    # The label form has a field in the wiki's language (English here),
+    # Indonesian, English, and the curator's language when MediaWiki knows it.
+    fields: dict[str, set[str]] = {}
+    for lang in ("en", "jv", "qqx"):
+        _, _, html = curator.get(
+            "index.php", title=f"Special:BenangMerah/{EXAMPLE}", uselang=lang, **{"bm-group": "g1"}
+        )
+        label = form_for(html, "rename", "g1")
+        fields[lang] = {
+            name[len("bm-label[") : -1]
+            for name in (label["fields"] if label else {})
+            if name.startswith("bm-label[")
+        }
+    check(
+        fields["en"] >= {"en", "id"}
+        and fields["jv"] >= {"en", "id", "jv"}
+        and "jv" not in fields["en"]
+        and "qqx" not in fields["qqx"],
+        "the label form offers the wiki's language, Indonesian, English and the curator's own"
+        " language, but no field for a code that is not a language",
+        json.dumps({k: sorted(v) for k, v in fields.items()}),
+    )
+
     # A decision through the form on Special:BenangMerah.
     status, _, html = curator.get("index.php", title=f"Special:BenangMerah/{EXAMPLE}", uselang="en")
     review = next(
