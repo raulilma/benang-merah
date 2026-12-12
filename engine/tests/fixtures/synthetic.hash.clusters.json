@@ -61,6 +61,7 @@
         "floor": 0.13,
         "applied": true
       },
+      "chance": null,
       "dictionary": {
         "entries": 165,
         "sha256": "d88ed4b5f04e47367e96a760872b67e179d1844604afe68872c2f83f585e714d"
@@ -86,6 +87,10 @@
       "jv": 20,
       "en": 11
     }
+  },
+  "chance": {
+    "available": false,
+    "reason": "no_shares"
   },
   "groups": [
     {
