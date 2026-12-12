@@ -3708,6 +3708,9 @@ def check_unchecked_duplicates(
         if unchecked is not None:
             data["summary"]["responses_unchecked_for_duplicates"] = unchecked
         imported = import_data(mw, work, data)
+        if imported.returncode != 0:
+            said = (imported.stdout + imported.stderr)[-500:]
+            raise SystemExit(f"FAILED: importClusters.php refused the copy: {said}")
         summary = latest_revision(admin, UNCHECKED_RESULT_PAGE)["data"]["summary"]
         check(
             summary.get("responses_unchecked_for_duplicates") == unchecked,
