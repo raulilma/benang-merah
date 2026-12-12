@@ -76,7 +76,7 @@ const id = {
   /* How the groups compare with the idea each synthetic proposal was written to carry, from the evaluation. */
   quality(q) {
     return `Kelompoknya sedikit, dan kebanyakan tepat: ${percentOf(this.locale, q.precision)} pasangan usulan yang disatukan mesin memang ditulis untuk membawa gagasan yang sama. ` +
-      `Namun mesin hanya menyatukan ${percentOf(this.locale, q.recall)} dari semua pasangan seperti itu, jadi sebagian besar pengelompokan diserahkan kepada kurator.`;
+      `Namun, mesin hanya menyatukan ${percentOf(this.locale, q.recall)} dari semua pasangan seperti itu, jadi sebagian besar pengelompokan diserahkan kepada kurator.`;
   },
   qualityMore: "Cara mengukurnya ada di bagian evaluasi.",
   /* The engine's note when the proposals look no more alike than chance, above the loom. */
@@ -116,7 +116,7 @@ const id = {
 
   /* The live loom */
   keys: "Benang dan simpul pada tenunan",
-  hint: "Arahkan kursor atau ketuk sebuah benang untuk membaca usulannya. Dengan keyboard, tombol panah kiri dan kanan berpindah benang, atas dan bawah berpindah kelompok, dan Enter pada simpul membuka kelompoknya.",
+  hint: "Arahkan kursor atau ketuk sebuah benang untuk membaca usulannya. Dengan keyboard, tekan tombol panah kiri dan kanan untuk berpindah benang, atas dan bawah untuk berpindah kelompok, dan Enter pada simpul untuk membuka kelompoknya.",
   threadName(t, total) {
     const where = t.group ? `kelompok ${this.num(t.group.n)} dari ${this.num(total)}` : "suara unik";
     return `${t.short}, bahasa ${this.langName(t.lang)}, ${where}`;

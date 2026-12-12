@@ -120,7 +120,7 @@ const id = {
   before: "Sebelum",
   after: "Sesudah",
   keys: "Usulan pada gambar",
-  hint: "Arahkan kursor atau ketuk sebuah tanda untuk membaca usulannya dan menyalakan kelompoknya. Dengan keyboard, tekan Tab sampai ke gambar: tombol panah kiri dan kanan berpindah usulan, atas dan bawah berpindah kelompok, dan Enter menahan satu usulan tetap menyala saat sakelar diubah.",
+  hint: "Arahkan kursor atau ketuk sebuah tanda untuk membaca usulannya dan menyalakan kelompoknya. Dengan keyboard, tekan Tab sampai ke gambar: tombol panah kiri dan kanan untuk berpindah usulan, atas dan bawah untuk berpindah kelompok, dan Enter untuk menahan satu usulan tetap menyala saat sakelar diubah.",
   kin(n) {
     return `${this.opening(n)} anggota lain kelompok ini ikut menyala.`;
   },
@@ -143,7 +143,7 @@ const id = {
     return `Sebanyak ${this.pct(share)} dari ${this.count(s.k)} tetangga terdekat setiap teks adalah versi kalimat yang sama.`;
   },
   nusaxLegend(others) {
-    return `Satu tanda untuk setiap teks. Indonesia, Jawa, dan Inggris memakai tanda yang sama seperti di atas; ${this.count(others.length)} bahasa lainnya berupa titik abu-abu: ${others.join(", ")}.`;
+    return `Satu tanda untuk setiap teks. Indonesia, Jawa, dan Inggris memakai tanda yang sama dengan di atas; ${this.count(others.length)} bahasa lainnya berupa titik abu-abu: ${others.join(", ")}.`;
   },
   nusaxOthers(n) {
     const count = this.count(n);

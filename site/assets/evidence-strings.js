@@ -64,7 +64,7 @@ const id = {
     keyHeld: "Tersambung: kalimat aslinya ditemukan lebih dulu",
     keyBroken: "Terputus: kalimat lain ditemukan lebih dulu; angkanya urutan kalimat asli",
     keyRings: (step) => `Makin dekat ke tengah, makin mirip menurut model; jarak antarlingkaran ${idf.tenth(step)}.`,
-    hint: "Arahkan kursor atau ketuk sebuah titik untuk membaca terjemahannya. Dengan keyboard, panah kiri dan kanan berpindah kalimat; di gambar, panah atas dan bawah berpindah bahasa.",
+    hint: "Arahkan kursor atau ketuk sebuah titik untuk membaca terjemahannya. Dengan keyboard, tekan panah kiri dan kanan untuk berpindah kalimat; di gambar, tekan panah atas dan bawah untuk berpindah bahasa.",
     picture: (sid, n, tally) => `Kalimat NusaX nomor ${sid} di tengah, dengan ${idf.num(n)} terjemahannya di sekelilingnya menurut kemiripan. ${tally}`,
     keys: "Terjemahan di gambar",
     node: (name, held, sim, rank, n) => (held
@@ -116,7 +116,7 @@ const id = {
     full: `Selang kepercayaan ${idf.percent(1)} sampai ${idf.percent(1)} berarti tidak ada kalimat yang meleset, bukan berarti tidak akan pernah meleset.`,
     easy: "Kalimatnya panjang dan penuh nama serta angka yang dipertahankan terjemahan, jadi ejaan saja menemukan hampir semuanya.",
     higher: "Bahasa yang juga ada di NusaX mendapat angka lebih tinggi di sini daripada di NusaX.",
-    unknown: (names) => `Jadi kalimat bahasa ${idf.list(names)} memang berada dekat pasangan bahasa Indonesianya, tetapi cara usulan dalam bahasa ${idf.list(names)} dikelompokkan belum diketahui.`,
+    unknown: (names) => `Jadi, kalimat bahasa ${idf.list(names)} memang berada dekat pasangan bahasa Indonesianya, tetapi cara usulan dalam bahasa ${idf.list(names)} dikelompokkan belum diketahui.`,
     paraphrase: "Tidak ada angka di sini yang menunjukkan seberapa baik usulan yang ditulis dengan kata berbeda dikelompokkan.",
     tableSummary: "Angka dalam tabel",
     tableCaption: (title, confidence) => `${title}: bagian kalimat yang pasangan benarnya ditemukan lebih dulu, per bahasa${confidence ? `, dengan selang kepercayaan ${idf.percent(confidence)}` : ""}`,
@@ -136,12 +136,12 @@ const id = {
         `Usulan sintetis ditulis seperti itu, masing-masing untuk membawa satu dari ${idf.num(ideas)} gagasan, jadi usulan itu menunjukkan cara mesin mengelompokkan tulisan semacam itu, dengan pengaturan seperti saat dirilis.`,
       precision: (p) => ["Sebanyak ", ["b", { class: "ev-pairs__n" }, idf.percent(p)], " pasangan usulan yang disatukan mesin dalam satu kelompok memang ditulis untuk membawa gagasan yang sama (presisi pasangan)."],
       recall: (r) => ["Sebanyak ", ["b", { class: "ev-pairs__n" }, idf.percent(r)], " pasangan usulan yang ditulis untuk membawa gagasan yang sama berakhir di satu kelompok (recall pasangan)."],
-      f1: (f1, low, high, confidence) => `F1 pasangan, yang menimbang keduanya, ${idf.hundredth(f1)} (selang kepercayaan ${idf.percent(confidence)}: ${idf.hundredth(low)} sampai ${idf.hundredth(high)}). ` +
-        "Jadi mesin menyarankan sedikit kelompok yang biasanya tepat, membiarkan setiap usulan lain tetap tampil sebagai suara unik, dan menyerahkan sebagian besar pengelompokan kepada kurator.",
+      f1: (f1, low, high, confidence) => `F1 pasangan, yang menimbang keduanya, bernilai ${idf.hundredth(f1)} (selang kepercayaan ${idf.percent(confidence)}: ${idf.hundredth(low)} sampai ${idf.hundredth(high)}). ` +
+        "Jadi, mesin menyarankan sedikit kelompok yang biasanya tepat, membiarkan setiap usulan lain tetap tampil sebagai suara unik, dan menyerahkan sebagian besar pengelompokan kepada kurator.",
       checks: (proposals, pairs, floor, close, chance) => `Mesin tetap bisa salah: ${idf.num(proposals)} usulan dengan topik yang tidak saling berkaitan masih membentuk ${idf.num(pairs)} pasangan. ` +
         `Selain itu, usulan yang berbagi gagasan dengan kata lain umumnya tidak lebih dekat daripada kalimat yang tidak berkaitan: Wikithon sintetis memuat ${idf.num(close)} pasangan dengan kemiripan paling sedikit ${idf.hundredth(floor)}, padahal kalimat yang berbeda sudah memberi ${idf.num(chance)} secara kebetulan.`,
       /* When the engine's own result says so above the loom. */
-      noted: (link) => ["Karena itu hasil mesin menyatakannya ", link, ": anggap kelompoknya sebagai petunjuk lemah."],
+      noted: (link) => ["Karena itu, hasil mesin menyatakannya ", link, ": anggap kelompoknya sebagai petunjuk lemah."],
       notedLink: "di atas tenunan",
     },
     limitsLead: "Baca angka ini bersama batasannya:",
