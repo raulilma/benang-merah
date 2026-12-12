@@ -9,6 +9,7 @@ use MediaWiki\Content\Renderer\ContentParseParams;
 use MediaWiki\Content\ValidationParams;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
+use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Extension\BenangMerah\View\LanguageLocalizer;
 use MediaWiki\Extension\BenangMerah\View\UnreadableNotice;
@@ -69,7 +70,7 @@ class ClustersContentHandler extends JsonContentHandler {
 			if ( $words ) {
 				$status = StatusValue::newGood();
 				foreach ( $words as [ $key, $params ] ) {
-					$status->fatal( $key, ...$params );
+					$status->fatal( $key, ...CurationService::messageParams( $params ) );
 				}
 				return $status;
 			}
@@ -81,14 +82,15 @@ class ClustersContentHandler extends JsonContentHandler {
 		$data = $parsed->getValue();
 		// Through WikithonPages, which keeps the answer for the first view after the save.
 		foreach ( $this->pages->problems( $content->getText(), $data ) as [ $key, $params ] ) {
-			$status->fatal( $key, ...$params );
+			// The parameters come from the page: show them as text, never as wikitext.
+			$status->fatal( $key, ...CurationService::messageParams( $params ) );
 		}
 		if ( $status->isOK() ) {
 			$document = new ClustersDocument( $data );
 			$page = $validationParams->getPageIdentity();
 			if ( !$this->pages->belongsOn( $page, $document ) ) {
-				$status->fatal( 'benangmerah-validation-title',
-					$this->pages->getWikithonId( $page ), $document->getWikithonId() );
+				$status->fatal( 'benangmerah-validation-title', ...CurationService::messageParams(
+					[ $this->pages->getWikithonId( $page ), $document->getWikithonId() ] ) );
 			}
 		}
 		return $status;
