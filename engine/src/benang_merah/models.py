@@ -364,13 +364,13 @@ MODELS: dict[str, ModelSpec] = {
             licence="Apache-2.0",
             upstream=_ARCTIC_L[0],
             upstream_revision=_ARCTIC_L[1],
-            # The signed 8-bit export reaches a cosine of only 0.973 with the
-            # upstream model; the unsigned one is the same size.
+            # The 8-bit exports reach a cosine of only 0.973 (signed) and 0.976
+            # (unsigned) with the upstream model, so this one keeps 16-bit weights.
             onnx=_onnx(
                 *_ARCTIC_L,
-                569721975,
-                "8712ea862fbbf1ba08fecfcfef4f9d01929e7326567672fb033b6c3755751e1a",
-                "onnx/model_uint8.onnx",
+                1134153607,
+                "0b6846bcf4c0d9e53fdfc70d6dc1bbe3bb40fd205ebb7f0365da5b07064ddccc",
+                "onnx/model_fp16.onnx",
             ),
             tokenizer=_tokenizer(
                 *_ARCTIC_L,
