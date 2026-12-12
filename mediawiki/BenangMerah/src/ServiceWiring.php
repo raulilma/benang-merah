@@ -11,6 +11,7 @@ use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
 use MediaWiki\Extension\BenangMerah\Consent\GuardianRecord;
 use MediaWiki\Extension\BenangMerah\Consent\RevisionAnswers;
 use MediaWiki\Extension\BenangMerah\CurationService;
+use MediaWiki\Extension\BenangMerah\DecisionCache;
 use MediaWiki\Extension\BenangMerah\Export\FieldMap;
 use MediaWiki\Extension\BenangMerah\Export\ResponseExporter;
 use MediaWiki\Extension\BenangMerah\Export\RevisionData;
@@ -27,6 +28,7 @@ use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Registration\ExtensionRegistry;
 use SMW\StoreFactory;
+use Wikimedia\ObjectCache\WANObjectCache;
 
 /** @phpcs-require-sorted-array */
 return [
@@ -59,7 +61,7 @@ return [
 	},
 
 	'BenangMerah.ConsentLog' => static function ( MediaWikiServices $services ): ConsentLog {
-		return new ConsentLog( $services->getConnectionProvider() );
+		return new ConsentLog( $services->getConnectionProvider(), $services->get( 'BenangMerah.DecisionCache' ) );
 	},
 
 	'BenangMerah.ConsentPolicy' => static function ( MediaWikiServices $services ): ConsentPolicy {
@@ -99,6 +101,55 @@ return [
 		);
 	},
 
+	'BenangMerah.DecisionCache' => static function ( MediaWikiServices $services ): DecisionCache {
+		$config = $services->getMainConfig();
+		$registry = ExtensionRegistry::getInstance();
+		// What decides, besides the wiki's pages: this version of Benang Merah and its
+		// settings, the extensions that review pages and theirs, the namespaces, and
+		// $wgCacheEpoch, which MediaWiki raises when LocalSettings.php changes.
+		$settings = [
+			'version' => $registry->getAllThings()['BenangMerah']['version'] ?? '',
+			'loaded' => array_values( array_filter(
+				[ ...ReviewedRevisions::EXTENSIONS, 'SemanticMediaWiki' ], [ $registry, 'isLoaded' ]
+			) ),
+		];
+		foreach ( [
+			'BenangMerahProposalNamespaces', 'BenangMerahProposalCategory', 'BenangMerahConsentMode',
+			'BenangMerahConsentCategory', 'BenangMerahOptOutCategory', 'BenangMerahGuardianRecord',
+			'BenangMerahAgeBandProperty', 'BenangMerahSubobjects', MainConfigNames::CacheEpoch,
+			MainConfigNames::ExtraNamespaces, 'FlaggedRevsNamespaces', 'FlaggedRevsProtection',
+		] as $name ) {
+			$settings[$name] = $config->has( $name ) ? $config->get( $name ) : null;
+		}
+		foreach ( [ 'egApprovedRevsEnabledNamespaces', 'egApprovedRevsNamespaces' ] as $name ) {
+			$settings[$name] = $GLOBALS[$name] ?? null;
+		}
+		// Where FlaggedRevs reviews only the pages a reviewer protected
+		// ($wgFlaggedRevsProtection), that protection can expire and let a page's
+		// latest revision be used, and nothing tells of it: nothing is kept there.
+		$cache = null;
+		if ( !( $registry->isLoaded( 'FlaggedRevs' ) && $settings['FlaggedRevsProtection'] ) ) {
+			try {
+				// The database, whatever $wgMainCacheType is, so that what a maintenance
+				// script or a job purges is what web requests read.
+				$cache = new WANObjectCache( [
+					'cache' => $services->getObjectCacheFactory()->getInstance( CACHE_DB ),
+					'logger' => LoggerFactory::getInstance( 'BenangMerah' ),
+				] );
+			} catch ( InvalidArgumentException $e ) {
+				LoggerFactory::getInstance( 'BenangMerah' )->warning(
+					'No database cache to keep decisions in: {message}', [ 'message' => $e->getMessage() ]
+				);
+			}
+		}
+		return new DecisionCache(
+			$cache,
+			$services->get( 'BenangMerah.ReadingIndex' ),
+			$services->getConnectionProvider(),
+			sha1( serialize( $settings ) )
+		);
+	},
+
 	'BenangMerah.MovedPages' => static function ( MediaWikiServices $services ): MovedPages {
 		return new MovedPages( $services->getConnectionProvider(), $services->getTitleFactory() );
 	},
@@ -131,7 +182,8 @@ return [
 			$services->getRevisionLookup(),
 			$source,
 			$logger,
-			(bool)$services->getMainConfig()->get( 'BenangMerahSubobjects' )
+			(bool)$services->getMainConfig()->get( 'BenangMerahSubobjects' ),
+			$services->get( 'BenangMerah.DecisionCache' )
 		);
 	},
 
@@ -172,7 +224,7 @@ return [
 	},
 
 	'BenangMerah.RevisionAnswers' => static function ( MediaWikiServices $services ): RevisionAnswers {
-		return new RevisionAnswers( $services->getConnectionProvider() );
+		return new RevisionAnswers( $services->getConnectionProvider(), $services->get( 'BenangMerah.DecisionCache' ) );
 	},
 
 	'BenangMerah.RevisionData' => static function ( MediaWikiServices $services ): RevisionData {

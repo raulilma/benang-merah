@@ -37,8 +37,16 @@ class WikithonPages {
 	/** Content model of the pages in the BenangMerah namespace. */
 	public const CONTENT_MODEL = 'BenangMerahClusters';
 
-	/** The list on Special:BenangMerah shows this many results on a page. */
+	/** The list on Special:BenangMerah shows this many results on a page at most. */
 	public const LIST_LIMIT = 50;
+
+	/**
+	 * The list on Special:BenangMerah reads at most this many bytes of results on a
+	 * page, as much as one result of the largest size a page may have by default
+	 * (2 MiB), so that the cost of a page of the list does not grow with the size
+	 * of the results. A larger result has a page of its own.
+	 */
+	public const LIST_BYTES = 2 * 1024 * 1024;
 
 	/** Say at most this many of the problems that make a page unreadable. */
 	public const MAX_PROBLEMS = 10;
@@ -242,14 +250,17 @@ class WikithonPages {
 	}
 
 	/**
-	 * @return int How many pages the BenangMerah namespace has
+	 * @return int[] The size of each page in the BenangMerah namespace, in bytes,
+	 *  ordered by title as listPages() lists them
 	 */
-	public function countResults(): int {
-		return $this->dbProvider->getReplicaDatabase()->newSelectQueryBuilder()
+	public function listSizes(): array {
+		return array_map( 'intval', $this->dbProvider->getReplicaDatabase()->newSelectQueryBuilder()
+			->select( 'page_len' )
 			->from( 'page' )
 			->where( [ 'page_namespace' => NS_BENANGMERAH ] )
+			->orderBy( 'page_title' )
 			->caller( __METHOD__ )
-			->fetchRowCount();
+			->fetchFieldValues() );
 	}
 
 	/**

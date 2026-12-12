@@ -3,6 +3,7 @@
 
 namespace MediaWiki\Extension\BenangMerah\Consent;
 
+use MediaWiki\Extension\BenangMerah\DecisionCache;
 use Wikimedia\Rdbms\IConnectionProvider;
 
 /**
@@ -48,11 +49,16 @@ class RevisionAnswers {
 	/** @var array<int,bool|null> Age band answers read so far, by revision id; null when there is none */
 	private array $adult = [];
 
+	private ?DecisionCache $decisions;
+
 	/**
 	 * @param IConnectionProvider $dbProvider
+	 * @param DecisionCache|null $decisions What the views keep of the results, which an
+	 *  answer recorded here may change
 	 */
-	public function __construct( IConnectionProvider $dbProvider ) {
+	public function __construct( IConnectionProvider $dbProvider, ?DecisionCache $decisions = null ) {
 		$this->dbProvider = $dbProvider;
+		$this->decisions = $decisions;
 	}
 
 	/**
@@ -290,6 +296,7 @@ class RevisionAnswers {
 			->execute();
 		// The next read goes to the database again, which now holds the first answer.
 		unset( $this->read[$revId], $this->missing[$revId], $this->adult[$revId] );
+		$this->purge( $revId );
 	}
 
 	/**
@@ -311,6 +318,28 @@ class RevisionAnswers {
 			->caller( __METHOD__ )
 			->execute();
 		unset( $this->adult[$revId] );
+		$this->purge( $revId );
+	}
+
+	/**
+	 * What the views keep of the results that name the revision's page goes, since
+	 * its answers may change whether that proposal is used.
+	 *
+	 * @param int $revId
+	 */
+	private function purge( int $revId ): void {
+		if ( !$this->decisions ) {
+			return;
+		}
+		$pageId = $this->dbProvider->getPrimaryDatabase()->newSelectQueryBuilder()
+			->select( 'rev_page' )
+			->from( 'revision' )
+			->where( [ 'rev_id' => $revId ] )
+			->caller( __METHOD__ )
+			->fetchField();
+		if ( $pageId ) {
+			$this->decisions->purgePages( [ (int)$pageId ] );
+		}
 	}
 
 	/**

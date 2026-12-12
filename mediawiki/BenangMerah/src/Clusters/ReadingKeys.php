@@ -6,14 +6,21 @@ namespace MediaWiki\Extension\BenangMerah\Clusters;
 /**
  * The keys of the reading index (see ReadingIndex): which proposals a result
  * lists close proposals for, so that the reading box on a proposal's page
- * reads only the results that name it, instead of every result on the wiki.
+ * reads only the results that name it, instead of every result on the wiki;
+ * and which pages a result pins its proposals to, so that a change to one of
+ * them purges what the views keep of the result (see DecisionCache).
  *
  * A result names a proposal by the id of its page when it pins it to the page
  * the engine read (revisions, since schema 1.1), and otherwise, as in a result
- * made before, by its id, which is the title its page had. So a proposal has
- * one of two keys: "p" and its page id, or "t" and the SHA-1 of its id, in
- * hexadecimal, which fits any title in the same few bytes. A page looks itself
- * up under its id, and under its title and every title it had before a move.
+ * made before, by its id, which is the title its page had. So for the reading
+ * box a proposal has one of two keys: "p" and its page id, or "t" and the
+ * SHA-1 of its id, in hexadecimal, which fits any title in the same few
+ * bytes. A page looks itself up under its id, and under its title and every
+ * title it had before a move.
+ *
+ * A result that pins every proposal it names also has the key "n" and the page
+ * id of each of them, and a marker, "m" and the SHA-1 of every proposal it
+ * names with its page, which says that the index holds all of those keys.
  *
  * Without MediaWiki dependencies, so that unit tests cover it.
  */
@@ -37,6 +44,57 @@ final class ReadingKeys {
 				: self::title( $responseId );
 		}
 		return array_values( array_unique( $keys ) );
+	}
+
+	/**
+	 * @param ClustersDocument $doc
+	 * @return string[] The key of the page of each proposal the result names, each
+	 *  once, then its marker (see marker()); none when it does not pin every one
+	 *  of them to a page
+	 */
+	public static function forNamed( ClustersDocument $doc ): array {
+		$marker = self::marker( $doc );
+		if ( $marker === null ) {
+			return [];
+		}
+		$keys = [];
+		foreach ( $doc->getRevisions() as [ $pageId ] ) {
+			$keys[] = self::named( $pageId );
+		}
+		$keys = array_values( array_unique( $keys ) );
+		$keys[] = $marker;
+		return $keys;
+	}
+
+	/**
+	 * @param ClustersDocument $doc
+	 * @return string|null The key that says the index holds the page of every
+	 *  proposal the result names: "m" and the SHA-1 of each proposal's id and its
+	 *  page id, in order, so that two revisions of a result that name the same
+	 *  proposals on the same pages have the same one. Null when the result names
+	 *  none, or does not pin every one of them to a page.
+	 */
+	public static function marker( ClustersDocument $doc ): ?string {
+		$pinned = $doc->getRevisions();
+		$ids = $doc->getResponseIds();
+		sort( $ids, SORT_STRING );
+		$lines = '';
+		foreach ( $ids as $id ) {
+			if ( !isset( $pinned[$id] ) ) {
+				return null;
+			}
+			$lines .= $id . "\t" . $pinned[$id][0] . "\n";
+		}
+		return $lines === '' ? null : 'm' . sha1( $lines );
+	}
+
+	/**
+	 * @param int $pageId A proposal's page
+	 * @return string The key under which the index lists the results that pin a
+	 *  proposal to that page
+	 */
+	public static function named( int $pageId ): string {
+		return 'n' . $pageId;
 	}
 
 	/**

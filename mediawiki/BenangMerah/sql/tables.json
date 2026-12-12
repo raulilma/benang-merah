@@ -33,11 +33,11 @@
 	},
 	{
 		"name": "benangmerah_reading",
-		"comment": "Which results list close proposals in other languages for which proposal, so that the reading box on a proposal's page reads only the results that name it. Made again from a result page each time a revision of it is saved.",
+		"comment": "Which results list close proposals in other languages for which proposal, so that the reading box on a proposal's page reads only the results that name it, and which results pin a proposal to which page, so that a change to the page purges what the views keep of those results. Made again from a result page each time a revision of it is saved.",
 		"columns": [
 			{
 				"name": "bmrd_key",
-				"comment": "The proposal: p and the id of its page, for a proposal the result pins to its page, or t and the SHA-1 of its id in hexadecimal, for one it does not",
+				"comment": "For the reading box, the proposal: p and the id of its page, for a proposal the result pins to its page, or t and the SHA-1 of its id in hexadecimal, for one it does not. For a result that pins every proposal it names, also n and the id of each page it pins one to, and m and a SHA-1 that says the index holds all of them",
 				"type": "binary",
 				"options": { "length": 41, "notnull": true }
 			},

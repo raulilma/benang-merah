@@ -420,7 +420,7 @@ Benang Merah keeps more on a wiki than its pages: three tables, a log that only 
    sudo rm /var/www/mediawiki/extensions/BenangMerah
    ```
 
-   The first command drops the three tables, with the wiki's table prefix if it has one, on MySQL, MariaDB, SQLite or PostgreSQL: `benangmerah_answer`, what each revision of a proposal page answered when it was saved, such as whether it said yes or no, and whether its age band was 18 or over; `benangmerah_screening`, the reasons of the engine's flags and its notes, for curators; and `benangmerah_reading`, which results name which proposal. It drops each whole, whatever rows it still holds. It also deletes the note `update.php` keeps of when the extension began to record answers, so that installing it again starts afresh. The second takes everyone out of the curators' group.
+   The first command drops the three tables, with the wiki's table prefix if it has one, on MySQL, MariaDB, SQLite or PostgreSQL: `benangmerah_answer`, what each revision of a proposal page answered when it was saved, such as whether it said yes or no, and whether its age band was 18 or over; `benangmerah_screening`, the reasons of the engine's flags and its notes, for curators; and `benangmerah_reading`, which results name which proposal, and on which page. It drops each whole, whatever rows it still holds. It also deletes the note `update.php` keeps of when the extension began to record answers, so that installing it again starts afresh. The second takes everyone out of the curators' group.
 
 6. **Delete the settings, the work folder and the code.** The work folder holds the log and the model.
 
@@ -430,7 +430,7 @@ Benang Merah keeps more on a wiki than its pages: three tables, a log that only 
 
 7. **Clear uv's cache**, as the account that installed it: `uv cache clean`. To remove uv itself, follow [its guide](https://docs.astral.sh/uv/getting-started/installation/#uninstallation).
 
-What stays on the wiki: the proposal pages, exactly as their writers wrote them, and the consent and opt-out categories; MediaWiki's own logs of the result pages, which name the Wikithon and say who created, imported, moved, protected or deleted each, as for any page; the consent log, if the host kept it; edit summaries and reasons that something else on the wiki also uses, since MediaWiki keeps each text once for everything that says it; and MediaWiki's note of who was once a curator. MediaWiki's caches drop what they hold of the results as it expires, and the extension's own entries there expire within a week. Backups made before still hold all of it: delete them as the host's rules for backups say.
+What stays on the wiki: the proposal pages, exactly as their writers wrote them, and the consent and opt-out categories; MediaWiki's own logs of the result pages, which name the Wikithon and say who created, imported, moved, protected or deleted each, as for any page; the consent log, if the host kept it; edit summaries and reasons that something else on the wiki also uses, since MediaWiki keeps each text once for everything that says it; and MediaWiki's note of who was once a curator. MediaWiki's caches drop what they hold of the results as it expires, and the extension's own entries there expire within a week, except a note of when each result last changed, which holds only a time and a page number and is kept for a year. Backups made before still hold all of it: delete them as the host's rules for backups say.
 
 ## Licence
 
