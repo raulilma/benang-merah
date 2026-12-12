@@ -128,6 +128,10 @@ PERCENTILES: dict[str, float] = {
 }
 """Other percentiles of the pairs the shipped floor comes from (the 99th)."""
 SHIPPED_PERCENTILE = 99.0
+CPU_TOLERANCE = 0.01
+"""How far the percentile measured here may lie from the registry's floor. The
+floors were measured on one Mac; on another CPU the 8-bit models round a little
+differently, and the percentile can land on the other side of a hundredth."""
 NULL_DRAWS = 5
 """Shuffles of a set's words pooled into its null."""
 NULL_PERCENTILE = 99.0
@@ -186,6 +190,8 @@ class Calibration:
     """Share of pairs of different sentences in one language at or above the shipped floor."""
     cross_language: float
     """The same, for pairs in two languages."""
+    measured: float
+    """The percentile the shipped floor rounds, as measured on this machine."""
 
 
 @dataclass(frozen=True)
@@ -390,21 +396,23 @@ def calibrate(embedder: Embedder, valid: Split, variant: str, shipped: float) ->
     cross = sims[other & (l_left != l_right)]
     same = sims[other & (l_left == l_right)]
     floors = {name: round(float(np.percentile(cross, q)), 2) for name, q in PERCENTILES.items()}
-    floors[SHIPPED] = round(float(np.percentile(cross, SHIPPED_PERCENTILE)), 2)
-    if floors[SHIPPED] != shipped:
-        raise RuntimeError(
-            f"the {variant} floor is {shipped}, but its pairs give {floors[SHIPPED]}"
-        )
+    measured = float(np.percentile(cross, SHIPPED_PERCENTILE))
+    if abs(measured - shipped) > CPU_TOLERANCE:
+        raise RuntimeError(f"the {variant} floor is {shipped}, but its pairs give {measured:.4f}")
+    # The shipped rule keeps to the registry's floor, as the engine does.
+    floors[SHIPPED] = shipped
     return Calibration(
         floors=floors,
         same_language=float(np.mean(same >= shipped - 1e-9)),
         cross_language=float(np.mean(cross >= shipped - 1e-9)),
+        measured=measured,
     )
 
 
 def describe_calibration(found: Calibration) -> dict[str, Any]:
     return {
         "floors": dict(found.floors),
+        "measured_floor": found.measured,
         "same_language_at_or_above_floor": found.same_language,
         "cross_language_at_or_above_floor": found.cross_language,
     }
@@ -582,6 +590,12 @@ def defined(values: np.ndarray) -> float | None:
     return None if math.isnan(value) else value
 
 
+def canonical(labels: np.ndarray) -> list[int]:
+    """Group labels numbered in order of first appearance, so one grouping always reads the same."""
+    seen: dict[int, int] = {}
+    return [seen.setdefault(int(label), len(seen)) for label in labels]
+
+
 def sizes_of(labels: np.ndarray) -> dict[str, int]:
     """Groups, unique voices, the largest group and the proposals in pairs."""
     _, sizes = np.unique(labels, return_counts=True)
@@ -712,7 +726,6 @@ def synthetic_case(embedder: Embedder) -> tuple[Case, tuple[str | None, ...], di
         "responses": len(responses),
         "grouped_by_the_engine": len(case.responses),
         "left_out": texted - len(case.responses),
-        "scored": sum(1 for answer in answers if answer is not None),
         "ideas": len({answer for answer in answers if answer is not None}),
         "threshold": document["generator"]["settings"]["threshold"]["value"],
     }
@@ -743,6 +756,7 @@ def run_synthetic(
             **used,
             **sizes_of(labels),
             **{key: defined(values) for key, values in point.items()},
+            "labels": canonical(labels[scored]),
         }
     shipped = resampled[SHIPPED]["f1"]
     for name, found in drawn.items():
@@ -762,7 +776,9 @@ def run_synthetic(
             }
         )
     f1 = {name: found["f1"] for name, found in resampled.items()}
-    return {"rules": drawn, "sweep": sweep}, f1
+    # The scored proposals, in the order of the labels and of the resamples.
+    ids = [case.responses[row].id for row in scored]
+    return {"scored": ids, "rules": drawn, "sweep": sweep}, f1
 
 
 # The decision, as the criteria say.
@@ -821,6 +837,45 @@ def verdicts(
         "compared": compared,
         "chosen": chosen,
         "engine_changes": chosen != SHIPPED,
+    }
+
+
+# Another model, with its own floor, against the engine's default model as it ships.
+
+
+def against_default(
+    found: Mapping[str, Any], default: Mapping[str, Any], seed: int
+) -> dict[str, Any]:
+    """Criteria 1 to 3 for the shipped rule with another model, and its pair F1 on the
+    synthetic Wikithon against the default model's, on the same resamples.
+
+    ``found`` and ``default`` are results of :func:`run`. Criteria 1 and 2 are the
+    model's own. Criterion 3 compares its NusaX score with the default model's as
+    shipped, and the model beats the default only when the 95% interval of the
+    difference in pair F1 lies wholly above zero, as a rule beats the shipped one."""
+    scored = found["synthetic"]["scored"]
+    if scored != default["synthetic"]["scored"]:
+        raise ValueError("the two results scored different proposals")
+    _, _, ideas = synthetic_step.load()
+    truth = [ideas[rid] for rid in scored]
+    counts = bootstrap_counts(len(scored), RESAMPLES, seed)
+    mine, theirs = (entry["synthetic"]["rules"][SHIPPED] for entry in (found, default))
+    f1 = pair_scores(truth, np.asarray(mine["labels"]), counts)["f1"]
+    f1_default = pair_scores(truth, np.asarray(theirs["labels"]), counts)["f1"]
+    difference = interval(f1 - f1_default)
+    verdict = found["verdict"]["rules"][SHIPPED]
+    bar = default["nusax"]["rules"][SHIPPED]["ari"]
+    nusax = found["nusax"]["rules"][SHIPPED]["ari"] >= bar - 1e-12
+    first, second = verdict["no_structure"], verdict["copies"]
+    return {
+        "no_structure": first,
+        "copies": second,
+        "nusax": nusax,
+        "nusax_bar": bar,
+        "meets_1_to_3": first and second and nusax,
+        "f1_minus_default": mine["f1"] - theirs["f1"],
+        "f1_minus_default_interval": difference,
+        "beats_default": difference is not None and difference[0] > 0,
     }
 
 

@@ -46,19 +46,19 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-11T15:57:02+00:00",
-        "repository_commit": "fd7febebaebfa0e7191f728a7acd6627f4dd7a5d",
+        "measured_at": "2026-12-12T01:06:20+00:00",
+        "repository_commit": "f6b6cea802492497951633dee3072e9fe2fc11ce",
         "code_changed_since_commit": false,
         "machine": {
-          "cpu": "Apple M3 Pro",
-          "logical_cpus": 12,
-          "memory_bytes": 19327352832,
-          "system": "Darwin 25.5.0",
-          "python_architecture": "arm64",
+          "cpu": "AMD EPYC 9V74 80-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759431168,
+          "system": "Linux 7.0.0-1020-azure",
+          "python_architecture": "x86_64",
           "rosetta": false
         },
         "software": {
-          "python": "3.12.13",
+          "python": "3.12.16",
           "benang-merah": "0.1.0",
           "numpy": "2.5.5",
           "onnxruntime": "1.32.0",
@@ -71,30 +71,30 @@
         "ideas": 14,
         "starts": {
           "data_driven": {
-            "threshold": 0.23,
-            "prior": 0.1853,
+            "threshold": 0.24,
+            "prior": 0.1835,
             "prior_source": "quantile",
             "centred": true,
-            "groups": 19,
-            "grouped_responses": 49,
-            "unique": 21,
-            "ari": 0.2287,
-            "nmi": 0.7396,
-            "pair_recall": 0.1556,
-            "pair_precision": 0.7
+            "groups": 17,
+            "grouped_responses": 46,
+            "unique": 24,
+            "ari": 0.2738,
+            "nmi": 0.7641,
+            "pair_recall": 0.1833,
+            "pair_precision": 0.8049
           },
           "translation_threshold": {
-            "threshold": 0.32,
+            "threshold": 0.33,
             "prior": 0.33,
             "prior_source": "registry",
             "centred": true,
-            "groups": 13,
-            "grouped_responses": 32,
-            "unique": 38,
-            "ari": 0.1528,
-            "nmi": 0.7487,
-            "pair_recall": 0.0944,
-            "pair_precision": 0.8095
+            "groups": 11,
+            "grouped_responses": 27,
+            "unique": 43,
+            "ari": 0.1386,
+            "nmi": 0.754,
+            "pair_recall": 0.0833,
+            "pair_precision": 0.8824
           }
         }
       }
@@ -270,19 +270,19 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-11T15:54:19+00:00",
-        "repository_commit": "fd7febebaebfa0e7191f728a7acd6627f4dd7a5d",
+        "measured_at": "2026-12-12T00:59:25+00:00",
+        "repository_commit": "f6b6cea802492497951633dee3072e9fe2fc11ce",
         "code_changed_since_commit": false,
         "machine": {
-          "cpu": "Apple M3 Pro",
-          "logical_cpus": 12,
-          "memory_bytes": 19327352832,
-          "system": "Darwin 25.5.0",
-          "python_architecture": "arm64",
+          "cpu": "Intel(R) Xeon(R) 6975P-C",
+          "logical_cpus": 4,
+          "memory_bytes": 16463388672,
+          "system": "Linux 7.0.0-1018-aws",
+          "python_architecture": "x86_64",
           "rosetta": false
         },
         "software": {
-          "python": "3.12.13",
+          "python": "3.12.16",
           "benang-merah": "0.1.0",
           "numpy": "2.5.5",
           "onnxruntime": "1.32.0",
@@ -295,30 +295,30 @@
         "ideas": 14,
         "starts": {
           "data_driven": {
-            "threshold": 0.2,
-            "prior": 0.2011,
+            "threshold": 0.26,
+            "prior": 0.2016,
             "prior_source": "quantile",
             "centred": true,
             "groups": 15,
-            "grouped_responses": 49,
-            "unique": 21,
-            "ari": 0.2193,
-            "nmi": 0.7038,
-            "pair_recall": 0.1722,
-            "pair_precision": 0.5
+            "grouped_responses": 43,
+            "unique": 27,
+            "ari": 0.1463,
+            "nmi": 0.709,
+            "pair_recall": 0.1111,
+            "pair_precision": 0.4444
           },
           "translation_threshold": {
-            "threshold": 0.26,
+            "threshold": 0.3,
             "prior": 0.27,
             "prior_source": "registry",
             "centred": true,
-            "groups": 14,
-            "grouped_responses": 42,
-            "unique": 28,
-            "ari": 0.1618,
-            "nmi": 0.7106,
-            "pair_recall": 0.1222,
-            "pair_precision": 0.4681
+            "groups": 15,
+            "grouped_responses": 40,
+            "unique": 30,
+            "ari": 0.0983,
+            "nmi": 0.6981,
+            "pair_recall": 0.0778,
+            "pair_precision": 0.359
           }
         }
       }
@@ -347,19 +347,19 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-11T15:53:27+00:00",
-        "repository_commit": "d23b1dfa9c3f744ebcb14fe08703b3282f5026f4",
+        "measured_at": "2026-12-12T00:59:05+00:00",
+        "repository_commit": "f6b6cea802492497951633dee3072e9fe2fc11ce",
         "code_changed_since_commit": false,
         "machine": {
-          "cpu": "Apple M3 Pro",
-          "logical_cpus": 12,
-          "memory_bytes": 19327352832,
-          "system": "Darwin 25.5.0",
-          "python_architecture": "arm64",
+          "cpu": "Intel(R) Xeon(R) 6975P-C",
+          "logical_cpus": 4,
+          "memory_bytes": 16463388672,
+          "system": "Linux 7.0.0-1018-aws",
+          "python_architecture": "x86_64",
           "rosetta": false
         },
         "software": {
-          "python": "3.12.13",
+          "python": "3.12.16",
           "benang-merah": "0.1.0",
           "numpy": "2.5.5",
           "onnxruntime": "1.32.0",
@@ -372,30 +372,30 @@
         "ideas": 14,
         "starts": {
           "data_driven": {
-            "threshold": 0.26,
-            "prior": 0.2588,
+            "threshold": 0.41,
+            "prior": 0.2593,
             "prior_source": "quantile",
             "centred": true,
-            "groups": 19,
-            "grouped_responses": 55,
-            "unique": 15,
-            "ari": 0.2267,
-            "nmi": 0.7156,
-            "pair_recall": 0.1667,
-            "pair_precision": 0.5769
+            "groups": 13,
+            "grouped_responses": 30,
+            "unique": 40,
+            "ari": 0.087,
+            "nmi": 0.7199,
+            "pair_recall": 0.0556,
+            "pair_precision": 0.5882
           },
           "translation_threshold": {
-            "threshold": 0.4,
+            "threshold": 0.47,
             "prior": 0.45,
             "prior_source": "registry",
             "centred": true,
-            "groups": 14,
-            "grouped_responses": 32,
-            "unique": 38,
-            "ari": 0.096,
-            "nmi": 0.7224,
-            "pair_recall": 0.0611,
-            "pair_precision": 0.6111
+            "groups": 11,
+            "grouped_responses": 23,
+            "unique": 47,
+            "ari": 0.0646,
+            "nmi": 0.729,
+            "pair_recall": 0.0389,
+            "pair_precision": 0.7
           }
         }
       }
@@ -424,19 +424,19 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-11T15:55:08+00:00",
-        "repository_commit": "fd7febebaebfa0e7191f728a7acd6627f4dd7a5d",
+        "measured_at": "2026-12-12T00:44:05+00:00",
+        "repository_commit": "54abb128c2deccc44fde3b5c66c877c530ace2cf",
         "code_changed_since_commit": false,
         "machine": {
-          "cpu": "Apple M3 Pro",
-          "logical_cpus": 12,
-          "memory_bytes": 19327352832,
-          "system": "Darwin 25.5.0",
-          "python_architecture": "arm64",
+          "cpu": "AMD EPYC 9V45 96-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759422976,
+          "system": "Linux 7.0.0-1020-azure",
+          "python_architecture": "x86_64",
           "rosetta": false
         },
         "software": {
-          "python": "3.12.13",
+          "python": "3.12.16",
           "benang-merah": "0.1.0",
           "numpy": "2.5.5",
           "onnxruntime": "1.32.0",
@@ -449,17 +449,17 @@
         "ideas": 14,
         "starts": {
           "data_driven": {
-            "threshold": 0.2,
+            "threshold": 0.28,
             "prior": 0.1994,
             "prior_source": "quantile",
             "centred": true,
-            "groups": 19,
-            "grouped_responses": 56,
-            "unique": 14,
-            "ari": 0.2929,
-            "nmi": 0.7508,
-            "pair_recall": 0.2111,
-            "pair_precision": 0.6909
+            "groups": 16,
+            "grouped_responses": 37,
+            "unique": 33,
+            "ari": 0.1715,
+            "nmi": 0.7538,
+            "pair_recall": 0.1056,
+            "pair_precision": 0.8636
           },
           "translation_threshold": {
             "threshold": 0.4,
