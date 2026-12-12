@@ -2707,7 +2707,7 @@ def check_two_curators(base: str, mw: Path, work: Path, credentials: dict[str, s
             token=first.token(),
         )
         check(
-            "missingparam" in error_codes(answer)
+            "nonote" in error_codes(answer)
             and latest_revision(admin, CURATORS_RESULT_PAGE)["revid"] == both["revid"],
             "the API refuses op=note without a note, instead of removing the note",
             json.dumps(answer)[:300],
