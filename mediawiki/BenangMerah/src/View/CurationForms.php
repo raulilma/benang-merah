@@ -158,7 +158,7 @@ class CurationForms {
 		// Shown as the view shows them; Curation leaves direction controls out of a saved label too.
 		$labels = DirectionControls::stripAll( ClustersDocument::getLabels( $group ) );
 		foreach ( $this->typed[$id]['labels'] ?? [] as $lang => $text ) {
-			if ( preg_match( '/^[a-z]{2,3}$/', (string)$lang ) && is_string( $text ) ) {
+			if ( preg_match( '/^[a-z]{2,3}$/D', (string)$lang ) && is_string( $text ) ) {
 				$labels[(string)$lang] = $text;
 			}
 		}
