@@ -1746,6 +1746,20 @@ def set_priority(curator: Session, wikithon: str) -> None:
         raise SystemExit(f"FAILED: could not mark g1 of {wikithon} as a priority: {answer}")
 
 
+def settle(since: float) -> None:
+    """Wait until the views use what they keep of a result imported at this time
+    (by time.monotonic()), as every view does a while after an import."""
+    time.sleep(max(0.0, since + HOLDOFF_SECONDS + 1 - time.monotonic()))
+
+
+def forget_decisions(work: Path) -> None:
+    """Remove from the development wiki's object cache which proposals of each
+    result are used, as the views keep it, so that the next view decides again."""
+    path = work / "data" / "wikicache.sqlite"
+    with contextlib.closing(sqlite3.connect(path, timeout=30)) as db, db:
+        db.execute("DELETE FROM objectcache WHERE keyname LIKE ?", ("%:benangmerah-used:%",))
+
+
 def kept_decisions(work: Path, page_id: int | None = None) -> list[str]:
     """The keys under which the development wiki keeps which proposals of a
     result are used (see DecisionCache), all of them or those of the result on
@@ -5738,6 +5752,10 @@ LARGE_PREFIX = "Wikithon:Besar_"
 LIST_BYTES = 2 * 2**20
 # PHP stops a request of the measurements after this many seconds.
 BENCH_TIME_LIMIT = 120
+# For this many seconds after a result changes, MediaWiki's object cache holds
+# off what the views keep of it (WANObjectCache::HOLDOFF_TTL), so they decide
+# again at each view until then.
+HOLDOFF_SECONDS = 11
 
 
 class BenchServer:
@@ -5796,13 +5814,18 @@ def php_problem(body: str) -> str:
     return ""
 
 
-def measure(session: Session, title: str, **params: str) -> dict:
+def measure(
+    session: Session, title: str, before: Callable[[], None] | None = None, **params: str
+) -> dict:
     """Status, size and time of one view: the median of three runs, or one run
     when it fails or takes more than ten seconds. The time of the first run is
-    kept too, for a view that is faster once something is cached."""
+    kept too, for a view that is faster once something is cached. When given,
+    before() runs before each run, untimed."""
     times: list[float] = []
     status, body = 0, ""
     for _ in range(3):
+        if before:
+            before()
         start = time.perf_counter()
         try:
             status, _, body = session.get("index.php", title=title, uselang="en", **params)
@@ -5890,6 +5913,12 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
     of a list of 50 results of 1,000 proposals each, and an import of a result
     above the page size limit. The table is printed, kept as bench.md in the work
     folder, and added to the summary of a GitHub Actions run.
+
+    The views are timed once the object cache serves what they keep of a result,
+    12 seconds after its import, and the first of them decides and keeps it. The
+    same views are timed again with what is kept removed before each run, so
+    that they decide at each view, as before they kept anything, on the same
+    machine.
     """
     scale = work / "scale"
     scale.mkdir(exist_ok=True)
@@ -5922,6 +5951,7 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
             start = time.perf_counter()
             run_maintenance(mw, "BenangMerah:importClusters", "--force", str(path))
             import_seconds = time.perf_counter() - start
+            imported_at = time.monotonic()
             view = f"Special:BenangMerah/{wikithon}"
             if smw and proposals == SCALE_SIZES[0]:
                 # Semantic MediaWiki may keep the data of imported pages for its
@@ -5940,6 +5970,7 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
                         str(last["pageid"]),
                     )
                     run_maintenance(mw, "runJobs")
+            settle(imported_at)
             reader = measure(anon, view)
             if smw and proposals == SCALE_SIZES[0]:
                 check(
@@ -5965,6 +5996,18 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
             )
             action_seconds = time.perf_counter() - start
             acted = status == 200 and '"result":"Success"' in body.replace(" ", "")
+            # The same views on the same machine, deciding again at each run, as
+            # before the views kept which proposals are used.
+            again = {
+                name: measure(session, title, before=lambda: forget_decisions(work), **params)
+                for name, session, title, params in (
+                    ("reader", anon, view, {}),
+                    ("curator", curator, view, {}),
+                    ("merge", curator, view, {"bm-merge": "g2"}),
+                    ("members", curator, view, {"bm-members": "g1"}),
+                    ("page", anon, f"BenangMerah:{wikithon}", {}),
+                )
+            }
             embed = measure_embed(curator, anon, wikithon, check_it=proposals == SCALE_SIZES[0])
             rows.append(
                 {
@@ -5980,10 +6023,14 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
                     "page": result_page,
                     "action_seconds": action_seconds if acted else None,
                     "embed": embed,
+                    "again": again,
                 }
             )
         listing = measure(anon, "Special:BenangMerah")
-        large = measure_large_list(mw, scale, anon, pins)
+        listing["again"] = measure(
+            anon, "Special:BenangMerah", before=lambda: forget_decisions(work)
+        )
+        large = measure_large_list(mw, work, scale, anon, pins)
 
         over = make_scale.result(SCALE_OVER_LIMIT)
         over_page = f"BenangMerah:{over['wikithon']['id']}"
@@ -6092,10 +6139,11 @@ def scale_pins(session: Session) -> dict[str, dict[str, int]]:
 
 
 def measure_large_list(
-    mw: Path, scale: Path, anon: Session, pins: dict[str, dict[str, int]]
+    mw: Path, work: Path, scale: Path, anon: Session, pins: dict[str, dict[str, int]]
 ) -> dict:
     """Import LARGE_RESULTS results of LARGE_RESULT_SIZE proposals each, whose
-    Wikithons sort first, and measure the first page of the list of results."""
+    Wikithons sort first, and measure the first page of the list of results,
+    with what the views keep and deciding again."""
     results = []
     for number in range(1, LARGE_RESULTS + 1):
         entry = make_scale.result(LARGE_RESULT_SIZE, pins)
@@ -6106,7 +6154,10 @@ def measure_large_list(
     run_maintenance(mw, "importDump", "--username-prefix=smoke", str(dump))
     run_maintenance(mw, "runJobs")
     dump.unlink()
-    return measure(anon, "Special:BenangMerah")
+    settle(time.monotonic())
+    large = measure(anon, "Special:BenangMerah")
+    large["again"] = measure(anon, "Special:BenangMerah", before=lambda: forget_decisions(work))
+    return large
 
 
 def report(
@@ -6156,13 +6207,29 @@ def report(
             + " | ".join(duration(row[name]["first"]) for name in views)
             + " |"
         )
+    again = ("reader", "curator", "merge", "members", "page")
+    lines += [
+        "",
+        "The same views deciding again at each run, with what the views keep removed before"
+        " it, as before they kept it:",
+        "",
+        "| Proposals | Reader view | Curator view | Merge page | Group page | Result page view |",
+        "|---:|---:|---:|---:|---:|---:|",
+    ]
+    for row in rows:
+        lines.append(
+            f"| {row['proposals']:,} | "
+            + " | ".join(duration(row["again"][name]["seconds"]) for name in again)
+            + " |"
+        )
     lines += [
         "",
         f"List of results (Special:BenangMerah): {view_cell(listing)}, first run"
-        f" {duration(listing['first'])}.",
+        f" {duration(listing['first'])}, deciding again {duration(listing['again']['seconds'])}.",
         (
             f"First page of a list of {LARGE_RESULTS} results of {LARGE_RESULT_SIZE:,}"
             f" proposals each: {view_cell(large)}, first run {duration(large['first'])},"
+            f" deciding again {duration(large['again']['seconds'])},"
             f" {large['listed']} results on the page."
         ),
         (
