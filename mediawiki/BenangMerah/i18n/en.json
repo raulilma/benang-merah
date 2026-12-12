@@ -177,6 +177,7 @@
 	"benangmerah-unique-none": "There are no unique voices in this result.",
 	"benangmerah-flags-intro": "Proposals that may need a human look, such as one with no text or a title left as the form's default. A flag is a suggestion, not a judgement, and nothing is deleted because of it. A flagged proposal that has text is still in a group or among the unique voices. A proposal with words that look like personal data or a link, or that are on the community's list of words to read first, is not quoted here, so that a person reads it on its page first. Only curators see this list and its reasons: other readers see only that some proposals are not quoted.",
 	"benangmerah-notquoted": "Some proposals are not quoted here. Each of them can be read on its own page.",
+	"benangmerah-flags-unchecked": "The engine reached its limit on work before it had compared every proposal with all the earlier ones, so some proposals that are nearly the same as an earlier one may not be flagged here.",
 	"benangmerah-flags-none": "No proposal was flagged.",
 	"benangmerah-flags-caption": "Flagged proposals and why",
 	"benangmerah-flags-response": "Proposal",

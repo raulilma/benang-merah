@@ -258,6 +258,15 @@ function sketchLink(P, words) {
 
 const mark = (n) => `<span class="sk-q" aria-hidden="true">${n}</span>`;
 
+/* A numbered mark on one line with what comes before it, so that it never starts a line alone. */
+const kept = (html, n) => `<span class="sk-keep">${html} ${mark(n)}</span>`;
+
+/* Words with a numbered mark after them: only their last word goes with the mark. */
+function marked(words, n) {
+  const at = words.lastIndexOf(" ") + 1;
+  return `${esc(words.slice(0, at))}${kept(esc(words.slice(at)), n)}`;
+}
+
 function asks(P, part, idBase) {
   return [
     '          <div class="probe__ask">',
@@ -302,9 +311,9 @@ function contributorProbe(page, pick) {
     `                <blockquote class="sk-words"${langAttr(page, y.lang)}><p>${esc(quote(y.text, 240))}</p></blockquote>`,
     '                <div class="sk-box">',
     `                  <p class="sk-small">${esc(C.putIn)}</p>`,
-    `                  <p class="sk-label">${label(page, pick.home)} <span class="tag">${esc(P.labelNote)}</span> ${mark(3)}</p>`,
+    `                  <p class="sk-label">${label(page, pick.home)} ${kept(`<span class="tag">${esc(P.labelNote)}</span>`, 3)}</p>`,
     `                  <p class="sk-count">${miniKnot(pick.home)}<span>${count(pick.home)}</span></p>`,
-    `                  <p class="sk-ask">${esc(C.ask)} ${mark(1)}</p>`,
+    `                  <p class="sk-ask">${marked(C.ask, 1)}</p>`,
     `                  <p class="sk-btns">${sketchButton(P, C.yes)} ${sketchButton(P, C.no)}</p>`,
     "                </div>",
     `                <p class="sk-head sk-head--minor">${esc(C.others)} ${mark(4)}</p>`,
@@ -355,13 +364,14 @@ function juryProbe(page, pick) {
     const gloss = rep.gloss && rep.gloss.text ? rep.gloss : null;
     lines.push("                  <li>");
     lines.push(`                    <p class="sk-label">${label(page, group)} <span class="tag">${esc(P.labelNote)}</span></p>`);
-    lines.push(`                    <p class="sk-count">${miniKnot(group)}<span>${esc(P.count(S.num(group.size), S.mix(mixOf(group))))}${i === 0 ? ` ${mark(3)}` : ""}</span></p>`);
+    const counted = P.count(S.num(group.size), S.mix(mixOf(group)));
+    lines.push(`                    <p class="sk-count">${miniKnot(group)}<span>${i === 0 ? marked(counted, 3) : esc(counted)}</span></p>`);
     lines.push(`                    <p class="sk-lang">${swatch(page, rep.lang)}<span>${esc(J.words(S.langName(rep.lang)))}</span><span class="tag">${esc(S.synthetic)}</span></p>`);
     const room = i === 0 ? 240 : 110;
     lines.push(`                    <blockquote class="sk-words"${langAttr(page, rep.lang)}><p>${esc(quote(rep.text, room))}</p></blockquote>`);
     if (gloss) {
       const aid = gloss.source === "author" ? J.authorVersion : J.dictionary;
-      lines.push(`                    <p class="sk-lang sk-lang--aid">${icon(page, "lens")}<span>${esc(aid)}${i === 0 ? ` ${mark(2)}` : ""}</span></p>`);
+      lines.push(`                    <p class="sk-lang sk-lang--aid">${icon(page, "lens")}<span>${i === 0 ? marked(aid, 2) : esc(aid)}</span></p>`);
       lines.push(`                    <blockquote class="sk-aid"${langAttr(page, gloss.lang)}><p>${esc(quote(gloss.text, room))}</p></blockquote>`);
     }
     lines.push(`                    <p>${sketchLink(P, J.readAll(S.num(group.size)))}</p>`);
@@ -369,7 +379,7 @@ function juryProbe(page, pick) {
   });
   lines.push(
     "                </ul>",
-    `                <p class="sk-unique">${icon(page, "single")}<span>${esc(J.unique(S.num(pick.unique)))} ${sketchLink(P, J.readUnique)} ${mark(4)}</span></p>`,
+    `                <p class="sk-unique">${icon(page, "single")}<span>${esc(J.unique(S.num(pick.unique)))} ${kept(sketchLink(P, J.readUnique), 4)}</span></p>`,
     "              </div>",
     "            </div>",
     `            <figcaption class="sketch__caption" id="${J.anchor}-cap">${inline(J.caption)}</figcaption>`,

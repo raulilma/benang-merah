@@ -177,6 +177,7 @@
 	"benangmerah-unique-none": "Shown under the unique voices heading when the result has none.",
 	"benangmerah-flags-intro": "Introduction to the flagged proposals on [[Special:BenangMerah]], which only curators see. Other readers see {{msg-mw|benangmerah-notquoted}} instead.",
 	"benangmerah-notquoted": "Shown on [[Special:BenangMerah]] to readers who are not curators, in place of the list of flagged proposals, when the engine held some proposals back from quotes until a person has read them. It names no proposal and gives no reason. Curators see the list instead, with {{msg-mw|benangmerah-flags-intro}}.",
+	"benangmerah-flags-unchecked": "Shown to curators on [[Special:BenangMerah]], under {{msg-mw|benangmerah-flags-intro}}, when the engine stopped looking for proposals nearly the same as an earlier one (see {{msg-mw|benangmerah-flag-duplicate}}) because it reached its limit on work. It is about the engine, not about the proposals or their writers.",
 	"benangmerah-flags-none": "Shown when no proposal was flagged.",
 	"benangmerah-flags-caption": "Caption of the table of flagged proposals.",
 	"benangmerah-flags-response": "Column header in the table of flagged proposals: the proposal, as a link to its response page.\n{{Identical|Proposal}}",

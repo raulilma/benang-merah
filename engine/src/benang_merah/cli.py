@@ -254,6 +254,13 @@ def cmd_group(args: argparse.Namespace) -> int:
         summary["responses_flagged"],
         doc["generator"]["settings"]["threshold"].get("value"),
     )
+    unchecked = summary.get("responses_unchecked_for_duplicates")
+    if unchecked:
+        log.warning(
+            "the duplicate check stopped at its limit on work: %d proposals were not compared "
+            "with every earlier one, so some duplicates among them may not be flagged",
+            unchecked,
+        )
     found = doc["chance"]
     if found.get("unrelated") is True:
         log.info(
