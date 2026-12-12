@@ -52,6 +52,7 @@ const id = {
   legendLead: "Satu benang untuk setiap usulan, berwarna dan berpola menurut bahasa aslinya.",
   legendKnot: "Kelompok saran mesin, diikat simpul merah",
   legendSingle: "Suara unik, benang tunggal yang tetap tampil",
+  legendBorderline: "Di ambang batas, labelnya bergaris putus-putus",
   received(c) {
     const rest = c.empty ? `; ${this.num(c.empty)} lainnya kosong dan ditandai.` : ".";
     return `Wikithon sintetis ini menerima ${this.num(c.total)} usulan. Sebanyak ${this.num(c.woven)} berisi teks dan ditenun di sini: ${this.byLang(c.byLang)}${rest}`;
@@ -169,6 +170,7 @@ const en = {
   legendLead: "One thread for each proposal, dyed and patterned by the language it was written in.",
   legendKnot: "Groups the engine suggests, tied by a red knot",
   legendSingle: "Unique voices, single threads that stay",
+  legendBorderline: "Borderline groups, their tags outlined in dashes",
   received(c) {
     const rest = c.empty ? `; the other ${this.num(c.empty)} are empty and flagged.` : ".";
     return `This synthetic Wikithon received ${this.num(c.total)} proposals. The ${this.num(c.woven)} with text are woven here: ${this.byLang(c.byLang)}${rest}`;

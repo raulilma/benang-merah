@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 56" width="704" height="112" fill="none" stroke="#1c1a16" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" color="#a52a1f">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 388 56" width="776" height="112" fill="none" stroke="#1c1a16" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" color="#a52a1f">
   <title>Tenun Suara icons</title>
   <desc>Drawn for Benang Merah on a 24 by 24 grid. Line work takes the stroke of the element that uses it and the red parts take its color, so one icon serves both colour schemes. Use one with &lt;svg class="icon"&gt;&lt;use href="icons.svg#knot"/&gt;&lt;/svg&gt;. Licence: Apache-2.0, like the rest of the site's code.</desc>
 
@@ -19,6 +19,12 @@
   <symbol id="single" viewBox="0 0 24 24">
     <path d="M12 2.75v14"/>
     <circle cx="12" cy="18.75" r="1.5" stroke-width="3"/>
+  </symbol>
+
+  <!-- A tag outlined in dashes on its red string: a group at the edge of the engine's threshold -->
+  <symbol id="borderline" viewBox="0 0 24 24">
+    <path d="M12 2.75v5.75" stroke="currentColor"/>
+    <rect x="2.75" y="8.5" width="18.5" height="10.5" rx="1.5" stroke-dasharray="3 2"/>
   </symbol>
 
   <!-- A wiki page; its red line is a link -->
@@ -67,15 +73,16 @@
   </symbol>
 
   <!-- The sheet you see when you open this file -->
-  <rect x="0" y="0" width="352" height="56" fill="#f7f3eb" stroke="none"/>
+  <rect x="0" y="0" width="388" height="56" fill="#f7f3eb" stroke="none"/>
   <use href="#spool" x="12" y="16" width="24" height="24"/>
   <use href="#knot" x="48" y="16" width="24" height="24"/>
   <use href="#single" x="84" y="16" width="24" height="24"/>
-  <use href="#page" x="120" y="16" width="24" height="24"/>
-  <use href="#server" x="156" y="16" width="24" height="24"/>
-  <use href="#curator" x="192" y="16" width="24" height="24"/>
-  <use href="#lens" x="228" y="16" width="24" height="24"/>
-  <use href="#swatch-id" x="264" y="16" width="24" height="24" stroke="#41489a"/>
-  <use href="#swatch-jv" x="292" y="16" width="24" height="24" stroke="#996e00"/>
-  <use href="#swatch-en" x="320" y="16" width="24" height="24" stroke="#1a7f60"/>
+  <use href="#borderline" x="120" y="16" width="24" height="24"/>
+  <use href="#page" x="156" y="16" width="24" height="24"/>
+  <use href="#server" x="192" y="16" width="24" height="24"/>
+  <use href="#curator" x="228" y="16" width="24" height="24"/>
+  <use href="#lens" x="264" y="16" width="24" height="24"/>
+  <use href="#swatch-id" x="300" y="16" width="24" height="24" stroke="#41489a"/>
+  <use href="#swatch-jv" x="328" y="16" width="24" height="24" stroke="#996e00"/>
+  <use href="#swatch-en" x="356" y="16" width="24" height="24" stroke="#1a7f60"/>
 </svg>
