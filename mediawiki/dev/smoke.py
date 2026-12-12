@@ -1718,6 +1718,7 @@ def check_withdrawal(
         run_maintenance(mw, "SemanticMediaWiki:rebuildData", f"--page={QUOTED_RESPONSE}")
     run_maintenance(mw, "runJobs")
     shown("once the page is restored")
+    delete_pages(admin, CACHED_EMBED_PAGE, CACHED_RESULT_PAGE)
 
     # Nothing above, nor any import or curator action before it, ever put the
     # words into either result page.
