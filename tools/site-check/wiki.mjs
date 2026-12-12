@@ -16,7 +16,9 @@
   server again), the view is loaded again after 1, 2 and then 4 s, and the
   output says so on a line marked wait; what was measured in that load does
   not count. A view that loaded is checked once: a failed check is never
-  tried again.
+  tried again. After the wiki gave no answer, the curator logs in again
+  before the next view that needs it, since a server started again has lost
+  the sessions.
 
   What the extension shows is the page title, the subtitle and the page
   content, or on a page whose content the wiki writes, such as a proposal
@@ -79,6 +81,24 @@ async function login(browser, base, user, password) {
   }
 }
 
+/*
+  The curator's cookies, from a login that is new since the wiki last gave no
+  answer: the development wiki keeps its sessions in the memory of the web
+  server (in APCu, its object cache), and the server a11y.sh starts again has
+  none of them.
+*/
+function account(browser, base, user, password) {
+  let cookies;
+  let since = -1;
+  return async () => {
+    if (since !== retries) {
+      cookies = await login(browser, base, user, password);
+      since = retries;
+    }
+    return cookies;
+  };
+}
+
 async function loginOnce(browser, base, user, password) {
   const context = await browser.newContext();
   try {
@@ -100,8 +120,9 @@ async function loginOnce(browser, base, user, password) {
   what was measured in it does not count. A view that loaded is checked once:
   a run that fails a check is never tried again.
 */
-async function checkView(browser, base, view, skin, width, storageState) {
+async function checkView(browser, base, view, skin, width, cookies) {
   for (let tried = 0; ; tried += 1) {
+    const storageState = cookies ? await cookies() : undefined;
     const { runs, noAnswer } = await checkViewOnce(browser, base, view, skin, width, storageState);
     if (!noAnswer || !(await again(where(view.name, skin, width), noAnswer, tried))) return runs;
   }
@@ -161,9 +182,9 @@ async function checkViewOnce(browser, base, view, skin, width, storageState) {
     }
   } catch (error) {
     let reason = error.message.split("\n")[0];
-    if (error instanceof NoAnswer || NO_ANSWER.test(reason)) {
-      noAnswer = reason;
-      reason = `the wiki did not answer: ${reason}`;
+    if (error instanceof NoAnswer || NO_ANSWER.test(reason) || lost.length) {
+      noAnswer = error instanceof NoAnswer || NO_ANSWER.test(reason) ? reason : lost[0];
+      reason = `the wiki did not answer: ${noAnswer}`;
       runs.length = 0;
     }
     while (runs.length < 2) run(runs.length ? "opened" : "as loaded", [...found.splice(0), `could not check: ${reason}`]);
@@ -196,7 +217,8 @@ async function main() {
     console.log(`Checking Benang Merah's views on ${base}/ in Chromium ${browser.version()} with axe-core ${axe.version}`);
     console.log("(axe for WCAG 2.0, 2.1 and 2.2 at levels A and AA, the contrast of all text, and the width of every part,");
     console.log("in what the extension shows; each view as loaded, then with every fold open)\n");
-    const curator = curatorViews ? await login(browser, base, user, password) : undefined;
+    const curator = curatorViews ? account(browser, base, user, password) : undefined;
+    await curator?.();
     let runs = 0;
     let failed = 0;
     let problems = 0;
