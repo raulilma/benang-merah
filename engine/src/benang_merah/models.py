@@ -470,6 +470,8 @@ MODELS: dict[str, ModelSpec] = {
             group_floor=0.23,
             raw_group_floor=0.54,
             neighbour_floor=0.23,
+            chance_shares=ChanceShares(same_language=0.0223, cross_language=0.0097),
+            raw_chance_shares=ChanceShares(same_language=0.0935, cross_language=0.0114),
         ),
         ModelSpec(
             name="qwen3-600m",
