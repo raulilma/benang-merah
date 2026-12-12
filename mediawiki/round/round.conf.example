@@ -40,6 +40,11 @@ OFFLINE=yes
 # "Maintenance script" user.
 #SAVE_AS=Benang Merah bot
 
+# Optional. How long each step may run before round.sh stops it, and the
+# round with it: seconds, or minutes or hours with m or h, such as 45m.
+# Default: 1h. The first download of the model counts towards step 2.
+#TIME_LIMIT=1h
+
 # Optional. The PHP program (default: php), the engine's model (default:
 # e5-small) and the folder of its files (default: models in WORK).
 #PHP=/usr/bin/php8.1

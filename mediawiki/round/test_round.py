@@ -13,6 +13,7 @@ the tests under dash and bash.
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import shlex
@@ -169,12 +170,28 @@ class RoundTest(unittest.TestCase):
             text=True,
         )
         deadline = time.monotonic() + 10
-        while not (self.work / "round.lock" / "pid").exists():
+        lock = self.work / "round.lock"
+        # The round writes its number in the lock once it holds it.
+        while not (lock.is_file() and lock.read_text().strip()):
             if time.monotonic() > deadline or process.poll() is not None:
                 process.kill()
                 self.fail("the round did not take the lock")
             time.sleep(0.05)
         return process
+
+    def held(self) -> bool:
+        """Whether something holds the lock now. Only once no round runs, as
+        it takes the lock for a moment when it is free."""
+        lock = self.work / "round.lock"
+        if not lock.is_file():
+            return False
+        with lock.open() as handle:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+            fcntl.flock(handle, fcntl.LOCK_UN)
+        return False
 
     def recorded(self) -> list[dict]:
         if not self.calls.exists():
@@ -190,8 +207,8 @@ class RoundTest(unittest.TestCase):
         return (self.work / "round.log").read_text()
 
     def assert_clean(self) -> None:
-        """No lock, and no file that held proposals' words."""
-        self.assertFalse((self.work / "round.lock").exists(), "the lock is released")
+        """No lock held, and no file that held proposals' words."""
+        self.assertFalse(self.held(), "the lock is released")
         self.assertFalse((self.work / "round").exists(), "the round's files are deleted")
 
     # A whole round.
@@ -237,9 +254,12 @@ class RoundTest(unittest.TestCase):
             result.stdout,
         )
         self.assert_clean()
-        self.assertEqual(sorted(p.name for p in self.work.iterdir()), ["round.log"])
+        # The lock file stays, holding only the number of the last round.
+        self.assertEqual(sorted(p.name for p in self.work.iterdir()), ["round.lock", "round.log"])
+        self.assertTrue((self.work / "round.lock").read_text().strip().isdigit())
         self.assertEqual(self.work.stat().st_mode & 0o777, 0o700)
-        self.assertEqual((self.work / "round.log").stat().st_mode & 0o777, 0o600)
+        for name in ("round.lock", "round.log"):
+            self.assertEqual((self.work / name).stat().st_mode & 0o777, 0o600, name)
 
     def test_log_says_what_each_step_did(self) -> None:
         self.round()
@@ -411,16 +431,31 @@ class RoundTest(unittest.TestCase):
         )
         self.assert_clean()
 
-    def test_a_lock_held_by_a_live_process_is_respected(self) -> None:
+    def test_a_lock_held_by_another_process_is_respected(self) -> None:
+        self.work.mkdir(parents=True)
         lock = self.work / "round.lock"
-        lock.mkdir(parents=True)
-        (lock / "pid").write_text(f"{os.getpid()}\n")
-        result = self.round()
+        with lock.open("w") as handle:
+            handle.write(f"{os.getpid()}\n")
+            handle.flush()
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            result = self.round()
+            check = self.round("--check")
         self.assertEqual(result.returncode, 3)
-        self.assertEqual(self.recorded(), [])
-        self.assertTrue(lock.exists(), "the other round's lock stays")
+        self.assertIn(f"Another round is still running (process {os.getpid()})", result.stderr)
+        self.assertIn(f"A round is running now (process {os.getpid()}).", check.stdout)
+        self.assertEqual(self.steps(), ["engine models"], "only the check ran, and no step")
 
-    def test_a_lock_left_behind_is_taken_over(self) -> None:
+    def test_a_lock_file_left_behind_keeps_no_round_out(self) -> None:
+        """A round that was killed, or a server that went down, leaves the lock
+        file but not the lock, so the next round runs."""
+        self.work.mkdir(parents=True)
+        (self.work / "round.lock").write_text("99999999\n")
+        result = self.round()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("lock", result.stdout + result.stderr)
+        self.assert_clean()
+
+    def test_the_lock_folder_of_an_earlier_version_is_cleared(self) -> None:
         gone = subprocess.Popen(["true"])
         gone.wait()
         lock = self.work / "round.lock"
@@ -433,6 +468,29 @@ class RoundTest(unittest.TestCase):
             "it was removed.",
             result.stdout,
         )
+        self.assert_clean()
+        lock.unlink()
+        lock.mkdir()
+        (lock / "pid").write_text(f"{os.getpid()}\n")
+        result = self.round()
+        self.assertEqual(result.returncode, 3)
+        self.assertIn(f"Another round is still running (process {os.getpid()})", result.stderr)
+
+    # A time limit for each step.
+
+    def test_a_step_that_runs_too_long_is_stopped(self) -> None:
+        self.settings["TIME_LIMIT"] = "1s"
+        began = time.monotonic()
+        result = self.round(FAKE_GROUP_SLEEP="30")
+        self.assertLess(time.monotonic() - began, 20)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(
+            "Stopped at step 2 of 3 (grouping): it ran longer than the time limit of 1s, so it "
+            "was stopped. Nothing was saved on the wiki: it shows what it showed before. If this "
+            "step needs longer on this server, raise TIME_LIMIT in",
+            result.stderr,
+        )
+        self.assertNotIn("BenangMerah:importClusters", self.steps())
         self.assert_clean()
 
     def test_files_of_a_killed_round_are_deleted(self) -> None:
@@ -497,6 +555,14 @@ class RoundTest(unittest.TestCase):
                 "WIKI=/w\nWIKITHON=W\nWORK=/w\nOFFLINE=maybe\n",
                 "OFFLINE is maybe, but it must be yes or no",
             ),
+            *(
+                (
+                    f"WIKI=/w\nWIKITHON=W\nWORK=/w\nTIME_LIMIT={limit}\n",
+                    f"TIME_LIMIT is {limit}, but it must be a time above 0 in seconds, "
+                    "minutes or hours",
+                )
+                for limit in ("soon", "0m", "1d", "1.5h", "h", "9999999")
+            ),
         ):
             with self.subTest(message):
                 self.config.unlink(missing_ok=True)
@@ -531,6 +597,7 @@ class RoundTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PHP: " + str(self.php) + ", version 8.3.0", result.stdout)
         self.assertIn("Model: e5-small, not downloaded yet.", result.stdout)
+        self.assertIn("Time limit: 1h for each step (TIME_LIMIT)", result.stdout)
         self.assertIn("Everything a round needs is in place.", result.stdout)
         self.assertEqual(self.steps(), ["engine models"], "a check runs no step")
         self.settings["OFFLINE"] = "yes"
