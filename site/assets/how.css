@@ -326,6 +326,7 @@
 .how-step__code {
   grid-area: code;
   min-width: 0;
+  max-width: 36rem;
   margin-top: var(--space-xs);
   font: var(--step--1)/1.55 var(--font-sans);
   color: var(--ink-soft);
@@ -363,8 +364,12 @@
   gap: 0.2rem;
 }
 
-/* Wide enough: the zone on the left, the station and its words in the middle, the code on the right. */
-@container how-map (min-width: 52rem) {
+/*
+  Wide enough: the zone on the left, the station and its words in the middle,
+  the code on the right. The code gets what the rest leaves, so this waits for
+  a box of 67.5rem, where that is at least 16rem and no code name breaks.
+*/
+@container how-map (min-width: 67.5rem) {
   .how-path {
     --mark: 5rem;
   }
