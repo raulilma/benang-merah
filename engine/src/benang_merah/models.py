@@ -465,6 +465,9 @@ MODELS: dict[str, ModelSpec] = {
             # accepts 8192 tokens; 512 keeps memory bounded, as for BGE M3.
             max_tokens=512,
             graph_optimization="basic",
+            group_floor=0.23,
+            raw_group_floor=0.54,
+            neighbour_floor=0.23,
         ),
         ModelSpec(
             name="qwen3-600m",
