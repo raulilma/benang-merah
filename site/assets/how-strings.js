@@ -18,7 +18,7 @@ const id = {
     legend(lang, pattern) {
       return `Benang ${pattern} di sepanjang jalan ini adalah satu usulan sintetis berbahasa ${lang}: usulan yang sama dengan yang tampil di sketsa untuk kontributor di bawah. Simpul merah menandai tempat mesin mengikatnya dengan usulan berbahasa lain yang membawa gagasan yang sama.`;
     },
-    drawings: "Setiap langkah punya gambar di benang itu: halaman wiki tempat usulan berawal, ekspor yang meloloskannya sementara benang yang memilih keluar berhenti di bibirnya, simpul mesin, halaman hasil yang menunjuk ke usulan dengan tautan merah, simpul yang digabung dan label yang diganti nama oleh kurator, lalu panel anak muda, digambar putus-putus karena belum terbentuk.",
+    drawings: "Setiap langkah punya gambar di benang itu: halaman wiki tempat usulan berawal, ekspor yang meloloskannya sementara benang tanpa persetujuan penulisnya berhenti di bibirnya, simpul mesin, halaman hasil yang menunjuk ke usulan dengan tautan merah, simpul yang digabung dan label yang diganti nama oleh kurator, lalu panel anak muda, digambar putus-putus karena belum terbentuk.",
     patterns: { id: "polos", jv: "putus-putus", en: "titik-titik", und: "bertitik rapat" },
     zones: {
       wiki: "Di wiki",
@@ -32,16 +32,16 @@ const id = {
       {
         zone: "wiki",
         title: "Ditulis di wiki",
-        body: "Seorang anak muda menulis usulan lewat formulir Wikithon, dalam bahasa apa pun yang disediakan formulir itu, dan usulannya tersimpan sebagai halaman tersendiri. Formulir itu juga bisa menyediakan kotak centang untuk mengeluarkan usulan dari pengelompokan, tanpa perlu memberi alasan.",
-        code: "Formulir dan templat milik wiki sendiri. Ekstensi membaca kolom-kolomnya lewat `$wgBenangMerahFieldMap`, dan pilihan keluar lewat kategori di `$wgBenangMerahOptOutCategory`.",
+        body: "Seorang anak muda menulis usulan lewat formulir Wikithon, dalam bahasa apa pun yang disediakan formulir itu, dan usulannya tersimpan sebagai halaman tersendiri. Formulir itu juga menanyakan apakah usulannya boleh dipakai. Yang dihitung hanya jawaban ya dari penulisnya sendiri, dalam suntingannya sendiri, atau persetujuan yang dicatat kurator, misalnya dari orang tua atau wali.",
+        code: "Formulir dan templat milik wiki sendiri. Ekstensi membaca kolom-kolomnya lewat `$wgBenangMerahFieldMap`, jawaban ya lewat `$wgBenangMerahConsentCategory`, dan jawaban tidak lewat `$wgBenangMerahOptOutCategory`. `$wgBenangMerahConsentMode` bernilai `opt-in` kecuali wiki mengaturnya lain.",
         docsLead: "Dokumentasi (bahasa Inggris)",
         docs: [["Memetakan ke wiki", "repo:mediawiki/README.md#mapping-onto-a-semantic-mediawiki-and-page-forms-wiki"]],
       },
       {
         zone: "wiki",
-        title: "Diekspor, tanpa yang memilih keluar",
-        body: "Sebuah skrip pemeliharaan menulis semua usulan satu Wikithon ke satu berkas. Halaman yang masuk kategori pilihan keluar dilewati sebelum datanya dibaca, jadi tidak ada satu pun yang masuk ke berkas itu. Rentang usia, sekolah, dan nama pengguna tetap tinggal di wiki, kecuali wiki sengaja memetakannya, dan bahkan saat itu mesin tidak membacanya.",
-        note: "Untuk sekarang, usulan ikut diekspor kecuali penulisnya memilih keluar. Rencananya, hanya usulan yang penulisnya sudah menyatakan setuju yang akan dipakai ([#90](issue:90)).",
+        title: "Diekspor, hanya yang sudah setuju",
+        body: "Sebuah skrip pemeliharaan menulis semua usulan satu Wikithon ke satu berkas. Halaman tanpa persetujuan yang sah, dan halaman dalam kategori pilihan keluar, dilewati sebelum datanya dibaca, jadi tidak ada satu pun yang masuk ke berkas itu. Rentang usia, sekolah, dan nama pengguna tetap tinggal di wiki, kecuali wiki sengaja memetakannya, dan bahkan saat itu mesin tidak membacanya.",
+        note: "Sejak [#104](https://github.com/raulilma/benang-merah/pull/104), hanya usulan yang penulisnya menyatakan setuju yang dipakai ([keputusan 006](repo:docs/decisions/006-consent-by-default.id.md)). Mode pilihan keluar tetap ada sebagai pengaturan, untuk Wikithon yang semua penulisnya sudah dewasa.",
         code: "`exportResponses.php` menulis `responses.jsonl`.",
         docsLead: "Dokumentasi (bahasa Inggris)",
         docs: [
@@ -67,7 +67,7 @@ const id = {
       {
         zone: "back",
         title: "Kembali ke wiki, sebagai penunjuk",
-        body: "Skrip kedua menyimpan hasilnya sebagai halaman wiki. Halaman itu menyebutkan usulan di setiap kelompok tetapi tidak menyimpan kata-katanya: Special:BenangMerah membacanya dari halaman usulan itu sendiri setiap kali menampilkannya. Jadi kalau penulisnya memilih keluar, atau halamannya dihapus atau disembunyikan, tampilan berikutnya tidak lagi memuat kata-kata maupun namanya, dan tidak ada revisi hasil yang pernah menyimpan kata-katanya.",
+        body: "Skrip kedua menyimpan hasilnya sebagai halaman wiki. Halaman itu menyebutkan usulan di setiap kelompok tetapi tidak menyimpan kata-katanya: Special:BenangMerah membacanya dari halaman usulan itu sendiri setiap kali menampilkannya. Jadi kalau penulisnya menyatakan tidak setuju, atau halamannya dihapus atau disembunyikan, tampilan berikutnya tidak lagi memuat kata-kata maupun namanya, dan tidak ada revisi hasil yang pernah menyimpan kata-katanya.",
         code: "`importClusters.php` menyimpan halaman `BenangMerah:<Wikithon>`, dan `Special:BenangMerah` menampilkannya.",
         docsLead: "Dokumentasi (bahasa Inggris)",
         docs: [
@@ -77,13 +77,14 @@ const id = {
       },
       {
         zone: "back",
-        title: "Kurator meninjau, mengganti nama, dan menggabungkan",
-        body: "Kurator adalah staf dan juri yang dipercaya wiki tuan rumah dengan hak kurasi. Mereka mengonfirmasi atau menolak setiap kelompok, mengganti namanya, menggabungkannya ke kelompok lain, menandai prioritas, dan menambahkan catatan. Semua itu suntingan wiki biasa, dengan nama kurator, ringkasan, dan waktu di riwayat halaman, dan semuanya bisa dibatalkan. Kelompok prioritas bisa ditampilkan di halaman wiki mana pun.",
+        title: "Kurator meninjau dan menata ulang kelompok",
+        body: "Kurator adalah staf dan juri yang dipercaya wiki tuan rumah dengan hak kurasi. Mereka mengonfirmasi atau menolak setiap kelompok, mengganti namanya, menggabungkannya ke kelompok lain atau memecahnya, memindahkan usulan antarkelompok, juga dari dan ke suara unik, menandai prioritas, dan menambahkan catatan. Semua itu suntingan wiki biasa, dengan nama kurator, ringkasan, dan waktu di riwayat halaman, dan semuanya bisa dibatalkan. Putaran pengelompokan berikutnya membawa serta kerja mereka. Kelompok prioritas bisa ditampilkan di halaman wiki mana pun.",
         code: "Tindakan kurator di `Special:BenangMerah`, bagi pengguna dengan hak `benangmerah-curate`; `{{#benangmerah:}}` menampilkan prioritasnya.",
         docsLead: "Dokumentasi (bahasa Inggris)",
         docs: [
           ["Meninjau kelompok", "repo:mediawiki/README.md#4-review-the-groups"],
           ["riwayat kurasi", "repo:mediawiki/README.md#curation-history"],
+          ["saat mesin berjalan lagi", "repo:mediawiki/README.md#when-the-engine-runs-again"],
         ],
       },
       {
@@ -104,7 +105,7 @@ const id = {
     kicker: "Pertanyaan desain",
     title: "Untuk kontributor dan juri, pertanyaan dulu, baru fitur",
     lede: [
-      "Usulan di sebuah wiki punya tiga kelompok pembaca: sesama kontributor, staf, dan juri. Saat ini tampilan alat ini dibuat untuk kurator, yaitu staf dan juri yang meninjau kelompok. Siapa pun bisa membaca hasilnya, tetapi sesama kontributor dan juri belum punya tampilan sendiri, dan di dalam alat ini kontributor hanya bisa memilih keluar. Apa yang sebaiknya dilihat kontributor dan juri adalah pertanyaan untuk dijawab bersama anak muda, bukan fitur yang dirilis pengelola lebih dulu ([prinsip](repo:docs/principles.id.md#pertanyaan-untuk-dijawab-bersama-anak-muda)).",
+      "Usulan di sebuah wiki punya tiga kelompok pembaca: sesama kontributor, staf, dan juri. Saat ini tampilan alat ini dibuat untuk kurator, yaitu staf dan juri yang meninjau kelompok. Siapa pun bisa membaca hasilnya, tetapi sesama kontributor dan juri belum punya tampilan sendiri, dan di dalam alat ini kontributor hanya bisa menjawab setuju atau tidak. Apa yang sebaiknya dilihat kontributor dan juri adalah pertanyaan untuk dijawab bersama anak muda, bukan fitur yang dirilis pengelola lebih dulu ([prinsip](repo:docs/principles.id.md#pertanyaan-untuk-dijawab-bersama-anak-muda)).",
       "Karena itu, dua tampilan di bawah ini berupa sketsa, digambar dari Wikithon sintetis. Keduanya belum dibangun, dan keduanya bisa berubah total atau dibuang. Sketsa ini dibuat sebelum ada percakapan dengan kontributor muda, untuk memulai percakapan itu.",
     ],
     stamp: "Sketsa, belum dibangun",
@@ -183,7 +184,7 @@ const en = {
     legend(lang, pattern) {
       return `The ${pattern} thread along this path is one synthetic proposal, written in ${lang}: the same one as in the sketch for contributors below. The red knot marks where the engine ties it to proposals in other languages that carry the same idea.`;
     },
-    drawings: "Each step has a drawing on that thread: the wiki page the proposal starts from, the export that lets it through while a thread that opted out stops at the rim, the engine's knot, the result page that points to it with a red link, the curators' merged knot and renamed tag, and the youth panel, drawn dashed because it has not formed yet.",
+    drawings: "Each step has a drawing on that thread: the wiki page the proposal starts from, the export that lets it through while a thread without its author's yes stops at the rim, the engine's knot, the result page that points to it with a red link, the curators' merged knot and renamed tag, and the youth panel, drawn dashed because it has not formed yet.",
     patterns: { id: "plain", jv: "dashed", en: "dotted", und: "finely dotted" },
     zones: {
       wiki: "On the wiki",
@@ -197,15 +198,15 @@ const en = {
       {
         zone: "wiki",
         title: "Written on the wiki",
-        body: "A young person writes a proposal in the Wikithon's form, in any language the form offers, and it is saved as a page of its own. The form can also offer a box that keeps the proposal out of grouping, with no reason asked.",
-        code: "The wiki's own form and template. The extension reads their fields through `$wgBenangMerahFieldMap`, and an opt-out through the category in `$wgBenangMerahOptOutCategory`.",
+        body: "A young person writes a proposal in the Wikithon's form, in any language the form offers, and it is saved as a page of its own. The form also asks whether the proposal may be used. Only the author's own yes counts, given in an edit of their own, or consent that a curator records, such as a parent's or guardian's.",
+        code: "The wiki's own form and template. The extension reads their fields through `$wgBenangMerahFieldMap`, a yes through `$wgBenangMerahConsentCategory` and a no through `$wgBenangMerahOptOutCategory`. `$wgBenangMerahConsentMode` is `opt-in` unless the wiki sets otherwise.",
         docs: [["Mapping onto a wiki", "repo:mediawiki/README.md#mapping-onto-a-semantic-mediawiki-and-page-forms-wiki"]],
       },
       {
         zone: "wiki",
-        title: "Exported, without the opt-outs",
-        body: "A maintenance script writes the proposals of one Wikithon to a single file. It skips every page in the opt-out category before reading any of its data, so none of them is in the file. Age bands, schools and user names stay on the wiki unless the wiki maps them on purpose, and even then the engine does not read them.",
-        note: "Today a proposal is exported unless its author opts out. Using only proposals whose authors said yes is planned ([#90](issue:90)).",
+        title: "Exported, only with a yes",
+        body: "A maintenance script writes the proposals of one Wikithon to a single file. It leaves out every page without a yes that counts, and every page in the opt-out category, before reading any of its data, so none of them is in the file. Age bands, schools and user names stay on the wiki unless the wiki maps them on purpose, and even then the engine does not read them.",
+        note: "Since [#104](https://github.com/raulilma/benang-merah/pull/104), only proposals whose authors said yes are used ([decision 006](repo:docs/decisions/006-consent-by-default.md)). Opt-out mode stays as a setting, for Wikithons where every writer is an adult.",
         code: "`exportResponses.php` writes `responses.jsonl`.",
         docs: [
           ["Export the responses", "repo:mediawiki/README.md#1-export-the-responses"],
@@ -229,7 +230,7 @@ const en = {
       {
         zone: "back",
         title: "Back on the wiki, as pointers",
-        body: "A second script saves the result as a wiki page. The page names the proposals in each group but keeps none of their words: Special:BenangMerah reads them from each proposal's own page every time it shows them. So when an author opts out, or a page is deleted or hidden, the next view shows neither its words nor its name, and no revision of the result ever held its words.",
+        body: "A second script saves the result as a wiki page. The page names the proposals in each group but keeps none of their words: Special:BenangMerah reads them from each proposal's own page every time it shows them. So when an author says no, or a page is deleted or hidden, the next view shows neither its words nor its name, and no revision of the result ever held its words.",
         code: "`importClusters.php` saves the page `BenangMerah:<Wikithon>`, and `Special:BenangMerah` shows it.",
         docs: [
           ["Import the result", "repo:mediawiki/README.md#3-import-the-result"],
@@ -238,12 +239,13 @@ const en = {
       },
       {
         zone: "back",
-        title: "Curators review, rename and merge",
-        body: "Curators are the staff and jurors the host wiki trusts with the right to curate. They confirm or reject each group, rename it, merge it into another, mark priorities and add notes. Each of these is an ordinary wiki edit, with their name, a summary and a time in the page history, and any of them can be undone. The priority groups can be shown on any page of the wiki.",
+        title: "Curators review and regroup",
+        body: "Curators are the staff and jurors the host wiki trusts with the right to curate. They confirm or reject each group, rename it, merge it into another or split it, move proposals between groups and the unique voices, mark priorities and add notes. Each of these is an ordinary wiki edit, with their name, a summary and a time in the page history, and any of them can be undone. The next round of grouping carries their work over. The priority groups can be shown on any page of the wiki.",
         code: "The curator actions of `Special:BenangMerah`, for users with `benangmerah-curate`; `{{#benangmerah:}}` shows the priorities.",
         docs: [
           ["Review the groups", "repo:mediawiki/README.md#4-review-the-groups"],
           ["curation history", "repo:mediawiki/README.md#curation-history"],
+          ["when the engine runs again", "repo:mediawiki/README.md#when-the-engine-runs-again"],
         ],
       },
       {
@@ -264,7 +266,7 @@ const en = {
     kicker: "Design questions",
     title: "For contributors and juries, questions come before features",
     lede: [
-      "Proposals on a wiki have three groups of readers: fellow contributors, staff and juries. Today the tool's views are built for curators, the staff and jurors who review groups. Anyone can read a result, but fellow contributors and juries have no view of their own, and in the tool a contributor can only opt out. What contributors and juries should see is for young people to work out, not for the maintainer to ship first ([principles](repo:docs/principles.md#questions-to-work-out-with-young-people)).",
+      "Proposals on a wiki have three groups of readers: fellow contributors, staff and juries. Today the tool's views are built for curators, the staff and jurors who review groups. Anyone can read a result, but fellow contributors and juries have no view of their own, and in the tool a contributor can only say yes or no. What contributors and juries should see is for young people to work out, not for the maintainer to ship first ([principles](repo:docs/principles.md#questions-to-work-out-with-young-people)).",
       "So the two views below are sketches, drawn on the synthetic Wikithon. Neither is built, and either may change completely or be dropped. They were drawn before any conversation with young contributors, to start one.",
     ],
     stamp: "Sketch, not built",

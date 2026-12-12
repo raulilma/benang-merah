@@ -7,7 +7,7 @@ This guide is for the wiki's own team: the people who look after the wiki's serv
 A grouping round has three steps:
 
 1. **Export.** The proposals of one Wikithon are taken from the wiki, only those that may be used (see [Privacy](../mediawiki/README.md#privacy)), together with the Wikithon's question.
-2. **Grouping.** The Benang Merah engine groups the proposals by idea, on this server, with no outside service.
+2. **Grouping.** The Benang Merah engine suggests groups of proposals that may share an idea, on this server, with no outside service. Curators do the rest on the wiki.
 3. **Saving.** The result is saved on the wiki as the page `BenangMerah:<Wikithon name>`. Curators then review it on `Special:BenangMerah`, where they confirm, name and merge groups, and move proposals into a group, out of one, or into a new one.
 
 One command, `round.sh`, runs all three. It stops at the first step that fails and says why, never saves half a result, refuses to run twice at once, and keeps a short log of what it did. A round's files hold the words of the proposals' writers, so only the user who runs it can read them, and they are deleted as soon as the round ends, whether it succeeded or not.
@@ -15,6 +15,7 @@ One command, `round.sh`, runs all three. It stops at the first step that fails a
 - [What you need](#what-you-need)
 - [Install](#install)
 - [The Wikithon's question](#the-wikithons-question)
+- [The guardian's record](#the-guardians-record)
 - [The first round](#the-first-round)
 - [During a Wikithon](#during-a-wikithon)
 - [What each message means](#what-each-message-means)
@@ -65,7 +66,7 @@ Then add this line at the end of `/var/www/mediawiki/LocalSettings.php`:
 wfLoadExtension( 'BenangMerah' );
 ```
 
-Before the first export, also set in `LocalSettings.php` which namespaces hold proposals, which properties hold each field of a proposal, and the consent mode. The [extension's README](../mediawiki/README.md#configuration) explains all of it, with the [Privacy](../mediawiki/README.md#privacy) section, which comes first.
+Before the first export, also set in `LocalSettings.php` which namespaces hold proposals, which properties hold each field of a proposal, the consent mode, and who needs a [guardian's record](#the-guardians-record). The [extension's README](../mediawiki/README.md#configuration) explains all of it, with the [Privacy](../mediawiki/README.md#privacy) section, which comes first.
 
 Then run `update.php`, which makes the table where Benang Merah records what each new revision of a proposal answers as it is saved, and record the answers of the revisions saved before, once, before anyone changes the response template:
 
@@ -116,7 +117,7 @@ One setting per line, written `NAME=value`. Lines that start with `#` are notes.
 | `ENGINE` | The engine program, `/opt/benang-merah/engine/.venv/bin/benang-merah`. |
 | `OFFLINE` | `yes`: a round never uses the network, so the model must be downloaded already (step 6). `no`: when the model is missing, the first round downloads it. |
 | `QUESTION` | Optional. A question file written by hand, used instead of the one the export writes (see [The Wikithon's question](#the-wikithons-question)). |
-| `DICTIONARY`, `NEEDS_CARE` | Optional. The community's word list for reading aids and keywords, and its list of words that need care ([the engine's README](../engine/README.md#group-responses)). |
+| `DICTIONARY`, `NEEDS_CARE` | Optional. The community's word list for reading aids and keywords, and its list of words that need care ([the engine's README](../engine/README.md#group-proposals)). |
 | `SAVE_AS` | Optional. The wiki user that saves the result. Default: `Maintenance script`. |
 | `TIME_LIMIT` | Optional. How long each step of a round may run before it is stopped, and the round with it: seconds, or minutes or hours with `m` or `h`, such as `45m`. Default: `1h`. The first download of the model counts towards the grouping step. |
 | `PHP`, `MODEL`, `MODELS` | Optional. The PHP program (default `php`), the engine's model (default `e5-small`; `e5-small-fp32` gives the same groups on any machine, for a larger download and more memory, see [where the engine runs](compatibility.md#6-where-the-engine-runs)) and the folder of its files (default `models` in `WORK`). |
@@ -180,6 +181,20 @@ When the Wikithon's page does not store its question, a round still runs: the ex
 ```
 
 `id` must be exactly the title of the Wikithon's page, with underscores for spaces, as the export writes it.
+
+## The guardian's record
+
+Many writers in a Wikithon are under 18. For them, the writer's own yes is not enough: a parent or guardian has to agree too, and a curator records that on `Special:BenangMerahConsent`. Benang Merah only records that a guardian agreed. What a guardian is asked, and how, is for the host and the youth panel to write; the signed forms, or whatever the host's own process keeps, stay outside the wiki.
+
+Choose with the host which proposals need the record, with `$wgBenangMerahGuardianRecord` in `LocalSettings.php`:
+
+- `'under18'`, the default: each proposal whose writer gives an age band under 18, or gives none. The form then needs to ask the age band, in the property that `$wgBenangMerahAgeBandProperty` names (`Response age band` by default), and Semantic MediaWiki to read it.
+- `'all'`: every proposal. Choose it for a Wikithon of school pupils.
+- `'none'`: no proposal. Choose it only for a Wikithon where every writer is 18 or over, or when the host's own process has every guardian's agreement before anyone writes.
+
+**When the form asks no age.** With `'under18'`, a proposal without an age band counts as under 18, so every proposal waits for a guardian's record, as with `'all'`. That is on purpose: nothing is used on a guess. Add an age band field to the form before the Wikithon starts (the development wiki's form has one, `age_band`), or keep the default and record each guardian's agreement, or, for a Wikithon of adults only, set `'none'`.
+
+**Recording it.** On `Special:BenangMerahConsent`, a curator chooses "A parent or guardian agreed, outside the wiki", gives the proposal's page, or several, one per line (up to 100 at once, as for a class whose forms came back together), and a reason that says where the agreement is kept, without names, contact details or ages. Each page gets an entry of its own in the consent log, with who recorded it and when. When a guardian takes the agreement back, record "The parent's or guardian's agreement was withdrawn": the proposal is left out from the next view and the next export. `exportResponses.php --verbose` lists the proposals still waiting, as "no parent's or guardian's agreement recorded".
 
 ## The first round
 

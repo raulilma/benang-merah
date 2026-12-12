@@ -1,6 +1,6 @@
 # Benang Merah engine
 
-The Python package behind Benang Merah. It groups the policy proposals written for one Wikithon by idea, across local languages, keeps every voice visible, and flags entries that need a human look. It runs on an ordinary CPU, with no GPU and no third-party AI service.
+The Python package behind Benang Merah. It suggests groups among the policy proposals written for one Wikithon, across local languages, keeps every voice visible, and flags entries that need a human look. On the synthetic Wikithon its groups are few and mostly right (pair precision 0.86, pair recall 0.10), so curators do most of the grouping ([evaluation](../docs/evaluation.md#choosing-the-grouping-rule)). It runs on an ordinary CPU, with no GPU and no third-party AI service.
 
 It has two parts: a registry of small multilingual embedding models with one interface to run them ([#10](https://github.com/raulilma/benang-merah/issues/10)), and the grouping engine with its command line ([#1](https://github.com/raulilma/benang-merah/issues/1)). The evaluation ([#2](https://github.com/raulilma/benang-merah/issues/2)) uses the same code, so it measures exactly what the engine ships.
 
@@ -13,7 +13,7 @@ cd engine
 uv sync
 ```
 
-## Group responses
+## Group proposals
 
 ```sh
 uv run benang-merah group ../data/synthetic/responses.jsonl \
@@ -28,7 +28,7 @@ The first run downloads the default model (135 MB, see [Model files](#model-file
 
 `group` reads:
 
-- `responses.jsonl`: one response per line, as described in [docs/data-format.md](../docs/data-format.md) and [schema/responses.schema.json](../schema/responses.schema.json). Each response comes from one response page on the wiki and holds one proposal. All responses must be for the same Wikithon. Errors name the file and line.
+- `responses.jsonl`: one proposal per line, as described in [docs/data-format.md](../docs/data-format.md) and [schema/responses.schema.json](../schema/responses.schema.json). Each response comes from one response page on the wiki and holds one proposal. All responses must be for the same Wikithon. Errors name the file and line.
 - `--wikithon`: a JSON file with the question, written like the `wikithon` object of the clusters format: `id`, `question` per language, and optionally `source` and `url`. It is copied into the output.
 - `--dictionary` (optional): a word list, tab separated, with the header `headword`, `lang`, `gloss_id`. Lines that start with `#` are comments. A headword can be several words; the longest match wins. Cells in double quotes, as spreadsheets export them, are read without the quotes.
 - `--needs-care` (optional, repeatable): the community's word list for the `needs_care` flag, one word or phrase per line, with `#` for comments. See [Screening](#screening).
@@ -253,7 +253,7 @@ What simple rules cannot catch:
 
 Measured with `e5-small` on an Apple M3 Pro (12 logical cores) under macOS 26.5.2 on arm64, with CPython 3.12.13 (built with Clang 22.1.3), ONNX Runtime 1.32.0, NumPy 2.5.5 and SciPy 1.18.1. ONNX Runtime used 2 threads and the linear algebra libraries were asked to use 2, so CPU time can exceed wall time. Each text was encoded on its own, as the engine ships. Loading the model took a median of 0.35 s and 0.37 s. The Mac was shared with other work (load average 9.0 at the start and 8.6 at the end), so an idle machine may be a little faster. The three runs of each input wrote byte-identical files. In batches of 32, as the engine ran before [#28](https://github.com/raulilma/benang-merah/issues/28), the same inputs took 0.9 s and 6.3 s, with peaks of 648 MB and 692 MB, at a load average of 6.8 to 8.1.
 
-This run predates the threshold rule of [#24](https://github.com/raulilma/benang-merah/issues/24): it grouped the synthetic Wikithon at 0.2076, in 19 groups with 20 unique voices. With that rule the engine chose 0.18 there, and formed 19 groups with 16 unique voices on this Mac; since the floor of [#109](https://github.com/raulilma/benang-merah/issues/109) it chooses 0.28 and forms 15 groups with 34 unique voices, flagging the same 9 responses. The new search adds well under 0.1 s for 1,000 responses, so the times above still hold.
+This run predates the threshold rule of [#24](https://github.com/raulilma/benang-merah/issues/24): it grouped the synthetic Wikithon at 0.2076, in 19 groups with 20 unique voices. With that rule the engine chose 0.18 there, and formed 19 groups with 16 unique voices on this Mac; since the floor of [#109](https://github.com/raulilma/benang-merah/issues/109) it chooses 0.28 and forms 15 groups with 34 unique voices, flagging the same 9 proposals. The new search adds well under 0.1 s for 1,000 proposals, so the times above still hold.
 
 ### On x86
 
@@ -270,7 +270,7 @@ The same script ran on GitHub's standard Linux runner, through the hand-started 
 | AMD EPYC 9V74, the runner like the 7763 ([run](benchmarks/cpu-linux-x86_64-epyc-9v74-like-7763.json)) | Synthetic Wikithon | 1.85 s | 2.88 s | 557 MB |
 | | 1,000 recombined | 12.14 s | 22.68 s | 596 MB |
 
-Each text was encoded on its own, as on the Mac. Loading the model took a median of 0.58 s to 0.87 s. A shared cloud runner is not a small dedicated server, so read these as the order of magnitude on x86, not a promise for any particular machine: the same CPU name came with 7.3 s and with 12.1 s for the 1,000 responses. These six runs predate the threshold rule of [#24](https://github.com/raulilma/benang-merah/issues/24). Eight later runs with it, on the CPUs in the next section, took 5.1 s to 11.0 s for the 1,000 responses, with a peak of 586 MB, and the 20 x86 runs of [#69](https://github.com/raulilma/benang-merah/issues/69) took 4.0 s to 12.5 s, with peaks of 599 to 617 MB ([The same groups on any CPU](#the-same-groups-on-any-cpu)). On every Linux machine measured so far, a whole run with `e5-small` peaked under 620 MB; macOS counts memory differently, and on Apple silicon the peaks were 626 to 826 MB.
+Each text was encoded on its own, as on the Mac. Loading the model took a median of 0.58 s to 0.87 s. A shared cloud runner is not a small dedicated server, so read these as the order of magnitude on x86, not a promise for any particular machine: the same CPU name came with 7.3 s and with 12.1 s for the 1,000 proposals. These six runs predate the threshold rule of [#24](https://github.com/raulilma/benang-merah/issues/24). Eight later runs with it, on the CPUs in the next section, took 5.1 s to 11.0 s for the 1,000 proposals, with a peak of 586 MB, and the 20 x86 runs of [#69](https://github.com/raulilma/benang-merah/issues/69) took 4.0 s to 12.5 s, with peaks of 599 to 617 MB ([The same groups on any CPU](#the-same-groups-on-any-cpu)). On every Linux machine measured so far, a whole run with `e5-small` peaked under 620 MB; macOS counts memory differently, and on Apple silicon the peaks were 626 to 826 MB.
 
 ### Results on other CPUs
 

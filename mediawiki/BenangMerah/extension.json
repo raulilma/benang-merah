@@ -224,11 +224,19 @@
 		},
 		"BenangMerahConsentCategory": {
 			"value": "Benang Merah consent",
-			"description": "The category a response page joins when its author says yes, with or without the namespace prefix. Used in opt-in mode. The category page must exist, or the export stops."
+			"description": "The category a proposal page joins when its author says yes, with or without the namespace prefix. Used in opt-in mode. The category page must exist, or the export stops."
 		},
 		"BenangMerahOptOutCategory": {
 			"value": "Benang Merah opt-out",
-			"description": "The category a response page joins when its author says no, with or without the namespace prefix. It wins over any yes, in both modes. The category page must exist, or the export stops."
+			"description": "The category a proposal page joins when its author says no, with or without the namespace prefix. It wins over any yes, in both modes. The category page must exist, or the export stops."
+		},
+		"BenangMerahGuardianRecord": {
+			"value": "under18",
+			"description": "Which proposals need a curator's record, on Special:BenangMerahConsent, that a parent or guardian agreed, in addition to the consent the mode asks for. \"under18\", the default: each proposal whose age band is under 18 or that gives none. \"all\": every proposal, as for a Wikithon that asks no age. \"none\": none, as for a Wikithon of adults only. Any other value keeps every proposal out until it is fixed."
+		},
+		"BenangMerahAgeBandProperty": {
+			"value": "Response age band",
+			"description": "The Semantic MediaWiki property that holds the age band a writer gave, read only to decide whether a proposal needs a guardian's record. An age band counts as 18 or over only when it is a number, or a range whose lowest age is, such as 18, 18+, 18-19 or 20 to 21. Without Semantic MediaWiki, or with null, no proposal has an age band."
 		},
 		"BenangMerahSubobjects": {
 			"value": false,

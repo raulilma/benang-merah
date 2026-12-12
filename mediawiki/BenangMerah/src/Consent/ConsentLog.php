@@ -37,7 +37,8 @@ class ConsentLog {
 	 *
 	 * @param UserIdentity $curator Who records it
 	 * @param Title $page The proposal's page
-	 * @param string $record ConsentRule::RECORD_CONSENT or ConsentRule::RECORD_WITHDRAW
+	 * @param string $record ConsentRule::RECORD_CONSENT, ConsentRule::RECORD_WITHDRAW,
+	 *  GuardianRecord::RECORD or GuardianRecord::RECORD_WITHDRAW
 	 * @param string $reason The curator's reason
 	 * @return int The id of the log entry
 	 */
@@ -56,6 +57,24 @@ class ConsentLog {
 	 *  the log does not change what it says; a curator records the opposite instead.
 	 */
 	public function getLatest( array $pageIds ): array {
+		return $this->latest( $pageIds, [ ConsentRule::RECORD_CONSENT, ConsentRule::RECORD_WITHDRAW ] );
+	}
+
+	/**
+	 * @param int[] $pageIds
+	 * @return array<int,string> The latest guardian's record of each page that has one, by
+	 *  page id: GuardianRecord::RECORD or GuardianRecord::RECORD_WITHDRAW
+	 */
+	public function getLatestGuardian( array $pageIds ): array {
+		return $this->latest( $pageIds, [ GuardianRecord::RECORD, GuardianRecord::RECORD_WITHDRAW ] );
+	}
+
+	/**
+	 * @param int[] $pageIds
+	 * @param string[] $actions
+	 * @return array<int,string> The latest of these records for each page, by page id
+	 */
+	private function latest( array $pageIds, array $actions ): array {
 		$pageIds = array_values( array_unique( array_filter( $pageIds ) ) );
 		if ( !$pageIds ) {
 			return [];
@@ -65,7 +84,7 @@ class ConsentLog {
 			->from( 'logging' )
 			->where( [
 				'log_type' => self::TYPE,
-				'log_action' => [ ConsentRule::RECORD_CONSENT, ConsentRule::RECORD_WITHDRAW ],
+				'log_action' => $actions,
 				'log_page' => $pageIds,
 			] )
 			->orderBy( [ 'log_timestamp', 'log_id' ] )
