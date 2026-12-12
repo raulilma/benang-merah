@@ -1,7 +1,7 @@
 /*
-  Every text of the two sections after the language lens on the /next/ pages,
-  in both languages: how a proposal travels from the wiki and back, and the
-  two design sketches for contributors and juries. tools/site_how.mjs reads it
+  Every text of How it works and the design questions on both pages, in both
+  languages: how a proposal travels from the wiki and back, and the two
+  design sketches for contributors and juries. tools/site_how.mjs reads it
   to write both sections between the how markers of both pages; no page
   script loads it. A change here goes into both halves.
 

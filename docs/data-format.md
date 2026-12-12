@@ -76,15 +76,16 @@ One file per Wikithon. Example: [`examples/clusters.json`](examples/clusters.jso
 
 | Field | Meaning |
 |---|---|
-| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline` and `keyword_langs` to groups, five flag reasons (`personal_data`, `link`, `needs_care`, `unscreened_script`, `unreadable_script`), the `masked` and `truncated` marks on excerpts, `neighbours` and `glosses`. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
+| `schema_version` | `"1.1"` from the engine today. Version 1.1 adds `borderline`, `keyword_langs` and `member_details` to groups, five flag reasons (`personal_data`, `link`, `needs_care`, `unscreened_script`, `unreadable_script`), the `masked` and `truncated` marks on excerpts, `closest_group` on unique voices, `neighbours` and `glosses`. A reader of 1.1 also reads `"1.0"` files, where none of them appear. |
 | `generated_at`, `generator` | When and how the result was produced, including the embedding model and settings, so a run can be repeated. `settings.threshold` records how the threshold was chosen and the model's `floor`, below which no two proposals share a group (`null` when the model has none). With an ONNX model, `settings.machine` records the CPU, the vector instructions it offers and the ONNX Runtime version: the 8-bit models round a little differently on different CPUs, so two results can only be compared knowing where each was made. |
 | `wikithon` | The question, in the languages it was asked in, and `source`: `synthetic`, `nusax` or `wiki`. |
 | `summary` | Counts: total, grouped, unique, flagged, and proposals per original language. |
 | `groups` | Proposals that share an idea (see below). |
-| `unique` | One excerpt for each proposal that joined no group. These are kept on purpose: a single voice can matter. |
+| `unique` | One excerpt for each proposal that joined no group. These are kept on purpose: a single voice can matter. Each one the engine compared also names its `closest_group` (see below). |
 | `flags` | Proposals that need a human look, with reasons. |
 | `neighbours` | For each proposal the engine compared, up to three proposals in other languages that are closest to it, as pointers (see below). Left out when none are recorded. |
 | `glosses` | With a dictionary, its word glosses for every proposal that may be quoted, quoted in the file or not (see [Glosses for every proposal](#glosses-for-every-proposal)). Words, not pointers, so a wiki leaves the field out. |
+| `curation` | What curators decided about single proposals, written by the wiki and never by the engine: `moved`, where a curator moved each proposal they moved, by response id, as a group id or `unique`. A proposal moved again has its latest place; one left alone in a group that a move removed has none, since no curator chose where it went. Left out until a curator moves a proposal. Since schema 1.1. |
 
 ### Accounting
 
@@ -93,7 +94,7 @@ Every response is accounted for exactly once:
 - a response with text is either a member of one group or listed in `unique`;
 - a response with no text in any language appears only in `flags`, with the reason `empty`.
 
-So `responses_total` equals `responses_grouped + responses_unique` plus the number of responses flagged `empty`. A flagged response that has text is still grouped or listed as unique. Every proposal in `neighbours`, as a key or as a neighbour, is grouped or listed as unique too, and none is its own neighbour or named twice in one list. Every proposal in `glosses` is grouped or listed as unique as well, and none is flagged `personal_data`, `link`, `needs_care` or `unscreened_script`.
+So `responses_total` equals `responses_grouped + responses_unique` plus the number of responses flagged `empty`. A flagged response that has text is still grouped or listed as unique. Every proposal in `neighbours`, as a key or as a neighbour, is grouped or listed as unique too, and none is its own neighbour or named twice in one list. Every proposal in `glosses` is grouped or listed as unique as well, and none is flagged `personal_data`, `link`, `needs_care` or `unscreened_script`. A group's `member_details` name exactly its members, a unique voice's `closest_group` is a group of the result, and each proposal in `curation.moved` is where it says.
 
 ### Groups
 
@@ -108,7 +109,10 @@ So `responses_total` equals `responses_grouped + responses_unique` plus the numb
 | `borderline` | Whether the group sits at the edge of the threshold. `split` is true when a threshold 0.01 higher would split it, `join` when a threshold 0.01 lower would put more proposals in it, from another group or from the unique voices. Either one means the group is less certain than it looks: another CPU, or a small change in the proposals, can draw it differently. Written by the engine since schema 1.1. |
 | `representatives` | A few proposals that show the group well, each in its original language first. A proposal flagged `duplicate`, `field_mismatch`, `personal_data`, `link`, `needs_care` or `unscreened_script` is picked only when no other member can be. |
 | `members` | Response ids. |
+| `member_details` | For each member, by response id: `lang`, the language of its original words, and `similarity`, its mean cosine similarity to the other members of the group. A hint for curators: a member much less similar than the others may belong elsewhere. A proposal a curator moved into the group has a `lang` but no `similarity`, since the wiki cannot measure one. Written by the engine since schema 1.1. |
 | `curation` | `status` (`auto`, `confirmed`, `merged`, `rejected`), `priority`, `note`, and `merged_into` when merged. |
+
+A unique voice the engine compared carries `closest_group`: the `id` of the group whose members it is most similar to on average, and that `similarity`. With average linkage it is always below the threshold in `generator.settings.threshold`, or the engine would have put the proposal in that group; the gap says how far the proposal stayed from joining, and a curator can still move it there. Unique voices the engine did not compare (too short, only filler, or in a script the model cannot read) have none. Since schema 1.1.
 
 ### Excerpts and reading aids
 
@@ -123,7 +127,7 @@ A gloss is never presented as the author's words, and machine translation is not
 
 Two marks say when the engine's quote differs from the proposal's page:
 
-- `"masked": true`: words that look like personal data or a link, or that are on the needs_care list, are replaced by `[…]`, in the original and in the gloss. When they were found only in the Latin reading of a text in Balinese, Javanese, Lontara or Makasar script, the engine cannot point to them in the script, so `text` is `[…]` alone and there is no `gloss`, as for a proposal flagged `unscreened_script`. A wiki keeps the mark but not the words, and `Special:BenangMerah` quotes no proposal flagged `personal_data`, `link`, `needs_care` or `unscreened_script`. The /next/ pages of the demo site quote neither those proposals nor one with a masked quote, by [one rule](../site/README.md#what-may-be-quoted) for every part that shows words;
+- `"masked": true`: words that look like personal data or a link, or that are on the needs_care list, are replaced by `[…]`, in the original and in the gloss. When they were found only in the Latin reading of a text in Balinese, Javanese, Lontara or Makasar script, the engine cannot point to them in the script, so `text` is `[…]` alone and there is no `gloss`, as for a proposal flagged `unscreened_script`. A wiki keeps the mark but not the words, and `Special:BenangMerah` quotes no proposal flagged `personal_data`, `link`, `needs_care` or `unscreened_script`. The pages of the demo site quote neither those proposals nor one with a masked quote, by [one rule](../site/README.md#what-may-be-quoted) for every part that shows words;
 - `"truncated": true`: the quote was cut after about 1,000 characters and ends with `…`. The model reads only the start of a long proposal, so a quote never shows text it did not read. `Special:BenangMerah` cuts the words it reads from a page the same way.
 
 The engine also leaves the direction controls (U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069) out of `text` and `gloss`, without a mark. They change only the order in which a text is shown, so the quote shows its characters in the order the screening rules read them.

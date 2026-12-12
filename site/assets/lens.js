@@ -1,5 +1,5 @@
 /*
-  The language lens on the /next/ pages.
+  The language lens on both pages.
 
   tools/site_lens.mjs writes the lens as two static pictures, before and after
   the engine centres each language, with their text. This script turns them

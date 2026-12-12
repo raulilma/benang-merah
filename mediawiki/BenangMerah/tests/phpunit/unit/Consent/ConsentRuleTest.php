@@ -185,6 +185,68 @@ class ConsentRuleTest extends TestCase {
 			'a yes further back than the revisions read is not confirmed' );
 	}
 
+	public static function provideWaitingEdits(): array {
+		return [
+			// in the category: accepted revision, latest revision => says no, says yes
+			'neither' => [ false, false, false, false ],
+			'both' => [ true, true, true, true ],
+			'only the accepted revision: the edit that waits took it out' => [ true, false, true, false ],
+			'only the edit that waits: it is not accepted yet' => [ false, true, true, false ],
+			'the accepted revision cannot be read' => [ null, true, true, false ],
+			'the edit that waits cannot be read' => [ true, null, true, false ],
+			'neither can be read' => [ null, null, true, false ],
+		];
+	}
+
+	/**
+	 * @dataProvider provideWaitingEdits
+	 */
+	public function testWaitingEdits( ?bool $accepted, ?bool $latest, bool $no, bool $yes ): void {
+		$this->assertSame( $no, ConsentRule::saysNo( $accepted, $latest ),
+			'a no in either revision wins, and so does a revision that cannot be read' );
+		$this->assertSame( $yes, ConsentRule::saysYes( $accepted, $latest ),
+			'a yes counts only when both revisions carry it' );
+	}
+
+	public function testHistoryUntil(): void {
+		[ $revisions ] = self::history( [ [ self::AUTHOR, true ], [ self::AUTHOR, true ], [ self::OTHER, true ] ] );
+		$this->assertSame( array_slice( $revisions, 0, 2 ), ConsentRule::historyUntil( $revisions, 2 ),
+			'the edits after the accepted revision do not count' );
+		$this->assertSame( $revisions, ConsentRule::historyUntil( $revisions, 3 ),
+			'the latest revision was accepted: the whole history' );
+		$this->assertSame( [], ConsentRule::historyUntil( $revisions, 7 ),
+			'a revision that is not among them: nothing to read' );
+		$this->assertSame( [], ConsentRule::historyUntil( [], 1 ) );
+	}
+
+	public static function provideAcceptedHistories(): array {
+		$a = self::AUTHOR;
+		$o = self::OTHER;
+		// Each revision: [ who made it, whether it carries the yes ]. Revision 2 was
+		// accepted; the ones after it wait for review.
+		return [
+			'the author said yes, someone else\'s edit waits' => [
+				[ [ $a, false ], [ $a, true ], [ $o, true ] ], true ],
+			'someone else added the yes in the accepted revision' => [
+				[ [ $a, false ], [ $o, true ], [ $a, true ] ], false ],
+			'only someone else made the accepted revision, after the author\'s yes' => [
+				[ [ $a, true ], [ $o, true ], [ $o, true ] ], true ],
+		];
+	}
+
+	/**
+	 * @dataProvider provideAcceptedHistories
+	 * @param array[] $history
+	 * @param bool $expected
+	 */
+	public function testRecordedByAuthorOnTheAcceptedRevision( array $history, bool $expected ): void {
+		[ $revisions, $carries ] = self::history( $history );
+		$this->assertSame( $expected, ConsentRule::recordedByAuthor(
+			ConsentRule::historyUntil( $revisions, 2 ),
+			static fn ( int $id ) => $carries[$id]
+		) );
+	}
+
 	/**
 	 * @param array[] $history [ actor, carries the yes ] for each revision, oldest first
 	 * @return array{0:array,1:array<int,bool>} Revisions as ConsentRule takes them,

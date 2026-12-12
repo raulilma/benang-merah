@@ -1,7 +1,7 @@
 /*
-  The two sections after the language lens on the /next/ pages: how a
-  proposal travels from the wiki and back, and the design sketches for
-  contributors and juries. tools/site_how.mjs writes their markup; they need
+  How it works and the design questions on both pages: how a proposal
+  travels from the wiki and back, and the design sketches for contributors
+  and juries. tools/site_how.mjs writes their markup; they need
   no script. The colours, type and space come from tokens.css. The proposal
   the diagram follows keeps its language's dye and pattern from the loom, and
   the red thread marks knots and links only. The sketches are drawn in pencil

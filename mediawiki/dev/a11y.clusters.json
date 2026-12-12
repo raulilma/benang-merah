@@ -6,7 +6,10 @@
     "version": "0.1.0",
     "embedding": "hash",
     "settings": {
-      "threshold": "auto",
+      "threshold": {
+        "mode": "auto",
+        "value": 0.28
+      },
       "neighbours": 0.5
     }
   },
@@ -75,6 +78,23 @@
         "WikithonResponse:Accessibility_check_03",
         "WikithonResponse:Accessibility_check_13"
       ],
+      "member_details": {
+        "WikithonResponse:Accessibility_check_01": {
+          "lang": "id",
+          "similarity": 0.52
+        },
+        "WikithonResponse:Accessibility_check_02": {
+          "lang": "jv",
+          "similarity": 0.47
+        },
+        "WikithonResponse:Accessibility_check_03": {
+          "lang": "id",
+          "similarity": 0.41
+        },
+        "WikithonResponse:Accessibility_check_13": {
+          "lang": "id"
+        }
+      },
       "curation": {
         "status": "confirmed",
         "priority": true,
@@ -121,6 +141,16 @@
         "WikithonResponse:Accessibility_check_04",
         "WikithonResponse:Accessibility_check_05"
       ],
+      "member_details": {
+        "WikithonResponse:Accessibility_check_04": {
+          "lang": "en",
+          "similarity": 0.38
+        },
+        "WikithonResponse:Accessibility_check_05": {
+          "lang": "id",
+          "similarity": 0.38
+        }
+      },
       "curation": {
         "status": "merged",
         "merged_into": "g1"
@@ -168,6 +198,16 @@
         "WikithonResponse:Accessibility_check_06",
         "WikithonResponse:Accessibility_check_07"
       ],
+      "member_details": {
+        "WikithonResponse:Accessibility_check_06": {
+          "lang": "jv",
+          "similarity": 0.44
+        },
+        "WikithonResponse:Accessibility_check_07": {
+          "lang": "id",
+          "similarity": 0.44
+        }
+      },
       "curation": {
         "status": "auto"
       }
@@ -207,6 +247,16 @@
         "WikithonResponse:Accessibility_check_08",
         "WikithonResponse:Accessibility_check_09"
       ],
+      "member_details": {
+        "WikithonResponse:Accessibility_check_08": {
+          "lang": "en",
+          "similarity": 0.36
+        },
+        "WikithonResponse:Accessibility_check_09": {
+          "lang": "en",
+          "similarity": 0.36
+        }
+      },
       "curation": {
         "status": "rejected"
       }
@@ -215,11 +265,19 @@
   "unique": [
     {
       "response_id": "WikithonResponse:Accessibility_check_10",
-      "lang": "id"
+      "lang": "id",
+      "closest_group": {
+        "id": "g3",
+        "similarity": 0.21
+      }
     },
     {
       "response_id": "WikithonResponse:Accessibility_check_11",
-      "lang": "jv"
+      "lang": "jv",
+      "closest_group": {
+        "id": "g1",
+        "similarity": 0.19
+      }
     }
   ],
   "flags": [
@@ -277,5 +335,10 @@
         "similarity": 0.55
       }
     ]
+  },
+  "curation": {
+    "moved": {
+      "WikithonResponse:Accessibility_check_13": "g1"
+    }
   }
 }

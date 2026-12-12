@@ -1,13 +1,13 @@
 name: site
 
 # Check the demo site in site/ in a headless Chromium with
-# tools/site-check/check.mjs: the two pages of the demo and the two of the new
-# design under /next/, in light and dark, at 320 and 1280 px, as loaded and
-# with the disclosures open. It fails on an axe-core violation of WCAG 2.0,
-# 2.1 or 2.2 at level A or AA, a console or page error, a request outside the
-# site, sideways scrolling, or a /next/ page without noindex or over its
-# weight budget. First, tools/site_loom.mjs --check makes sure the loom's
-# static pictures and summary on the /next/ pages match the synthetic result,
+# tools/site-check/check.mjs: its two pages, in light and dark, at 320 and
+# 1280 px, as loaded and with the disclosures open. It fails on an axe-core
+# violation of WCAG 2.0, 2.1 or 2.2 at level A or AA, a console or page error,
+# a request outside the site, sideways scrolling, a page with noindex or over
+# its weight budget, or an old /next/ address that no longer leads to its
+# page. First, tools/site_loom.mjs --check makes sure the loom's static
+# pictures and summary on both pages match the synthetic result,
 # tools/site_lens.mjs --check that the language lens matches
 # site/data/layout.json and the synthetic result, tools/site_reader.mjs
 # --check that the proposal reader matches the synthetic proposals and result,
@@ -17,7 +17,7 @@ name: site
 # explorer's first sentence match the evaluation's data (eval/results/rules.json
 # among it), and tools/site_share.mjs --check that the link preview cards and
 # their tags match the pages and the synthetic result, point to files that
-# exist, and keep their addresses when /next/ moves to /. Last,
+# exist, and give each page its own address. Last,
 # tools/site-check/quoting.mjs makes a changed copy of the synthetic data with
 # one proposal of each kind that may not be quoted, and fails if the loom, the
 # lens, the reader, the sketches or the loom's data quote any of them.

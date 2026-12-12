@@ -1,5 +1,5 @@
 /*
-  The language lens on the /next/ pages: the synthetic proposals before and
+  The language lens on both pages: the synthetic proposals before and
   after the engine centres each language, and the NusaX texts the same way.
   tools/site_lens.mjs writes its markup; assets/lens.js makes it live. The
   colours, type and space come from tokens.css: a language keeps its dye from

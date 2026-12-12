@@ -20,7 +20,9 @@ use stdClass;
  *
  * Merging takes two steps, so that it costs the same however many groups a
  * result has: each group has a link to a page of its own, where one menu lists
- * the groups it can be merged into.
+ * the groups it can be merged into. Moving proposals takes two steps as well:
+ * the page that lists a group's proposals, or the unique voices, has a box to
+ * choose each one, and one menu of where to move them.
  */
 class CurationForms {
 
@@ -99,7 +101,8 @@ class CurationForms {
 		$body = $this->reviewForm( $group ) .
 			$this->labelForm( $group ) .
 			$this->noteForm( $group ) .
-			$this->mergeLink( $doc, $group );
+			$this->mergeLink( $doc, $group ) .
+			$this->movesLink( $group );
 		$attribs = [ 'class' => 'ext-benangmerah-curate' ];
 		if ( $open ) {
 			$attribs['open'] = '';
@@ -257,6 +260,109 @@ class CurationForms {
 	}
 
 	/**
+	 * @param stdClass $group
+	 * @return string HTML link to the page where a curator moves the group's proposals
+	 */
+	private function movesLink( stdClass $group ): string {
+		$id = (string)$group->id;
+		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-merge-link' ],
+			Html::element( 'a', [ 'href' => $this->action->getLocalURL( [ 'bm-members' => $id ] ) ],
+				$this->msg( 'benangmerah-moves-link', $id )->text() )
+		);
+	}
+
+	/**
+	 * @return string HTML link to the page where a curator moves unique voices
+	 */
+	public function voicesLink(): string {
+		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-merge-link' ],
+			Html::element( 'a', [
+				'href' => $this->action->getLocalURL( [ 'bm-members' => ClustersDocument::UNIQUE ] ),
+			], $this->msg( 'benangmerah-moves-voices-link' )->text() )
+		);
+	}
+
+	/**
+	 * The second step of a move: around the list of proposals, each with a box
+	 * to choose it, one required menu of where to move the chosen ones, with an
+	 * empty first choice, so that nothing moves until a curator picks a place,
+	 * and a button that makes a new group of them instead.
+	 *
+	 * @param ClustersDocument $doc
+	 * @param stdClass|null $group The group the proposals are in, or null for the unique voices
+	 * @param string $list HTML list of the proposals, with their boxes
+	 * @param string $into The place chosen before, when a move was refused
+	 * @return string HTML
+	 */
+	public function moveForm( ClustersDocument $doc, ?stdClass $group, string $list, string $into = '' ): string {
+		$from = $group ? (string)$group->id : ClustersDocument::UNIQUE;
+		$places = [ '' => $this->msg( 'benangmerah-moves-choose' )->text() ];
+		if ( $group ) {
+			$places[ClustersDocument::UNIQUE] = $this->msg( 'benangmerah-moves-option-unique' )->text();
+		}
+		foreach ( $doc->getTopLevelGroups() as $target ) {
+			if ( $target->id !== $from && ClustersDocument::getStatus( $target ) !== 'rejected' ) {
+				$places[(string)$target->id] = $this->groupOption( $doc, $target );
+			}
+		}
+		$options = '';
+		foreach ( $places as $value => $text ) {
+			$options .= Html::element( 'option', [ 'value' => (string)$value ] +
+				( $value !== '' && (string)$value === $into ? [ 'selected' => '' ] : [] ), $text );
+		}
+		$inputId = 'bm-into';
+		return $this->form( 'move', $from,
+			Html::rawElement( 'fieldset', [ 'class' => 'ext-benangmerah-choose' ],
+				Html::element( 'legend', [], $this->msg( 'benangmerah-moves-legend' )->text() ) . $list
+			) .
+			$this->field(
+				$inputId,
+				$this->msg( 'benangmerah-moves-field' )->text(),
+				Html::rawElement( 'select', [
+					'id' => $inputId,
+					'name' => 'bm-into',
+					'class' => 'cdx-select',
+					'required' => '',
+					'aria-describedby' => "$inputId-help",
+				], $options ),
+				$this->msg( 'benangmerah-moves-help' )->text(),
+				"$inputId-help"
+			) .
+			Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-buttons' ],
+				$this->button( $this->msg( 'benangmerah-moves-button' )->text(),
+					[ 'name' => 'bm-op', 'value' => 'move' ],
+					'cdx-button--action-progressive cdx-button--weight-primary' ) .
+				// A new group needs no place, so the menu need not be chosen for it.
+				$this->button( $this->msg( 'benangmerah-split-button' )->text(),
+					[ 'name' => 'bm-op', 'value' => 'split', 'formnovalidate' => '' ] )
+			)
+		);
+	}
+
+	/**
+	 * @param ClustersDocument $doc
+	 * @param stdClass $target
+	 * @return string A group as a menu option names it: id, label and size, and
+	 *  its borderline mark in words
+	 */
+	private function groupOption( ClustersDocument $doc, stdClass $target ): string {
+		$label = $this->renderer->labelOrNull( $target );
+		// An option holds text only, so the label is isolated from the words
+		// around it with the plain text form of dir="auto": U+2068 first strong
+		// isolate before it and U+2069 pop directional isolate after it.
+		$message = $label === null
+			? $this->msg( 'benangmerah-merge-option-unlabelled', (string)$target->id )
+			: $this->msg( 'benangmerah-merge-option', (string)$target->id )
+				->plaintextParams( self::FSI . $label . self::PDI );
+		$text = $message->numParams( $doc->getCombinedSize( $target ) )->text();
+		if ( ClustersDocument::getBorderline( $target ) ) {
+			// A menu option holds text only, so the borderline mark is in words.
+			$text = $this->msg( 'benangmerah-merge-option-borderline' )->plaintextParams( $text )->text();
+		}
+		return $text;
+	}
+
+	/**
 	 * The second step of a merge: one required menu of the groups the given
 	 * one can be merged into, with an empty first choice, so that nothing is
 	 * merged until a curator picks a group, even without JavaScript.
@@ -273,20 +379,8 @@ class CurationForms {
 		}
 		$options = Html::element( 'option', [ 'value' => '' ], $this->msg( 'benangmerah-merge-choose' )->text() );
 		foreach ( $targets as $target ) {
-			$label = $this->renderer->labelOrNull( $target );
-			// An option holds text only, so the label is isolated from the words
-			// around it with the plain text form of dir="auto": U+2068 first strong
-			// isolate before it and U+2069 pop directional isolate after it.
-			$message = $label === null
-				? $this->msg( 'benangmerah-merge-option-unlabelled', (string)$target->id )
-				: $this->msg( 'benangmerah-merge-option', (string)$target->id )
-					->plaintextParams( self::FSI . $label . self::PDI );
-			$text = $message->numParams( $doc->getCombinedSize( $target ) )->text();
-			if ( ClustersDocument::getBorderline( $target ) ) {
-				// A menu option holds text only, so the borderline mark is in words.
-				$text = $this->msg( 'benangmerah-merge-option-borderline' )->plaintextParams( $text )->text();
-			}
-			$options .= Html::element( 'option', [ 'value' => (string)$target->id ], $text );
+			$options .= Html::element( 'option', [ 'value' => (string)$target->id ],
+				$this->groupOption( $doc, $target ) );
 		}
 		$inputId = 'bm-into';
 		return $this->form( 'merge', $id,
