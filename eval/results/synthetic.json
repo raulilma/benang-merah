@@ -630,6 +630,88 @@
           }
         }
       }
+    },
+    "e5-large-instruct": {
+      "model": {
+        "name": "e5-large-instruct",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Multilingual E5 large instruct: 24 layers, 1024 dimensions, mean pooling, with a task instruction.",
+        "licence": "MIT",
+        "upstream": "intfloat/multilingual-e5-large-instruct",
+        "upstream_revision": "274baa43b0e13e37fafa6428dbc7938e62e5c439",
+        "dim": 1024,
+        "pooling": "mean",
+        "prefix": "Instruct: Given a proposal that a young person wrote for their region, find other proposals that put forward the same idea\nQuery: ",
+        "max_tokens": 512,
+        "download_bytes": 2253136695,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "intfloat/multilingual-e5-large-instruct",
+          "revision": "274baa43b0e13e37fafa6428dbc7938e62e5c439",
+          "path": "onnx/model.onnx",
+          "bytes": 686499,
+          "sha256": "e3aeea5355352d826bd952a9a96fab206c6c72d1a429c8773c9da5ac16e44af5",
+          "data": {
+            "path": "onnx/model.onnx_data",
+            "bytes": 2235367440,
+            "sha256": "4c13ca44e40a7ee86b461398cdee003d656e39f3fa87e1b3152fbada3e61b506"
+          }
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-12T01:59:12+00:00",
+        "repository_commit": "06edcfd8b7abe061761450015ab3579bd1aea3d6",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "Intel(R) Xeon(R) 6975P-C",
+          "logical_cpus": 4,
+          "memory_bytes": 16463376384,
+          "system": "Linux 7.0.0-1018-aws",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.1.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.26,
+            "prior": 0.2434,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 17,
+            "grouped_responses": 53,
+            "unique": 17,
+            "ari": 0.4105,
+            "nmi": 0.8135,
+            "pair_recall": 0.2889,
+            "pair_precision": 0.8966
+          },
+          "translation_threshold": {
+            "threshold": 0.36,
+            "prior": 0.35,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 13,
+            "grouped_responses": 35,
+            "unique": 35,
+            "ari": 0.2309,
+            "nmi": 0.7709,
+            "pair_recall": 0.1444,
+            "pair_precision": 0.9286
+          }
+        }
+      }
     }
   }
 }

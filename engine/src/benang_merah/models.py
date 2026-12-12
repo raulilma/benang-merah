@@ -434,6 +434,8 @@ MODELS: dict[str, ModelSpec] = {
             max_tokens=512,
             group_floor=0.26,
             raw_group_floor=0.90,
+            chance_shares=ChanceShares(same_language=0.0184, cross_language=0.0100),
+            raw_chance_shares=ChanceShares(same_language=0.0654, cross_language=0.0117),
             neighbour_floor=0.26,
         ),
         ModelSpec(
