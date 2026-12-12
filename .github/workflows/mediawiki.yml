@@ -91,11 +91,12 @@ jobs:
     # which does not support 1.47 yet (see mediawiki/dev/versions.sh). Before
     # the smoke test, a11y.sh checks the extension's views in a headless
     # Chromium, with the axe-core and Playwright that the site check uses, so
-    # the smoke test's check for PHP notices covers those views too.
+    # the smoke test's check for PHP notices covers those views too. The smoke
+    # test runs even when that check fails, so that one run reports both.
     name: Development wiki and smoke test (MediaWiki ${{ matrix.mediawiki }}, PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
     # The smoke test ends with measurements on 3,000 synthetic proposal pages.
-    timeout-minutes: 35
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -134,12 +135,16 @@ jobs:
           npm ci
           npx playwright-core install --with-deps --only-shell chromium
       - name: Build the dev wiki (Page Forms, Semantic MediaWiki where supported, synthetic data grouped by the engine)
+        id: setup
         run: bash mediawiki/dev/setup.sh
       - name: Accessibility of the views in Vector 2022 and MinervaNeue at 320 and 1280 px (axe-core, contrast, width)
         run: bash mediawiki/dev/a11y.sh
       - name: Smoke test
+        id: smoke
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bash mediawiki/dev/smoke.sh
       - name: One command for a grouping round (round.sh)
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
         run: bash mediawiki/dev/smoke_round.sh
       - name: Logs
         if: failure()
