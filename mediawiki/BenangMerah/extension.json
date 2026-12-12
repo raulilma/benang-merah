@@ -47,7 +47,9 @@
 		"BenangMerahClusters": {
 			"class": "MediaWiki\\Extension\\BenangMerah\\Content\\ClustersContentHandler",
 			"services": [
-				"BenangMerah.WikithonPages"
+				"BenangMerah.WikithonPages",
+				"BenangMerah.ReadingIndex",
+				"BenangMerah.ScreeningReasons"
 			]
 		}
 	},
@@ -59,6 +61,7 @@
 				"BenangMerah.CurationService",
 				"BenangMerah.ProposalPolicy",
 				"BenangMerah.ProposalLookup",
+				"BenangMerah.ScreeningReasons",
 				"LanguageNameUtils",
 				"RevisionLookup"
 			]
@@ -105,9 +108,13 @@
 				"BenangMerah.ProposalLookup",
 				"BenangMerah.WikithonPages",
 				"BenangMerah.MovedPages",
+				"BenangMerah.ReadingIndex",
 				"LinkRenderer",
 				"LanguageNameUtils"
 			]
+		},
+		"schema": {
+			"class": "MediaWiki\\Extension\\BenangMerah\\SchemaHooks"
 		}
 	},
 	"Hooks": {
@@ -116,7 +123,8 @@
 		"MovePageIsValidMove": "main",
 		"ListDefinedTags": "main",
 		"ChangeTagsListActive": "main",
-		"ArticleViewFooter": "readingbox"
+		"ArticleViewFooter": "readingbox",
+		"LoadExtensionSchemaUpdates": "schema"
 	},
 	"MessagesDirs": {
 		"BenangMerah": [

@@ -63,6 +63,8 @@ class CurationService {
 
 	private ProposalLookup $proposals;
 
+	private ScreeningReasons $screening;
+
 	/** The largest page this wiki takes, in bytes. */
 	private int $maxSize;
 
@@ -73,6 +75,7 @@ class CurationService {
 	 * @param ReadOnlyMode $readOnlyMode
 	 * @param int $maxArticleSize The largest page this wiki takes, in kibibytes ($wgMaxArticleSize)
 	 * @param ProposalLookup $proposals Says which proposals a curator may move
+	 * @param ScreeningReasons $screening Keeps the screening reasons a save takes out
 	 */
 	public function __construct(
 		WikithonPages $pages,
@@ -80,7 +83,8 @@ class CurationService {
 		ITextFormatter $contentLanguageFormatter,
 		ReadOnlyMode $readOnlyMode,
 		int $maxArticleSize,
-		ProposalLookup $proposals
+		ProposalLookup $proposals,
+		ScreeningReasons $screening
 	) {
 		$this->pages = $pages;
 		$this->wikiPageFactory = $wikiPageFactory;
@@ -88,6 +92,7 @@ class CurationService {
 		$this->readOnlyMode = $readOnlyMode;
 		$this->maxSize = $maxArticleSize * 1024;
 		$this->proposals = $proposals;
+		$this->screening = $screening;
 	}
 
 	/**
@@ -214,7 +219,10 @@ class CurationService {
 	 * The proposals' words are left out: the page keeps a pointer to each
 	 * proposal, and views read its words from the proposal's page. A result
 	 * imported before the wiki worked that way loses its copy of the words with
-	 * its next save, a curator action included.
+	 * its next save, a curator action included. So does what the engine's
+	 * screening found: the page gives read_first in place of the reasons, and
+	 * a result that still carries them, such as one imported before the wiki
+	 * kept them apart, has them kept for curators (see ScreeningReasons).
 	 *
 	 * @param Authority|UserIdentity $performer
 	 * @param Title $title
@@ -238,6 +246,7 @@ class CurationService {
 		if ( !$size->isOK() ) {
 			return $size;
 		}
+		$reasons = ( new ClustersDocument( $data ) )->getScreeningReasons();
 		$updater = $this->wikiPageFactory->newFromTitle( $title )->newPageUpdater( $performer );
 		// Compare and swap: refuse to overwrite an edit that came in after the result was read.
 		if ( $updater->hasEditConflict( $expectedParent ? $expectedParent->getId() : 0 ) ) {
@@ -253,6 +262,9 @@ class CurationService {
 		if ( !$status->isOK() ) {
 			return $status;
 		}
+		if ( $reasons && $revision ) {
+			$this->screening->record( $revision->getPageId(), $reasons );
+		}
 		return StatusValue::newGood( [
 			'revision' => $revision,
 			'parent' => $expectedParent,
@@ -261,13 +273,15 @@ class CurationService {
 	}
 
 	/**
-	 * @param stdClass $data A result; the engine's file may still carry words
-	 * @return ClustersContent The page content it is saved as: without the proposals' words
+	 * @param stdClass $data A result; the engine's file may still carry words and
+	 *  screening reasons
+	 * @return ClustersContent The page content it is saved as: without the proposals'
+	 *  words, and with read_first in place of the screening reasons
 	 */
 	public function newContent( stdClass $data ): ClustersContent {
-		return new ClustersContent(
-			FormatJson::encode( ClustersDocument::withoutWords( $data ), "\t", FormatJson::UTF8_OK )
-		);
+		return new ClustersContent( FormatJson::encode(
+			ClustersDocument::withoutReasons( ClustersDocument::withoutWords( $data ) ), "\t", FormatJson::UTF8_OK
+		) );
 	}
 
 	/**

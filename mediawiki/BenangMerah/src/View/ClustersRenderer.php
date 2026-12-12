@@ -462,11 +462,19 @@ class ClustersRenderer {
 	}
 
 	/**
+	 * The flagged proposals, for curators: each with its reasons in the reader's
+	 * language, the proposal it repeats, and the engine's own note. A wiki's copy
+	 * of a result gives read_first in place of the screening reasons, so those,
+	 * and the note that says what was found, come from what the wiki keeps for
+	 * curators apart from the result (see ScreeningReasons).
+	 *
 	 * @param ClustersDocument $doc
 	 * @param Slice|null $slice The page of flags to show; all of them when null
+	 * @param array<string,stdClass> $kept The screening reasons kept for curators, by
+	 *  response id, as ScreeningReasons::get() gives them
 	 * @return string HTML table of flagged responses
 	 */
-	public function renderFlags( ClustersDocument $doc, ?Slice $slice = null ): string {
+	public function renderFlags( ClustersDocument $doc, ?Slice $slice = null, array $kept = [] ): string {
 		$flags = $doc->getFlags();
 		if ( !$flags ) {
 			return Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
@@ -474,12 +482,23 @@ class ClustersRenderer {
 		}
 		$rows = '';
 		foreach ( $slice ? $slice->items( $flags ) : $flags as $flag ) {
+			$responseId = (string)$flag->response_id;
+			$given = is_array( $flag->reasons ?? null ) ? $flag->reasons : [];
+			$note = $flag->detail ?? null;
+			$missing = false;
+			if ( in_array( ClustersDocument::READ_FIRST, $given, true ) ) {
+				$missing = !isset( $kept[$responseId] );
+				if ( !$missing ) {
+					$given = $kept[$responseId]->reasons;
+					$note = $kept[$responseId]->detail ?? null;
+				}
+			}
 			$reasons = [];
-			foreach ( $flag->reasons ?? [] as $reason ) {
+			foreach ( $given as $reason ) {
 				// Messages: benangmerah-flag-empty, benangmerah-flag-too_short, benangmerah-flag-placeholder,
 				// benangmerah-flag-duplicate, benangmerah-flag-field_mismatch, benangmerah-flag-personal_data,
 				// benangmerah-flag-link, benangmerah-flag-needs_care, benangmerah-flag-unscreened_script,
-				// benangmerah-flag-unreadable_script
+				// benangmerah-flag-unreadable_script, benangmerah-flag-read_first
 				$reasons[] = Html::element( 'li', [], $this->msg( "benangmerah-flag-$reason" )->text() );
 			}
 			$details = '';
@@ -489,17 +508,21 @@ class ClustersRenderer {
 						->rawParams( $this->responseLink( $flag->duplicate_of ) )->escaped()
 				);
 			}
-			if ( isset( $flag->detail ) && is_string( $flag->detail ) && trim( $flag->detail ) !== '' ) {
+			if ( is_string( $note ) && trim( $note ) !== '' ) {
 				// The reasons are translated; the engine writes its own note in English only,
 				// so it comes second, labelled, and marked as English.
 				$details .= Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-engine-note' ],
 					Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
 						$this->msg( 'benangmerah-flag-engine-note' )->text() ) . ' ' .
-					self::isolate( $flag->detail, 'en' )
+					self::isolate( $note, 'en' )
 				);
 			}
+			if ( $missing ) {
+				$details .= Html::element( 'p', [ 'class' => 'ext-benangmerah-reasons-missing' ],
+					$this->msg( 'benangmerah-flag-reasons-missing' )->text() );
+			}
 			$rows .= Html::rawElement( 'tr', [],
-				Html::rawElement( 'td', [], $this->responseLink( (string)$flag->response_id ) ) .
+				Html::rawElement( 'td', [], $this->responseLink( $responseId ) ) .
 				Html::rawElement( 'td', [], Html::rawElement( 'ul', [ 'class' => 'ext-benangmerah-reasons' ],
 					implode( '', $reasons ) ) ) .
 				Html::rawElement( 'td', [ 'class' => 'ext-benangmerah-flag-details' ], $details )
@@ -514,6 +537,22 @@ class ClustersRenderer {
 			) ) .
 			Html::rawElement( 'tbody', [], $rows )
 		);
+	}
+
+	/**
+	 * What readers who are not curators see in place of the flagged proposals:
+	 * one line that says that some proposals are not quoted and can be read on
+	 * their pages, when the engine held any back. It names none of them.
+	 *
+	 * @param ClustersDocument $doc
+	 * @return string HTML, empty when the engine held no proposal back
+	 */
+	public function renderNotQuoted( ClustersDocument $doc ): string {
+		if ( !$doc->getScreened() ) {
+			return '';
+		}
+		return Html::element( 'p', [ 'class' => 'ext-benangmerah-notquoted' ],
+			$this->msg( 'benangmerah-notquoted' )->text() );
 	}
 
 	/**

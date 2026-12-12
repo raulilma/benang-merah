@@ -39,7 +39,10 @@ require_once "$IP/maintenance/Maintenance.php";
  * The page keeps a pointer to each quoted proposal and none of its words: the
  * excerpts' text and reading aids are left out, and so are the dictionary
  * glosses, and Special:BenangMerah reads the words from the proposal pages when
- * it shows them.
+ * it shows them. Nor does it say what the engine's screening found: each flag
+ * gives read_first in place of the reasons personal_data, link, needs_care and
+ * unscreened_script, without the engine's note, and the reasons are kept apart
+ * from the page, for curators only (see ScreeningReasons).
  *
  * Usage: php maintenance/run.php BenangMerah:importClusters path/to/clusters.json
  */
@@ -93,8 +96,13 @@ class ImportClusters extends Maintenance {
 		$fields = array_map( static fn ( string $field ): string => "/$field", ClustersDocument::WORD_FIELDS );
 		$glossed = array_intersect( $words, $fields );
 		$quoted = count( $words ) - count( $glossed );
-		// What the page will hold: the result without the proposals' words.
-		$doc = new ClustersDocument( ClustersDocument::withoutWords( $doc->getData() ) );
+		// Kept for curators, apart from the page.
+		$reasons = $doc->getScreeningReasons();
+		// What the page will hold: the result without the proposals' words, and with
+		// read_first in place of what the engine's screening found.
+		$doc = new ClustersDocument(
+			ClustersDocument::withoutReasons( ClustersDocument::withoutWords( $doc->getData() ) )
+		);
 		$curation = $services->get( 'BenangMerah.CurationService' );
 		$force = $this->hasOption( 'force' );
 		$latest = $pages->getLatestRevision( $title );
@@ -116,6 +124,7 @@ class ImportClusters extends Maintenance {
 		}
 		$encode = static fn ( $data ) => FormatJson::encode( $data, "\t", FormatJson::UTF8_OK );
 		if ( $current && $encode( $current->document->getData() ) === $encode( $doc->getData() ) ) {
+			$this->keepReasons( $latest->getPageId(), $reasons );
 			$this->output( "{$title->getPrefixedText()} already holds this result; nothing to do.\n" );
 			return;
 		}
@@ -141,6 +150,7 @@ class ImportClusters extends Maintenance {
 			if ( $encode( self::withoutNewMarks( $current->document->getData() ) )
 				=== $encode( self::withoutNewMarks( $doc->getData() ) )
 			) {
+				$this->keepReasons( $latest->getPageId(), $reasons );
 				$this->output( "{$title->getPrefixedText()} already holds this result, with the curators' " .
 					"work carried over; nothing to do.\n" );
 				return;
@@ -164,6 +174,11 @@ class ImportClusters extends Maintenance {
 		if ( $glossed ) {
 			$this->output( 'The dictionary glosses in the file are left out too: ' .
 				'they repeat the proposals\' words, and the wiki does not show them.' . "\n" );
+		}
+		if ( $reasons ) {
+			$this->output( 'The page gives read_first in place of the screening reasons of ' .
+				( count( $reasons ) === 1 ? 'one proposal' : count( $reasons ) . ' proposals' ) .
+				'; only curators see the reasons, on Special:BenangMerah.' . "\n" );
 		}
 		$carriedText = $carried ? $this->describeCarried( $carried ) : '';
 		if ( $this->hasOption( 'dry-run' ) ) {
@@ -195,11 +210,24 @@ class ImportClusters extends Maintenance {
 			$this->fatalError( "Could not save {$title->getPrefixedText()}." );
 		}
 		$revision = $status->getValue()['revision'];
+		$this->keepReasons( ( $revision ?? $latest )->getPageId(), $reasons );
 		$this->output( ( $latest ? 'Updated' : 'Created' ) . " {$title->getPrefixedText()} ($counts)" .
 			( $revision ? ", revision {$revision->getId()}" : '' ) . ".\n" );
 		if ( $carried ) {
 			$this->output( "As the curators had worked on it, the import $carriedText.\n" );
 		}
+	}
+
+	/**
+	 * Keep the screening reasons of the result the page now holds for curators,
+	 * in place of those of the result it held before.
+	 *
+	 * @param int $pageId The result page
+	 * @param array<string,stdClass> $reasons As ClustersDocument::getScreeningReasons()
+	 *  gives them
+	 */
+	private function keepReasons( int $pageId, array $reasons ): void {
+		$this->getServiceContainer()->get( 'BenangMerah.ScreeningReasons' )->record( $pageId, $reasons );
 	}
 
 	/**

@@ -59,6 +59,15 @@ class ClustersDocument {
 	public const SCREENING = [ 'personal_data', 'link', 'needs_care', 'unscreened_script' ];
 
 	/**
+	 * The one reason a wiki keeps in place of SCREENING (since schema 1.1): the
+	 * proposal is not quoted until a person has read it on its page. The engine
+	 * never writes it. A wiki's copy of a result says no more than this, so that
+	 * a reader of the result does not learn what the engine found where: the
+	 * reasons themselves are kept for curators only (see withoutReasons()).
+	 */
+	public const READ_FIRST = 'read_first';
+
+	/**
 	 * The ways a group can sit at the edge of the threshold (borderline, since
 	 * schema 1.1): split, when a threshold 0.01 higher would divide it, and
 	 * join, when one 0.01 lower would bring more proposals into it.
@@ -661,18 +670,114 @@ class ClustersDocument {
 
 	/**
 	 * @return array<string,true> Ids of the responses the engine flagged for words
-	 *  that a person should read before they are quoted (SCREENING)
+	 *  that a person should read before they are quoted (SCREENING, or READ_FIRST
+	 *  in a wiki's copy)
 	 */
 	public function getScreened(): array {
 		if ( $this->screened === null ) {
 			$this->screened = [];
 			foreach ( $this->getFlags() as $flag ) {
-				if ( array_intersect( self::SCREENING, self::stringList( $flag->reasons ?? [] ) ) ) {
+				if ( self::isHeld( $flag ) ) {
 					$this->screened[(string)( $flag->response_id ?? '' )] = true;
 				}
 			}
 		}
 		return $this->screened;
+	}
+
+	/**
+	 * @param stdClass $flag
+	 * @return bool Whether the flag keeps its proposal from being quoted until a
+	 *  person has read it: with a reason of SCREENING, or READ_FIRST in its place
+	 */
+	public static function isHeld( stdClass $flag ): bool {
+		return (bool)array_intersect(
+			[ ...self::SCREENING, self::READ_FIRST ], self::stringList( $flag->reasons ?? [] )
+		);
+	}
+
+	/**
+	 * What the engine's screening found, as curators see it: for each proposal
+	 * flagged with a reason of SCREENING, all its reasons and the engine's note.
+	 * This is what withoutReasons() takes out of a wiki's copy.
+	 *
+	 * @return array<string,stdClass> By response id: objects with reasons (a list
+	 *  of strings) and, when the engine wrote one, detail
+	 */
+	public function getScreeningReasons(): array {
+		$out = [];
+		foreach ( $this->getFlags() as $flag ) {
+			$reasons = self::stringList( $flag->reasons ?? [] );
+			if ( !array_intersect( self::SCREENING, $reasons ) || !is_string( $flag->response_id ?? null ) ) {
+				continue;
+			}
+			$found = (object)[ 'reasons' => $reasons ];
+			if ( is_string( $flag->detail ?? null ) && trim( $flag->detail ) !== '' ) {
+				$found->detail = $flag->detail;
+			}
+			$out[$flag->response_id] = $found;
+		}
+		return $out;
+	}
+
+	/**
+	 * Where a result says what the engine's screening found, which a wiki's copy
+	 * does not: a flag with a reason of SCREENING, the note of a flag with
+	 * READ_FIRST, and an excerpt marked as masked.
+	 *
+	 * @return string[] JSON Pointers, such as /flags/2/reasons, /flags/3/detail or
+	 *  /unique/4/masked, in document order
+	 */
+	public function getReasonPaths(): array {
+		$paths = [];
+		foreach ( self::excerptsByPath( $this->data ) as $path => $excerpt ) {
+			if ( property_exists( $excerpt, 'masked' ) ) {
+				$paths[] = "$path/masked";
+			}
+		}
+		$flags = $this->data->flags ?? null;
+		foreach ( is_array( $flags ) ? $flags : [] as $f => $flag ) {
+			if ( !$flag instanceof stdClass ) {
+				continue;
+			}
+			if ( array_intersect( self::SCREENING, self::stringList( $flag->reasons ?? [] ) ) ) {
+				$paths[] = "/flags/$f/reasons";
+			}
+			if ( self::isHeld( $flag ) && property_exists( $flag, 'detail' ) ) {
+				$paths[] = "/flags/$f/detail";
+			}
+		}
+		return $paths;
+	}
+
+	/**
+	 * The result as a wiki keeps it, without what the engine's screening found:
+	 * the reasons of SCREENING in each flag become one READ_FIRST, after the
+	 * flag's other reasons; such a flag loses the engine's note, which says what
+	 * was found; and excerpts lose the mark that the engine masked words in its
+	 * own quote, which a wiki does not show. The views do not quote a proposal
+	 * with READ_FIRST, as they quote none with a reason of SCREENING.
+	 *
+	 * @param stdClass $data Decoded clusters.json; not changed
+	 * @return stdClass A copy without them
+	 */
+	public static function withoutReasons( stdClass $data ): stdClass {
+		$copy = json_decode( json_encode( $data, JSON_THROW_ON_ERROR ), false, 512, JSON_THROW_ON_ERROR );
+		foreach ( self::excerptsByPath( $copy ) as $excerpt ) {
+			unset( $excerpt->masked );
+		}
+		$flags = $copy->flags ?? null;
+		foreach ( is_array( $flags ) ? $flags : [] as $flag ) {
+			if ( !$flag instanceof stdClass || !self::isHeld( $flag ) ) {
+				continue;
+			}
+			$reasons = array_values( array_diff(
+				self::stringList( $flag->reasons ?? [] ), [ ...self::SCREENING, self::READ_FIRST ]
+			) );
+			$flag->reasons = [ ...$reasons, self::READ_FIRST ];
+			unset( $flag->detail );
+		}
+		return $copy;
 	}
 
 	/**
