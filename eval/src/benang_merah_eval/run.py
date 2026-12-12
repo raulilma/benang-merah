@@ -372,7 +372,17 @@ def evaluate_model(model: str, steps: Sequence[str], cache_dir: str | None) -> N
         gc.collect()
     if "cost" in steps:
         log(f"{model}: measuring cost")
-        save("cost", cost.run(model, cache_dir, SEED))
+        found = cost.run(model, cache_dir, SEED)
+        default = engine.default_model()
+        if model != default and not engine.is_baseline(model):
+            # Times differ a lot between machines, even of one CPU name, so the
+            # default model is measured beside every other one, for scale.
+            log(f"{model}: measuring {default} on the same machine")
+            found["default_on_this_machine"] = {
+                "model": default,
+                **cost.run(default, cache_dir, SEED),
+            }
+        save("cost", found)
 
 
 def write_summary(cache_dir: str | None = None) -> None:
