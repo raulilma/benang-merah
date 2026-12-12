@@ -521,7 +521,7 @@ class SpecialBenangMerah extends SpecialPage {
 		foreach ( $uniqueSlice->items( $unique ) as $excerpt ) {
 			$quoted[] = (string)( $excerpt->response_id ?? '' );
 		}
-		$renderer = $this->newRenderer( $this->proposalLookup->load( $this->getAuthority(), $named, $quoted ) );
+		$renderer = $this->newRenderer( $this->proposalLookup->load( $this->getAuthority(), $doc, $named, $quoted ) );
 		$forms = $canCurate ? $this->newForms( $result, $renderer ) : null;
 		if ( $forms && $error && $request->wasPosted() ) {
 			// The action was refused: what the curator typed stays in its form.
@@ -650,7 +650,7 @@ class SpecialBenangMerah extends SpecialPage {
 		}
 		$slice = new Slice( count( $members ), $request->getInt( 'bm-offset' ), self::MEMBERS_PER_PAGE );
 		$shown = $slice->items( $members );
-		$proposals = $this->proposalLookup->load( $this->getAuthority(), $shown, [] );
+		$proposals = $this->proposalLookup->load( $this->getAuthority(), $doc, $shown, [] );
 		$renderer = $this->newRenderer( $proposals );
 		$pager = $renderer->pager( $slice, 'members', $this->getPageTitle( $wikithonId ),
 			[ 'bm-members' => $id ], 'bm-offset' );

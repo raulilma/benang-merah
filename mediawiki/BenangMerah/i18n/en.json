@@ -193,6 +193,7 @@
 	"benangmerah-withdrawn": "This proposal was withdrawn, so its words are not shown.",
 	"benangmerah-withdrawn-short": "a withdrawn proposal",
 	"benangmerah-excerpt-screened": "Not quoted here: a person should read this proposal first, for example because the engine found what looks like personal data or a link, or could not check its script word by word. Read it on its page.",
+	"benangmerah-excerpt-changed": "Not quoted here: this proposal changed since the last round, and the engine has not checked its new words yet. Read it on its page.",
 	"benangmerah-excerpt-truncated": "Shortened here; the whole proposal is on its page.",
 	"benangmerah-merged-heading": "Merged into this group",
 	"benangmerah-merged-item": "Group $1, $2 ({{PLURAL:$3|$3 proposal|$3 proposals}})",

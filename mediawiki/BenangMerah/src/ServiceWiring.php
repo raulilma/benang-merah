@@ -102,6 +102,8 @@ return [
 			$services->get( 'BenangMerah.MovedPages' ),
 			$services->getLinkBatchFactory(),
 			$services->getTitleFactory(),
+			$services->getPageStore(),
+			$services->getRevisionLookup(),
 			$source,
 			$logger
 		);
