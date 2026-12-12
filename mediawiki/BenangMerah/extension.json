@@ -80,6 +80,14 @@
 	"LogRestrictions": {
 		"benangmerah": "benangmerah-curate"
 	},
+	"RateLimits": {
+		"benangmerah-consent": {
+			"user": [
+				1000,
+				3600
+			]
+		}
+	},
 	"LogActionsHandlers": {
 		"benangmerah/*": "LogFormatter"
 	},
