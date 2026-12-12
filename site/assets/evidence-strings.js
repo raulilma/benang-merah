@@ -134,8 +134,8 @@ const id = {
       sub: (scored, ideas) => `${idf.num(scored)} usulannya, yang ditulis seputar ${idf.num(ideas)} gagasan`,
       lead: (ideas) => "Terjemahan adalah kasus yang mudah, sebab usulan yang berbagi gagasan biasanya ditulis dengan kata yang berbeda. " +
         `Usulan sintetis ditulis seperti itu, masing-masing untuk membawa satu dari ${idf.num(ideas)} gagasan, jadi usulan itu menunjukkan cara mesin mengelompokkan tulisan semacam itu, dengan pengaturan seperti saat dirilis.`,
-      precision: (p) => [["b", { class: "ev-pairs__n" }, idf.percent(p)], " pasangan usulan yang disatukan mesin dalam satu kelompok memang ditulis untuk membawa gagasan yang sama (presisi pasangan)."],
-      recall: (r) => [["b", { class: "ev-pairs__n" }, idf.percent(r)], " pasangan usulan yang ditulis untuk membawa gagasan yang sama berakhir di satu kelompok (recall pasangan)."],
+      precision: (p) => ["Sebanyak ", ["b", { class: "ev-pairs__n" }, idf.percent(p)], " pasangan usulan yang disatukan mesin dalam satu kelompok memang ditulis untuk membawa gagasan yang sama (presisi pasangan)."],
+      recall: (r) => ["Sebanyak ", ["b", { class: "ev-pairs__n" }, idf.percent(r)], " pasangan usulan yang ditulis untuk membawa gagasan yang sama berakhir di satu kelompok (recall pasangan)."],
       f1: (f1, low, high, confidence) => `F1 pasangan, yang menimbang keduanya, ${idf.hundredth(f1)} (selang kepercayaan ${idf.percent(confidence)}: ${idf.hundredth(low)} sampai ${idf.hundredth(high)}). ` +
         "Jadi mesin menyarankan sedikit kelompok yang biasanya tepat, membiarkan setiap usulan lain tetap tampil sebagai suara unik, dan menyerahkan sebagian besar pengelompokan kepada kurator.",
       checks: (proposals, pairs, floor, close, chance) => `Mesin tetap bisa salah: ${idf.num(proposals)} usulan dengan topik yang tidak saling berkaitan masih membentuk ${idf.num(pairs)} pasangan. ` +

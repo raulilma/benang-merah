@@ -44,7 +44,7 @@ const id = {
     return entries.map(([code, n]) => `${this.num(n)} ${this.langName(code)}`).join(", ");
   },
   art(c) {
-    const lone = c.unique ? ` ${this.num(c.unique)} usulan lain tetap menjadi benang tunggal: suara unik.` : "";
+    const lone = c.unique ? ` Sebanyak ${this.num(c.unique)} usulan lain tetap menjadi benang tunggal: suara unik.` : "";
     return `Tenunan ${this.num(c.woven)} usulan sintetis, satu benang untuk setiap usulan: ${this.byLang(c.byLang)}. ` +
       `Benang merah mengikat ${this.num(c.grouped)} usulan menjadi ${this.num(c.groups)} kelompok.${lone}`;
   },
@@ -72,7 +72,7 @@ const id = {
   chance: "Usulan-usulan ini tidak lebih mirip daripada teks yang tidak berkaitan, yang hanya mirip secara kebetulan; anggap kelompok yang disarankan sebagai petunjuk lemah.",
   chanceMore: "Cara mesin membandingkannya dengan kebetulan",
   chanceNumbers(k) {
-    return `${this.num(k.close)} dari ${this.num(k.pairs)} pasangan usulan yang dibandingkan mesin punya kemiripan paling sedikit ${this.num(k.floor)}, ` +
+    return `Sebanyak ${this.num(k.close)} dari ${this.num(k.pairs)} pasangan usulan yang dibandingkan mesin punya kemiripan paling sedikit ${this.num(k.floor)}, ` +
       `sementara kalimat yang berbeda sudah memberi sekitar ${this.num(k.about)} pasangan seperti itu secara kebetulan. ` +
       `Peluang kebetulan saja memberi sebanyak itu atau lebih adalah ${percentOf(this.locale, k.p)}; mesin baru menganggap usulan lebih mirip daripada kebetulan bila peluang itu di bawah ${percentOf(this.locale, k.alpha)}.`;
   },
@@ -107,7 +107,7 @@ const id = {
   },
   knotName(g, total) {
     const label = g.label ? `: ${g.label.text}` : "";
-    return `Kelompok ${this.num(g.n)} dari ${this.num(total)}${label}. ${this.num(g.threads.length)} usulan.`;
+    return `Kelompok ${this.num(g.n)} dari ${this.num(total)}${label}. Berisi ${this.num(g.threads.length)} usulan.`;
   },
   words(code) {
     return `Kata-kata penulis, bahasa ${this.langName(code)}`;

@@ -114,7 +114,7 @@ const id = {
   allTitle: (n) => `Semua usulan sintetis (${n})`,
   allLead(c) {
     const empty = c.empty ? `; ${c.empty} lainnya kosong, jadi tidak ada yang bisa dibaca` : "";
-    return `${c.read} dari ${c.total} usulan sintetis berisi teks, masing-masing dengan tautannya sendiri${empty}.`;
+    return `Sebanyak ${c.read} dari ${c.total} usulan sintetis berisi teks, masing-masing dengan tautannya sendiri${empty}.`;
   },
   hint: "Di daftar ini, tombol panah atas dan bawah berpindah dari usulan ke usulan, Home dan End ke ujung daftar, dan Enter membuka usulan itu.",
   indexName: "Daftar usulan",
