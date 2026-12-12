@@ -6,6 +6,7 @@ namespace MediaWiki\Extension\BenangMerah\Special;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\DirectionControls;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
+use MediaWiki\Extension\BenangMerah\Consent\GuardianRecord;
 use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\LoadedResult;
 use MediaWiki\Extension\BenangMerah\ProposalLookup;
@@ -965,7 +966,13 @@ class SpecialBenangMerah extends SpecialPage {
 			: $this->msg( 'benangmerah-consent-note' )->rawParams(
 				$linkRenderer->makeLink( $consent, $consent->getText() ),
 				$linkRenderer->makeLink( $optOut, $optOut->getText() ) );
-		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-optout-note' ], $message->escaped() );
+		$guardian = $this->policy->getGuardian()?->getMode();
+		$html = $message->escaped();
+		if ( $guardian === GuardianRecord::UNDER18 || $guardian === GuardianRecord::ALL ) {
+			// Messages: benangmerah-guardian-note-under18, benangmerah-guardian-note-all
+			$html .= ' ' . $this->msg( "benangmerah-guardian-note-$guardian" )->escaped();
+		}
+		return Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-optout-note' ], $html );
 	}
 
 	/**
