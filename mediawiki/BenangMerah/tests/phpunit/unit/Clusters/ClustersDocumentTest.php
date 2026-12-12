@@ -97,6 +97,11 @@ class ClustersDocumentTest extends TestCase {
 			'reasons' => [ 'needs_care', 'unscreened_script' ],
 		];
 		$data->flags[] = (object)[
+			'response_id' => 'WikithonResponse:Uji_02',
+			'reasons' => [ 'too_long' ],
+			'detail' => 'The text is longer than the engine reads; only its start was screened.',
+		];
+		$data->flags[] = (object)[
 			'response_id' => 'WikithonResponse:Uji_06',
 			'reasons' => [ 'unreadable_script' ],
 			'detail' => 'Written in a script the model cannot read.',
@@ -117,6 +122,8 @@ class ClustersDocumentTest extends TestCase {
 			$flags['WikithonResponse:Uji_08'], 'the other reasons stay, before read_first, and the note goes' );
 		$this->assertSame( [ 'read_first' ], $flags['WikithonResponse:Uji_04']['reasons'],
 			'two screening reasons make one read_first' );
+		$this->assertSame( [ 'response_id' => 'WikithonResponse:Uji_02', 'reasons' => [ 'read_first' ] ],
+			$flags['WikithonResponse:Uji_02'], 'too_long is one of them' );
 		$this->assertSame( 'Written in a script the model cannot read.', $flags['WikithonResponse:Uji_06']['detail'],
 			'a flag without a screening reason keeps its note' );
 		$this->assertSame( [ 'empty' ], $flags['WikithonResponse:Uji_09']['reasons'] );
@@ -141,9 +148,15 @@ class ClustersDocumentTest extends TestCase {
 					'masked in quotes. Has 1 link, masked in quotes.',
 			],
 			'WikithonResponse:Uji_04' => (object)[ 'reasons' => [ 'needs_care', 'unscreened_script' ] ],
+			'WikithonResponse:Uji_02' => (object)[
+				'reasons' => [ 'too_long' ],
+				'detail' => 'The text is longer than the engine reads; only its start was screened.',
+			],
 		], $doc->getScreeningReasons(), 'only flags with a screening reason, with all their reasons and the note' );
-		$this->assertSame( [ '/unique/0/masked', '/flags/2/reasons', '/flags/2/detail', '/flags/3/reasons' ],
-			$doc->getReasonPaths() );
+		$this->assertSame( [
+			'/unique/0/masked', '/flags/2/reasons', '/flags/2/detail', '/flags/3/reasons', '/flags/4/reasons',
+			'/flags/4/detail',
+		], $doc->getReasonPaths() );
 	}
 
 	public function testRevisions() {

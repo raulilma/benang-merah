@@ -40,8 +40,8 @@ require_once "$IP/maintenance/Maintenance.php";
  * excerpts' text and reading aids are left out, and so are the dictionary
  * glosses, and Special:BenangMerah reads the words from the proposal pages when
  * it shows them. Nor does it say what the engine's screening found: each flag
- * gives read_first in place of the reasons personal_data, link, needs_care and
- * unscreened_script, without the engine's note, and the reasons are kept apart
+ * gives read_first in place of the reasons personal_data, link, needs_care,
+ * unscreened_script and too_long, without the engine's note, and the reasons are kept apart
  * from the page, for curators only (see ScreeningReasons).
  *
  * Usage: php maintenance/run.php BenangMerah:importClusters path/to/clusters.json

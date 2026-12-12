@@ -109,7 +109,9 @@ class Script:
     punctuation: Mapping[str, str] = field(default_factory=dict)
     """Punctuation, each with its Latin mark, or ``""`` to leave it out."""
     repeat: str = ""
-    """The sign that repeats the word before it (Javanese pangrangkep)."""
+    """The sign that repeats the word before it (Javanese pangrangkep): what
+    was read since the word started, or since the last repeat sign, so that
+    a second sign repeats the next word and not the copy too."""
 
     def run_pattern(self) -> re.Pattern[str]:
         block = f"\\U{self.first:08x}-\\U{self.last:08x}"
@@ -371,6 +373,21 @@ def _read_run(run: str, script: Script) -> str:
             out.append(vowel)
         vowel, sign = None, ""
 
+    # chars[index:letter] are punctuation and chars[letter] is not, so a run
+    # of punctuation is looked through once, not once for each of its marks.
+    letter = 0
+
+    def starts_word(index: int) -> bool:
+        """Whether a letter follows, so a comma or full stop needs a space after it."""
+        nonlocal letter
+        letter = max(letter, index)
+        while letter < len(chars) and chars[letter] in script.punctuation:
+            letter += 1
+        if letter == len(chars):
+            return False
+        char = chars[letter]
+        return not (char in script.digits or char in script.signs or char in script.finals)
+
     index = 0
     while index < len(chars):
         char = chars[index]
@@ -427,25 +444,17 @@ def _read_run(run: str, script: Script) -> str:
             repeated = "".join(out[word:])
             if repeated:
                 out.append("-" + repeated)
+            word = len(out)
         else:
             close()
             mark = script.punctuation.get(char, "")
             if mark:
                 out.append(mark)
-                if mark in ",.;:" and _starts_word(chars[index:], script):
+                if mark in ",.;:" and starts_word(index):
                     out.append(" ")
             word = len(out)
     close()
     return "".join(out)
-
-
-def _starts_word(rest: list[str], script: Script) -> bool:
-    """Whether a letter follows, so a comma or full stop needs a space after it."""
-    for char in rest:
-        if char in script.punctuation:
-            continue
-        return not (char in script.digits or char in script.signs or char in script.finals)
-    return False
 
 
 # Writing Latin text in script ---------------------------------------------

@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import os
+import stat
 import sys
 
 import pytest
@@ -200,6 +201,30 @@ def test_the_output_is_written_whole_or_not_at_all(tmp_path, monkeypatch):
         cli._write('{"new": true}\n', out)
     assert out.read_text(encoding="utf-8") == "{}\n"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["clusters.json", "clusters.json.tmp"]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="file modes are POSIX")
+def test_the_output_is_for_its_owner_only(tmp_path):
+    """A result holds proposals' words and the titles of their pages, so the
+    files the engine writes are readable by their owner only, whatever the
+    umask, and a link where the temporary file goes is never followed."""
+    before = os.umask(0o022)
+    try:
+        code, out = group(tmp_path, "--generated-at", FIXED)
+        report = tmp_path / "laporan.md"
+        assert main(["report", str(out), "-o", str(report)]) == 0
+    finally:
+        os.umask(before)
+    assert code == 0
+    for path in (out, report):
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600, path
+    victim = tmp_path / "victim.txt"
+    victim.write_text("untouched", encoding="utf-8")
+    link = tmp_path / "link.tmp"
+    link.symlink_to(victim)
+    with pytest.raises(FileExistsError):
+        cli._create(link)
+    assert victim.read_text(encoding="utf-8") == "untouched"
 
 
 def test_not_a_number_never_reaches_the_json():

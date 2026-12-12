@@ -3980,7 +3980,8 @@ def check_reading_box(
         screened = {
             flag["response_id"]
             for flag in engine["flags"]
-            if {"personal_data", "link", "needs_care", "unscreened_script"} & set(flag["reasons"])
+            if {"personal_data", "link", "needs_care", "unscreened_script", "too_long"}
+            & set(flag["reasons"])
         }
         mine = next(
             (

@@ -32,7 +32,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 ROOT = Path(__file__).resolve().parent.parent
 # Flags that keep a proposal's words from being quoted (docs/data-format.md#flags).
-SCREENING = {"personal_data", "link", "needs_care", "unscreened_script"}
+SCREENING = {"personal_data", "link", "needs_care", "unscreened_script", "too_long"}
 # What a wiki's copy of a result gives in their place.
 READ_FIRST = "read_first"
 

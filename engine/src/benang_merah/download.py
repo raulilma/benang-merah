@@ -38,6 +38,9 @@ OFFLINE_ENVS = ("BENANG_MERAH_OFFLINE", "HF_HUB_OFFLINE")
 DEFAULT_ENDPOINT = "https://huggingface.co"
 CHUNK = 1 << 20
 _SIDE_FILES = (".part", ".lock", ".verified")
+_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+"""The side files are opened without following a symbolic link, so that a
+link planted in a shared cache folder cannot make a download write elsewhere."""
 """What a download leaves next to a file: the partial download, the lock and the hash note."""
 
 
@@ -104,9 +107,31 @@ def _seen_intact(dest: Path, file: RemoteFile) -> bool:
         return False
 
 
+def _link_in_the_way(path: Path) -> DownloadError:
+    return DownloadError(
+        f"{path} is a symbolic link, which the engine does not follow; remove it and try again"
+    )
+
+
+def _open_side(path: Path, flags: int) -> int:
+    """A descriptor for the side file ``path``, created when missing. A
+    symbolic link there is refused, not followed."""
+    try:
+        return os.open(path, flags | os.O_CREAT | _NOFOLLOW, 0o644)
+    except OSError:
+        if path.is_symlink():
+            raise _link_in_the_way(path) from None
+        raise
+
+
 def _remember_intact(dest: Path, file: RemoteFile) -> None:
-    with contextlib.suppress(OSError):  # a read-only cache: hash again next time
-        dest.with_name(dest.name + ".verified").write_text(_stamp(dest, file), encoding="utf-8")
+    note = dest.with_name(dest.name + ".verified")
+    # A read-only cache, or a link in the way: hash the file again next time.
+    with (
+        contextlib.suppress(OSError, DownloadError),
+        os.fdopen(_open_side(note, os.O_WRONLY | os.O_TRUNC), "w", encoding="utf-8") as out,
+    ):
+        out.write(_stamp(dest, file))
 
 
 def _complete(dest: Path, file: RemoteFile) -> bool:
@@ -122,7 +147,7 @@ def _locked(path: Path) -> Iterator[None]:
         yield
         return
     lock = path.with_name(path.name + ".lock")
-    with lock.open("w") as handle:
+    with os.fdopen(_open_side(lock, os.O_WRONLY), "w") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         try:
             yield
@@ -132,6 +157,8 @@ def _locked(path: Path) -> Iterator[None]:
 
 def _transfer(url: str, part: Path, size: int, timeout: float) -> None:
     """Append the missing bytes of ``url`` to ``part`` until it holds ``size`` bytes."""
+    if part.is_symlink():
+        raise _link_in_the_way(part)
     have = part.stat().st_size if part.exists() else 0
     if have > size:
         part.unlink()
@@ -149,7 +176,8 @@ def _transfer(url: str, part: Path, size: int, timeout: float) -> None:
         elif have:
             log.info("server ignored the resume request, starting %s again", part.name)
             mode = "wb"
-        with part.open(mode) as out:
+        flags = os.O_WRONLY | (os.O_APPEND if mode == "ab" else os.O_TRUNC)
+        with os.fdopen(_open_side(part, flags), mode) as out:
             while chunk := response.read(CHUNK):
                 out.write(chunk)
     got = part.stat().st_size

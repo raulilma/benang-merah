@@ -87,6 +87,39 @@ def test_meta_never_reaches_the_output(tmp_path, hash_embedder):
     assert "meta" not in json.dumps(out)
 
 
+def test_a_proposal_too_long_to_read_in_full_is_grouped_and_never_quoted(
+    tmp_path, hash_embedder, clusters_validator, accounting
+):
+    """Past 20,000 characters a text is not read, so its proposal is flagged
+    too_long: it is grouped and counted on what was read, and none of its words
+    are quoted, not even those at its start."""
+    canary = "kotak-rahasia-7f3a"
+    records = [
+        {"id": f"r{i}", "wikithon": "W", "text": {"id": f"Sekolah perlu ruang konseling {i}"}}
+        for i in range(4)
+    ]
+    long = f"{canary} " + "Sekolah perlu ruang konseling yang nyaman. " * 500
+    records.append({"id": "long", "wikithon": "W", "text": {"id": long}})
+    path = tmp_path / "responses.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+    wikithon = {"id": "W", "question": {"id": "Apa usulmu?"}, "source": "synthetic"}
+    responses = load_responses(path)
+    out = build_document(responses, wikithon, hash_embedder)
+    assert [error.message for error in clusters_validator.iter_errors(out)] == []
+    assert accounting(out) == []
+    assert out["summary"]["responses_total"] == 5
+    assert [flag["reasons"] for flag in out["flags"] if flag["response_id"] == "long"] == [
+        ["too_long"]
+    ]
+    assert canary not in json.dumps(out)
+    assert excerpt(responses[-1], None) == {
+        "response_id": "long",
+        "lang": "id",
+        "text": MASK,
+        "masked": True,
+    }
+
+
 def test_the_page_and_revision_of_each_proposal_are_carried(
     tmp_path, hash_embedder, clusters_validator
 ):

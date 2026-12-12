@@ -559,13 +559,15 @@ class ClustersValidatorTest extends TestCase {
 			'but the wiki does not keep them: the mask, the reasons and the note'
 		);
 		unset( $data->unique[0]->masked );
-		$data->flags[2]->reasons = [ 'unscreened_script' ];
 		unset( $data->flags[2]->detail );
-		$this->assertSame(
-			[ [ 'benangmerah-validation-reasons', [ 1, '/flags/2/reasons' ] ] ],
-			ClustersValidator::reasonErrors( new ClustersDocument( $data ) ),
-			'unscreened_script on its own too'
-		);
+		foreach ( [ 'unscreened_script', 'too_long' ] as $reason ) {
+			$data->flags[2]->reasons = [ $reason ];
+			$this->assertSame(
+				[ [ 'benangmerah-validation-reasons', [ 1, '/flags/2/reasons' ] ] ],
+				ClustersValidator::reasonErrors( new ClustersDocument( $data ) ),
+				"$reason on its own too"
+			);
+		}
 		$data->flags[2]->reasons = [ 'unreadable_script' ];
 		$data->flags[2]->detail = 'Written in a script the model cannot read, so it is listed on its own.';
 		$this->assertSame( [], ClustersValidator::reasonErrors( new ClustersDocument( $data ) ),

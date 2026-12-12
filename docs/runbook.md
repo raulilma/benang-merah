@@ -26,6 +26,7 @@ One command, `round.sh`, runs all three. It stops at the first step that fails a
 - The Linux server the wiki runs on, and an account that may use `sudo` there.
 - MediaWiki 1.43 with Semantic MediaWiki. The export reads proposals through Semantic MediaWiki, which does not support MediaWiki 1.47 yet; on 1.47 a round stops at step 1 ([tested versions](../mediawiki/README.md#tested-versions)).
 - PHP for the command line, the same one that runs the wiki's maintenance scripts.
+- The commands `flock` and `timeout`, from util-linux and GNU coreutils, which Debian, Ubuntu and most other Linux systems always have.
 - About 1 GB of free memory while the engine runs, and disk space for the engine's model (135 MB) and its Python environment ([measured figures](compatibility.md#the-smallest-server-for-the-engine)).
 - Internet once, while installing: for the code, uv, the engine's Python packages and its model. After that a round uses no network at all.
 
@@ -107,6 +108,7 @@ One setting per line, written `NAME=value`. Lines that start with `#` are notes.
 | `QUESTION` | Optional. A question file written by hand, used instead of the one the export writes (see [The Wikithon's question](#the-wikithons-question)). |
 | `DICTIONARY`, `NEEDS_CARE` | Optional. The community's word list for reading aids and keywords, and its list of words that need care ([the engine's README](../engine/README.md#group-responses)). |
 | `SAVE_AS` | Optional. The wiki user that saves the result. Default: `Maintenance script`. |
+| `TIME_LIMIT` | Optional. How long each step of a round may run before it is stopped, and the round with it: seconds, or minutes or hours with `m` or `h`, such as `45m`. Default: `1h`. The first download of the model counts towards the grouping step. |
 | `PHP`, `MODEL`, `MODELS` | Optional. The PHP program (default `php`), the engine's model (default `e5-small`; `e5-small-fp32` gives the same groups on any machine, for a larger download and more memory, see [where the engine runs](compatibility.md#6-where-the-engine-runs)) and the folder of its files (default `models` in `WORK`). |
 
 ### 5. Make the work folder
@@ -218,6 +220,8 @@ The timer runs a round at 02:30 by the server's clock. Change the time in `benan
 | Read its messages | `journalctl -u benang-merah-round.service`, or the log in the work folder |
 | Run a round now | `sudo systemctl start benang-merah-round.service` |
 
+Under the service, a round sees the whole system read only, except the work folder, and no home folders at all, and it is stopped after 4 hours in any case (`TimeoutStartSec`), longer than three steps of `TIME_LIMIT` can take. If the wiki's maintenance scripts write somewhere else, for example to the database folder of a wiki on SQLite, to `$wgCacheDirectory` or to its log files, or if the wiki or the code is under `/home`, change the service as its comments say.
+
 ### Or with cron
 
 Write this one line in a new file, `/etc/cron.d/benang-merah`:
@@ -227,6 +231,8 @@ Write this one line in a new file, `/etc/cron.d/benang-merah`:
 ```
 
 With `--quiet`, a round prints nothing when all goes well, so cron only sends mail when something went wrong (if the server can send mail). The log is complete either way.
+
+What a round prints can name the pages of proposals, and it ends up in cron's mail and in the systemd journal, so both are for the wiki's administrators only: send cron's mail to an administrator (a `MAILTO=` line in the cron file), and let only administrators read the journal (on Debian and Ubuntu, the groups `adm` and `systemd-journal`).
 
 ### By hand
 
@@ -257,7 +263,7 @@ The messages of `round.sh` itself are in English. The messages of its steps are 
 | Code | Meaning |
 |---|---|
 | 0 | All went well. |
-| 1 | A step failed, or the round was stopped part way. The wiki shows what it showed before. |
+| 1 | A step failed or ran longer than `TIME_LIMIT`, or the round was stopped part way. The wiki shows what it showed before. |
 | 2 | A setting, a file or a program is missing or wrong. Nothing ran yet. |
 | 3 | Another round is running. Nothing ran. |
 
@@ -276,16 +282,19 @@ The messages of `round.sh` itself are in English. The messages of its steps are 
 | `Stopped after step 1 of 3 (export): there is no proposal of … to group.` | No proposal may be used yet: nobody has written one, or nobody has said yes. Read the export's report in the log. |
 | `Stopped at step 2 of 3 (grouping), which ended with exit code 3. The engine's model files are missing or damaged …` | The engine's model is missing or damaged, and was not downloaded. Run `--fetch-model` once (install step 6). |
 | `Stopped at step 2 of 3 (grouping), which ended with exit code …` | The engine failed. The `benang-merah: error:` line above it says why and what to do. |
+| `Stopped at step … of 3 (…): it ran longer than the time limit of …` | The step ran longer than `TIME_LIMIT` and was stopped. In step 2 the first download of the model, on a slow connection, can take long: fetch it ahead with `--fetch-model` (install step 6). Otherwise raise `TIME_LIMIT` in the settings. Nothing was saved, unless step 3 had saved the whole result just before. |
 | `Stopped at step 3 of 3 (saving), which ended with exit code …` | The result was not saved. The indented lines above it say why (see the next table). |
 | `The round was stopped (TERM) before it ended.` | The round was stopped, for example with Ctrl+C or `systemctl stop`. The wiki shows what it showed before, or the new result if step 3 had saved it already. |
-| `Another round is still running (process …), so this one did not start.` | Another round is running; wait for it to end. If none is running, for example after the server restarted, delete the folder `round.lock` in the work folder and try again. |
-| `A round that stopped without cleaning up (process …) left its lock behind; it was removed.` | An earlier round was cut off, for example when the server went down, and its lock was cleaned up. Nothing to do. |
+| `Another round is still running (process …), so this one did not start.` | Another round is running; wait for it to end. The lock ends with the round, however it ends, so a round cut off when the server went down keeps no round out. |
+| `A round that stopped without cleaning up (process …) left its lock behind; it was removed.` | A round of an earlier version of `round.sh` was cut off, for example when the server went down, and its lock folder was cleaned up. Nothing to do. |
+| `The lock … cannot be made` | `round.lock` in the work folder is not a file that `www-data` may write. Repeat install step 5. |
 | `Settings: …` | Something in the settings file is wrong; the message names the line and the setting. Fix it in `/etc/benang-merah/round.conf`. |
 | `There is no maintenance/run.php in …` | `WIKI` is not the MediaWiki folder. Set it to the folder that holds `LocalSettings.php`. |
 | `PHP is not found as "php".` | PHP for the command line is not installed, or is somewhere else. Install it, or set `PHP` to its full path. |
 | `The engine is not found at …` or `The engine at … does not start.` | The engine is not installed, or needs installing again. Repeat install step 3. |
 | `QUESTION is …, but that file cannot be read.` | The file is not there, or `www-data` may not read it. The same goes for `DICTIONARY` and `NEEDS_CARE`. |
 | `The work folder … cannot be created or written to by this user.` | Repeat install step 5. |
+| `The command flock is not found.` or `The command timeout is not found.` | Install util-linux (for `flock`) or GNU coreutils (for `timeout`). |
 | `The model … is not downloaded in …, and OFFLINE is yes.` | From `--check`: run `--fetch-model` once. |
 | `The model … could not be downloaded.` | From `--fetch-model`: check the internet connection and try again, or copy the model from another machine (install step 6). |
 
