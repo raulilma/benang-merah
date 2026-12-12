@@ -230,6 +230,14 @@
 			"value": "Benang Merah opt-out",
 			"description": "The category a proposal page joins when its author says no, with or without the namespace prefix. It wins over any yes, in both modes. The category page must exist, or the export stops."
 		},
+		"BenangMerahGuardianRecord": {
+			"value": "under18",
+			"description": "Which proposals need a curator's record, on Special:BenangMerahConsent, that a parent or guardian agreed, in addition to the consent the mode asks for. \"under18\", the default: each proposal whose age band is under 18 or that gives none. \"all\": every proposal, as for a Wikithon that asks no age. \"none\": none, as for a Wikithon of adults only. Any other value keeps every proposal out until it is fixed."
+		},
+		"BenangMerahAgeBandProperty": {
+			"value": "Response age band",
+			"description": "The Semantic MediaWiki property that holds the age band a writer gave, read only to decide whether a proposal needs a guardian's record. An age band counts as 18 or over only when it is a number, or a range whose lowest age is, such as 18, 18+, 18-19 or 20 to 21. Without Semantic MediaWiki, or with null, no proposal has an age band."
+		},
 		"BenangMerahSubobjects": {
 			"value": false,
 			"description": "Whether a subobject of a page, such as one that Semantic MediaWiki's #subobject makes, may be a proposal. false, the default: each proposal needs a page of its own, since consent, the author and review are decided for a whole page. exportResponses.php leaves out every subobject that carries the Wikithon property and counts it, and Special:BenangMerah withdraws any that a result names. true lets a page hold several proposals that all share its consent, its author and its review: only for a Wikithon where that is so."
