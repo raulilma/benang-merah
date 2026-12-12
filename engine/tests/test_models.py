@@ -57,10 +57,9 @@ def test_e5_models_use_the_query_prefix():
         assert spec.prefix == ("query: " if spec.name.startswith("e5-") else "")
 
 
-@pytest.mark.parametrize("name", ["e5-small-fp32", "e5-small-fp16"])
-def test_other_exports_of_e5_small_are_the_same_model(name):
+def test_the_full_precision_export_is_the_same_model_as_e5_small():
     # Only the ONNX file differs, so the vectors differ by rounding alone (#69).
-    small, other = MODELS["e5-small"], MODELS[name]
+    small, other = MODELS["e5-small"], MODELS["e5-small-fp32"]
     assert other.onnx.repo == small.onnx.repo and other.onnx.revision == small.onnx.revision
     assert other.onnx.path != small.onnx.path
     assert other.tokenizer == small.tokenizer

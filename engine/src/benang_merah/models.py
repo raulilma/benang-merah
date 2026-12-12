@@ -18,10 +18,12 @@ sentence, see ``tests/test_onnx_parity.py``). That is the default 8-bit file
 MiniLM, whose default 8-bit file falls short, and the 16-bit file for LaBSE,
 whose 8-bit files all fall far short.
 
-``e5-small-fp32`` and ``e5-small-fp16`` are the same model as ``e5-small`` in
-its full precision (32-bit) and 16-bit exports, for issue #69: the 8-bit
-file rounds a little differently on different CPUs, so the same proposals
-can form slightly different groups on another machine.
+``e5-small-fp32`` is the same model as ``e5-small`` in its full precision
+(32-bit) export. The 8-bit file rounds a little differently on different
+CPUs, so the same proposals can form slightly different groups on another
+machine; the 32-bit file gave the same groups on every CPU measured, for
+about three and a half times the download, half as much memory again and
+about twice the time (#69, engine README).
 
 The ``hash`` entry is not a language model. It is a deterministic character
 n-gram embedding that needs no download, used by the tests and by CI.
@@ -190,33 +192,6 @@ MODELS: dict[str, ModelSpec] = {
             max_tokens=512,
             # Measured like those of e5-small (#69): the 99th percentiles,
             # 0.2771 centred and 0.8965 raw, round to the same floors.
-            group_floor=0.28,
-            raw_group_floor=0.90,
-            neighbour_floor=0.28,
-        ),
-        ModelSpec(
-            name="e5-small-fp16",
-            backend="onnx",
-            dim=384,
-            description=(
-                "Multilingual E5 small with 16-bit weights: the same model as e5-small, "
-                "rounded to 16 bits instead of 8."
-            ),
-            licence="MIT",
-            upstream=_E5_SMALL_UPSTREAM[0],
-            upstream_revision=_E5_SMALL_UPSTREAM[1],
-            onnx=_onnx(
-                *_E5_SMALL,
-                235336732,
-                "0e0fe349c99ea21c6f3aa273af21f7fb753c1e1174ef1647032029c2be3251c3",
-                path="onnx/model_fp16.onnx",
-            ),
-            tokenizer=_E5_SMALL_TOKENIZER,
-            pooling="mean",
-            prefix="query: ",
-            max_tokens=512,
-            graph_optimization="basic",
-            # The floors of e5-small until this export's own are measured (#69).
             group_floor=0.28,
             raw_group_floor=0.90,
             neighbour_floor=0.28,
