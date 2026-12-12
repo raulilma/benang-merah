@@ -123,14 +123,17 @@ $wgBenangMerahAgeBandProperty = 'Response age band';
 
 // The smoke test tries other settings, such as opt-out mode, a category that
 // has no page or the reading box, by writing them to this file, and removes it
-// again. Only those eight settings are read from it, and four more: TemporaryAccounts,
+// again. Only those eight settings are read from it, and six more: TemporaryAccounts,
 // which lets a logged-out visitor edit with a temporary account, as on a wiki that
 // turns them on; BenangMerahDevHidden, the pages that only curators may read,
 // as a wiki can keep pages from some readers with an extension such as Lockdown;
 // BenangMerahDevLocked, the pages that only administrators may read, not
-// even curators; and BenangMerahDevConsentLimit, how many pages an account may
+// even curators; BenangMerahDevConsentLimit, how many pages an account may
 // record on Special:BenangMerahConsent in how many seconds, in place of the
-// extension's 1,000 an hour.
+// extension's 1,000 an hour; BenangMerahDevJobRunRate, how many jobs MediaWiki
+// runs at the end of each web request ($wgJobRunRate); and
+// BenangMerahDevRequestDelay, how many seconds each web request waits before
+// MediaWiki starts on it, so that a job at its end runs that long after it began.
 $benangMerahDevConsent = "$benangMerahDevWork/consent-settings.json";
 if ( is_file( $benangMerahDevConsent ) ) {
 	$benangMerahDevSettings = json_decode( (string)file_get_contents( $benangMerahDevConsent ), true );
@@ -159,6 +162,10 @@ if ( is_file( $benangMerahDevConsent ) ) {
 	$benangMerahDevConsentLimit = $benangMerahDevSettings['BenangMerahDevConsentLimit'] ?? null;
 	if ( is_array( $benangMerahDevConsentLimit ) ) {
 		$wgRateLimits['benangmerah-consent']['user'] = $benangMerahDevConsentLimit;
+	}
+	if ( is_array( $benangMerahDevSettings ) && PHP_SAPI !== 'cli' ) {
+		$wgJobRunRate = (int)( $benangMerahDevSettings['BenangMerahDevJobRunRate'] ?? $wgJobRunRate );
+		sleep( (int)( $benangMerahDevSettings['BenangMerahDevRequestDelay'] ?? 0 ) );
 	}
 	$benangMerahDevHidden = $benangMerahDevSettings['BenangMerahDevHidden'] ?? [];
 	$benangMerahDevLocked = $benangMerahDevSettings['BenangMerahDevLocked'] ?? [];
