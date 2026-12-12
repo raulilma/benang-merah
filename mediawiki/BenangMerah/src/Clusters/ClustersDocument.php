@@ -541,6 +541,39 @@ class ClustersDocument {
 	}
 
 	/**
+	 * What curators turned down for a group and for the groups merged into it,
+	 * which an import takes as turned down for the group they joined.
+	 *
+	 * @param stdClass $group
+	 * @return array<string,string> The id of the group whose record holds each of
+	 *  them, by response id: the group's own first, then the merged groups' in
+	 *  stored order
+	 */
+	public function getCombinedDeclined( stdClass $group ): array {
+		$declined = [];
+		foreach ( array_merge( [ $group ], $this->getMergedInto( (string)$group->id ) ) as $holder ) {
+			foreach ( self::getDeclined( $holder ) as $responseId ) {
+				$declined[$responseId] ??= (string)$holder->id;
+			}
+		}
+		return $declined;
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return string[] The proposals turned down for the group, or for a group
+	 *  merged into it, that the result still places, elsewhere than in the group
+	 *  or a group merged into it
+	 */
+	public function getOpenDeclined( stdClass $group ): array {
+		$own = array_flip( $this->getCombinedMembers( $group ) );
+		return array_values( array_filter(
+			array_map( 'strval', array_keys( $this->getCombinedDeclined( $group ) ) ),
+			fn ( string $responseId ) => $this->getPlace( $responseId ) !== null && !isset( $own[$responseId] )
+		) );
+	}
+
+	/**
 	 * @param stdClass $group
 	 * @return string[] The proposals suggested for the group that the result
 	 *  still places, elsewhere than in the group or a group merged into it

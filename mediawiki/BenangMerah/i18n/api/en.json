@@ -22,12 +22,13 @@
 	"apihelp-benangmerah-paramvalue-op-dismiss": "Take the entry on the list of decisions to look at that names the group given with <var>group</var> off the list, without giving its decisions to any group.",
 	"apihelp-benangmerah-paramvalue-op-take": "Move the proposals given with <var>proposals</var>, which the last import suggested for the group given with <var>group</var>, into that group, each from where it is now.",
 	"apihelp-benangmerah-paramvalue-op-decline": "Turn down the proposals given with <var>proposals</var> as suggestions for the group given with <var>group</var>. They stay where they are, and no import suggests them for that group again.",
-	"apihelp-benangmerah-param-group": "The group id, such as <kbd>g3</kbd>. For <kbd>move</kbd> and <kbd>split</kbd>: the group the proposals are in, or <kbd>unique</kbd> for the unique voices. For <kbd>give</kbd> and <kbd>dismiss</kbd>: the group that an entry on the list of decisions to look at names, which no group of the result has. For <kbd>take</kbd> and <kbd>decline</kbd>: the group the proposals are suggested for.",
+	"apihelp-benangmerah-paramvalue-op-undecline": "Take back turning down the proposals given with <var>proposals</var> for the group given with <var>group</var>, so that an import may suggest them for it again. They stay where they are.",
+	"apihelp-benangmerah-param-group": "The group id, such as <kbd>g3</kbd>. For <kbd>move</kbd> and <kbd>split</kbd>: the group the proposals are in, or <kbd>unique</kbd> for the unique voices. For <kbd>give</kbd> and <kbd>dismiss</kbd>: the group that an entry on the list of decisions to look at names, which no group of the result has. For <kbd>take</kbd> and <kbd>decline</kbd>: the group the proposals are suggested for. For <kbd>undecline</kbd>: the group they were turned down for.",
 	"apihelp-benangmerah-param-label": "For <kbd>rename</kbd>: the new label. An empty label removes the label in that language.",
 	"apihelp-benangmerah-param-lang": "For <kbd>rename</kbd>: the language code of the label, such as <kbd>id</kbd> or <kbd>jv</kbd>.",
 	"apihelp-benangmerah-param-note": "For <kbd>note</kbd>, where it is required: the note. An empty value removes the note.",
 	"apihelp-benangmerah-param-into": "For <kbd>merge</kbd>: the id of the group to merge into. For <kbd>move</kbd>: the id of the group to move the proposals into, or <kbd>unique</kbd> to move them out of every group. For <kbd>give</kbd>: the id of the group that takes the decisions.",
-	"apihelp-benangmerah-param-proposals": "For <kbd>move</kbd>, <kbd>split</kbd>, <kbd>take</kbd> and <kbd>decline</kbd>: the proposals, each by the title of its page.",
+	"apihelp-benangmerah-param-proposals": "For <kbd>move</kbd>, <kbd>split</kbd>, <kbd>take</kbd>, <kbd>decline</kbd> and <kbd>undecline</kbd>: the proposals, each by the title of its page.",
 	"apihelp-benangmerah-param-baserevid": "The revision the decision is based on. If a group the decision acts on, or the entry on the list of decisions to look at that it acts on, changed since, nothing is saved and an edit conflict is reported; a change to another group is kept, and the decision is made on the latest revision. Leave out to act on the latest revision.",
 	"apihelp-benangmerah-example-confirm": "Confirm group g1.",
 	"apihelp-benangmerah-example-rename": "Set the Indonesian label of group g1.",
@@ -35,5 +36,6 @@
 	"apihelp-benangmerah-example-move": "Move two unique voices into group g1.",
 	"apihelp-benangmerah-example-split": "Make a new group of two proposals from group g1.",
 	"apihelp-benangmerah-example-give": "Give group g2 the decisions that the list of decisions to look at keeps for group g5.",
-	"apihelp-benangmerah-example-decline": "Turn down a proposal suggested for group g1."
+	"apihelp-benangmerah-example-decline": "Turn down a proposal suggested for group g1.",
+	"apihelp-benangmerah-example-undecline": "Take back turning down a proposal for group g1."
 }

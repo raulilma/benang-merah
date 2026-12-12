@@ -7,8 +7,9 @@ a11y.clusters.json, which holds what is hardest to show: a curator's label
 with a long unbroken word, a note with a long address, keywords in two
 languages, a merged group, a rejected one, borderline marks, unique voices
 with their closest groups, members with their similarities and one a curator
-moved, proposals new since the last import, suggestions for a group, decisions
-an import could not carry over, an empty proposal and a duplicate with the
+moved, proposals new since the last import, suggestions for a group and a
+proposal curators turned down for it, decisions an import could not carry
+over, an empty proposal and a duplicate with the
 engine's English notes, a proposal held back from quotes for a link, which a
 reader sees only as a line saying that some proposals are not quoted and a
 curator sees with its reason, close proposals in other languages, and the note
@@ -20,8 +21,9 @@ curators. It turns the reading box on, then runs tools/site-check/wiki.mjs on
   the controls of the first group open, the notice of a saved action and a
   menu for each decision an import could not carry over;
 - the page of one group's proposals, for a reader, and for a curator, with a
-  box for each and the menu of where to move them, and a box for each proposal
-  suggested for the group;
+  box for each and the menu of where to move them, a box for each proposal
+  suggested for the group, and one for each proposal turned down for it, with
+  the button that takes the decline back;
 - the page of the unique voices, the merge page of a group, and
   Special:BenangMerahConsent, for a curator;
 - the result page in the BenangMerah namespace;
