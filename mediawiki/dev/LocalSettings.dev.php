@@ -105,7 +105,9 @@ $wgBenangMerahFieldMap = [
 
 // The smoke test tries other settings, such as opt-out mode, a category that
 // has no page or the reading box, by writing them to this file, and removes it
-// again. Only those six settings are read from it.
+// again. Only those six settings are read from it, and TemporaryAccounts, which
+// lets a logged-out visitor edit with a temporary account, as on a wiki that
+// turns them on.
 $benangMerahDevConsent = "$benangMerahDevWork/consent-settings.json";
 if ( is_file( $benangMerahDevConsent ) ) {
 	$benangMerahDevSettings = json_decode( (string)file_get_contents( $benangMerahDevConsent ), true );
@@ -120,5 +122,11 @@ if ( is_file( $benangMerahDevConsent ) ) {
 		if ( is_array( $benangMerahDevSettings ) && array_key_exists( $name, $benangMerahDevSettings ) ) {
 			$GLOBALS["wg$name"] = $benangMerahDevSettings[$name];
 		}
+	}
+	// MediaWiki gives a temporary account only to a visitor who may create an account.
+	if ( is_array( $benangMerahDevSettings ) && ( $benangMerahDevSettings['TemporaryAccounts'] ?? false ) === true ) {
+		$wgAutoCreateTempUser['enabled'] = true;
+		$wgGroupPermissions['*']['edit'] = true;
+		$wgGroupPermissions['*']['createaccount'] = true;
 	}
 }

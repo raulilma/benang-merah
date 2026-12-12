@@ -70,6 +70,16 @@ with or without a redirect; and a consent setting that cannot be used keeps
 every proposal out of the views and stops the export, saying why. With
 Semantic MediaWiki, the export is checked to agree in each mode.
 
+Then what each revision answered, which Benang Merah records as the revision
+is saved: an administrator gives the response template's consent switch a
+default, which puts a proposal saved without a yes in the consent category,
+yet the proposal stays withdrawn, and so it does once another account adds a
+yes, though rendering its author's first revision now would say yes; once the
+author saves a yes, it is used. A proposal written with a temporary account,
+whose yes is not taken as its author's, is withdrawn too, though opt-out mode
+uses it. With Semantic MediaWiki, the export agrees, and leaves out a proposal
+kept as a subobject of a page, counted as such.
+
 Then which pages are proposals: a page in Writer's user space that uses the
 response template, in a result next to a proposal, is neither quoted, linked
 nor named, and the export leaves it out and only counts it, until the setting
@@ -205,6 +215,21 @@ RENAMED_PAGE = "WikithonResponse:Smoke_test_proposal_renamed"
 # Its synthetic words in Javanese, and its author's own Indonesian version.
 WRITER_WORDS = "Iki usulan sintetis kanggo nguji persetujuan"
 WRITER_GLOSS = "Ini usulan sintetis untuk menguji persetujuan"
+# A Wikithon whose result quotes a proposal that Writer saves without a yes
+# and names one that a temporary account writes; and a page that holds a
+# proposal of its own and another one as a subobject. The response template,
+# and the start of its consent switch, which the check gives a default, as an
+# administrator might while tidying the template.
+ANSWERS_WIKITHON = "Wikithon:Smoke_test_answers"
+ANSWERS_RESULT_PAGE = f"BenangMerah:{ANSWERS_WIKITHON}"
+ANSWERED_PAGE = "WikithonResponse:Smoke_test_saved_answer"
+TEMPORARY_PAGE = "WikithonResponse:Smoke_test_temporary_account"
+SUBOBJECT_PAGE = "WikithonResponse:Smoke_test_subobjects"
+ANSWERED_WORDS = "Usulan sintetis yang jawabannya dicatat saat disimpan"
+KONSELOR = "WikithonResponse:Contoh_konselor_teman"
+TEMPLATE = "Template:WikithonResponse"
+CONSENT_SWITCH = "{{#switch:{{lc:{{{consent|}}}}}|"
+CONSENT_DEFAULT = "{{#switch:{{lc:{{{consent|}}}}}{{#if:{{{consent|}}}||yes}}|"
 # The file in the work folder where LocalSettings.dev.php finds other settings
 # for which proposals are used, and what the views say about consent.
 CONSENT_SETTINGS = "consent-settings.json"
@@ -1761,6 +1786,196 @@ def check_consent(
         # A failure above is the one to report.
         with contextlib.suppress(SystemExit):
             clean_up()
+
+
+def check_answers(
+    base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str], smw: bool
+) -> None:
+    """Consent comes from what each revision answered when it was saved, never from
+    the templates as they are now, and only a named account is an author."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    writer = Session(base)
+    writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    classmate = Session(base)
+    classmate.login(credentials["CLASSMATE_USER"], credentials["CLASSMATE_PASS"])
+    visitor = Session(base)
+    anon = Session(base)
+    path = f"Special:BenangMerah/{ANSWERS_WIKITHON}"
+    # The template as the seed has it, even after a run that stopped halfway.
+    template = page_text(admin, TEMPLATE).replace(CONSENT_DEFAULT, CONSENT_SWITCH)
+
+    def view() -> str:
+        status, _, html = anon.get("index.php", title=path, uselang="en")
+        if status != 200:
+            raise SystemExit(f"FAILED: {path} answered {status}")
+        return html
+
+    def withdrawn(html: str) -> bool:
+        return WITHDRAWN in html and ANSWERED_WORDS not in html and not names(html, ANSWERED_PAGE)
+
+    def save(session: Session, title: str, text: str, summary: str) -> dict:
+        answer = session.api(
+            action="edit", title=title, text=text, summary=summary, token=session.token()
+        )
+        if "newrevid" not in answer.get("edit", {}):
+            raise SystemExit(f"FAILED: {summary}: {answer}")
+        return answer["edit"]
+
+    def write(session: Session, consent: str, summary: str) -> None:
+        write_proposal(session, ANSWERED_PAGE, ANSWERS_WIKITHON, ANSWERED_WORDS, summary, consent)
+
+    def exported(when: str, *expected: str) -> None:
+        if not smw:
+            return
+        answer = export_wikithon(mw, ANSWERS_WIKITHON, "--verbose")
+        check(
+            answer.returncode == 0 and all(line in answer.stderr for line in expected),
+            f"{when}, exportResponses.php agrees",
+            answer.stderr.strip()[-600:],
+        )
+
+    def use_template(text: str, summary: str) -> None:
+        # Reading it back also waits for the save's own updates, which queue the jobs
+        # that render the pages using it again.
+        if page_text(admin, TEMPLATE) != text:
+            save(admin, TEMPLATE, text, summary)
+            check(page_text(admin, TEMPLATE) == text, f"{summary}: the template is saved")
+        run_maintenance(mw, "runJobs")
+
+    def clean_up() -> None:
+        other_settings(work, None)
+        use_template(template, "Smoke test: put the consent switch back")
+        delete_pages(admin, ANSWERED_PAGE, TEMPORARY_PAGE, SUBOBJECT_PAGE, ANSWERS_RESULT_PAGE)
+
+    clean_up()
+    try:
+        # Writer saves a proposal without a yes. A logged-out visitor writes one with a
+        # temporary account and says yes. A result quotes the first and names the second.
+        write(writer, "", "Smoke test: write a proposal without a yes")
+        other_settings(work, {"TemporaryAccounts": True})
+        params = {"wikithon": ANSWERS_WIKITHON, "title_id": "Usulan sintetis", "consent": "yes"}
+        params |= {"text_id": "Usulan sintetis dari akun sementara.", "synthetic": "yes"}
+        text = "{{WikithonResponse\n" + "".join(f"|{k}={v}\n" for k, v in params.items()) + "}}"
+        saved = save(visitor, TEMPORARY_PAGE, text, "Smoke test: write with a temporary account")
+        author = first_author(anon, TEMPORARY_PAGE)
+        check(
+            author.startswith("~"),
+            "a logged-out visitor writes a proposal with a temporary account and says yes",
+            f"{author!r}: {saved}",
+        )
+        proposals = {QUOTED_RESPONSE: ANSWERED_PAGE, KONSELOR: TEMPORARY_PAGE}
+        import_result(mw, root, work, ANSWERS_WIKITHON, proposals)
+        html = view()
+        check(withdrawn(html), "a proposal saved without a yes is withdrawn")
+        check(
+            not names(html, TEMPORARY_PAGE),
+            "a yes saved with a temporary account is not its author's, as with an IP address",
+        )
+        exported(
+            "for both",
+            f"no consent: {ANSWERED_PAGE}",
+            f"consent not given by the author: {TEMPORARY_PAGE}",
+        )
+        other_settings(work, {"TemporaryAccounts": True, "BenangMerahConsentMode": "opt-out"})
+        check(
+            names(view(), TEMPORARY_PAGE),
+            "in opt-out mode, the proposal written with a temporary account is used",
+        )
+        other_settings(work, {"TemporaryAccounts": True})
+
+        # The template gets a default for its consent switch: every page that has no
+        # answer now renders in the consent category, as its category links show.
+        tidied = template.replace(CONSENT_SWITCH, CONSENT_DEFAULT, 1)
+        check(tidied != template, "the response template has the consent switch this check changes")
+        use_template(tidied, "Smoke test: give the consent switch a default")
+        check(
+            "Category:Benang Merah consent" in categories_of(anon, ANSWERED_PAGE),
+            "after the template change, the proposal's category links name the consent category",
+        )
+        check(
+            withdrawn(view()),
+            "a template change does not turn the revision saved without a yes into a yes",
+        )
+        exported("after the template change", f"no consent: {ANSWERED_PAGE}")
+        write(classmate, "yes", "Smoke test: say yes on someone else's page")
+        check(
+            withdrawn(view()),
+            "nor does it make the author's first revision the one that said yes, "
+            "once another account adds a yes",
+        )
+        exported(
+            "once another account adds a yes",
+            f"consent not given by the author: {ANSWERED_PAGE}",
+        )
+        use_template(template, "Smoke test: put the consent switch back")
+
+        # The author's own yes, as it is saved, counts.
+        write(writer, "", "Smoke test: take the yes back")
+        write(writer, "yes", "Smoke test: say yes")
+        check(names(view(), ANSWERED_PAGE), "once its author saves a yes, the proposal is used")
+
+        if smw:
+            # One page per proposal: a proposal kept as a subobject shares its page's
+            # consent, author and review, so the export leaves it out.
+            subobject = (
+                f"{{{{#subobject:another_proposal|Response wikithon={ANSWERS_WIKITHON}"
+                "|Response text id=Usulan sintetis kedua di halaman yang sama.}}"
+            )
+            write_proposal(
+                writer,
+                SUBOBJECT_PAGE,
+                ANSWERS_WIKITHON,
+                "Usulan sintetis pertama",
+                "Smoke test: write a page that holds a proposal",
+            )
+            text = page_text(admin, SUBOBJECT_PAGE) + "\n" + subobject
+            save(writer, SUBOBJECT_PAGE, text, "Smoke test: keep a second proposal as a subobject")
+            check(
+                page_text(admin, SUBOBJECT_PAGE).endswith(subobject),
+                "a page keeps a second proposal as a subobject",
+            )
+            answer = export_wikithon(mw, ANSWERS_WIKITHON, "--verbose")
+            ids = [record["id"] for record in records_of(answer)]
+            check(
+                answer.returncode == 0
+                and SUBOBJECT_PAGE in ids
+                and not any("#" in record_id for record_id in ids)
+                and f"a subobject, not a page of its own: {SUBOBJECT_PAGE}#another_proposal"
+                in answer.stderr,
+                "exportResponses.php leaves out a proposal kept as a subobject, and says so",
+                answer.stderr.strip()[-600:],
+            )
+    finally:
+        # A failure above is the one to report.
+        with contextlib.suppress(SystemExit):
+            clean_up()
+
+
+def page_text(session: Session, title: str) -> str:
+    """The wikitext of a page's latest revision, or "" without a page."""
+    page = session.api(
+        action="query", prop="revisions", titles=title, rvprop="content", rvslots="main"
+    )["query"]["pages"][0]
+    if "revisions" not in page:
+        return ""
+    return page["revisions"][0]["slots"]["main"]["content"]
+
+
+def first_author(session: Session, title: str) -> str:
+    """Who made the first revision of a page."""
+    page = session.api(
+        action="query", prop="revisions", titles=title, rvprop="user", rvdir="newer", rvlimit="1"
+    )["query"]["pages"][0]
+    return page.get("revisions", [{}])[0].get("user", "")
+
+
+def categories_of(session: Session, title: str) -> list[str]:
+    """The categories a page is in, as its category links say."""
+    page = session.api(action="query", prop="categories", titles=title, cllimit="50")["query"][
+        "pages"
+    ][0]
+    return [category["title"] for category in page.get("categories", [])]
 
 
 def other_settings(work: Path, values: dict | None) -> None:
@@ -4387,6 +4602,7 @@ def main() -> None:
     else:
         check_export_needs_smw(args.mw)
     check_consent(args.base, args.mw, args.root, args.work, credentials, args.smw)
+    check_answers(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_proposal_pages(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_reviewed(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_pinned(args.base, args.mw, args.root, args.work, credentials, args.smw)
