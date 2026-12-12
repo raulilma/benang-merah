@@ -201,7 +201,8 @@ final class Moves {
 
 	/**
 	 * Add an empty group for a split, after the group split, or after the last
-	 * group for unique voices. Its id is the next free one.
+	 * group for unique voices. Its id is the next free one, above the groups
+	 * on the list of decisions an import could not carry over too.
 	 *
 	 * @param string $from
 	 * @return string The new group's id
@@ -215,6 +216,11 @@ final class Moves {
 			}
 			if ( $group->id === $from ) {
 				$position = $index + 1;
+			}
+		}
+		foreach ( $this->doc->getUncarried() as $entry ) {
+			if ( preg_match( '/^g([0-9]+)$/D', (string)( $entry->group ?? '' ), $m ) ) {
+				$last = max( $last, (int)$m[1] );
 			}
 		}
 		$id = 'g' . ( $last + 1 );

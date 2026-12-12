@@ -100,6 +100,7 @@ final class Carry {
 		$carry = new self( $was, $new );
 		$carry->keep();
 		$carry->dropSmallGroups();
+		$carry->letGo();
 		[ $groups, $suggested ] = $carry->engineGroups();
 		$carry->assemble( $groups, $suggested );
 		return $carry->report( $suggested );
@@ -148,9 +149,9 @@ final class Carry {
 
 	/**
 	 * Remove each kept group left with fewer than two proposals. The one it
-	 * may have left joins the group it was merged into, or else goes where the
-	 * engine puts it; groups merged into it become groups of their own; and its
-	 * decisions go on the list.
+	 * may have left joins the group it was merged into, and stays there as a
+	 * moved proposal does, or else goes where the engine puts it; groups
+	 * merged into it are merged no longer; and its decisions go on the list.
 	 */
 	private function dropSmallGroups(): void {
 		// A group merged into another goes first, so that the proposal it may
@@ -174,6 +175,8 @@ final class Carry {
 				if ( isset( $this->kept[$target] ) ) {
 					$this->setMembers( $this->kept[$target], [ ...$this->kept[$target]->members, $last ] );
 					$this->stays[$last] = $target;
+					// The curators' merge put it there, so the next import keeps it there too.
+					$this->moved[$last] = $target;
 				}
 			}
 			foreach ( $this->kept as $other ) {
@@ -192,6 +195,44 @@ final class Carry {
 			$this->removed[] = $id;
 			unset( $this->kept[$id] );
 		}
+	}
+
+	/**
+	 * Let go of each kept group that has no reason left to be kept: one that
+	 * was merged into a removed group, one whose groups merged into it were
+	 * all removed, or one that a curator moved only proposals into that are
+	 * gone. Its proposals go where the engine puts them, and its decisions
+	 * follow them as those of any group that is not kept. So the next import
+	 * keeps the same groups, and importing the same result again changes
+	 * nothing.
+	 */
+	private function letGo(): void {
+		$movedInto = array_flip( array_values( $this->moved ) );
+		do {
+			$changed = false;
+			$targets = [];
+			foreach ( $this->kept as $group ) {
+				if ( ClustersDocument::getStatus( $group ) === 'merged' ) {
+					$targets[(string)( $group->curation->merged_into ?? '' )] = true;
+				}
+			}
+			foreach ( $this->kept as $id => $group ) {
+				$id = (string)$id;
+				if ( ClustersDocument::getStatus( $group ) !== 'auto'
+					|| isset( $targets[$id] )
+					|| isset( $movedInto[$id] )
+				) {
+					continue;
+				}
+				foreach ( $group->members as $member ) {
+					if ( ( $this->stays[$member] ?? null ) === $id ) {
+						unset( $this->stays[$member] );
+					}
+				}
+				unset( $this->kept[$id] );
+				$changed = true;
+			}
+		} while ( $changed );
 	}
 
 	/**
@@ -515,7 +556,8 @@ final class Carry {
 		$quoted = array_values( array_filter(
 			$group->representatives, static fn ( stdClass $excerpt ) => isset( $in[$excerpt->response_id] )
 		) );
-		$group->representatives = $quoted ?: [ $this->representative( $members ) ];
+		// A group left without proposals is removed later; it quotes none until then.
+		$group->representatives = $quoted ?: ( $members ? [ $this->representative( $members ) ] : [] );
 		unset( $group->cohesion, $group->borderline );
 	}
 

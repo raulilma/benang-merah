@@ -133,6 +133,22 @@ class CarryTest extends TestCase {
 		self::assertSame( [], $validator->validate( $carried->data ), 'the carried result is valid' );
 	}
 
+	/**
+	 * Carrying the result over again, from the same new result, changes
+	 * nothing but the marks of new proposals.
+	 */
+	private static function assertSameAgain( Carried $carried, stdClass $next ): void {
+		$again = Carry::carry( $carried->data, $next );
+		$expected = json_decode( json_encode( $carried->data ) );
+		if ( isset( $expected->curation ) ) {
+			unset( $expected->curation->new );
+			if ( !get_object_vars( $expected->curation ) ) {
+				unset( $expected->curation );
+			}
+		}
+		self::assertEquals( $expected, $again->data, 'a second import changes nothing' );
+	}
+
 	/** The result curators worked on in the README's example. */
 	private static function worked(): stdClass {
 		return self::result( [
@@ -313,7 +329,7 @@ class CarryTest extends TestCase {
 			'the last proposals of g1 and g2 go where the engine puts them, which is no group once G stays' );
 		$this->assertSame( self::ids( 'A' ), ClustersDocument::getSuggested( self::group( $carried, 'g4' ) ) );
 		$doc = new ClustersDocument( $carried->data );
-		$this->assertSame( [], $doc->getMoved() );
+		$this->assertSame( [ self::P . 'G' => 'g4' ], $doc->getMoved(), 'and stays there at the next import' );
 		$this->assertEquals( [
 			(object)[ 'group' => 'g1', 'status' => 'confirmed', 'note' => 'Bagus', 'proposals' => self::ids( 'A' ) ],
 			(object)[ 'group' => 'g2', 'status' => 'rejected', 'proposals' => self::ids( 'E' ) ],
@@ -323,17 +339,67 @@ class CarryTest extends TestCase {
 		self::assertValid( $carried );
 	}
 
-	public function testGroupsMergedIntoARemovedGroupBecomeGroupsOfTheirOwn() {
+	public function testGroupsMergedIntoARemovedGroupAreLetGo() {
 		$worked = self::result( [
 			'g1' => [ 'AB', [ 'status' => 'confirmed' ] ],
+			'g2' => [ 'CD', [ 'status' => 'merged', 'merged_into' => 'g1', 'note' => 'Catatan' ] ],
+		], '' );
+		$next = self::result( [ 'g1' => [ 'ACDE' ] ], '' );
+		$carried = Carry::carry( $worked, $next );
+		// g1 kept one proposal, so it went; g2 has no reason left to be kept,
+		// and its note follows its proposals.
+		$this->assertSame( [ 'g2' => 'ACDE' ], self::groups( $carried ) );
+		$this->assertSame( 'auto', ClustersDocument::getStatus( self::group( $carried, 'g2' ) ) );
+		$this->assertSame( 'Catatan', ClustersDocument::getNote( self::group( $carried, 'g2' ) ) );
+		$this->assertSame( [], $carried->kept );
+		$this->assertSame( [ 'g1' ], $carried->removed );
+		$this->assertSame( [ 'g2' ], $carried->carried );
+		self::assertValid( $carried );
+		self::assertSameAgain( $carried, $next );
+	}
+
+	public function testTheLastProposalOfAMergedGroupStaysInTheGroupItWasMergedInto() {
+		$worked = self::result( [
+			'g1' => [ 'AB' ],
+			'g2' => [ 'CD', [ 'status' => 'merged', 'merged_into' => 'g1' ] ],
+		], 'E' );
+		$next = self::result( [ 'g1' => [ 'ABE' ] ], 'D' );
+		$carried = Carry::carry( $worked, $next );
+		$this->assertSame( [ 'g1' => 'ABD' ], self::groups( $carried ) );
+		$this->assertSame( self::ids( 'E' ), self::group( $carried, 'g1' )->curation->suggested );
+		$this->assertSame( [ self::P . 'D' => 'g1' ], ( new ClustersDocument( $carried->data ) )->getMoved() );
+		$this->assertSame( [ 'g2' ], $carried->removed );
+		self::assertValid( $carried );
+		self::assertSameAgain( $carried, $next );
+	}
+
+	public function testAGroupKeptForAMoveIsLetGoWhenTheMovedProposalIsGone() {
+		$worked = self::result( [ 'g1' => [ 'ABK' ], 'g2' => [ 'CD' ] ], 'E', [
+			'moved' => [ self::ids( 'K' )[0] => 'g1' ],
+		] );
+		$next = self::result( [ 'g1' => [ 'ABE' ], 'g2' => [ 'CD' ] ], '' );
+		$carried = Carry::carry( $worked, $next );
+		$this->assertSame( [ 'g1' => 'ABE', 'g2' => 'CD' ], self::groups( $carried ) );
+		$this->assertSame( [], $carried->kept );
+		$this->assertSame( 0, $carried->moves );
+		$this->assertSame( 1, $carried->withdrawn );
+		self::assertValid( $carried );
+		self::assertSameAgain( $carried, $next );
+	}
+
+	public function testAGroupLeftWithoutTheGroupsMergedIntoItIsLetGo() {
+		$worked = self::result( [
+			'g1' => [ 'AB', [ 'priority' => true ] ],
 			'g2' => [ 'CD', [ 'status' => 'merged', 'merged_into' => 'g1' ] ],
 		], '' );
-		$carried = Carry::carry( $worked, self::result( [ 'g1' => [ 'ACD' ] ], '' ) );
-		$this->assertSame( [ 'g2' => 'CD' ], self::groups( $carried ) );
-		$this->assertSame( 'auto', ClustersDocument::getStatus( self::group( $carried, 'g2' ) ) );
-		$this->assertSame( 'A', self::unique( $carried ) );
-		$this->assertSame( [ 'g2' ], $carried->kept );
+		$next = self::result( [ 'g1' => [ 'ABE' ] ], '' );
+		$carried = Carry::carry( $worked, $next );
+		$this->assertSame( [ 'g1' => 'ABE' ], self::groups( $carried ) );
+		$this->assertTrue( self::group( $carried, 'g1' )->curation->priority );
+		$this->assertSame( [ 'g2' ], $carried->removed );
+		$this->assertSame( [ 'g1' ], $carried->carried );
 		self::assertValid( $carried );
+		self::assertSameAgain( $carried, $next );
 	}
 
 	public function testTheListStaysAcrossImports() {

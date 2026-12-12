@@ -227,6 +227,16 @@ class MovesTest extends TestCase {
 		$this->assertSame( 7, $change->data->summary->responses_grouped );
 	}
 
+	public function testANewGroupTakesNoIdOnTheListOfDecisions() {
+		$data = self::fixture();
+		$data->curation = (object)[ 'uncarried' => [
+			(object)[ 'group' => 'g7', 'note' => 'Catatan', 'proposals' => self::ids( '01' ) ],
+		] ];
+		$change = Curation::apply( $data, 'split', 'g1', [ 'proposals' => self::ids( '01', '02' ) ] );
+		$this->assertSame( [ 2, 'g1', 'g8' ], $change->summaryParams );
+		self::assertStillValid( $change );
+	}
+
 	public function testMoveRules() {
 		$data = self::fixture();
 		self::assertFails( 'benangmerah-error-move-choose', [], static fn () => self::move( $data, 'g1', [], 'g2' ) );
