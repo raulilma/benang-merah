@@ -3,10 +3,12 @@
 
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
 use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
+use MediaWiki\Extension\BenangMerah\Consent\AgeBands;
 use MediaWiki\Extension\BenangMerah\Consent\CategorySetting;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentHistory;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentLog;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
+use MediaWiki\Extension\BenangMerah\Consent\GuardianRecord;
 use MediaWiki\Extension\BenangMerah\Consent\RevisionAnswers;
 use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\Export\FieldMap;
@@ -144,6 +146,19 @@ return [
 				array_filter( ReviewedRevisions::EXTENSIONS, [ $registry, 'isLoaded' ] ),
 				$services->getConnectionProvider(),
 				LoggerFactory::getInstance( 'BenangMerah' )
+			),
+			new GuardianRecord(
+				$config->get( 'BenangMerahGuardianRecord' ),
+				$services->get( 'BenangMerah.ConsentLog' ),
+				// Without Semantic MediaWiki, or a property to read, no proposal has an age band.
+				$registry->isLoaded( 'SemanticMediaWiki' ) && is_string( $config->get( 'BenangMerahAgeBandProperty' ) )
+					&& $config->get( 'BenangMerahAgeBandProperty' ) !== ''
+					? new AgeBands(
+						StoreFactory::getStore(),
+						$services->get( 'BenangMerah.RevisionData' ),
+						$config->get( 'BenangMerahAgeBandProperty' )
+					)
+					: null
 			)
 		);
 	},

@@ -6,6 +6,7 @@ namespace MediaWiki\Extension\BenangMerah;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentDecision;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
+use MediaWiki\Extension\BenangMerah\Consent\GuardianRecord;
 use MediaWiki\Title\Title;
 use Wikimedia\Message\MessageValue;
 
@@ -20,9 +21,11 @@ use Wikimedia\Message\MessageValue;
  * (ProposalPages); which of its revisions is used (ReviewedRevisions): where
  * FlaggedRevs or Approved Revs reviews it, the one a reviewer accepted, even
  * while a later edit waits for review, and otherwise the latest, as long as
- * that revision may be read; and whether its consent counts on that revision
- * (ConsentPolicy). So neither the consent, the history nor the words of a page
- * that is not a proposal page are ever read.
+ * that revision may be read; whether its consent counts on that revision
+ * (ConsentPolicy); and, where it needs one, whether a curator recorded a
+ * parent's or guardian's agreement (GuardianRecord). So neither the consent,
+ * the history nor the words of a page that is not a proposal page are ever
+ * read.
  *
  * Everything is keyed by page id, so a proposal keeps its answer when its page
  * is moved, as long as it stays among the proposal pages.
@@ -38,6 +41,8 @@ class ProposalPolicy {
 
 	private ReviewedRevisions $review;
 
+	private ?GuardianRecord $guardian;
+
 	/** @var MessageValue[]|null */
 	private ?array $problems = null;
 
@@ -45,11 +50,18 @@ class ProposalPolicy {
 	 * @param ProposalPages $pages
 	 * @param ConsentPolicy $consent
 	 * @param ReviewedRevisions $review
+	 * @param GuardianRecord|null $guardian Who needs a guardian's agreement; null for nobody
 	 */
-	public function __construct( ProposalPages $pages, ConsentPolicy $consent, ReviewedRevisions $review ) {
+	public function __construct(
+		ProposalPages $pages,
+		ConsentPolicy $consent,
+		ReviewedRevisions $review,
+		?GuardianRecord $guardian = null
+	) {
 		$this->pages = $pages;
 		$this->consent = $consent;
 		$this->review = $review;
+		$this->guardian = $guardian;
 	}
 
 	/**
@@ -74,6 +86,13 @@ class ProposalPolicy {
 	}
 
 	/**
+	 * @return GuardianRecord|null Who needs a guardian's agreement; null for nobody
+	 */
+	public function getGuardian(): ?GuardianRecord {
+		return $this->guardian;
+	}
+
+	/**
 	 * @return MessageValue[] What makes the settings unusable, in the order the
 	 *  questions are asked; empty when they are fine
 	 */
@@ -82,6 +101,7 @@ class ProposalPolicy {
 			$this->problems = array_merge(
 				$this->pages->getProblems(),
 				$this->consent->getProblems(),
+				$this->guardian ? $this->guardian->getProblems() : [],
 				$this->review->getProblems()
 			);
 		}
@@ -123,6 +143,9 @@ class ProposalPolicy {
 			}
 		}
 		$consent = $usable ? $this->consent->decide( array_intersect_key( $proposals, $usable ), $pending ) : [];
+		if ( $this->guardian && $consent ) {
+			$consent = $this->guardian->apply( $consent, $proposals, $pending );
+		}
 
 		foreach ( $byId as $id => $page ) {
 			$answer = $chosen[$id] ?? null;
