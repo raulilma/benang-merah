@@ -29,7 +29,7 @@ Di `LocalSettings.php` ([konfigurasi](../mediawiki/README.md#configuration)):
 
 ## Perlindungan
 
-- [ ] **Lindungi templat usulan, templat yang dipakainya, dan formulirnya** untuk pengurus saja, karena semuanya menentukan jawaban setiap simpanan baru; jawaban lama sudah tercatat.
+- [ ] **Lindungi templat usulan, templat yang dipakainya, dan formulirnya** untuk pengurus saja, karena semuanya menentukan jawaban setiap penyimpanan baru; jawaban lama sudah tercatat.
 - [ ] **Nama halaman yang netral**, misalnya nomor, karena hasil dan riwayatnya menyebut usulan menurut nama halamannya, juga setelah usulan ditarik. Di Page Forms: `{{{info|page name=WikithonResponse:<unique number;start=1>}}}`, ditautkan dengan `#formlink`, karena `#forminput` meminta nama halaman ([Page Forms](https://www.mediawiki.org/wiki/Extension:Page_Forms/Linking_to_forms#The_one-step_process)).
 - [ ] **Siapa yang membaca hasil:** secara bawaan, semua pembaca wiki. Hasil tidak memuat kata-kata usulan, tetapi menyebut halaman usulan serta menampilkan label dan catatan kurator, jadi catatan tidak memuat nama, kontak, atau usia. Membatasinya butuh ekstensi seperti Lockdown, yang menurut MediaWiki tidak bisa diandalkan untuk itu ([alasannya](https://www.mediawiki.org/wiki/Security_issues_with_authorization_extensions)). Benang Merah mengikutinya, dan `{{#benangmerah:}}` menampilkan tautan, bukan kelompok, bila pembaca yang tidak masuk log tidak boleh membaca hasilnya ([sematan](../mediawiki/README.md#5-show-the-priorities)).
 
