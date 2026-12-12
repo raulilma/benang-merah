@@ -31,10 +31,11 @@ use Wikimedia\Rdbms\IConnectionProvider;
  * over, or the answers of one of its revisions are recorded. The reading
  * index tells which results pin a proposal to the page that changed (see
  * ReadingIndex). A block that hides a user's name, or its end, hides or shows
- * every revision they made, so it drops what is kept for every result. When
- * the object cache does not take such a purge, for example because its
- * database is busy, the purge is logged and made again from a job
- * (DecisionPurgeJob).
+ * every revision they made, so it drops what is kept for every result. For
+ * some seconds after such a purge, every view decides again, even one that
+ * comes a moment after another view kept (see isFresh()). When the object
+ * cache does not take such a purge, for example because its database is busy,
+ * the purge is logged and made again from a job (DecisionPurgeJob).
  *
  * So it is kept only for a result that pins every proposal it names to a
  * page (revisions, since schema 1.1), and only once the reading index holds
@@ -217,6 +218,26 @@ class DecisionCache {
 	}
 
 	/**
+	 * Whether a view may use what the object cache gives back for a result: only
+	 * while no purge holds it off, so that for about 11 seconds after a purge
+	 * (WANObjectCache::HOLDOFF_TTL) every view decides again. In those seconds,
+	 * WANObjectCache::getWithSetCallback() gives back a value kept less than 50 to
+	 * 100 ms before, if it was kept after the purge. But the object cache keeps the
+	 * time of a purge in whole seconds, so a value kept just before a purge, in the
+	 * same second, counts as kept after it: a view right after another would count
+	 * with what the first kept, without a record or an edit made between them. So
+	 * the views read what is kept with get() and keep with set() instead.
+	 *
+	 * @param mixed $value What WANObjectCache::get() gave back, false when nothing is kept
+	 * @param float|null $curTTL The time to live it gave with the value: negative once a
+	 *  purge holds the value off or it expired, null when nothing is kept
+	 * @return bool
+	 */
+	public static function isFresh( $value, ?float $curTTL ): bool {
+		return is_array( $value ) && $curTTL !== null && $curTTL > 0;
+	}
+
+	/**
 	 * @param int $resultPageId The result page
 	 * @param ClustersDocument $doc The result it holds
 	 * @param callable():string[] $decide Which of the result's proposals the policy uses
@@ -229,28 +250,30 @@ class DecisionCache {
 		if ( !$this->cache || $resultPageId <= 0 || $marker === null ) {
 			return null;
 		}
-		$used = $this->cache->getWithSetCallback(
-			$this->valueKey( $resultPageId, $marker ),
-			self::TTL,
-			function ( $old, &$ttl, array &$setOpts ) use ( $resultPageId, $marker, $decide ) {
-				if ( !$this->keep ) {
-					$ttl = WANObjectCache::TTL_UNCACHEABLE;
-				} else {
-					$dbr = $this->dbProvider->getReplicaDatabase();
-					$lag = $dbr->getSessionLagStatus();
-					$setOpts['lag'] = $lag['lag'];
-					$setOpts['since'] = $lag['since'];
-					// Asked first, from the same database as the decisions: once the index
-					// holds the result's pages, a later change to one of them finds it.
-					if ( !$this->index->has( $resultPageId, $marker ) ) {
-						$ttl = WANObjectCache::TTL_UNCACHEABLE;
-					}
-				}
-				return array_values( array_map( 'strval', $decide() ) );
-			},
-			[ 'checkKeys' => $this->checkKeys( $resultPageId ) ]
-		);
-		return is_array( $used ) ? $used : null;
+		$key = $this->valueKey( $resultPageId, $marker );
+		$curTTL = null;
+		$kept = $this->cache->get( $key, $curTTL, $this->checkKeys( $resultPageId ) );
+		if ( self::isFresh( $kept, $curTTL ) ) {
+			return $kept;
+		}
+		if ( !$this->keep ) {
+			return array_values( array_map( 'strval', $decide() ) );
+		}
+		$lag = $this->dbProvider->getReplicaDatabase()->getSessionLagStatus();
+		// Asked first, from the same database as the decisions: once the index
+		// holds the result's pages, a later change to one of them finds it.
+		$indexed = $this->index->has( $resultPageId, $marker );
+		$started = microtime( true );
+		$used = array_values( array_map( 'strval', $decide() ) );
+		if ( $indexed ) {
+			$this->cache->set( $key, $used, self::TTL, [
+				'lag' => $lag['lag'],
+				'since' => $lag['since'],
+				'walltime' => microtime( true ) - $started,
+				'creating' => $kept === false,
+			] );
+		}
+		return $used;
 	}
 
 	/**
@@ -267,12 +290,11 @@ class DecisionCache {
 		if ( !$this->cache || $resultPageId <= 0 || $marker === null ) {
 			return null;
 		}
-		$ttl = null;
+		$curTTL = null;
 		$used = $this->cache->get(
-			$this->valueKey( $resultPageId, $marker ), $ttl, $this->checkKeys( $resultPageId )
+			$this->valueKey( $resultPageId, $marker ), $curTTL, $this->checkKeys( $resultPageId )
 		);
-		// A negative time to live: purged or expired since it was kept.
-		return is_array( $used ) && $ttl !== null && $ttl > 0 ? $used : null;
+		return self::isFresh( $used, $curTTL ) ? $used : null;
 	}
 
 	/**

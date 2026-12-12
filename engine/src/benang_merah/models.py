@@ -26,8 +26,8 @@ files all fall far short. The authors of E5 large instruct publish only a
 (32-bit) export. The 8-bit file rounds a little differently on different
 CPUs, so the same proposals can form slightly different groups on another
 machine; the 32-bit file gave the same groups on every CPU measured, for
-about three and a half times the download, about 365 MB more memory and
-about twice the time (#69, engine README).
+3.6 times the download, about 365 MB more memory and about twice the time
+(#69, engine README).
 
 Next to each floor, a model can carry the shares of pairs of different NusaX
 sentences that reach it, in one language and in two (``ChanceShares``). The
