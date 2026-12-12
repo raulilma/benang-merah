@@ -8,6 +8,25 @@
 
 .ext-benangmerah {
 	max-width: 60em;
+	// A long unbroken string, such as an address pasted into a note or a
+	// label with no spaces, breaks where it must instead of making the page
+	// wider than a narrow screen.
+	overflow-wrap: break-word;
+}
+
+// A table with too many columns for the screen scrolls sideways in its box
+// instead of the page. ClustersRenderer::scrollBox() makes the box a named
+// region with a tab stop, so it can be scrolled with the keyboard, and the
+// skin's focus ring shows it; ext.benangMerah.scroll keeps the tab stop only
+// while the box can scroll.
+.ext-benangmerah-scroll {
+	// The table's margin goes to the box, so the space around it stays.
+	margin: 1em 0;
+	overflow-x: auto;
+
+	> table {
+		margin: 0;
+	}
 }
 
 .ext-benangmerah-term {
@@ -172,6 +191,9 @@
 	gap: @spacing-50;
 
 	h3 {
+		// A flex item is at least as wide as its longest word unless told
+		// otherwise, and a label may be one long word.
+		min-width: 0;
 		margin: 0;
 		padding: 0;
 	}
@@ -353,6 +375,11 @@
 }
 
 .ext-benangmerah-form {
+	// A fieldset is at least as wide as its widest content unless told otherwise.
+	fieldset {
+		min-width: 0;
+	}
+
 	.cdx-field {
 		margin-bottom: @spacing-75;
 	}
@@ -449,19 +476,6 @@
 	.ext-benangmerah-excerpt-note,
 	.ext-benangmerah-excerpt-source {
 		margin-left: 0;
-	}
-
-	// A table with too many columns for a narrow screen scrolls sideways in
-	// its box instead of the page. The box takes keyboard focus, and the
-	// skin's focus ring shows it.
-	.ext-benangmerah-scroll {
-		// The table's margin goes to the box, so the space around it stays.
-		margin: 1em 0;
-		overflow-x: auto;
-
-		> table {
-			margin: 0;
-		}
 	}
 
 	// A response title, such as WikithonResponse:Sintetis 018, may break
