@@ -10,7 +10,25 @@
 
 > **Status: early prototype, started December 2026.** This is an independent open source project. It is not affiliated with or endorsed by any wiki, organisation or funder named here. The repository holds no real policy proposals from young people: tests and demos use a synthetic dataset written for this project, and the evaluation uses an openly licensed research corpus.
 
-**Try it.** The [demo site](https://raulilma.github.io/benang-merah/en/) weaves a synthetic Wikithon, 72 invented proposals in Indonesian, Javanese and English, into a loom: each proposal is a thread, the red thread ties the groups the engine suggests, and every other proposal stays visible as a unique voice. It also shows how often those groups are right and how many shared ideas they miss, and lets you read a proposal next to the closest ones in other languages. How well the engine matches the same sentence across twelve languages, and in Sasak, and what that costs on an ordinary CPU, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the same result in the wiki, where curators confirm, rename and merge groups as ordinary edits. Whether a given wiki can run it, and what it would need, is a [checklist](docs/compatibility.md) to fill in with the host.
+**Who it is for.** The staff, juries and fellow contributors who read the policy proposals of a Wikithon, on a community wiki that runs MediaWiki.
+
+**What works today.** On an ordinary CPU, the engine suggests a few groups and keeps every other proposal as a unique voice. On the synthetic Wikithon, 86% of the pairs it puts together share an idea, but it finds only 10% of such pairs, so curators do most of the grouping ([evaluation](docs/evaluation.md#choosing-the-grouping-rule)). How well it matches the same sentence across twelve languages, and in Sasak, and what that costs, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the result in the wiki, where curators confirm, reject, rename, merge and split groups and move proposals, each as an ordinary edit.
+
+**What does not, yet.** It has not run on a real Wikithon, and no threshold is tuned on real proposals. Its flags are guesses for a person to check. It never translates.
+
+**Try it in five minutes.** The [demo site](https://raulilma.github.io/benang-merah/en/) weaves a synthetic Wikithon, 72 invented proposals in Indonesian, Javanese and English, into a loom: each proposal is a thread, the red thread ties the groups the engine suggests, and every other proposal stays visible as a unique voice. It also shows how often those groups are right and how many shared ideas they miss, and lets you read a proposal next to the closest ones in other languages. Or run the engine on the synthetic Wikithon with [uv](https://docs.astral.sh/uv/); the first run downloads a 135 MB model:
+
+```sh
+git clone https://github.com/raulilma/benang-merah
+cd benang-merah/engine && uv sync
+uv run benang-merah group ../data/synthetic/responses.jsonl \
+    --wikithon ../data/synthetic/wikithon.json \
+    --dictionary ../data/synthetic/dictionary.tsv \
+    -o synthetic.clusters.json
+uv run benang-merah report synthetic.clusters.json --lang en > report.md
+```
+
+Whether a given wiki can run it, and what it would need, is a [checklist](docs/compatibility.md) to fill in with the host.
 
 ![The demo site: what Benang Merah does, the sections of the page, and the synthetic Wikithon's question above the loom, where each proposal is a thread dyed by its language, red knots tie the groups the engine suggests and unique voices stay single threads](docs/img/site-en.png)
 

@@ -8,7 +8,25 @@
 
 > **Status: prototipe awal, dimulai Desember 2026.** Ini proyek open source independen, tidak berafiliasi dengan dan tidak didukung oleh wiki, organisasi, atau penyandang dana mana pun yang disebut di sini. Repositori ini tidak memuat usulan kebijakan asli dari anak muda: pengujian dan demo memakai dataset sintetis yang ditulis khusus untuk proyek ini, dan evaluasinya memakai korpus riset berlisensi terbuka.
 
-**Coba sendiri.** [Situs demo](https://raulilma.github.io/benang-merah/) menenun Wikithon sintetis, 72 usulan rekaan dalam bahasa Indonesia, Jawa, dan Inggris, menjadi tenunan: setiap usulan satu benang, benang merah mengikat kelompok yang disarankan mesin, dan setiap usulan lain tetap tampil sebagai suara unik. Situs itu juga menunjukkan seberapa sering kelompok itu tepat dan berapa banyak gagasan bersama yang terlewat, dan memungkinkan Anda membaca sebuah usulan di samping usulan terdekat dalam bahasa lain. Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, juga dalam bahasa Sasak, dan berapa biayanya di CPU biasa, ada di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris). [Ekstensi MediaWiki](mediawiki/), yang diuji di rilis dukungan jangka panjang 1.43 dan 1.47, menyimpan hasil yang sama di wiki, tempat kurator mengonfirmasi, mengganti nama, dan menggabungkan kelompok sebagai suntingan biasa. Bisa tidaknya sebuah wiki menjalankannya, dan apa yang dibutuhkan, ada di [daftar periksa](docs/compatibility.id.md) yang diisi bersama tuan rumah.
+**Untuk siapa.** Staf, juri, dan sesama kontributor yang membaca usulan kebijakan sebuah Wikithon, di wiki komunitas yang memakai MediaWiki.
+
+**Yang sudah jalan.** Di CPU biasa, mesin menyarankan sedikit kelompok dan menyimpan setiap usulan lain sebagai suara unik. Pada Wikithon sintetis, 86% pasangan yang disatukannya memang berbagi gagasan, tetapi mesin hanya menemukan 10% dari pasangan seperti itu, jadi sebagian besar pengelompokan dikerjakan kurator ([evaluasi, dalam bahasa Inggris](docs/evaluation.md#choosing-the-grouping-rule)). Seberapa baik mesin ini mencocokkan kalimat yang sama di dua belas bahasa, juga dalam bahasa Sasak, dan berapa biayanya, ada di [docs/evaluation.md](docs/evaluation.md) (bahasa Inggris). [Ekstensi MediaWiki](mediawiki/), yang diuji di rilis dukungan jangka panjang 1.43 dan 1.47, menyimpan hasilnya di wiki; di sana kurator mengonfirmasi, menolak, mengganti nama, menggabungkan, dan memecah kelompok serta memindahkan usulan, masing-masing sebagai suntingan biasa.
+
+**Yang belum.** Alat ini belum pernah dipakai di Wikithon sungguhan, dan belum ada ambang yang ditala pada usulan asli. Penandanya hanya dugaan yang harus dicek orang. Alat ini tidak pernah menerjemahkan.
+
+**Coba dalam lima menit.** [Situs demo](https://raulilma.github.io/benang-merah/) menenun Wikithon sintetis, 72 usulan rekaan dalam bahasa Indonesia, Jawa, dan Inggris, menjadi tenunan: setiap usulan satu benang, benang merah mengikat kelompok yang disarankan mesin, dan setiap usulan lain tetap tampil sebagai suara unik. Situs itu juga menunjukkan seberapa sering kelompok itu tepat dan berapa banyak gagasan bersama yang terlewat, dan memungkinkan Anda membaca sebuah usulan di samping usulan terdekat dalam bahasa lain. Atau jalankan mesinnya pada Wikithon sintetis dengan [uv](https://docs.astral.sh/uv/); saat pertama dijalankan, mesin mengunduh model 135 MB:
+
+```sh
+git clone https://github.com/raulilma/benang-merah
+cd benang-merah/engine && uv sync
+uv run benang-merah group ../data/synthetic/responses.jsonl \
+    --wikithon ../data/synthetic/wikithon.json \
+    --dictionary ../data/synthetic/dictionary.tsv \
+    -o synthetic.clusters.json
+uv run benang-merah report synthetic.clusters.json > laporan.md
+```
+
+Bisa tidaknya sebuah wiki menjalankannya, dan apa yang dibutuhkan, ada di [daftar periksa](docs/compatibility.id.md) yang diisi bersama tuan rumah.
 
 ![Situs demo: apa yang dilakukan Benang Merah, bagian-bagian halamannya, dan pertanyaan Wikithon sintetis di atas tenunan, tempat setiap usulan menjadi benang yang diwarnai menurut bahasanya, simpul merah mengikat kelompok yang disarankan mesin, dan suara unik tetap menjadi benang tunggal](docs/img/site-id.png)
 
