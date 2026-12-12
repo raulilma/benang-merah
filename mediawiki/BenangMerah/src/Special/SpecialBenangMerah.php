@@ -507,7 +507,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$html .= $groupsPager;
 		if ( !$groups ) {
 			$html .= Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
-				$this->msg( 'benangmerah-groups-none' )->text() );
+				$this->msg( ClustersRenderer::noGroupsKey( $doc ) )->text() );
 		}
 
 		$uniquePager = $renderer->pager( $uniqueSlice, 'unique', $page,

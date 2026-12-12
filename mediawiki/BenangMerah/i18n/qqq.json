@@ -124,6 +124,7 @@
 	"benangmerah-heading-flags": "Heading on a result: proposals flagged for a human look.",
 	"benangmerah-groups-intro": "Introduction to the groups on [[Special:BenangMerah]].",
 	"benangmerah-groups-none": "Shown when a result has no groups.",
+	"benangmerah-groups-noresponses": "Shown instead of {{msg-mw|benangmerah-groups-none}} when a result holds no proposals at all, such as one the engine made from an export that found none.",
 	"benangmerah-unique-intro": "Introduction to the unique voices on [[Special:BenangMerah]].",
 	"benangmerah-unique-none": "Shown under the unique voices heading when the result has none.",
 	"benangmerah-flags-intro": "Introduction to the flagged proposals on [[Special:BenangMerah]].",

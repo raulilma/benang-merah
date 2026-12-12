@@ -124,6 +124,7 @@
 	"benangmerah-heading-flags": "Flagged proposals",
 	"benangmerah-groups-intro": "Each group gathers proposals that share an idea, whatever language they were written in. The quotes are the contributors' own words, in the language they wrote in; a reading aid follows when one is available.",
 	"benangmerah-groups-none": "No groups were formed.",
+	"benangmerah-groups-noresponses": "This result holds no proposals, so there was nothing to group.",
 	"benangmerah-unique-intro": "Proposals that share no idea with the others. They are kept and shown, never dropped.",
 	"benangmerah-unique-none": "There are no unique voices in this result.",
 	"benangmerah-flags-intro": "Proposals that may need a human look, such as one with no text or a title left as the form's default. A flag is a suggestion, not a judgement, and nothing is deleted because of it. A flagged proposal that has text is still in a group or among the unique voices. A proposal with words that look like personal data or a link, or that are on the community's list of words to read first, is not quoted here, so that a person reads it on its page first.",

@@ -350,6 +350,15 @@ class ClustersRenderer {
 	}
 
 	/**
+	 * @param ClustersDocument $doc
+	 * @return string The message for a result without groups: one that holds no
+	 *  proposals at all says so, rather than that no groups were formed
+	 */
+	public static function noGroupsKey( ClustersDocument $doc ): string {
+		return $doc->getCount( 'responses_total' ) === 0 ? 'benangmerah-groups-noresponses' : 'benangmerah-groups-none';
+	}
+
+	/**
 	 * Where a long list stands: which items this page shows, and links to the
 	 * pages before and after it. The links name what they lead to, so they make
 	 * sense on their own, without a script.
@@ -495,7 +504,7 @@ class ClustersRenderer {
 		}
 		if ( $rows === '' ) {
 			return $html . Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
-				$this->msg( 'benangmerah-groups-none' )->text() );
+				$this->msg( self::noGroupsKey( $doc ) )->text() );
 		}
 		$pager = $this->pager( $slice, 'groups', $special, [], 'bm-groups', 'ext-benangmerah-groups' );
 		return $html . $pager . self::scrollBox(

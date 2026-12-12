@@ -38,7 +38,8 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   the API, importClusters.php and the consent page say so, with the reason,
   and save nothing; that with Semantic MediaWiki, an export for a misspelt
   Wikithon id stops and writes nothing; and that a result without proposals
-  replaces one with proposals only with --force;
+  replaces one with proposals only with --force, and its views say that it
+  holds none;
 - that once a quoted proposal is opted out, and once its page is deleted,
   Special:BenangMerah shows that it was withdrawn, without its words or its
   name, and that no new revision, raw view, diff or API answer carries the
@@ -2839,6 +2840,20 @@ def check_empty_results(
             == 0,
             "with --force it does",
             (done.stdout + done.stderr)[-400:],
+        )
+        anon = Session(base)
+        views = [
+            anon.get("index.php", title=f"Special:BenangMerah/{EMPTY_WIKITHON}", uselang="en"),
+            anon.get("index.php", title=EMPTY_RESULT_PAGE, uselang="en"),
+        ]
+        check(
+            all(
+                status == 200
+                and "This result holds no proposals, so there was nothing to group." in html
+                and "No groups were formed." not in html
+                for status, _, html in views
+            ),
+            "the views of a result without proposals say it holds none",
         )
     finally:
         delete_pages(admin, EMPTY_RESULT_PAGE)
