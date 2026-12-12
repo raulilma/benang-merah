@@ -2,6 +2,7 @@ import copy
 import json
 import math
 import os
+from collections import Counter
 from dataclasses import replace
 from importlib import metadata
 
@@ -20,9 +21,11 @@ from benang_merah.pipeline import (
     EXCERPT_CHARS,
     Options,
     build_document,
+    closest_groups,
     dictionary_gloss,
     excerpt,
     keyword_text,
+    member_details,
     pick_representatives,
 )
 from benang_merah.responses import InputError, Response, load_responses, load_wikithon
@@ -142,6 +145,83 @@ def test_flagged_responses_are_placed_as_the_format_says(doc):
     assert not {"064", "065"} & (grouped | unique)  # empty: only in flags
     assert {"066", "067", "072"} <= unique  # too short or filler: listed, never grouped
     assert len(grouped) + len(unique) == 70
+
+
+def test_each_member_has_its_language_and_its_similarity_to_the_rest(doc, synthetic):
+    responses, _, _ = synthetic
+    original = {r.id: r.original_lang for r in responses}
+    for g in doc["groups"]:
+        details = g["member_details"]
+        assert list(details) == g["members"]
+        for rid, detail in details.items():
+            assert detail["lang"] == original[rid]
+            assert -1 <= detail["similarity"] <= 1
+        assert Counter(d["lang"] for d in details.values()) == Counter(g["languages"])
+        if g["size"] == 2:
+            # Each of a pair is as similar to the other as the other is to it.
+            first, second = details.values()
+            assert first["similarity"] == second["similarity"]
+
+
+def test_unique_voices_the_engine_compared_point_to_their_closest_group(doc):
+    threshold = doc["generator"]["settings"]["threshold"]["value"]
+    ids = {g["id"] for g in doc["groups"]}
+    pointed = {
+        short(u["response_id"]): u["closest_group"] for u in doc["unique"] if "closest_group" in u
+    }
+    # Too short or only filler: the engine never compared them.
+    assert not {"066", "067", "072"} & set(pointed)
+    assert len(pointed) == len(doc["unique"]) - 3
+    for closest in pointed.values():
+        assert closest["id"] in ids
+        # Average linkage keeps every unique voice below the threshold to every group.
+        assert closest["similarity"] < threshold
+    assert all("closest_group" not in rep for g in doc["groups"] for rep in g["representatives"])
+
+
+def test_member_details_are_the_mean_similarity_to_the_other_members():
+    sims = np.array(
+        [
+            [1.0, 0.8, 0.2, 0.1],
+            [0.8, 1.0, 0.4, 0.0],
+            [0.2, 0.4, 1.0, -0.6],
+            [0.1, 0.0, -0.6, 1.0],
+        ]
+    )
+    langs = ["id", "jv", "su", "id"]
+    assert member_details([0, 1, 2], sims, langs) == [
+        {"lang": "id", "similarity": 0.5},
+        {"lang": "jv", "similarity": 0.6},
+        {"lang": "su", "similarity": 0.3},
+    ]
+    assert member_details([2, 3], sims, langs) == [
+        {"lang": "su", "similarity": -0.6},
+        {"lang": "id", "similarity": -0.6},
+    ]
+
+
+def test_the_closest_group_is_the_one_most_similar_on_average():
+    sims = np.array(
+        [
+            [1.0, 0.6, 0.2, 0.2, 0.5],
+            [0.6, 1.0, 0.2, 0.2, 0.0],
+            [0.2, 0.2, 1.0, 0.7, 0.3],
+            [0.2, 0.2, 0.7, 1.0, 0.3],
+            [0.5, 0.0, 0.3, 0.3, 1.0],
+        ]
+    )
+    groups = [[0, 1], [2, 3]]
+    # Row 4 is closer to row 0 than to anything else, but closer on average to the second group.
+    found = closest_groups([4], groups, sims)
+    assert found.keys() == {4}
+    index, similarity = found[4]
+    assert index == 1 and similarity == pytest.approx(0.3)
+    # A tie goes to the earlier group.
+    tied = sims.copy()
+    tied[4, 2] = tied[4, 3] = 0.3
+    tied[4, 0] = tied[4, 1] = 0.3
+    assert closest_groups([4], groups, tied)[4][0] == 0
+    assert closest_groups([4], [], sims) == {}
 
 
 def test_a_real_answer_under_a_default_title_is_still_grouped(hash_embedder):

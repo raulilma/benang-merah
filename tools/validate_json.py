@@ -7,7 +7,9 @@ checked for the accounting rule in docs/data-format.md: every response is a
 group member, a unique voice, or flagged empty, exactly once. Neighbours, too,
 point only to responses placed in a group or among the unique voices, never to
 the response itself, and to each one once. Dictionary glosses are only for
-responses placed that way that no screening flag keeps from being quoted.
+responses placed that way that no screening flag keeps from being quoted. A
+group's member details name exactly its members, and a unique voice's closest
+group is a group of the result.
 
 Usage: uv run --with jsonschema --with rfc3339-validator python tools/validate_json.py
 """
@@ -53,15 +55,25 @@ def accounting_errors(doc: dict) -> list[str]:
     for group in doc["groups"]:
         if group["size"] != len(group["members"]):
             errors.append(f"group {group['id']}: size {group['size']} but {len(group['members'])} members")
+        if "member_details" in group and set(group["member_details"]) != set(group["members"]):
+            errors.append(f"group {group['id']}: member_details do not name exactly its members")
         for rid in group["members"]:
             if rid in seen:
                 errors.append(f"response {rid} appears in {seen[rid]} and in group {group['id']}")
             seen[rid] = f"group {group['id']}"
+    group_ids = {group["id"] for group in doc["groups"]}
     for excerpt in doc["unique"]:
         rid = excerpt["response_id"]
         if rid in seen:
             errors.append(f"response {rid} appears in {seen[rid]} and in unique")
         seen[rid] = "unique"
+        closest = excerpt.get("closest_group", {}).get("id")
+        if closest is not None and closest not in group_ids:
+            errors.append(f"the closest group of {rid}, {closest}, is not a group of the result")
+    for group in doc["groups"]:
+        for excerpt in group["representatives"]:
+            if "closest_group" in excerpt:
+                errors.append(f"group {group['id']}: a representative has a closest group")
     empty = {f["response_id"] for f in doc["flags"] if "empty" in f["reasons"]}
     for rid in empty & set(seen):
         errors.append(f"response {rid} is flagged empty but also appears in {seen[rid]}")
