@@ -2822,10 +2822,17 @@ def check_chance(base: str, mw: Path, work: Path, credentials: dict[str, str]) -
             data["chance"] = chance
         path = work / "chance.clusters.json"
         path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-        run_maintenance(mw, "BenangMerah:importClusters", str(path))
+        imported = run_maintenance(mw, "BenangMerah:importClusters", str(path))
         path.unlink()
         run_maintenance(mw, "runJobs")
         admin.api(action="purge", titles=CHANCE_ISSUE_PAGE)
+        stored = latest_revision(admin, CHANCE_RESULT_PAGE)["data"].get("chance")
+        check(
+            stored == chance,
+            "the result page holds the copy "
+            + ("without the field" if chance is None else "with the check chosen for it"),
+            f"it holds {stored}; the import said: {imported.stdout.strip()[-500:]}",
+        )
 
     clean_up()
     try:
@@ -2885,12 +2892,18 @@ def check_chance(base: str, mw: Path, work: Path, credentials: dict[str, str]) -
             (None, "the result records no check"),
         ):
             load(chance)
-            shown = view(curator, special) + view(anon, CHANCE_RESULT_PAGE)
-            shown += view(anon, CHANCE_ISSUE_PAGE)
-            check(
-                "ext-benangmerah-chance" not in shown and CHANCE_NOTE["en"] not in shown,
-                f"no view shows the note when {when}",
-            )
+            views = {
+                "the result view": view(curator, special),
+                "the result page": view(anon, CHANCE_RESULT_PAGE),
+                "the embed": view(anon, CHANCE_ISSUE_PAGE),
+            }
+            showing = [
+                f"{name}: {html[max(0, at - 200) : at + 200]!r}"
+                for name, html in views.items()
+                if (at := max(html.find("ext-benangmerah-chance"), html.find(CHANCE_NOTE["en"])))
+                >= 0
+            ]
+            check(not showing, f"no view shows the note when {when}", "; ".join(showing))
     finally:
         # A failure above is the one to report.
         with contextlib.suppress(SystemExit):
