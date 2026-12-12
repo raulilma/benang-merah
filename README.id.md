@@ -6,7 +6,7 @@
 
 [English](README.md)
 
-> **Status: prototipe awal, dimulai Desember 2026.** Ini proyek open source independen, tidak berafiliasi dengan dan tidak didukung oleh wiki, organisasi, atau penyandang dana mana pun yang disebut di sini. Repositori ini tidak memuat usulan kebijakan asli dari anak muda: pengujian dan demo memakai dataset sintetis yang ditulis khusus untuk proyek ini, dan evaluasinya memakai korpus riset berlisensi terbuka.
+> **Status: prototipe awal, dimulai Desember 2026.** Ini proyek open source independen, tidak berafiliasi dengan wiki, organisasi, atau penyandang dana mana pun yang disebut di sini, dan tidak didukung oleh mereka. Repositori ini tidak memuat usulan kebijakan asli dari anak muda: pengujian dan demo memakai dataset sintetis yang ditulis khusus untuk proyek ini, dan evaluasinya memakai korpus riset berlisensi terbuka.
 
 **Untuk siapa.** Pertama, anak muda yang menulis usulan kebijakan untuk sebuah *Wikithon*: gagasan mereka patut diperhitungkan, apa pun bahasa yang mereka pakai. Dalam sebuah Wikithon, wiki komunitas mengajukan satu pertanyaan atau topik tentang isu publik, lalu anak muda menanggapinya secara tertulis. Berikutnya, staf, juri, dan sesama kontributor yang membaca usulan-usulan itu, di wiki komunitas yang memakai MediaWiki. Di antara mereka ada kurator, yaitu staf dan juri yang dipercaya wiki itu untuk meninjau kelompok.
 
@@ -49,7 +49,7 @@ Bisa tidaknya sebuah wiki menjalankannya, dan apa yang dibutuhkan, ada di [dafta
 
 Beberapa wiki komunitas di Indonesia mengadakan *Wikithon*: satu pertanyaan atau topik tentang isu publik diajukan, lalu anak muda menanggapinya dengan usulan kebijakan tertulis dalam bahasa daerah seperti bahasa Bali, Banjar, Bugis, Jawa, atau Sasak, sering kali berdampingan dengan bahasa Indonesia dan Inggris. Satu Wikithon bisa mendapat ratusan usulan.
 
-Membaca semuanya satu per satu butuh waktu lama, jadi biasanya dipilih sejumlah kecil usulan terbaik, lalu poin pentingnya dirangkum menjadi policy brief. Cara ini berjalan, tetapi ada dua hal yang hilang di sepanjang jalan:
+Membaca semuanya satu per satu butuh waktu lama, jadi biasanya dipilih sejumlah kecil usulan terbaik, lalu poin pentingnya dirangkum menjadi policy brief. Cara ini berhasil, tetapi ada dua hal yang hilang di sepanjang jalan:
 
 1. **Kepedulian bersama.** Gagasan yang diangkat empat puluh anak muda dengan kata dan bahasa yang berbeda bisa terlihat lebih kecil daripada satu usulan pemenang yang ditulis dengan baik.
 2. **Suara berbahasa daerah.** Usulan yang hanya ditulis dalam bahasa daerah dibaca lebih sedikit orang daripada usulan berbahasa Indonesia, sehingga lebih mudah terlewat.

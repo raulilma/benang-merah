@@ -6,7 +6,7 @@ Daftar periksa untuk tuan rumah dan tim wiki, sebelum usulan asli dari anak muda
 
 ## Keputusan tuan rumah dan panel anak muda
 
-Benang Merah tidak menulis satu pun dari ini; halaman ini hanya menyebutkannya.
+Benang Merah tidak menulis satu pun di antaranya; halaman ini hanya menyebutkannya.
 
 - [ ] **Teks persetujuan:** pertanyaan di formulir, cara menarik kembali "ya", dan keterangan di halaman Wikithon, dalam bahasa Indonesia dan bahasa daerah ([prinsip 7](principles.id.md#7-persetujuan-dan-hak-untuk-tidak-diikutkan)). Kalimat di wiki pengembangan hanya pengganti sementara.
 - [ ] **Persetujuan wali:** apa yang ditanyakan kepada orang tua atau wali, bagaimana caranya, dan di mana formulir yang ditandatangani disimpan, di luar wiki ([catatan wali](runbook.id.md#catatan-wali)).
@@ -40,11 +40,11 @@ Di `LocalSettings.php` ([konfigurasi](../mediawiki/README.md#configuration)):
 - [ ] **Log dan cadangan hanya untuk administrator**, karena `round.log` bisa menyebut halaman, dan cadangan basis data memuat setiap usulan, log persetujuan, dan alasan tanda. Sertakan juga ketiga tabel ekstensi: `benangmerah_answer` tidak bisa dibuat ulang setelah templat berubah.
 - [ ] **Ketahui apa yang dicatat hasil**, untuk siapa pun yang boleh membacanya: versi, model, dan pengaturan mesin, serta, memang sengaja, nama dan fitur prosesor server ([prinsip 6](principles.id.md#6-terbuka-untuk-diperiksa)); halaman, revisi, bahasa, dan tanda setiap usulan, dengan `read_first` sebagai ganti alasan tanda. Tidak pernah kata-kata, usia, atau sekolah.
 - [ ] **Melupakan penulis yang memintanya:** catat penarikannya di `Special:BenangMerahConsent`, supaya usulan itu hilang dari tampilan dan ekspor berikutnya; setelah putaran berikutnya, sembunyikan teks revisi-revisi lama halaman hasil ([caranya](../mediawiki/README.md#results-saved-by-earlier-versions)). Log persetujuan kurator tetap menyimpan catatannya.
-- [ ] **Saat uji coba selesai, hapus semuanya dengan urutan di panduan** ([menghapus semuanya](runbook.id.md#menghapus-semuanya)). Kalau ekstensinya hanya dikeluarkan dari `LocalSettings.php`, ketiga tabelnya tetap ada, begitu juga halaman hasil dengan setiap revisinya dan log persetujuan, yang lalu ditampilkan MediaWiki kepada semua orang. `removeData.php` menghapus hasil untuk selamanya dan, sesuai keputusan tuan rumah, juga log persetujuannya; tabelnya dihapus sesudahnya.
+- [ ] **Saat uji coba selesai, hapus semuanya sesuai urutan di panduan** ([menghapus semuanya](runbook.id.md#menghapus-semuanya)). Kalau ekstensinya hanya dikeluarkan dari `LocalSettings.php`, ketiga tabelnya tetap ada, begitu juga halaman hasil dengan setiap revisinya dan log persetujuan, yang lalu ditampilkan MediaWiki kepada semua orang. `removeData.php` menghapus hasil untuk selamanya dan, sesuai keputusan tuan rumah, juga log persetujuannya; tabelnya dihapus sesudahnya.
 
 ## Yang tidak bisa dilakukan alat ini
 
-- **Memeriksa rentang usia.** Bila wiki membaca rentang usia dari halamannya, penulis di bawah 18 tahun yang mengisi rentang usia dewasa di setiap revisi dipakai tanpa catatan wali; biarkan `$wgBenangMerahAgeBandProperty` tidak diisi bila itu penting. Orang lain tidak bisa mengangkat kewajiban catatan itu dengan menyunting halaman atau templat: hanya rentang usia dari penulisnya yang dihitung, dan rentang usia di bawah 18, atau kosong, di revisi mana pun membuat usulan tetap menunggu.
+- **Memeriksa rentang usia.** Bila wiki membaca rentang usia dari halamannya, penulis di bawah 18 tahun yang mengisi rentang usia dewasa di setiap revisi dipakai tanpa catatan wali; biarkan `$wgBenangMerahAgeBandProperty` tidak diisi bila itu penting. Orang lain tidak bisa menghapus kewajiban catatan itu dengan menyunting halaman atau templat: hanya rentang usia dari penulisnya yang dihitung, dan rentang usia di bawah 18, atau kosong, di revisi mana pun membuat usulan tetap menunggu.
 - **Memastikan wali setuju, atau siapa di balik sebuah akun.** Alat ini percaya pada catatan kurator dan pada akun yang membuat halaman.
 - **Menemukan semua data pribadi.** Alat ini menemukan beberapa pola, misalnya nomor telepon, alamat dengan `Jl.` atau `RT`, dan tautan, ditambah kata-kata di daftar needs_care; nama atau cerita yang menunjuk seseorang tetap dikutip ([pemeriksaan](../engine/README.md#screening)). Alat ini tidak mendeteksi krisis: setiap usulan tetap perlu dibaca manusia.
 - **Menyembunyikan atau menghapus halaman usulan**, atau isi cadangan lama.
