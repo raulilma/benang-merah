@@ -42,15 +42,18 @@ server_log="$WORK/logs/a11y-server.log"
 port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
 base="http://127.0.0.1:$port"
 
-# PHP's built-in web server. Should it stop during the check, serve says how,
-# in the output and in its log, and starts it again, up to ten times; wiki.mjs
-# loads again a view that got no answer (#162).
+# PHP's built-in web server, with opcache's JIT off. opcache counts this
+# server as a web server, so it runs the JIT wherever php.ini turns it on, as
+# setup-php does in CI for PHP 8, and on PHP 8.1 code that the JIT compiled
+# crashed the server partway through the check (#162). Should the server stop
+# all the same, serve says how, in the output and in its log, and starts it
+# again, up to ten times; wiki.mjs loads again a view that got no answer.
 serve() {
 	# shellcheck disable=SC2046 # jobs -p gives process ids, one word each
 	trap 'kill $(jobs -p) 2>/dev/null || true; wait; exit 0' TERM
 	local php status how starts=1
 	while :; do
-		php -S "127.0.0.1:$port" -t "$MW" >>"$server_log" 2>&1 &
+		php -d opcache.jit=disable -S "127.0.0.1:$port" -t "$MW" >>"$server_log" 2>&1 &
 		php=$!
 		status=0
 		wait "$php" || status=$?
