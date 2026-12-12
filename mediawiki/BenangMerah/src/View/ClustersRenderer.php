@@ -271,12 +271,16 @@ class ClustersRenderer {
 		$body .= $this->languageChips( $doc->getCombinedLanguages( $group ) );
 		$body .= $this->renderBorderline( $group );
 
-		$keywords = $doc->getCombinedKeywords( $group );
+		$keywords = [];
+		foreach ( $doc->getCombinedKeywordLanguages( $group ) as [ $keyword, $lang ] ) {
+			// Each keyword in the language the result gives it, so a screen reader reads it in that language.
+			$keywords[] = self::isolate( $keyword, $lang );
+		}
 		if ( $keywords ) {
 			$body .= Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-keywords' ],
 				Html::element( 'span', [ 'class' => 'ext-benangmerah-term' ],
 					$this->msg( 'benangmerah-keywords' )->text() ) . ' ' .
-				$this->language->commaList( array_map( [ self::class, 'isolate' ], $keywords ) )
+				$this->language->commaList( $keywords )
 			);
 		}
 		$body .= $this->renderNote( $group );
@@ -945,10 +949,11 @@ class ClustersRenderer {
 
 	/**
 	 * @param string $text A text from a proposal's page or from a result
+	 * @param string|null $lang The language the text is in, when known
 	 * @return string HTML: the text without direction controls, isolated from the words around it
 	 */
-	public static function isolate( string $text ): string {
-		return Html::element( 'bdi', [], DirectionControls::strip( $text ) );
+	public static function isolate( string $text, ?string $lang = null ): string {
+		return Html::element( 'bdi', $lang === null ? [] : [ 'lang' => $lang ], DirectionControls::strip( $text ) );
 	}
 
 	/**

@@ -244,6 +244,7 @@
 	"benangmerah-validation-title": "Error when a result is saved on the page of another Wikithon.\n\nParameters:\n* $1: the Wikithon id the page is for\n* $2: the Wikithon id in the result",
 	"benangmerah-validation-group-id": "Error when two groups share an id.\n\nParameters:\n* $1: the id",
 	"benangmerah-validation-size": "Error when a group's size does not match its members.\n\nParameters:\n* $1: the group id\n* $2: the size it states\n* $3: the number of members it lists",
+	"benangmerah-validation-keyword-langs": "Error when a group gives the languages of its keywords, but not one per keyword.\n\nParameters:\n* $1: the group id\n* $2: the number of keywords\n* $3: the number of languages it gives",
 	"benangmerah-validation-repeated": "Error when one proposal is listed twice.\n\nParameters:\n* $1: the id of its response page",
 	"benangmerah-validation-empty-listed": "Error when a proposal flagged as empty is also in a group or among the unique voices.\n\nParameters:\n* $1: the id of its response page",
 	"benangmerah-validation-summary": "Error when a count in the summary does not match the rest of the result.\n\nParameters:\n* $1: name of the count, such as responses_total\n* $2: the number in the summary\n* $3: the number the rest of the result gives",

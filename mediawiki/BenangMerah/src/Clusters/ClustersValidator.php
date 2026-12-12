@@ -13,7 +13,8 @@ use stdClass;
  * as tools/validate_json.py: every response is a member of one group, a unique
  * voice, or flagged empty, exactly once, and the summary counts agree, and the
  * closest proposals in other languages point only to proposals placed that way,
- * never to the proposal itself, and to each one once. On top of that, merges
+ * never to the proposal itself, and to each one once. A group that gives the
+ * languages of its keywords gives one per keyword. On top of that, merges
  * must point at a group that can take members, so curator edits can never leave
  * a result that readers cannot show. wordErrors() adds the rule for results kept
  * on the wiki: excerpts point to proposals without their words.
@@ -89,6 +90,10 @@ class ClustersValidator {
 			$grouped += count( $members );
 			if ( $group->size !== count( $members ) ) {
 				$errors[] = [ 'benangmerah-validation-size', [ $id, $group->size, count( $members ) ] ];
+			}
+			if ( isset( $group->keyword_langs ) && count( $group->keyword_langs ) !== count( $group->keywords ) ) {
+				$errors[] = [ 'benangmerah-validation-keyword-langs',
+					[ $id, count( $group->keywords ), count( $group->keyword_langs ) ] ];
 			}
 			foreach ( $members as $responseId ) {
 				if ( isset( $seen[$responseId] ) ) {

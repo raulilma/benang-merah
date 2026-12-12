@@ -244,6 +244,7 @@
 	"benangmerah-validation-title": "Halaman ini untuk Wikithon \"$1\", tetapi hasilnya untuk \"$2\".",
 	"benangmerah-validation-group-id": "Ada dua kelompok yang memakai id \"$1\".",
 	"benangmerah-validation-size": "Kelompok $1 mengaku punya $2 usulan, tetapi mencantumkan $3.",
+	"benangmerah-validation-keyword-langs": "Kelompok $1 punya $2 kata kunci, tetapi mencantumkan bahasa untuk $3: keyword_langs harus memuat satu bahasa untuk tiap kata kunci.",
 	"benangmerah-validation-repeated": "Usulan $1 dicantumkan lebih dari sekali.",
 	"benangmerah-validation-empty-listed": "Usulan $1 ditandai kosong, jadi tidak boleh masuk kelompok atau suara unik.",
 	"benangmerah-validation-summary": "Ringkasan menyebut $1 sebanyak $2, tetapi kelompok, suara unik, dan tanda menghasilkan $3.",
