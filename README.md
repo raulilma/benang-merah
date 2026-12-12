@@ -10,7 +10,25 @@
 
 > **Status: early prototype, started December 2026.** This is an independent open source project. It is not affiliated with or endorsed by any wiki, organisation or funder named here. The repository holds no real policy proposals from young people: tests and demos use a synthetic dataset written for this project, and the evaluation uses an openly licensed research corpus.
 
-**Try it.** The [demo site](https://raulilma.github.io/benang-merah/en/) weaves a synthetic Wikithon, 72 invented proposals in Indonesian, Javanese and English, into a loom: each proposal is a thread, the red thread ties the groups the engine suggests, and every other proposal stays visible as a unique voice. It also shows how often those groups are right and how many shared ideas they miss, and lets you read a proposal next to the closest ones in other languages. How well the engine matches the same sentence across twelve languages, and in Sasak, and what that costs on an ordinary CPU, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the same result in the wiki, where curators confirm, rename and merge groups as ordinary edits. Whether a given wiki can run it, and what it would need, is a [checklist](docs/compatibility.md) to fill in with the host.
+**Who it is for.** The staff, juries and fellow contributors who read the policy proposals of a Wikithon, on a community wiki that runs MediaWiki.
+
+**What works today.** On an ordinary CPU, the engine suggests a few groups and keeps every other proposal as a unique voice. On the synthetic Wikithon, 86% of the pairs it puts together share an idea, but it finds only 10% of such pairs, so curators do most of the grouping ([evaluation](docs/evaluation.md#choosing-the-grouping-rule)). How well it matches the same sentence across twelve languages, and in Sasak, and what that costs, is in [docs/evaluation.md](docs/evaluation.md). The [MediaWiki extension](mediawiki/), tested on the long-term support releases 1.43 and 1.47, keeps the result in the wiki, where curators confirm, reject, rename, merge and split groups and move proposals, each as an ordinary edit.
+
+**What does not, yet.** It has not run on a real Wikithon, and no threshold is tuned on real proposals. Its flags are guesses for a person to check. It never translates.
+
+**Try it in five minutes.** The [demo site](https://raulilma.github.io/benang-merah/en/) weaves a synthetic Wikithon, 72 invented proposals in Indonesian, Javanese and English, into a loom: each proposal is a thread, the red thread ties the groups the engine suggests, and every other proposal stays visible as a unique voice. It also shows how often those groups are right and how many shared ideas they miss, and lets you read a proposal next to the closest ones in other languages. Or run the engine on the synthetic Wikithon with [uv](https://docs.astral.sh/uv/); the first run downloads a 135 MB model:
+
+```sh
+git clone https://github.com/raulilma/benang-merah
+cd benang-merah/engine && uv sync
+uv run benang-merah group ../data/synthetic/responses.jsonl \
+    --wikithon ../data/synthetic/wikithon.json \
+    --dictionary ../data/synthetic/dictionary.tsv \
+    -o synthetic.clusters.json
+uv run benang-merah report synthetic.clusters.json --lang en > report.md
+```
+
+Whether a given wiki can run it, and what it would need, is a [checklist](docs/compatibility.md) to fill in with the host.
 
 ![The demo site: what Benang Merah does, the sections of the page, the synthetic Wikithon's question, the engine's note that its proposals look no more alike than chance, and the loom, where each proposal is a thread dyed by its language, red knots tie the groups the engine suggests and unique voices stay single threads](docs/img/site-en.png)
 
@@ -32,8 +50,8 @@ Benang Merah helps the people who read these proposals (fellow contributors, sta
 - **Suggests groups of proposals, across languages.** A small multilingual model, running on an ordinary CPU server, places a proposal and its translation close together, even in different languages. Proposals that share an idea in different words are harder: on the synthetic Wikithon the engine links few pairs, and most of the pairs it links share an idea (pair precision 0.86, pair recall 0.10), so curators do most of the grouping ([evaluation](docs/evaluation.md#choosing-the-grouping-rule)). Proposals in Balinese, Javanese, Lontara or Makasar script are read in Latin letters by fixed rules, for matching and screening only.
 - **Keeps every voice.** Proposals that join no group are listed as unique voices. Nothing is dropped.
 - **Shows original words first.** Any reading aid, either the author's own text in another language or a word-level gloss from a community dictionary, is labelled as such and never presented as the author's words.
-- **Flags entries for a human look.** Empty proposals, very short ones, placeholder titles, near duplicates and text typed into the wrong language field are flagged, never deleted. So are proposals with what looks like personal data, a link, or a word from the community's needs_care list; those words are hidden in quotes until a person has read the proposal. A proposal in a script the engine cannot check word by word is flagged too, and grouped but not quoted; one in a script the model cannot read is flagged and listed as a unique voice.
-- **Keeps decisions with people, in the wiki.** Curators rename groups, confirm or merge them, mark priorities and add notes. Each action is an ordinary wiki edit, so it has history and can be reverted.
+- **Flags entries for a human look.** Empty proposals, very short ones, placeholder titles, near duplicates and text typed into the wrong language field are flagged, never deleted. So are proposals with what looks like personal data, a link, or a word from the community's needs_care list; those words are hidden in quotes until a person has read the proposal. A proposal in a script the engine cannot check word by word is flagged too, and grouped but not quoted; one in a script the model cannot read is flagged and listed as a unique voice. A proposal longer than 20,000 characters is read only that far, flagged, grouped on what was read and not quoted.
+- **Keeps decisions with people, in the wiki.** Curators confirm or reject groups, rename them, merge or split them, move proposals between groups and the unique voices, mark priorities and add notes. Each action is an ordinary wiki edit, so it has history and can be reverted, and the next import keeps it.
 
 ## How it works
 

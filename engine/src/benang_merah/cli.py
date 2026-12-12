@@ -316,7 +316,7 @@ def parser() -> argparse.ArgumentParser:
     )
     top = argparse.ArgumentParser(
         prog="benang-merah",
-        description="Group the policy proposals of a Wikithon by idea across languages, on CPU.",
+        description="Suggest groups among a Wikithon's policy proposals, across languages, on CPU.",
         parents=[common],
     )
     top.add_argument("--version", action="version", version=f"%(prog)s {__version__}")

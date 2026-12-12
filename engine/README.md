@@ -1,6 +1,6 @@
 # Benang Merah engine
 
-The Python package behind Benang Merah. It groups the policy proposals written for one Wikithon by idea, across local languages, keeps every voice visible, and flags entries that need a human look. It runs on an ordinary CPU, with no GPU and no third-party AI service.
+The Python package behind Benang Merah. It suggests groups among the policy proposals written for one Wikithon, across local languages, keeps every voice visible, and flags entries that need a human look. On the synthetic Wikithon its groups are few and mostly right (pair precision 0.86, pair recall 0.10), so curators do most of the grouping ([evaluation](../docs/evaluation.md#choosing-the-grouping-rule)). It runs on an ordinary CPU, with no GPU and no third-party AI service.
 
 It has two parts: a registry of small multilingual embedding models with one interface to run them ([#10](https://github.com/raulilma/benang-merah/issues/10)), and the grouping engine with its command line ([#1](https://github.com/raulilma/benang-merah/issues/1)). The evaluation ([#2](https://github.com/raulilma/benang-merah/issues/2)) uses the same code, so it measures exactly what the engine ships.
 
