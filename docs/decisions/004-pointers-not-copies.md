@@ -7,7 +7,7 @@
 - **Date:** 2026-12
 - **Panel review:** not yet
 
-Since [006](006-consent-by-default.md), a proposal is used only with its author's consent by default, and a proposal whose page was moved is followed to its new title. Since [#167](https://github.com/raulilma/benang-merah/issues/167), a result names each proposal's page by its id and the revision the engine screened, and a proposal is quoted only while it still says what was screened.
+Since [006](006-consent-by-default.md), a proposal is used only with its author's consent by default, and a proposal whose page was moved is followed to its new title. Since [#167](https://github.com/raulilma/benang-merah/issues/167), a result names each proposal's page by its id and the revision the engine screened, and a proposal is quoted only while it still says what was screened. Since [#191](https://github.com/raulilma/benang-merah/pull/191), a proposal whose writer is under 18 also needs, by default, a curator's record that a parent or guardian agreed, in addition to the writer's yes.
 
 ## Context
 

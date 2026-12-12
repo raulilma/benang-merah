@@ -7,7 +7,7 @@
 - **Tanggal:** 2026-12
 - **Tinjauan panel:** belum
 
-Sejak [006](006-consent-by-default.id.md), secara bawaan usulan hanya dipakai dengan persetujuan penulisnya, dan usulan yang halamannya dipindahkan diikuti ke judul barunya. Sejak [#167](https://github.com/raulilma/benang-merah/issues/167), hasil menyebut halaman setiap usulan lewat id-nya dan revisi yang diperiksa mesin, dan usulan hanya dikutip selama isinya masih sama dengan yang diperiksa.
+Sejak [006](006-consent-by-default.id.md), secara bawaan usulan hanya dipakai dengan persetujuan penulisnya, dan usulan yang halamannya dipindahkan diikuti ke judul barunya. Sejak [#167](https://github.com/raulilma/benang-merah/issues/167), hasil menyebut halaman setiap usulan lewat id-nya dan revisi yang diperiksa mesin, dan usulan hanya dikutip selama isinya masih sama dengan yang diperiksa. Sejak [#191](https://github.com/raulilma/benang-merah/pull/191), secara bawaan usulan yang penulisnya belum 18 tahun juga memerlukan catatan kurator bahwa orang tua atau wali setuju, sebagai tambahan atas "ya" dari penulisnya.
 
 ## Latar belakang
 

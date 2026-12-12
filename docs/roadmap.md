@@ -26,7 +26,7 @@ Done is measured against the problem the [README](../README.md#why) describes, n
 
 For these signs to be checked at all:
 
-- on at least one community wiki, curators use Benang Merah on real Wikithons, with the consent of the contributors whose proposals are used, which each of them can take back;
+- on at least one community wiki, curators use Benang Merah on real Wikithons, with the consent of the contributors whose proposals are used, and of a parent or guardian for those under 18, which each of them can take back;
 - young contributors decided how key parts work (how groups are named, what contributors see, how consent is asked for), and the youth panel reviews changes;
 - the evaluation covers the languages people actually write in on the wiki, using a test set written and checked by speakers, published under an open licence;
 - the wiki's own team installs, runs and updates the tool without the maintainer.
