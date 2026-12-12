@@ -166,7 +166,7 @@ const id = {
       unknowns: [
         "Apakah juri bisa menangkap apa yang diminta sebuah usulan dari versi penulisnya sendiri dan glosa kata per kata, dalam bahasa yang tidak mereka baca. Peta jalan berencana memeriksanya dalam uji coba.",
         "Bagaimana juri membaca usulan saat ini. Jalur yang biasa dari Wikithon ke policy brief masih berupa dugaan, yang akan dipetakan bersama staf, fasilitator, dan juri.",
-        "Apakah menampilkan besar kelompok membuat juri menganggap kelompok besar sebagai gagasan yang lebih baik. Besar kelompok hanya menunjukkan berapa banyak orang yang mengangkatnya.",
+        "Apakah menampilkan besar kelompok membuat juri menganggap kelompok besar sebagai gagasan yang lebih baik. Besar kelompok hanya menunjukkan berapa banyak usulan yang disatukan, bukan mutu gagasannya, dan mesin hanya menyatukan sebagian kecil usulan yang berbagi gagasan.",
         "Seberapa sering penulis sungguhan menulis versi bahasa Indonesianya sendiri. Di wiki, saat ini itulah satu-satunya alat bantu baca; glosa kata per kata hanya ada di laporan mesin dan di situs demo.",
       ],
     },
@@ -326,7 +326,7 @@ const en = {
       unknowns: [
         "Whether jurors can tell what a proposal asks for from its author's own version and word by word glosses, in a language they do not read. The roadmap plans to check this in a pilot.",
         "How juries read proposals today. The usual path from a Wikithon to a policy brief is still an assumption, to be mapped with staff, facilitators and juries.",
-        "Whether showing the size of a group leads juries to treat a large group as a better idea. Size only says how many people raised it.",
+        "Whether showing the size of a group leads juries to treat a large group as a better idea. Size only says how many proposals were put together, not how good the idea is, and the engine puts together only a few of the proposals that share an idea.",
         "How often real authors write their own Indonesian version. On the wiki it is the only reading aid today; word by word glosses are only in the engine's report and on the demo site.",
       ],
     },
