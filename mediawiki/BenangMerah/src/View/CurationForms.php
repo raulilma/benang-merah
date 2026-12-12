@@ -101,27 +101,31 @@ class CurationForms {
 	 * @return string HTML
 	 */
 	private function reviewForm( stdClass $group ): string {
+		$id = (string)$group->id;
 		$status = ClustersDocument::getStatus( $group );
+		// Many groups have the same buttons, so each button is described by the
+		// label of its group, and the legend names the group too.
+		$describedBy = [ 'aria-describedby' => ClustersRenderer::anchor( $id ) . '-label' ];
 		$buttons = '';
 		if ( $status !== 'confirmed' ) {
 			$buttons .= $this->button( $this->msg( 'benangmerah-confirm-button' )->text(),
-				[ 'name' => 'bm-op', 'value' => 'confirm' ],
+				[ 'name' => 'bm-op', 'value' => 'confirm' ] + $describedBy,
 				'cdx-button--action-progressive cdx-button--weight-primary' );
 		}
 		if ( $status !== 'rejected' ) {
 			$buttons .= $this->button( $this->msg( 'benangmerah-reject-button' )->text(),
-				[ 'name' => 'bm-op', 'value' => 'reject' ], 'cdx-button--action-destructive' );
+				[ 'name' => 'bm-op', 'value' => 'reject' ] + $describedBy, 'cdx-button--action-destructive' );
 		}
 		if ( ClustersDocument::isPriority( $group ) ) {
 			$buttons .= $this->button( $this->msg( 'benangmerah-clearpriority-button' )->text(),
-				[ 'name' => 'bm-op', 'value' => 'clearpriority' ] );
+				[ 'name' => 'bm-op', 'value' => 'clearpriority' ] + $describedBy );
 		} elseif ( $status !== 'rejected' ) {
 			$buttons .= $this->button( $this->msg( 'benangmerah-setpriority-button' )->text(),
-				[ 'name' => 'bm-op', 'value' => 'setpriority' ] );
+				[ 'name' => 'bm-op', 'value' => 'setpriority' ] + $describedBy );
 		}
-		return $this->form( 'review', (string)$group->id,
+		return $this->form( 'review', $id,
 			Html::rawElement( 'fieldset', [],
-				Html::element( 'legend', [], $this->msg( 'benangmerah-review-legend' )->text() ) .
+				Html::element( 'legend', [], $this->msg( 'benangmerah-review-legend', $id )->text() ) .
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ],
 					$this->msg( 'benangmerah-review-help' )->text() ) .
 				Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-buttons' ], $buttons )
@@ -156,7 +160,7 @@ class CurationForms {
 		}
 		return $this->form( 'rename', $id,
 			Html::rawElement( 'fieldset', [],
-				Html::element( 'legend', [], $this->msg( 'benangmerah-label-legend' )->text() ) .
+				Html::element( 'legend', [], $this->msg( 'benangmerah-label-legend', $id )->text() ) .
 				Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ],
 					$this->msg( 'benangmerah-label-help' )->text() ) .
 				Html::hidden( 'bm-op', 'rename' ) .
@@ -177,7 +181,7 @@ class CurationForms {
 			Html::hidden( 'bm-op', 'note' ) .
 			$this->field(
 				$inputId,
-				$this->msg( 'benangmerah-note-field' )->text(),
+				$this->msg( 'benangmerah-note-field', $id )->text(),
 				Html::rawElement( 'div', [ 'class' => 'cdx-text-area' ],
 					Html::textarea( 'bm-note', DirectionControls::strip( ClustersDocument::getNote( $group ) ), [
 						'id' => $inputId,

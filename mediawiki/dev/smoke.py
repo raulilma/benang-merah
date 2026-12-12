@@ -952,6 +952,17 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
         undo is not None and ("bm-op", "unmerge") in undo["buttons"],
         "the curator sees Undo merge next to the merged group",
     )
+    # A person who uses speech input says what they see, so the name a screen
+    # reader gets begins with the button's text (WCAG 2.5.3, Label in Name).
+    check(
+        re.search(
+            rf'<button\b[^>]*\baria-label="Undo merge of group {re.escape(merged_id)}"[^>]*>'
+            r"Undo merge</button>",
+            html,
+        )
+        is not None,
+        "the Undo merge button's accessible name begins with its text and names the group",
+    )
     assert undo is not None
     status, final_url, html = submit(curator, base, undo, **{"bm-op": "unmerge"})
     undone = latest_revision(curator, SYNTHETIC_RESULT_PAGE)
