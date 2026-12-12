@@ -51,7 +51,7 @@ Benang Merah helps the people who read these proposals (fellow contributors, sta
 - **Keeps every voice.** Proposals that join no group are listed as unique voices. Nothing is dropped.
 - **Shows original words first.** Any reading aid, either the author's own text in another language or a word-level gloss from a community dictionary, is labelled as such and never presented as the author's words.
 - **Flags entries for a human look.** Empty proposals, very short ones, placeholder titles, near duplicates and text typed into the wrong language field are flagged, never deleted. So are proposals with what looks like personal data, a link, or a word from the community's needs_care list; those words are hidden in quotes until a person has read the proposal. A proposal in a script the engine cannot check word by word is flagged too, and grouped but not quoted; one in a script the model cannot read is flagged and listed as a unique voice.
-- **Keeps decisions with people, in the wiki.** Curators rename groups, confirm or merge them, mark priorities and add notes. Each action is an ordinary wiki edit, so it has history and can be reverted.
+- **Keeps decisions with people, in the wiki.** Curators confirm or reject groups, rename them, merge or split them, move proposals between groups and the unique voices, mark priorities and add notes. Each action is an ordinary wiki edit, so it has history and can be reverted, and the next import keeps it.
 
 ## How it works
 

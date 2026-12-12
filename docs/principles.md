@@ -45,7 +45,7 @@ Processing runs on the organisation's own server. Proposals are not sent to any 
 
 ## 5. People decide, and can undo
 
-The tool suggests; people decide. Curators rename groups, confirm or reject them, merge them, mark priorities and add notes. Each of these actions is an ordinary wiki edit, with the curator's name, a summary and a timestamp in the page history, and each can be reverted like any other edit. Curation rights are given to a named group, not to everyone.
+The tool suggests; people decide. Curators rename groups, confirm or reject them, merge or split them, move proposals between groups and to or from the unique voices, mark priorities and add notes. Each of these actions is an ordinary wiki edit, with the curator's name, a summary and a timestamp in the page history, and each can be reverted like any other edit. A new result from the engine carries them over instead of starting again. Curation rights are given to a named group, not to everyone.
 
 *In the code:* results live in a wiki page; curator actions go through the normal edit process with a CSRF token and an edit summary; the `benangmerah-curate` right controls who can make them.
 

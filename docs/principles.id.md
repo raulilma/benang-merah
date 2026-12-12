@@ -45,7 +45,7 @@ Pemrosesan berjalan di server milik organisasi sendiri. Usulan tidak dikirim ke 
 
 ## 5. Manusia yang memutuskan, dan bisa membatalkan
 
-Alat ini menyarankan; manusia yang memutuskan. Kurator mengganti nama kelompok, mengonfirmasi atau menolaknya, menggabungkan kelompok, menandai prioritas, dan menambahkan catatan. Setiap tindakan itu adalah suntingan wiki biasa, lengkap dengan nama kurator, ringkasan, dan waktu di riwayat halaman, dan bisa dikembalikan seperti suntingan lain. Hak kurasi diberikan kepada kelompok pengguna tertentu, tidak kepada semua orang.
+Alat ini menyarankan; manusia yang memutuskan. Kurator mengganti nama kelompok, mengonfirmasi atau menolaknya, menggabungkan atau memecahnya, memindahkan usulan antarkelompok, juga dari dan ke suara unik, menandai prioritas, dan menambahkan catatan. Setiap tindakan itu adalah suntingan wiki biasa, lengkap dengan nama kurator, ringkasan, dan waktu di riwayat halaman, dan bisa dikembalikan seperti suntingan lain. Hasil baru dari mesin membawa serta tindakan itu, tidak memulai dari awal. Hak kurasi diberikan kepada kelompok pengguna tertentu, tidak kepada semua orang.
 
 *Di dalam kode:* hasil disimpan di halaman wiki; tindakan kurator melewati proses suntingan normal dengan token CSRF dan ringkasan suntingan; hak `benangmerah-curate` mengatur siapa yang boleh melakukannya.
 
