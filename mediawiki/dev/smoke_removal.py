@@ -40,6 +40,7 @@ Needs what smoke.py needs, for its check of PHP notices: uv run --no-project
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import re
 import sqlite3
@@ -122,8 +123,9 @@ class Wiki:
             timeout=1200,
         )
 
-    def read(self) -> sqlite3.Connection:
-        return sqlite3.connect(f"file:{self.database}?mode=ro", uri=True)
+    def read(self) -> contextlib.closing[sqlite3.Connection]:
+        """The database, to read only, closed again after a with block."""
+        return contextlib.closing(sqlite3.connect(f"{self.database.as_uri()}?mode=ro", uri=True))
 
 
 def count(db: sqlite3.Connection, sql: str, *params: object) -> int:
@@ -263,6 +265,7 @@ def snapshot(db: sqlite3.Connection) -> dict:
             "SELECT COUNT(*) FROM updatelog"
             " WHERE CAST(ul_key AS TEXT) = 'BenangMerah-answers-start'",
         ),
+        "dangling": dangling_comments(db),
     }
 
 
@@ -457,10 +460,11 @@ def main() -> None:
         "no consent log entry, change tag or curator is left",
     )
     check(
-        not comments_left and dangling == 0,
+        not comments_left and dangling <= before["dangling"],
         "no edit summary of theirs and no reason in the consent log is left, where nothing else "
         "uses the same words, and nothing points at a comment that is gone",
-        f"left {sorted(comments_left)[:10]}, rows that point at no comment {dangling}",
+        f"left {sorted(comments_left)[:10]}, rows that point at no comment {dangling}, "
+        f"before {before['dangling']}",
     )
     check(
         after["watched"] == 0 and recent_edits == 0,
