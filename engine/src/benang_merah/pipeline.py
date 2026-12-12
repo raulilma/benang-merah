@@ -30,6 +30,10 @@ similarity to the other members, and for each unique voice the engine
 compared, the group it is closest to on average and that similarity, so a
 curator can see which proposals may belong elsewhere.
 
+The result also says whether the proposals the engine compared look no more
+alike than chance (``chance.py``): a note on how far to trust the groups,
+which changes none of them.
+
 For each proposal it compared, the result also points to its closest
 proposals in other languages (``neighbours.py``), by id, language and
 similarity, never with their words. A proposal it did not compare, because
@@ -54,7 +58,7 @@ from typing import Any
 
 import numpy as np
 
-from . import __version__
+from . import __version__, chance
 from .dictionary import Dictionary
 from .embed import DEFAULT_BATCH_SIZE, Embedder
 from .flags import SCREENING, Flag, FlagRules, copy_sets, flag_responses, is_filler
@@ -342,6 +346,10 @@ def build_document(
     floor = embedder.spec.group_floor if centred else embedder.spec.raw_group_floor
     copies = copy_sets([response.id for response in pool], flags)
     grouping = group(vectors, options.threshold, calibrated, floor=floor, copies=copies)
+    # Whether as many pairs reach the floor as unrelated sentences would bring.
+    # A note on the groups: it changes none of them.
+    shares = embedder.spec.chance_shares if centred else embedder.spec.raw_chance_shares
+    compared = chance.check(grouping.sims, langs, copies, floor, shares)
 
     clusters: dict[int, list[int]] = {}
     for row, label in enumerate(grouping.labels):
@@ -475,6 +483,7 @@ def build_document(
         "dictionary_signal": options.dictionary_signal,
         "batch_size": options.batch_size,
         "neighbours": {"most": MOST, "floor": least, "applied": neighbours is not None},
+        "chance": chance.settings(shares),
     }
     if embedder.spec.onnx is not None:
         settings["model"] = {
@@ -507,6 +516,7 @@ def build_document(
             "responses_flagged": len(flags),
             "languages": _counts([r.original_lang or "" for r in texted]),
         },
+        "chance": compared,
         "groups": out_groups,
         "unique": [unique_excerpt(r) for r in unique],
         "flags": [flag.to_json() for flag in ordered_flags],

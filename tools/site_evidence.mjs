@@ -19,7 +19,10 @@
   unrelated topics, and how many close pairs the synthetic set holds against
   what chance gives. Those numbers come from the evaluation's choice of
   grouping rule, eval/results/rules.json (the shipped rule is its "floor"),
-  and must agree with the synthetic check in site/data/evaluation.json.
+  and must agree with the synthetic check in site/data/evaluation.json. The
+  chance check must also agree with the engine's own in
+  site/data/synthetic.clusters.json, and when that says the proposals look
+  no more alike than chance, the sentence links to the note above the loom.
 
   Every other number comes from site/data/evaluation.json and
   site/data/explorer.json, every text from site/assets/evidence-strings.js. Where a sentence of a
@@ -307,7 +310,7 @@ function sources(page, data) {
   topics, and the chance check. The synthetic check of evaluation.json must
   give the same precision, recall and groups.
 */
-function syntheticOf(rules, data) {
+function syntheticOf(rules, data, woven) {
   const name = get(data, "recommended", "model");
   const result = get(rules, "models", name, "result");
   const synthetic = get(result, "synthetic");
@@ -329,12 +332,23 @@ function syntheticOf(rules, data) {
   /* "form N pairs" holds only while every group among the unrelated proposals is a pair. */
   if (!Number.isInteger(apart.groups) || (apart.groups && apart.largest !== 2)) fail("rules.json: the unrelated proposals form groups larger than pairs, which the text does not say");
   if (!Number.isInteger(chance.at_or_above_floor) || !isNum(chance.by_chance)) fail("rules.json: the chance check has no counts");
+  /*
+    The engine makes the same check on the result the loom weaves, with the
+    shares rounded in its registry, and the loom shows its note when it says
+    so: both must count the same pairs, about as many by chance, and agree.
+  */
+  const engine = woven && woven.chance;
+  if (engine && engine.available === true) {
+    if (engine.at_or_above_floor !== chance.at_or_above_floor || Math.round(engine.by_chance) !== Math.round(chance.by_chance) || engine.unrelated !== chance.unrelated) {
+      fail("rules.json and site/data/synthetic.clusters.json disagree on the chance check: make both from the same run");
+    }
+  }
   /* rules.json lists the scored proposals by id, so that two models' groups can be compared on the same resamples. */
   if (!Array.isArray(synthetic.scored) || !synthetic.scored.length) fail("rules.json lists no scored proposals of the synthetic Wikithon");
   return {
     scored: synthetic.scored.length, ideas: synthetic.ideas, precision: shipped.precision, recall: shipped.recall, f1: shipped.f1,
     interval, confidence, floor: shipped.floor, close: chance.at_or_above_floor, chance: Math.round(chance.by_chance),
-    unrelated: unrelated.proposals, pairs: apart.groups,
+    unrelated: unrelated.proposals, pairs: apart.groups, noted: Boolean(engine && engine.available === true && engine.unrelated === true),
   };
 }
 
@@ -347,7 +361,7 @@ function syntheticBlock(page, s) {
       ["li", {}, R.precision(s.precision)],
       ["li", {}, R.recall(s.recall)]],
     ["p", {}, R.f1(s.f1, s.interval[0], s.interval[1], s.confidence)],
-    ["p", {}, R.checks(s.unrelated, s.pairs, s.floor, s.close, s.chance)]];
+    ["p", {}, R.checks(s.unrelated, s.pairs, s.floor, s.close, s.chance), s.noted ? [" ", R.noted(["a", { href: "#loom-chance" }, R.notedLink])] : null]];
 }
 
 function resultsBlock(page, data, explorer, synthetic) {
@@ -395,7 +409,7 @@ function between(html, file, name, tree) {
 function main() {
   const data = JSON.parse(read("site/data/evaluation.json"));
   const explorer = JSON.parse(read("site/data/explorer.json"));
-  const synthetic = syntheticOf(JSON.parse(read("eval/results/rules.json")), data);
+  const synthetic = syntheticOf(JSON.parse(read("eval/results/rules.json")), data, JSON.parse(read("site/data/synthetic.clusters.json")));
   const stale = [];
   for (const page of PAGES) {
     const now = read(page.file);

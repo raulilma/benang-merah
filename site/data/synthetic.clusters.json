@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1",
-  "generated_at": "2026-12-12T01:05:37Z",
+  "generated_at": "2026-12-12T02:52:00Z",
   "generator": {
     "name": "benang-merah",
     "version": "0.1.0",
@@ -61,6 +61,10 @@
         "floor": 0.28,
         "applied": true
       },
+      "chance": {
+        "same_language": 0.0198,
+        "cross_language": 0.0101
+      },
       "model": {
         "repo": "Xenova/multilingual-e5-small",
         "revision": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
@@ -100,6 +104,15 @@
       "jv": 20,
       "en": 11
     }
+  },
+  "chance": {
+    "available": true,
+    "pairs": 2209,
+    "at_or_above_floor": 33,
+    "by_chance": 31.0312,
+    "p": 0.3854,
+    "alpha": 0.05,
+    "unrelated": true
   },
   "groups": [
     {

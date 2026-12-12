@@ -109,6 +109,14 @@ def test_the_rule_comparison_starts_from_the_engines_own_results() -> None:
         spec = registry.get_model(model)
         assert found["calibration"]["centred"]["floors"]["floor"] == spec.group_floor
         assert found["calibration"]["raw"]["floors"]["floor"] == spec.raw_group_floor
+        # The engine's chance check counts with the shares measured here.
+        for variant, shares in (("centred", spec.chance_shares), ("raw", spec.raw_chance_shares)):
+            if shares is not None:
+                calibration = found["calibration"][variant]
+                same = calibration["same_language_at_or_above_floor"]
+                assert shares.same_language == same, model
+                cross = calibration["cross_language_at_or_above_floor"]
+                assert shares.cross_language == cross, model
         focus = read_json(RESULTS_DIR / "grouping.json")["models"][model]["result"]
         auto = focus["settings"]["focus"]["centred"]["auto"]
         shipped = found["nusax"]["rules"]["floor"]

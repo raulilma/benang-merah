@@ -32,6 +32,15 @@
       "en": 3
     }
   },
+  "chance": {
+    "available": true,
+    "pairs": 65,
+    "at_or_above_floor": 2,
+    "by_chance": 1.696,
+    "p": 0.5055,
+    "alpha": 0.05,
+    "unrelated": true
+  },
   "groups": [
     {
       "id": "g1",

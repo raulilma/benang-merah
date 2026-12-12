@@ -11,9 +11,10 @@
     may not be quoted (site/assets/quoting.js) keeps no words there;
   - site/assets/woven/{id,en}-{1,2,3}.svg: the woven end state in one, two
     and three rows, the picture readers see without JavaScript;
-  - the question, that picture, the legend and the text summary between the
-    loom markers of site/index.html and site/en/index.html. The
-    summary says how the groups compare with the idea each synthetic proposal
+  - the question, the engine's note when the result says that its proposals
+    look no more alike than chance (with the numbers, in a fold), that
+    picture, the legend and the text summary between the loom markers of
+    site/index.html and site/en/index.html. The summary says how the groups compare with the idea each synthetic proposal
     was written to carry, with the pair precision and recall of the
     evaluation's synthetic check in site/data/evaluation.json, and the tool
     stops when that check counts other groups than the result.
@@ -144,6 +145,27 @@ function readLinks(page, group) {
   return group.threads.map((t) => `<a href="#${esc(R.prefix + t.short.replace(/[^A-Za-z0-9_-]/g, "-"))}">${esc(t.short)}</a>`).join(", ");
 }
 
+/*
+  The engine's chance check (docs/data-format.md#compared-with-chance), when it
+  says that the proposals look no more alike than chance; null when it ran and
+  found more, did not run, or is not in the result. The note is the result's
+  to give: the tool shows it exactly when the result does, and stops when its
+  counts are not counts.
+*/
+function chanceOf(doc) {
+  const found = doc.chance;
+  if (!found || found.available !== true || found.unrelated !== true) return null;
+  const whole = (x) => Number.isInteger(x) && x >= 0;
+  const number = (x) => typeof x === "number" && Number.isFinite(x) && x >= 0;
+  const floor = doc.generator && doc.generator.settings && doc.generator.settings.threshold && doc.generator.settings.threshold.floor;
+  if (!whole(found.pairs) || !whole(found.at_or_above_floor) || !number(found.by_chance) || !number(found.p) || !number(found.alpha) || !number(floor)) {
+    throw new Error("the result's chance check, or the floor it counted from, has no numbers");
+  }
+  /* "About 31" from 10 up, "about 2.8" below, as the extension and the report write it. */
+  const about = found.by_chance >= 10 ? Math.round(found.by_chance) : Math.round(found.by_chance * 10) / 10;
+  return { close: found.at_or_above_floor, pairs: found.pairs, floor, about, p: found.p, alpha: found.alpha };
+}
+
 function block(page, model, doc, pictures, quality) {
   const S = STRINGS[page.lang];
   const c = model.counts;
@@ -158,6 +180,17 @@ function block(page, model, doc, pictures, quality) {
     "<!-- Written by tools/site_loom.mjs from the engine's synthetic result: change the tool or assets/strings.js, then run it again. -->",
   ];
   if (qLang) lines.push(`<h2 class="loom__title" id="${page.titleId}"><span class="loom__kicker">${esc(S.question)}</span> <q${qLang !== page.lang ? ` lang="${esc(qLang)}"` : ""}>${esc(asked[qLang])}</q></h2>`);
+  const chance = chanceOf(doc);
+  if (chance) {
+    lines.push(
+      '<div class="loom__chance" id="loom-chance">',
+      `  <p>${esc(S.chance)}</p>`,
+      "  <details>",
+      `    <summary>${esc(S.chanceMore)}</summary>`,
+      `    <p>${esc(S.chanceNumbers(chance))} <a href="#ev-synthetic">${esc(S.chanceLink)}</a></p>`,
+      "  </details>",
+      "</div>");
+  }
   lines.push(
     '<figure class="loom" id="wikithon" data-loom>',
     "  <div class=\"loom__stage\" data-loom-stage>",
