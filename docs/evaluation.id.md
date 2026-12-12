@@ -8,9 +8,9 @@ Halaman ini meringkas [evaluasi Benang Merah](evaluation.md), yang lengkapnya be
 
 Benang Merah menyarankan kelompok di antara usulan kebijakan Wikithon. Evaluasi ini bertanya: apakah gagasan yang sama, ditulis dalam bahasa Bali, Banjar, Bugis, Jawa, Madura (lima bahasa fokus), atau Indonesia, masuk ke kelompok yang sama? Datanya dari tiga sumber:
 
-- **NusaX** ([Winata dkk., 2023](https://aclanthology.org/2023.eacl-main.57/)): berisi 1.000 kalimat komentar dan ulasan berbahasa Indonesia, masing-masing diterjemahkan penutur asli ke sepuluh bahasa daerah dan bahasa Inggris. Korpus ini menguji terjemahan, bukan gagasan sama dalam kata-kata berbeda.
+- **NusaX** ([Winata dkk., 2023](https://aclanthology.org/2023.eacl-main.57/)): berisi 1.000 kalimat komentar dan ulasan berbahasa Indonesia, masing-masing diterjemahkan penutur asli ke sepuluh bahasa daerah dan bahasa Inggris. Korpus ini menguji terjemahan, bukan gagasan yang sama dalam kata-kata berbeda.
 - **LoraxBench** ([Aji dan Cohn, 2025](https://aclanthology.org/2025.emnlp-main.881/)): memuat 250 kalimat bahasa Indonesia yang berlainan, dari Wikipedia dan berita, diterjemahkan penutur asli ke bahasa lain di Indonesia, termasuk Sasak, yang tidak ada di NusaX. Korpus ini juga hanya menguji terjemahan, dan kalimatnya yang panjang dan penuh nama mudah dicocokkan.
-- **Wikithon sintetis** ([`data/synthetic/`](../data/synthetic/README.md)): berisi 72 usulan rekaan yang ditulis pengelola repositori ini, sebagian besar membawa salah satu dari 14 gagasan. Hanya set ini yang memuat gagasan sama dalam kata-kata berbeda, tetapi kecil dan tanpa satu pun usulan sungguhan: **hanya pemeriksaan kasar** (*smoke check*), bukan tolok ukur.
+- **Wikithon sintetis** ([`data/synthetic/`](../data/synthetic/README.md)): berisi 72 usulan rekaan yang ditulis pengelola repositori ini, sebagian besar membawa salah satu dari 14 gagasan. Hanya set ini yang memuat gagasan yang sama dalam kata-kata berbeda, tetapi kecil dan tanpa satu pun usulan sungguhan: **hanya pemeriksaan kasar** (*smoke check*), bukan tolok ukur.
 
 ## Temuannya
 
