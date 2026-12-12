@@ -1,6 +1,6 @@
 {
 	"name": "raulilma/benang-merah-mediawiki",
-	"description": "MediaWiki extension for Benang Merah: grouping results, curation and export of Wikithon responses",
+	"description": "MediaWiki extension for Benang Merah: shows the groups suggested among a Wikithon's proposals, lets curators review and regroup them as wiki edits, and exports the proposals for grouping",
 	"type": "mediawiki-extension",
 	"license": "GPL-2.0-or-later",
 	"require-dev": {
