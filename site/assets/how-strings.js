@@ -18,7 +18,7 @@ const id = {
     legend(lang, pattern) {
       return `Benang ${pattern} di sepanjang jalan ini adalah satu usulan sintetis berbahasa ${lang}: usulan yang sama dengan yang tampil di sketsa untuk kontributor di bawah. Simpul merah menandai tempat mesin mengikatnya dengan usulan berbahasa lain yang membawa gagasan yang sama.`;
     },
-    drawings: "Setiap langkah punya gambar di benang itu: halaman wiki tempat usulan berawal, ekspor yang meloloskannya sementara benang tanpa persetujuan penulisnya berhenti di bibirnya, simpul mesin, halaman hasil yang menunjuk ke usulan dengan tautan merah, simpul yang digabung dan label yang diganti nama oleh kurator, lalu panel anak muda, digambar putus-putus karena belum terbentuk.",
+    drawings: "Setiap langkah punya gambar di benang itu: halaman wiki tempat usulan berawal, ekspor yang meloloskannya sementara benang tanpa persetujuan penulisnya berhenti di bibirnya, simpul mesin, halaman hasil yang menunjuk ke usulan dengan tautan merah, simpul yang digabung dan label yang diganti namanya oleh kurator, lalu panel anak muda, digambar putus-putus karena belum terbentuk.",
     patterns: { id: "polos", jv: "putus-putus", en: "titik-titik", und: "bertitik rapat" },
     zones: {
       wiki: "Di wiki",
@@ -69,7 +69,7 @@ const id = {
       {
         zone: "back",
         title: "Kembali ke wiki, sebagai penunjuk",
-        body: "Skrip kedua menyimpan hasilnya sebagai halaman wiki. Halaman itu menyebutkan usulan di setiap kelompok tetapi tidak menyimpan kata-katanya: Special:BenangMerah membacanya dari halaman usulan itu sendiri setiap kali menampilkannya. Jadi kalau penulisnya menyatakan tidak setuju, atau halamannya dihapus atau disembunyikan, tampilan berikutnya tidak lagi memuat kata-kata maupun namanya, dan tidak ada revisi hasil yang pernah menyimpan kata-katanya.",
+        body: "Skrip kedua menyimpan hasilnya sebagai halaman wiki. Halaman itu menyebutkan usulan di setiap kelompok tetapi tidak menyimpan kata-katanya: Special:BenangMerah membacanya dari halaman usulan itu sendiri setiap kali menampilkannya. Jadi, kalau penulisnya menyatakan tidak setuju, atau halamannya dihapus atau disembunyikan, tampilan berikutnya tidak lagi memuat kata-kata maupun namanya, dan tidak ada revisi hasil yang pernah menyimpan kata-katanya.",
         code: "`importClusters.php` menyimpan halaman `BenangMerah:<Wikithon>`, dan `Special:BenangMerah` menampilkannya.",
         docsLead: "Dokumentasi (bahasa Inggris)",
         docs: [
@@ -92,7 +92,7 @@ const id = {
       {
         zone: "rules",
         title: "Panel anak muda bisa menahan perubahan",
-        body: "Panel berisi delapan sampai dua belas anak muda yang menulis di Wikithon rencananya dibentuk antara Juni dan Agustus 2027, setelah anggotanya bisa dibayar. Panel itu belum ada. Begitu terbentuk, perubahan pada prinsip atau pada apa yang dilihat kontributor menunggu panel, dan kalau panel menolak, perubahan itu tidak digabungkan. Sampai saat itu, setiap keputusan seperti itu dicatat sebagai terbuka untuk ditinjau panel.",
+        body: "Rencananya, panel berisi delapan sampai dua belas anak muda yang menulis di Wikithon dibentuk antara Juni dan Agustus 2027, setelah anggotanya bisa dibayar. Panel itu belum ada. Begitu terbentuk, perubahan pada prinsip atau pada apa yang dilihat kontributor menunggu panel, dan kalau panel menolak, perubahan itu tidak digabungkan. Sampai saat itu, setiap keputusan seperti itu dicatat sebagai terbuka untuk ditinjau panel.",
         code: "Bukan kode: halaman tata kelola dan catatan keputusan di `docs/decisions/`.",
         docs: [
           ["Cara panel menahan perubahan", "repo:GOVERNANCE.id.md#cara-panel-menahan-perubahan"],
@@ -150,13 +150,13 @@ const id = {
       anchor: "sketsa-juri",
       title: "Untuk juri",
       sub: "Prioritas bersama, dengan bahasa asalnya, dan kata-kata penulis lebih dulu.",
-      caption: "Sketsa, belum dibangun. Halaman untuk juri yang memuat gagasan yang dibagi oleh paling banyak usulan, masing-masing dengan bahasa usulan-usulannya dan satu usulan dalam kata-kata aslinya, lalu versi bahasa Indonesia dari penulisnya sendiri. Di sini tiga kelompok terbesar dari Wikithon sintetis menjadi contoh prioritas.",
+      caption: "Sketsa, belum dibangun. Halaman untuk juri yang memuat gagasan yang dibawa oleh paling banyak usulan, masing-masing dengan bahasa usulan-usulannya dan satu usulan dalam kata-kata aslinya, lalu versi bahasa Indonesia dari penulisnya sendiri. Di sini tiga kelompok terbesar dari Wikithon sintetis menjadi contoh prioritas.",
       head: "Prioritas bersama",
       wikithon: "Wikithon sintetis:",
       standIn: "Dalam sketsa ini: tiga kelompok terbesar yang disarankan mesin. Belum ada yang menandainya sebagai prioritas.",
       words: (lang) => `Kata-kata penulis, bahasa ${lang}`,
       authorVersion: "Versi bahasa Indonesia dari penulisnya sendiri",
-      dictionary: "Glosa kata per kata dari kamus komunitas, bukan kata-kata penulis",
+      dictionary: "Glosa per kata dari kamus komunitas, bukan kata-kata penulis",
       readAll: (n) => `Baca ${n} usulan di kelompok ini`,
       unique: (n) => `Ada juga ${n} suara unik di luar kelompok: gagasan yang hanya diangkat satu orang, atau yang tidak dicocokkan mesin dengan usulan lain.`,
       readUnique: "Baca semuanya",
@@ -167,10 +167,10 @@ const id = {
         "Di mana sebaiknya suara unik ditempatkan, supaya gagasan yang diangkat satu orang tidak kalah oleh jumlah?",
       ],
       unknowns: [
-        "Apakah juri bisa menangkap apa yang diminta sebuah usulan dari versi penulisnya sendiri dan glosa kata per kata, dalam bahasa yang tidak mereka baca. Peta jalan berencana memeriksanya dalam uji coba.",
+        "Apakah juri bisa menangkap apa yang diminta sebuah usulan dari versi penulisnya sendiri dan glosa per kata, dalam bahasa yang tidak mereka baca. Peta jalan berencana memeriksanya dalam uji coba.",
         "Bagaimana juri membaca usulan saat ini. Jalur yang biasa dari Wikithon ke policy brief masih berupa dugaan, yang akan dipetakan bersama staf, fasilitator, dan juri.",
         "Apakah menampilkan besar kelompok membuat juri menganggap kelompok besar sebagai gagasan yang lebih baik. Besar kelompok hanya menunjukkan berapa banyak usulan yang disatukan, bukan mutu gagasannya, dan mesin hanya menyatukan sebagian kecil usulan yang berbagi gagasan.",
-        "Seberapa sering penulis sungguhan menulis versi bahasa Indonesianya sendiri. Di wiki, saat ini itulah satu-satunya alat bantu baca; glosa kata per kata hanya ada di laporan mesin dan di situs demo.",
+        "Seberapa sering penulis sungguhan menulis versi bahasa Indonesianya sendiri. Di wiki, saat ini itulah satu-satunya alat bantu baca; glosa per kata hanya ada di laporan mesin dan di situs demo.",
       ],
     },
     closing: "Dokumen prinsip menyerahkan pertanyaan seperti ini kepada panel anak muda, yang memutuskannya setelah membahasnya bersama kontributor, staf, dan juri. Panel itu belum ada, jadi belum ada yang diputuskan dari sketsa ini, dan [peta jalan](repo:docs/roadmap.id.md#kuartal-3-desember-2027-sampai-februari-2028-kontributor-dan-juri) baru menyebut tampilan seperti ini sebagai calon yang mungkin dibangun nanti.",

@@ -52,7 +52,7 @@ const id = {
   legendLead: "Satu benang untuk setiap usulan, berwarna dan berpola menurut bahasa aslinya.",
   legendKnot: "Kelompok saran mesin, diikat simpul merah",
   legendSingle: "Suara unik, benang tunggal yang tetap tampil",
-  legendBorderline: "Di ambang batas, labelnya bergaris putus-putus",
+  legendBorderline: "Kelompok di ambang batas, labelnya bergaris putus-putus",
   /* Under the legend: languages the evaluation focuses on that no synthetic proposal is written in, and why, in three parts: the middle one links to the roadmap. */
   notWoven(codes) {
     const them = codes.length > 1 ? "bahasa-bahasa itu" : "bahasa itu";
@@ -76,7 +76,7 @@ const id = {
   /* How the groups compare with the idea each synthetic proposal was written to carry, from the evaluation. */
   quality(q) {
     return `Kelompoknya sedikit, dan kebanyakan tepat: ${percentOf(this.locale, q.precision)} pasangan usulan yang disatukan mesin memang ditulis untuk membawa gagasan yang sama. ` +
-      `Namun mesin hanya menyatukan ${percentOf(this.locale, q.recall)} dari semua pasangan seperti itu, jadi sebagian besar pengelompokan diserahkan kepada kurator.`;
+      `Namun, mesin hanya menyatukan ${percentOf(this.locale, q.recall)} dari semua pasangan seperti itu, jadi sebagian besar pengelompokan diserahkan kepada kurator.`;
   },
   qualityMore: "Cara mengukurnya ada di bagian evaluasi.",
   /* The engine's note when the proposals look no more alike than chance, above the loom. */
@@ -84,7 +84,7 @@ const id = {
   /* Right after it: how the groups can be mostly right, as the opening says, and still weak hints. */
   chanceAndQuality(k, q) {
     return `Kelompok yang kebanyakan tepat tetap bisa menjadi petunjuk lemah: ${percentOf(this.locale, q.precision)} pasangan yang disatukan mesin memang berbagi gagasan, ` +
-      `tetapi mesin hanya menemukan ${percentOf(this.locale, q.recall)} dari pasangan seperti itu, dan kumpulan sekecil ini memuat pasangan yang mirip hampir sebanyak yang muncul secara kebetulan (${this.num(k.close)} berbanding sekitar ${this.num(k.about)}).`;
+      `tetapi mesin hanya menemukan ${percentOf(this.locale, q.recall)} dari pasangan seperti itu, dan kumpulan sekecil ini memuat pasangan yang mirip kira-kira sebanyak yang muncul secara kebetulan (${this.num(k.close)} berbanding sekitar ${this.num(k.about)}).`;
   },
   chanceMore: "Cara mesin membandingkannya dengan kebetulan",
   chanceNumbers(k) {
@@ -116,7 +116,7 @@ const id = {
 
   /* The live loom */
   keys: "Benang dan simpul pada tenunan",
-  hint: "Arahkan kursor atau ketuk sebuah benang untuk membaca usulannya. Dengan keyboard, tombol panah kiri dan kanan berpindah benang, atas dan bawah berpindah kelompok, dan Enter pada simpul membuka kelompoknya.",
+  hint: "Arahkan kursor atau ketuk sebuah benang untuk membaca usulannya. Dengan keyboard, tekan tombol panah kiri dan kanan untuk berpindah benang, atas dan bawah untuk berpindah kelompok, dan Enter pada simpul untuk membuka kelompoknya.",
   threadName(t, total) {
     const where = t.group ? `kelompok ${this.num(t.group.n)} dari ${this.num(total)}` : "suara unik";
     return `${t.short}, bahasa ${this.langName(t.lang)}, ${where}`;

@@ -44,7 +44,7 @@ const id = {
   floor(floor) {
     return `mesin hanya mencantumkan usulan dalam bahasa lain bila kemiripan keduanya paling sedikit ${this.similarity(floor)}, ` +
       "angka yang dalam pengujiannya hanya dicapai satu dari seratus pasang kalimat berbeda dalam bahasa berbeda. " +
-      "Jadi usulan yang tercantum layak dibaca berdampingan dengan usulan ini, tetapi bukan bukti bahwa keduanya mengatakan hal yang sama.";
+      "Jadi, usulan yang tercantum layak dibaca berdampingan dengan usulan ini, tetapi bukan bukti bahwa keduanya mengatakan hal yang sama.";
   },
   noNeighbours: "Hasil mesin ini tidak mencantumkan usulan terdekat dalam bahasa lain, jadi pembaca hanya menunjukkan usulannya.",
 
@@ -116,7 +116,7 @@ const id = {
     const empty = c.empty ? `; ${c.empty} lainnya kosong, jadi tidak ada yang bisa dibaca` : "";
     return `Sebanyak ${c.read} dari ${c.total} usulan sintetis berisi teks, masing-masing dengan tautannya sendiri${empty}.`;
   },
-  hint: "Di daftar ini, tombol panah atas dan bawah berpindah dari usulan ke usulan, Home dan End ke ujung daftar, dan Enter membuka usulan itu.",
+  hint: "Di daftar ini, tekan tombol panah atas dan bawah untuk berpindah dari usulan ke usulan, Home dan End untuk menuju ujung daftar, dan Enter untuk membuka usulan itu.",
   indexName: "Daftar usulan",
   notQuoted: "tidak dikutip di sini",
 };

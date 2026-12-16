@@ -57,7 +57,7 @@ SYNTHETIC_KEYS = (
 
 LIMITS = [
     {
-        "id": "NusaX berisi ulasan produk, makanan dan tempat, "
+        "id": "NusaX berisi ulasan produk, makanan, dan tempat, "
         "bukan tulisan warga tentang isu publik.",
         "en": "NusaX holds product, food and place reviews, not civic writing.",
     },
@@ -82,7 +82,7 @@ LIMITS = [
         "language. A stress test with different content per language is in the write-up.",
     },
     {
-        "id": "Skor pada data sintetis bukan bukti bahwa alat ini bekerja pada Wikithon nyata.",
+        "id": "Skor pada data sintetis bukan bukti bahwa alat ini bekerja pada Wikithon sungguhan.",
         "en": "Scores on synthetic data are not evidence that the tool works on real Wikithons.",
     },
 ]

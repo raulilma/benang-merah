@@ -54,7 +54,7 @@ const PAGES = [
 /* The card's words in both languages: one line about what Benang Merah does, broken where it reads best, the label and the counts. */
 const CARD = {
   id: {
-    line: ["Membantu menemukan gagasan yang dibagi anak muda", "lintas bahasa, dan menjaga setiap suara."],
+    line: ["Membantu menemukan gagasan yang sama-sama diangkat", "anak muda lintas bahasa, dan menjaga setiap suara."],
     synthetic: "Data sintetis",
     counts: (c, S) => `${S.num(c.woven)} usulan sintetis, ${S.num(c.groups)} kelompok, ${S.num(c.unique)} suara unik`,
   },
