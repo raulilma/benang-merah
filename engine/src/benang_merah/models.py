@@ -562,6 +562,8 @@ MODELS: dict[str, ModelSpec] = {
             group_floor=0.29,
             raw_group_floor=0.66,
             neighbour_floor=0.29,
+            chance_shares=ChanceShares(same_language=0.0131, cross_language=0.0096),
+            raw_chance_shares=ChanceShares(same_language=0.0221, cross_language=0.0101),
         ),
         ModelSpec(
             name="arctic-m-v2",
