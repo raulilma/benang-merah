@@ -81,7 +81,7 @@ from .matching import settings as matching_settings
 from .neighbours import MOST, closest_in_other_languages
 from .responses import InputError, Response
 from .screen import MASK, mask, screen, screen_reading, unscreened
-from .textutil import without_direction_controls
+from .textutil import without_direction_controls, words
 
 SCHEMA_VERSION = "1.1"
 REPRESENTATIVES = 3
@@ -295,6 +295,23 @@ def closest_groups(
     }
 
 
+def asked_words(wikithon: dict[str, Any]) -> frozenset[str]:
+    """The question's words, case folded, in every language it is asked in."""
+    return frozenset(word for text in wikithon["question"].values() for word in words(text))
+
+
+def label_keywords(keywords: Sequence[str], size: int, asked: frozenset[str]) -> list[str]:
+    """The keywords a group's label is made of.
+
+    The top keywords of a group of three or more, leaving out each keyword made
+    only of words of the question: every proposal answers the question, so its
+    words do not tell one group from another. A group whose keywords are all
+    the question's gets no label until a curator names it."""
+    if size < LABEL_MIN_SIZE:
+        return []
+    return [term for term in keywords if not set(words(term)) <= asked][:LABEL_KEYWORDS]
+
+
 def _label_language(langs: Sequence[str]) -> str:
     counts = Counter(langs)
     return min(counts, key=lambda lang: (-counts[lang], lang != "id", lang))
@@ -395,6 +412,7 @@ def build_document(
     inputs = [[keyword_input(pool[row]) for row in rows] for rows in groups]
     inputs.append([keyword_input(r) for r in unique])
     names = name_like(text for r in texted for text in r.texts.values())
+    asked = asked_words(wikithon)
     keywords = class_keywords_with_languages(
         [[text for text, _ in members] for members in inputs],
         [[lang for _, lang in members] for members in inputs],
@@ -414,8 +432,8 @@ def build_document(
         eligible = next((tier for tier in (clean, unscreened) if tier & set(rows)), set(rows))
         reps = pick_representatives(rows, vectors, grouping.sims, langs, eligible)
         label_lang = _label_language([keyword_text(pool[row], dictionary)[1] for row in rows])
-        words = [word for word, _ in keywords[number - 1]]
-        label = words[:LABEL_KEYWORDS] if len(rows) >= LABEL_MIN_SIZE else []
+        terms = [term for term, _ in keywords[number - 1]]
+        label = label_keywords(terms, len(rows), asked)
         details = member_details(rows, grouping.sims, langs)
         out_groups.append(
             {
@@ -424,7 +442,7 @@ def build_document(
                     "text": {label_lang: ", ".join(label)} if label else {},
                     "source": "auto",
                 },
-                "keywords": words,
+                "keywords": terms,
                 "keyword_langs": [lang for _, lang in keywords[number - 1]],
                 "size": len(rows),
                 "languages": _counts([langs[row] for row in rows]),
