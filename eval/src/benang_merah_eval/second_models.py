@@ -272,6 +272,7 @@ SECOND_MODELS: dict[str, SecondModel] = {
                     ),
                 ),
             ),
+            chosen="onnx/model_quantized.onnx",
         ),
         SecondModel(
             name="mdeberta-nli",
