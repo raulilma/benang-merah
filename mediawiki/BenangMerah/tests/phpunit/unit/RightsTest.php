@@ -107,6 +107,28 @@ class RightsTest extends TestCase {
 		$this->assertTrue( $granted['benangmerah-curator'][Rights::CONSENT] );
 	}
 
+	/**
+	 * A bot password or an OAuth consumer holds the consent right only with a
+	 * grant that gives that right alone, chosen on its own, never with the
+	 * grant for editing pages that curator tools ask for.
+	 */
+	public function testConsentHasAGrantOfItsOwn(): void {
+		$root = dirname( __DIR__, 3 );
+		$extension = json_decode( (string)file_get_contents( "$root/extension.json" ), true );
+		$grants = $extension['GrantPermissions'];
+		$this->assertSame( [ Rights::CONSENT => true ], $grants[Rights::CONSENT] );
+		foreach ( $grants as $grant => $rights ) {
+			if ( $grant !== Rights::CONSENT ) {
+				$this->assertArrayNotHasKey( Rights::CONSENT, $rights, "the $grant grant does not carry it" );
+			}
+		}
+		$this->assertTrue( $grants['editpage'][Rights::CURATE], 'curator tools still work with editpage' );
+		$this->assertSame( 'administration', $extension['GrantPermissionGroups'][Rights::CONSENT] );
+		$this->assertSame( 'security', $extension['GrantRiskGroups'][Rights::CONSENT] );
+		$messages = json_decode( (string)file_get_contents( "$root/i18n/en.json" ), true );
+		$this->assertArrayHasKey( 'grant-' . Rights::CONSENT, $messages, 'the grant has a name to show' );
+	}
+
 	public function testOnRegistration(): void {
 		$names = [ 'wgGroupPermissions', 'wgRevokePermissions' ];
 		$saved = array_intersect_key( $GLOBALS, array_flip( $names ) );

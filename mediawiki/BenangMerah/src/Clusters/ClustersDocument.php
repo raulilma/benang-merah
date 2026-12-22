@@ -1124,6 +1124,25 @@ class ClustersDocument {
 	}
 
 	/**
+	 * Who gave the group the label the views show. A group of two, or one whose
+	 * members share no keyword, gets no label from the engine, and a view names
+	 * it by its id instead, so it has no source to tell.
+	 *
+	 * @param stdClass $group
+	 * @return string|null 'curator' when a curator wrote or changed the label,
+	 *  'auto' when the engine suggested it, or null when the group has no label
+	 *  in any language, direction controls aside, as the views read it
+	 */
+	public static function getLabelSource( stdClass $group ): ?string {
+		foreach ( DirectionControls::stripAll( self::getLabels( $group ) ) as $text ) {
+			if ( trim( $text ) !== '' ) {
+				return self::isCuratorLabel( $group ) ? 'curator' : 'auto';
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * Pick the text to show from a map of language code to text: the first of the
 	 * preferred languages that has text, otherwise the first language that has text.
 	 *

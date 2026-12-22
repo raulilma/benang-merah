@@ -382,6 +382,40 @@ class ClustersDocumentTest extends TestCase {
 		$this->assertFalse( ClustersDocument::isCuratorLabel( $g2 ) );
 	}
 
+	public static function provideLabelSource(): array {
+		return [
+			'a label the engine suggested' => [ [ 'text' => [ 'id' => 'ruang BK' ], 'source' => 'auto' ], 'auto' ],
+			'one in a language the reader may not read still counts' => [
+				[ 'text' => [ 'jv' => 'kanca crita' ], 'source' => 'auto' ], 'auto',
+			],
+			'a label a curator wrote' => [
+				[ 'text' => [ 'en' => 'peer listeners' ], 'source' => 'curator' ], 'curator',
+			],
+			'a group of two, or a new group, before a curator names it' => [
+				[ 'text' => [], 'source' => 'auto' ], null,
+			],
+			'a curator source with no words' => [ [ 'text' => [ 'id' => '' ], 'source' => 'curator' ], null ],
+			'only spaces and direction controls' => [
+				[ 'text' => [ 'id' => " \u{200F} ", 'en' => "\u{2066}\u{2069}" ], 'source' => 'auto' ], null,
+			],
+			'a text that is not a string' => [ [ 'text' => [ 'id' => 3 ], 'source' => 'auto' ], null ],
+			'no label at all' => [ null, null ],
+		];
+	}
+
+	/**
+	 * The views tell who gave a label only when the group has one.
+	 *
+	 * @dataProvider provideLabelSource
+	 */
+	public function testLabelSource( ?array $label, ?string $expected ) {
+		$group = (object)[ 'id' => 'g9' ];
+		if ( $label !== null ) {
+			$group->label = (object)[ 'text' => (object)$label['text'], 'source' => $label['source'] ];
+		}
+		$this->assertSame( $expected, ClustersDocument::getLabelSource( $group ) );
+	}
+
 	/**
 	 * The extension takes exactly the language codes that both schemas take:
 	 * with a script as MediaWiki writes it, and without a region.

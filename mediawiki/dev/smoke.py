@@ -1360,6 +1360,27 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
         status == 200 and all(section(html, g["id"]) for g in groups),
         "the result view shows every group of the engine's result",
     )
+    # A group says who gave its label only when it has one: one that the engine
+    # left without, such as a group of two, shows by its plain name alone.
+    sources = ("label suggested by the engine", "label set by a curator")
+    controls = dict.fromkeys(map(ord, DIRECTION_CONTROLS))
+    named = {
+        g["id"]: any(
+            isinstance(text, str) and text.translate(controls).strip()
+            for text in g.get("label", {}).get("text", {}).values()
+        )
+        for g in groups
+    }
+    unnamed = [gid for gid, has_label in named.items() if not has_label]
+    check(
+        bool(unnamed)
+        and all(
+            any(source in section(html, gid) for source in sources) == has_label
+            for gid, has_label in named.items()
+        ),
+        f"a group says who gave its label only when it has one, not {', '.join(unnamed[:3])},"
+        " which have none",
+    )
     check(
         "Cohesion is how close the proposals of a group are, on average, to the centre" in html
         and "It is a hint, not a score or a percentage." in html

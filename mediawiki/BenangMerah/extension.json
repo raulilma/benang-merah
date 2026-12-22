@@ -42,9 +42,17 @@
 	},
 	"GrantPermissions": {
 		"editpage": {
-			"benangmerah-curate": true,
+			"benangmerah-curate": true
+		},
+		"benangmerah-consent": {
 			"benangmerah-consent": true
 		}
+	},
+	"GrantPermissionGroups": {
+		"benangmerah-consent": "administration"
+	},
+	"GrantRiskGroups": {
+		"benangmerah-consent": "security"
 	},
 	"ContentHandlers": {
 		"BenangMerahClusters": {

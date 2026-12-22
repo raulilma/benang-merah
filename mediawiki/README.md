@@ -202,7 +202,7 @@ Benang Merah has two rights: one for the grouping, and one for what says somethi
 | `benangmerah-curate` | `sysop`, and the new group `benangmerah-curator` | Every curator action, on `Special:BenangMerah` and through the [API](#api), any edit to pages in the BenangMerah namespace, and the numbers behind the note on chance |
 | `benangmerah-consent` | Those two groups, as long as they have `benangmerah-curate` | Recording consent on `Special:BenangMerahConsent`, a parent's or guardian's agreement and that a writer is 18 or over included; reading the consent log; and seeing the flagged proposals on `Special:BenangMerah`, with the engine's reasons and notes |
 
-The host decides who holds which. Curators are the people it gives one of these rights, or both: whether they are staff, jurors, teachers or young volunteers is the host's choice, and so is which of them also keep the consent records. A curator without `benangmerah-consent` sees, in place of the flagged proposals, what every other reader sees: one line saying that some proposals are not quoted. People join a group on `Special:UserRights`, as for any other group. Both rights also come with the `editpage` grant, so a bot password or OAuth consumer of a curator can use the [API](#api), and read the consent log through it where the curator may.
+The host decides who holds which. Curators are the people it gives one of these rights, or both: whether they are staff, jurors, teachers or young volunteers is the host's choice, and so is which of them also keep the consent records. A curator without `benangmerah-consent` sees, in place of the flagged proposals, what every other reader sees: one line saying that some proposals are not quoted. People join a group on `Special:UserRights`, as for any other group.
 
 For example, to let the Benang Merah curators group proposals while only a group of the host's own keeps the consent records, in `LocalSettings.php`:
 
@@ -213,7 +213,17 @@ $wgGroupPermissions['benangmerah-curator']['benangmerah-consent'] = false;
 $wgGroupPermissions['consent-keeper']['benangmerah-consent'] = true;
 ```
 
-A wiki set up before `benangmerah-consent` existed works as it did. `sysop` and `benangmerah-curator` get it wherever they have `benangmerah-curate` and `LocalSettings.php` says nothing about `benangmerah-consent` for them, so a wiki that took `benangmerah-curate` from administrators, as [Before real proposals](../docs/before-real-data.md) suggests, keeps them away from the consent records too; and a group that `$wgRevokePermissions` takes `benangmerah-curate` from loses `benangmerah-consent` with it. A group of the wiki's own that was given `benangmerah-curate` does not get `benangmerah-consent` by itself: give it that as well if its members kept the consent records until now.
+A wiki set up before `benangmerah-consent` existed works as it did. `sysop` and `benangmerah-curator` get it wherever they have `benangmerah-curate` and `LocalSettings.php` says nothing about `benangmerah-consent` for them, so a wiki that took `benangmerah-curate` from administrators, as [Before real proposals](../docs/before-real-data.md) suggests, keeps them away from the consent records too; and a group that `$wgRevokePermissions` takes `benangmerah-curate` from loses `benangmerah-consent` with it.
+
+**A group of your own needs the consent right as well.** If you gave `benangmerah-curate` to a group of your own, its members do not get `benangmerah-consent` with it. If those people keep consent records, give their group `benangmerah-consent` too; without it they cannot open `Special:BenangMerahConsent`, read the consent log or see the flagged proposals, as they could while `benangmerah-curate` covered both. For a group called `wikithon-team`:
+
+```php
+$wgGroupPermissions['wikithon-team']['benangmerah-curate'] = true;
+// Needed as well, if these people keep consent records:
+$wgGroupPermissions['wikithon-team']['benangmerah-consent'] = true;
+```
+
+A bot password or an OAuth consumer holds a right only through a grant it was given. `benangmerah-curate` comes with the grant to edit existing pages (`editpage`), so a bot password or OAuth consumer of a curator can use the [API](#api). `benangmerah-consent` has a grant of its own, also named `benangmerah-consent` ("Keep Benang Merah consent records and read the consent log"), listed under "Perform administrative actions" with the risk rating security. So a bot password or OAuth consumer holds `benangmerah-consent` only when it was given that grant, even when its user holds the right. Today that decides whether it can read the consent log through the API: consent itself is recorded on `Special:BenangMerahConsent`, which has no API of its own. One that read the log with `editpage` alone, before this grant existed, no longer can until it has the new grant; for a bot password, tick it on `Special:BotPasswords`.
 
 ## Using it
 

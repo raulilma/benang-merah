@@ -11,6 +11,7 @@
 	"action-benangmerah-curate": "review Benang Merah groups",
 	"right-benangmerah-consent": "Keep Benang Merah consent records: record consent given outside the wiki, a parent's or guardian's agreement and that a writer is 18 or over, read the consent log, and see which proposals were held back from quotes and why",
 	"action-benangmerah-consent": "keep Benang Merah consent records",
+	"grant-benangmerah-consent": "Keep Benang Merah consent records and read the consent log",
 	"group-benangmerah-curator": "Benang Merah curators",
 	"group-benangmerah-curator-member": "{{GENDER:$1|Benang Merah curator}}",
 	"grouppage-benangmerah-curator": "{{ns:project}}:Benang Merah curators",

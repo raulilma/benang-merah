@@ -11,6 +11,7 @@
 	"action-benangmerah-curate": "meninjau kelompok Benang Merah",
 	"right-benangmerah-consent": "Mengelola catatan persetujuan Benang Merah: mencatat persetujuan yang diberikan di luar wiki, persetujuan orang tua atau wali, dan bahwa penulis sudah berusia 18 tahun ke atas, membaca log persetujuan, serta melihat usulan mana yang ditahan dari kutipan dan alasannya",
 	"action-benangmerah-consent": "mengelola catatan persetujuan Benang Merah",
+	"grant-benangmerah-consent": "Mengelola catatan persetujuan Benang Merah dan membaca log persetujuan",
 	"group-benangmerah-curator": "Kurator Benang Merah",
 	"group-benangmerah-curator-member": "{{GENDER:$1|kurator Benang Merah}}",
 	"grouppage-benangmerah-curator": "{{ns:project}}:Kurator Benang Merah",
