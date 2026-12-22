@@ -37,7 +37,7 @@
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LANGS, borderlineOf, excerpt, labelOf, shortId } from "../site/assets/weave.js";
+import { LANGS, borderlineOf, excerpt, labelOf, nameOf, shortId } from "../site/assets/weave.js";
 import { mayQuote } from "../site/assets/quoting.js";
 import { STRINGS } from "../site/assets/strings.js";
 import { HOW } from "../site/assets/how-strings.js";
@@ -218,16 +218,19 @@ function icon(page, name) {
 }
 
 /*
-  A group label, marked with its own language when that is not the page's,
-  and followed by the extension's borderline mark when the engine marked the
-  group so: a hint about the grouping only.
+  A group's name: its label, or without one its plain name, as the extension
+  shows it until a curator names the group. Marked with its own language when
+  that is not the page's, and followed by the extension's borderline mark when
+  the engine marked the group so: a hint about the grouping only.
 */
 function label(page, group) {
-  const found = labelOf(group.label, group.keywords, page.lang);
+  const name = nameOf(group, page.lang);
   const mark = borderlineOf(group) ? ` <span class="tag">${esc(STRINGS[page.lang].borderline)}</span>` : "";
-  if (!found) return esc(HOW[page.lang].probes.unnamed(group.id)) + mark;
-  return (found.lang && found.lang !== page.lang ? `<span lang="${esc(found.lang)}">${esc(found.text)}</span>` : esc(found.text)) + mark;
+  return (name.lang && name.lang !== page.lang ? `<span lang="${esc(name.lang)}">${esc(name.text)}</span>` : esc(name.text)) + mark;
 }
+
+/* Whether the engine suggested a label for the group, which the sketches tag as its suggestion. */
+const labelled = (page, group) => labelOf(group.label, page.lang) !== null;
 
 const langAttr = (page, lang) => (lang && lang !== page.lang && lang !== "und" ? ` lang="${esc(lang)}"` : "");
 
@@ -349,7 +352,7 @@ function contributorProbe(page, pick) {
     `                <blockquote class="sk-words"${langAttr(page, y.lang)}><p>${esc(quote(y.text, 240))}</p></blockquote>`,
     '                <div class="sk-box">',
     `                  <p class="sk-small">${esc(C.putIn)}</p>`,
-    `                  <p class="sk-label">${label(page, pick.home)} ${kept(`<span class="tag">${esc(P.labelNote)}</span>`, 3)}</p>`,
+    `                  <p class="sk-label">${labelled(page, pick.home) ? `${label(page, pick.home)} ${kept(`<span class="tag">${esc(P.labelNote)}</span>`, 3)}` : kept(label(page, pick.home), 3)}</p>`,
     `                  <p class="sk-count">${miniKnot(pick.home)}<span>${count(pick.home)}</span></p>`,
     `                  <p class="sk-ask">${marked(C.ask, 1)}</p>`,
     `                  <p class="sk-btns">${sketchButton(P, C.yes)} ${sketchButton(P, C.no)}</p>`,
@@ -401,7 +404,7 @@ function juryProbe(page, pick) {
   pick.jury.forEach(({ group, rep }, i) => {
     const gloss = rep.gloss && rep.gloss.text ? rep.gloss : null;
     lines.push("                  <li>");
-    lines.push(`                    <p class="sk-label">${label(page, group)} <span class="tag">${esc(P.labelNote)}</span></p>`);
+    lines.push(`                    <p class="sk-label">${label(page, group)}${labelled(page, group) ? ` <span class="tag">${esc(P.labelNote)}</span>` : ""}</p>`);
     const counted = P.count(S.num(group.size), S.mix(mixOf(group)));
     lines.push(`                    <p class="sk-count">${miniKnot(group)}<span>${i === 0 ? marked(counted, 3) : esc(counted)}</span></p>`);
     lines.push(`                    <p class="sk-lang">${swatch(page, rep.lang)}<span>${esc(J.words(S.langName(rep.lang)))}</span><span class="tag">${esc(S.synthetic)}</span></p>`);

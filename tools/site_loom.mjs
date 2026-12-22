@@ -117,7 +117,7 @@ function picture(model, geo, lang, style) {
     `${toMarkup(drawLoom(geo), 1)}\n</svg>\n`;
 }
 
-/* A label in its own language, marked when that is not the page's. */
+/* A group's name, its label or its plain name, in its own language, marked when that is not the page's. */
 const inLang = (text, lang, page) => (lang && lang !== page ? `<span lang="${esc(lang)}">${esc(text)}</span>` : esc(text));
 
 /*
@@ -236,7 +236,7 @@ function block(page, model, doc, pictures, quality, notWoven) {
     "  <details>",
     `    <summary>${esc(S.groupsTitle(c))}</summary>`,
     "    <ol>",
-    ...model.groups.map((g) => `      <li id="grp-${esc(g.id)}">${g.label ? inLang(g.label.text, g.label.lang, page.lang) : esc(S.noLabel)}${g.borderline ? ` <span class="tag">${esc(S.borderline)}</span>` : ""}: ${esc(S.groupSize(g))}. ${esc(S.readGroup)} ${readLinks(page, g)}.${borderlineNote(S, g)}</li>`),
+    ...model.groups.map((g) => `      <li id="grp-${esc(g.id)}">${inLang(g.name.text, g.name.lang, page.lang)}${g.borderline ? ` <span class="tag">${esc(S.borderline)}</span>` : ""}: ${esc(S.groupSize(g))}. ${esc(S.readGroup)} ${readLinks(page, g)}.${borderlineNote(S, g)}</li>`),
     "    </ol>",
     ...(c.unique ? [`    <p>${esc(S.uniqueLine(c))}</p>`] : []),
     "  </details>",

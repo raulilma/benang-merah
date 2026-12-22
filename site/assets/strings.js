@@ -101,7 +101,8 @@ const id = {
     return `Suara unik: ${this.num(c.unique)} usulan (${this.mix(c.uniqueByLang)}).`;
   },
   readGroup: "Baca usulannya:",
-  noLabel: "tanpa label",
+  /* A group with no label, by the plain name the extension gives it until a curator names it: "Kelompok g3". */
+  unnamed: (group) => `Kelompok ${group}`,
   /* The extension's words for a group at the edge of the engine's threshold:
      a hint about the grouping only. */
   borderline: "Di ambang batas",
@@ -122,8 +123,7 @@ const id = {
     return `${t.short}, bahasa ${this.langName(t.lang)}, ${where}`;
   },
   knotName(g, total) {
-    const label = g.label ? `: ${g.label.text}` : "";
-    return `Kelompok ${this.num(g.n)} dari ${this.num(total)}${label}. Berisi ${this.num(g.threads.length)} usulan.`;
+    return `Kelompok ${this.num(g.n)} dari ${this.num(total)}: ${g.name.text}. Berisi ${this.num(g.threads.length)} usulan.`;
   },
   words(code) {
     return `Kata-kata penulis, bahasa ${this.langName(code)}`;
@@ -231,7 +231,8 @@ const en = {
     return `Unique voices: ${this.num(c.unique)} proposals (${this.mix(c.uniqueByLang)}).`;
   },
   readGroup: "Read its proposals:",
-  noLabel: "no label",
+  /* A group with no label, by the plain name the extension gives it until a curator names it: "Group g3". */
+  unnamed: (group) => `Group ${group}`,
   /* The extension's words for a group at the edge of the engine's threshold:
      a hint about the grouping only. */
   borderline: "Borderline",
@@ -251,8 +252,7 @@ const en = {
     return `${t.short}, ${this.langName(t.lang)}, ${where}`;
   },
   knotName(g, total) {
-    const label = g.label ? `: ${g.label.text}` : "";
-    return `Group ${this.num(g.n)} of ${this.num(total)}${label}. ${this.num(g.threads.length)} proposals.`;
+    return `Group ${this.num(g.n)} of ${this.num(total)}: ${g.name.text}. ${this.num(g.threads.length)} proposals.`;
   },
   words(code) {
     return `The author's words, in ${this.langName(code)}`;

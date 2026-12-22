@@ -56,10 +56,10 @@ const icon = (name) => s("svg", { class: "icon", "aria-hidden": "true", focusabl
 const mark = (lang) => s("svg", { class: "lens-mark", "aria-hidden": "true", focusable: "false" },
   s("use", { href: `#lens-m-${known(lang)}`, class: `lens-pt lens-pt--${known(lang)}`, x: "50%", y: "50%" }));
 
-/* A label in its own language, marked when that is not the page's. */
-function labelText(label) {
-  if (!label) return S.noLabel;
-  return label.lang && label.lang !== LANG ? h("span", { lang: label.lang }, label.text) : label.text;
+/* A group's name, its label or its plain name, in its own language, marked when that is not the page's. */
+function nameText(group) {
+  const { text, lang } = group.name;
+  return lang && lang !== LANG ? h("span", { lang }, text) : text;
 }
 
 function lens(body) {
@@ -315,7 +315,7 @@ function lens(body) {
       ? h("blockquote", { class: "lens-card__words", lang: lang === "und" ? null : lang }, h("p", null, `“${cut.words}${cut.cut || t.cut ? "…" : ""}”`))
       : h("p", { class: "lens-card__note" }, t.quoted ? S.noWords : S.notQuoted);
     const foot = t.group
-      ? h("p", { class: "lens-card__foot" }, icon("knot"), h("span", null, `${S.groupOf(t.group, total)}: `, labelText(t.group.label), `. ${T.kin(item.kin.length)}`))
+      ? h("p", { class: "lens-card__foot" }, icon("knot"), h("span", null, `${S.groupOf(t.group, total)}: `, nameText(t.group), `. ${T.kin(item.kin.length)}`))
       : h("p", { class: "lens-card__foot" }, icon("single"), h("span", null, S.single));
     card.replaceChildren(
       h("p", { class: "lens-card__meta" }, h("span", { class: "tag" }, S.synthetic), h("span", null, t.short)),
