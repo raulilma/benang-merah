@@ -611,6 +611,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$html .= $renderer->heading( 'h2', 'benangmerah-heading-groups', [ 'id' => 'ext-benangmerah-groups' ] ) .
 			Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ],
 				$this->msg( 'benangmerah-groups-intro' )->text() ) .
+			$renderer->renderCohesionHelp( $doc, $pageGroups ) .
 			$renderer->renderChance( $doc, $canCurate ) .
 			$groupsPager;
 		foreach ( $pageGroups as $group ) {
@@ -689,8 +690,9 @@ class SpecialBenangMerah extends SpecialPage {
 	 * Every proposal of one group, and of the groups merged into it, or every
 	 * unique voice, that the reader may see, a page at a time. A curator can
 	 * choose some of them, to move them or make a new group of them, and sees
-	 * how close each one is, and under them the proposals suggested for the
-	 * group and those turned down for it.
+	 * how close each one is, under a line on what that number measures, and
+	 * under them the proposals suggested for the group and those turned down
+	 * for it.
 	 *
 	 * @param LoadedResult $result
 	 * @param stdClass|null $group The group, or null for the unique voices
@@ -744,6 +746,7 @@ class SpecialBenangMerah extends SpecialPage {
 			[ 'bm-members' => $id ], 'bm-offset' );
 		$chosen = null;
 		$notes = [];
+		$measured = false;
 		// After a refused action, the proposals chosen stay chosen, in the list they were chosen in.
 		$sent = $error ? ( $request->getArray( 'bm-proposals' ) ?? [] ) : [];
 		$sent = array_fill_keys( array_filter( $sent, 'is_string' ), true );
@@ -752,7 +755,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$declineAction = $op === 'undecline';
 		if ( $canCurate ) {
 			$chosen = $suggestionAction || $declineAction ? [] : $sent;
-			$notes = $this->closeness( $doc, $proposals, $shown, $wikithonId );
+			$notes = $this->closeness( $doc, $proposals, $shown, $wikithonId, $measured );
 		}
 		$new = $canCurate ? array_fill_keys( $doc->getNew(), true ) : [];
 		$list = $pager . $renderer->renderMemberList( $shown, $slice->first(), $notes, $chosen, $new ) . $pager;
@@ -769,6 +772,7 @@ class SpecialBenangMerah extends SpecialPage {
 			( $group ? $renderer->renderLabel( $group, 'h2' ) : '' ) .
 			Html::element( 'p', [], $count ) .
 			( $group ? $renderer->renderBorderline( $group ) : '' ) .
+			( $measured ? $this->similarityHelp( $doc ) : '' ) .
 			$list .
 			( $canCurate && $group
 				? $this->suggestions( $result, $group, $renderer, $counts->filter( $suggested ), $wikithonId, $new,
@@ -957,14 +961,16 @@ class SpecialBenangMerah extends SpecialPage {
 	 * @param ProposalSet $proposals
 	 * @param string[] $responseIds
 	 * @param string $wikithonId
+	 * @param bool &$measured Set to whether any line gives a similarity
 	 * @return array<string,string> HTML by response id
 	 */
 	private function closeness(
-		ClustersDocument $doc, ProposalSet $proposals, array $responseIds, string $wikithonId
+		ClustersDocument $doc, ProposalSet $proposals, array $responseIds, string $wikithonId, bool &$measured
 	): array {
 		$threshold = $doc->getThreshold();
 		$moved = $doc->getMoved();
 		$notes = [];
+		$measured = false;
 		foreach ( $responseIds as $responseId ) {
 			if ( !$proposals->getPage( $responseId ) ) {
 				continue;
@@ -988,6 +994,7 @@ class SpecialBenangMerah extends SpecialPage {
 					$message->numParams( round( $threshold, 2 ) );
 				}
 				$notes[$responseId] = $message->escaped();
+				$measured = true;
 				continue;
 			}
 			$similarity = $doc->getPlace( $responseId ) === ClustersDocument::UNIQUE
@@ -996,9 +1003,29 @@ class SpecialBenangMerah extends SpecialPage {
 			if ( $similarity !== null ) {
 				$notes[$responseId] = $this->msg( 'benangmerah-member-similarity' )
 					->numParams( round( $similarity, 2 ) )->escaped();
+				$measured = true;
 			}
 		}
 		return $notes;
+	}
+
+	/**
+	 * For a curator, one line above a list that gives similarities: what the
+	 * number measures, so that nobody reads it as a score or a percentage, and
+	 * the result's grouping threshold to compare it with, when the result
+	 * gives one.
+	 *
+	 * @param ClustersDocument $doc
+	 * @return string HTML
+	 */
+	private function similarityHelp( ClustersDocument $doc ): string {
+		$text = $this->msg( 'benangmerah-similarity-help' )->text();
+		$threshold = $doc->getThreshold();
+		if ( $threshold !== null ) {
+			$text .= ' ' . $this->msg( 'benangmerah-similarity-threshold' )
+				->numParams( round( $threshold, 2 ) )->text();
+		}
+		return Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ], $text );
 	}
 
 	/**

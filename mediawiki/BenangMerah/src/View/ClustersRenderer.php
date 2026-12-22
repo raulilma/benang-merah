@@ -401,6 +401,33 @@ class ClustersRenderer {
 	}
 
 	/**
+	 * One line above the groups on what the cohesion on their cards measures,
+	 * so that nobody reads it as a score or a percentage. When the result gives
+	 * its grouping threshold, the line adds that the threshold is for the
+	 * similarity between proposals, not for cohesion, which is measured to
+	 * the centre of the group.
+	 *
+	 * @param ClustersDocument $doc
+	 * @param stdClass[] $groups The groups whose cards the page shows
+	 * @return string HTML, empty when none of those cards gives a cohesion
+	 */
+	public function renderCohesionHelp( ClustersDocument $doc, array $groups ): string {
+		$withCohesion = array_filter( $groups, static function ( stdClass $group ): bool {
+			return isset( $group->cohesion ) && is_numeric( $group->cohesion );
+		} );
+		if ( !$withCohesion ) {
+			return '';
+		}
+		$text = $this->msg( 'benangmerah-cohesion-help' )->text();
+		$threshold = $doc->getThreshold();
+		if ( $threshold !== null ) {
+			$text .= ' ' . $this->msg( 'benangmerah-cohesion-threshold' )
+				->numParams( round( $threshold, 2 ) )->text();
+		}
+		return Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ], $text );
+	}
+
+	/**
 	 * @param ClustersDocument $doc
 	 * @param Slice|null $slice The unique voices to show, or null for all of them
 	 * @return string HTML for the unique voices
