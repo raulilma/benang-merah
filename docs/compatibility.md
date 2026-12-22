@@ -13,7 +13,7 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 | 3 | How do young people write their proposals: with Page Forms, another form, or the editor? | Any way that gives each proposal its own page | |
 | 4 | Are edits reviewed before readers see them, with FlaggedRevs or Approved Revs? | Either: no review, or one of the two | |
 | 5 | Who can install an extension and run maintenance scripts on the wiki server? | A named person, at each Wikithon | |
-| 6 | Where can the engine run: on the wiki server, or on another machine the host controls? | A machine the host controls, with Python 3.11 or newer | |
+| 6 | Where can the engine run: on the wiki server, or on another machine the host controls? | A machine the host controls, with uv, and Python 3.13, which uv downloads when the machine has none | |
 | 7 | How much memory and disk are free there? | 1 GB of memory while the engine runs, and 0.7 GB of disk (`e5-small-fp32`: more than 1 GB of memory, and 1.0 GB of disk) | |
 | 8 | Can that machine reach the internet once, or will a copy of the model be brought in? | Either | |
 | 9 | Which consent mode fits the Wikithon, and who writes the consent texts? | Opt-in, with texts by the host and the youth panel | |

@@ -13,7 +13,7 @@ Benang Merah dimaksudkan untuk berjalan di dalam wiki yang sudah dipakai sebuah 
 | 3 | Bagaimana anak muda menulis usulannya: dengan Page Forms, formulir lain, atau lewat editor? | Cara apa pun yang membuat setiap usulan punya halaman sendiri | |
 | 4 | Apakah suntingan ditinjau dulu sebelum dilihat pembaca, dengan FlaggedRevs atau Approved Revs? | Keduanya cocok: tanpa peninjauan, atau dengan salah satunya | |
 | 5 | Siapa yang bisa memasang ekstensi dan menjalankan skrip pemeliharaan di server wiki? | Orang yang sudah ditunjuk, untuk setiap Wikithon | |
-| 6 | Di mana mesinnya bisa berjalan: di server wiki, atau di komputer lain yang dikelola tuan rumah sendiri? | Komputer yang dikelola tuan rumah sendiri, dengan Python 3.11 atau yang lebih baru | |
+| 6 | Di mana mesinnya bisa berjalan: di server wiki, atau di komputer lain yang dikelola tuan rumah sendiri? | Komputer yang dikelola tuan rumah sendiri, dengan uv, dan Python 3.13, yang diunduh uv bila komputernya belum punya | |
 | 7 | Berapa memori dan ruang disk yang masih kosong di sana? | Memori 1 GB selama mesin berjalan, dan ruang disk 0,7 GB (`e5-small-fp32`: memori lebih dari 1 GB, dan ruang disk 1,0 GB) | |
 | 8 | Bisakah komputer itu tersambung ke internet sekali saja, atau salinan modelnya akan dibawa masuk? | Keduanya bisa | |
 | 9 | Mode persetujuan mana yang cocok untuk Wikithon ini, dan siapa yang menulis teks persetujuannya? | *Opt-in*, dengan teks dari tuan rumah dan panel anak muda | |

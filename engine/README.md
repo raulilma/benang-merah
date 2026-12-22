@@ -6,12 +6,14 @@ It has two parts: a registry of small multilingual embedding models with one int
 
 ## Install
 
-You need [uv](https://docs.astral.sh/uv/) and Python 3.11 or newer.
+You need [uv](https://docs.astral.sh/uv/).
 
 ```sh
 cd engine
 uv sync
 ```
+
+In this folder uv takes Python 3.13, as [`.python-version`](.python-version) says, and downloads it when the machine has none. The tests run on Python 3.11 and 3.13; to install for 3.11, run `uv sync --python 3.11`. Left to choose, uv could take Python 3.15, for which ONNX Runtime has no package yet.
 
 ## Group proposals
 

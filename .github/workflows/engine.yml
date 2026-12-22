@@ -56,3 +56,59 @@ jobs:
             --model hash -o "$RUNNER_TEMP/synthetic.clusters.json"
           uv run benang-merah report "$RUNNER_TEMP/synthetic.clusters.json" > "$RUNNER_TEMP/laporan.md"
           uv run benang-merah report "$RUNNER_TEMP/synthetic.clusters.json" --lang en > "$RUNNER_TEMP/report.md"
+
+  quick-start:
+    name: Quick start as written (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: engine
+    env:
+      # As on a machine with no Python: uv chooses one of its own, and with no
+      # .python-version it takes the newest, which ONNX Runtime may not have.
+      UV_PYTHON_PREFERENCE: only-managed
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: engine/uv.lock
+      - name: uv sync, with no Python named
+        run: |
+          uv sync --locked
+          uv run python -c "
+          import pathlib, sys, onnxruntime
+          pin = pathlib.Path('.python-version').read_text().strip()
+          assert '%d.%d' % sys.version_info[:2] == pin, (sys.version, pin)
+          print('Python', sys.version, 'ONNX Runtime', onnxruntime.__version__)
+          "
+      # Before Python 3.15, Windows writes a redirected standard output in its
+      # code page unless the program says otherwise.
+      - name: A report redirected to a file is UTF-8
+        run: |
+          mkdir quick-start
+          uv run python -c "
+          import json
+          from benang_merah.aksara import write
+          lines = [
+              {'id': 'a', 'wikithon': 'W', 'text': {'ban': write('Ruang BK harus nyaman dan tenang.', 'bali')}},
+              {'id': 'b', 'wikithon': 'W', 'text': {'id': 'Ruang BK harus nyaman dan tenang sekali.'}},
+          ]
+          with open('quick-start/responses.jsonl', 'w', encoding='utf-8') as out:
+              out.writelines(json.dumps(line) + '\n' for line in lines)
+          with open('quick-start/wikithon.json', 'w', encoding='utf-8') as out:
+              json.dump({'id': 'W', 'question': {'id': 'Apa?'}}, out)
+          "
+          uv run benang-merah group quick-start/responses.jsonl --wikithon quick-start/wikithon.json \
+            --model hash > quick-start/clusters.json
+          uv run benang-merah report quick-start/clusters.json > quick-start/report.md
+          uv run python -c "
+          for name in ('clusters.json', 'report.md'):
+              text = open('quick-start/' + name, 'rb').read().decode('utf-8')
+              assert any('ᬀ' <= c <= '᭿' for c in text), name + ' has no Balinese script'
+          "
