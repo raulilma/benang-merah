@@ -11,7 +11,10 @@ result for N proposals names the first N of them, so one set of pages serves
 every size. Each page takes its words from one of the synthetic responses in
 data/synthetic/responses.jsonl, in turn, and is marked synthetic like them.
 One more kind of result puts all the grouped proposals in a single group, for
-a group too long to list in full.
+a group too long to list in full. With --neighbours, a result also lists three
+close proposals in other languages for every proposal it places, spread over
+the whole result, as pointers like the engine's: the most that a curator's
+page of a group's proposals can show under each one.
 
 Nothing here is real writing, and the output is deterministic: the same size
 always gives the same file. smoke.py writes these files into the work folder
@@ -19,8 +22,8 @@ of the development wiki; they are never committed.
 
 Usage:
   python3 mediawiki/dev/make_scale.py pages COUNT OUTPUT.xml
-  python3 mediawiki/dev/make_scale.py result PROPOSALS OUTPUT.json
-  python3 mediawiki/dev/make_scale.py one-group PROPOSALS OUTPUT.json
+  python3 mediawiki/dev/make_scale.py result PROPOSALS OUTPUT.json [--neighbours]
+  python3 mediawiki/dev/make_scale.py one-group PROPOSALS OUTPUT.json [--neighbours]
 """
 
 from __future__ import annotations
@@ -114,6 +117,13 @@ WORDS = [
     "gampang cerita",
 ]
 NATIONAL = ("id", "en")
+# Close proposals in other languages, with --neighbours: as many as the engine
+# lists for a proposal at most, each this many places on from the last in the
+# order of the pages, so that they spread over the whole result, closest first,
+# with similarities above the floor of every model in the engine's registry.
+NEIGHBOURS = 3
+NEIGHBOUR_STRIDE = 97
+NEIGHBOUR_SIMILARITIES = (0.6, 0.55, 0.5)
 
 
 def page_title(number: int) -> str:
@@ -177,11 +187,36 @@ def group_sizes(grouped: int) -> list[int]:
     return sizes
 
 
-def result(proposals: int, revisions: dict[str, dict[str, int]] | None = None) -> dict:
+def neighbours_of(placed: int, language: dict[int, str]) -> dict[str, list[dict]]:
+    """Three close proposals in other languages for each of the first `placed`
+    proposals, as pointers, closest first: the next ones whose language is
+    another, NEIGHBOUR_STRIDE places on each time, round the placed proposals."""
+    out: dict[str, list[dict]] = {}
+    for number in range(1, placed + 1):
+        found: list[int] = []
+        for step in range(1, placed):
+            other = (number - 1 + step * NEIGHBOUR_STRIDE) % placed + 1
+            if other != number and language[other] != language[number] and other not in found:
+                found.append(other)
+                if len(found) == NEIGHBOURS:
+                    break
+        out[page_title(number)] = [
+            {"response_id": page_title(other), "lang": language[other], "similarity": similarity}
+            for other, similarity in zip(found, NEIGHBOUR_SIMILARITIES, strict=False)
+        ]
+    return out
+
+
+def result(
+    proposals: int,
+    revisions: dict[str, dict[str, int]] | None = None,
+    neighbours: bool = False,
+) -> dict:
     """The grouping result for the first `proposals` proposal pages. With
     `revisions`, the page and revision of each proposal page by title, it names
     the page and revision each proposal was read from, as the engine does for
-    proposals exported from a wiki."""
+    proposals exported from a wiki. With `neighbours`, it lists three close
+    proposals in other languages for each proposal it places."""
     pool = sources()
     wikithon = json.loads((ROOT / "data/synthetic/wikithon.json").read_text(encoding="utf-8"))
     language = {
@@ -267,13 +302,20 @@ def result(proposals: int, revisions: dict[str, dict[str, int]] | None = None) -
     if revisions:
         named = [page_title(number) for number in range(1, proposals + 1)]
         data["revisions"] = {title: revisions[title] for title in named if title in revisions}
+    if neighbours:
+        data["neighbours"] = neighbours_of(placed, language)
     return data
 
 
-def one_group(proposals: int) -> dict:
+def one_group(
+    proposals: int,
+    revisions: dict[str, dict[str, int]] | None = None,
+    neighbours: bool = False,
+) -> dict:
     """The result for the first `proposals` proposal pages, with every grouped
-    proposal in one group, which keeps the first group's label and quotes."""
-    data = result(proposals)
+    proposal in one group, which keeps the first group's label and quotes;
+    `revisions` and `neighbours` as for result()."""
+    data = result(proposals, revisions, neighbours)
     first = data["groups"][0]
     languages: dict[str, int] = {}
     for entry in data["groups"]:
@@ -300,11 +342,17 @@ def main() -> None:
         one = commands.add_parser(name, help=about)
         one.add_argument("proposals", type=int, help="how many proposals the result places")
         one.add_argument("output", type=Path, help="where to write clusters.json")
+        one.add_argument(
+            "--neighbours",
+            action="store_true",
+            help="list three close proposals in other languages for each proposal",
+        )
     args = parser.parse_args()
     if args.command == "pages":
         args.output.write_text(pages_xml(args.count), encoding="utf-8")
     else:
-        data = result(args.proposals) if args.command == "result" else one_group(args.proposals)
+        make = result if args.command == "result" else one_group
+        data = make(args.proposals, neighbours=args.neighbours)
         args.output.write_text(
             json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
