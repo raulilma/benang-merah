@@ -39,7 +39,7 @@ From the top of a result:
   - who gave its label, "label suggested by the engine" or "label set by a curator", only when it has one;
   - "cohesion" and a number from 0 to 1: how close its proposals are, on average, to the centre of the group. Higher means closer.
 
-  A chip next to the heading shows its status, "Not reviewed", "Confirmed", "Rejected" or "Merged", with "Priority" for a priority group and "Borderline" for a group with that mark. Small chips give how many of its proposals are in each language, such as "Javanese: 2". Then come "Keywords:", words its proposals share, and "In their words": a few proposals quoted in their writers' own words and language, each with "Written in Javanese:" and a link to its page, and, when its writer wrote one, "The author's own version in Indonesian". "All 5 proposals in this group" opens a list of them; a group of more than 50 links from there to a page of all of them.
+  A chip next to the heading shows its status, "Not reviewed", "Confirmed", "Rejected" or "Merged", with "Priority" for a priority group and "Borderline" for a group with that mark. Small chips give how many of its proposals are in each language, such as "Javanese: 2". Then come "Keywords:", words that at least two of its proposals share, and "In their words": a few proposals quoted in their writers' own words and language, each with "Written in Javanese:" and a link to its page, and, when its writer wrote one, "The author's own version in Indonesian". "All 5 proposals in this group" opens a list of them; a group of more than 50 links from there to a page of all of them. Once some of a group's proposals may no longer be shown, as after a withdrawal, the engine's label shows only while at least three others may be, and the keywords only while at least two may be, since both are the writers' own words.
 - **Borderline.** A group marked "Borderline:" sits at the edge of the engine's threshold. If the engine grouped a little more strictly, the group would split; a little less strictly, and more proposals would join it. Another computer, or a few more proposals, may draw it differently. The mark says what to check: read its proposals again to see whether they share one idea, or look through the unique voices and the other groups for proposals that belong in it. "The mark is a hint about the grouping, not about the proposals or the people who wrote them." It changes nothing by itself; only a curator does.
 - **Unique voices.** "Proposals that share no idea with the others. They are kept and shown, never dropped." An idea that only one person raised can matter as much as a large group, so read these too.
 - **Flagged proposals.** "Proposals that may need a human look", such as one with no text, one nearly the same as an earlier one, or one with what looks like a phone number. "A flag is a suggestion, not a judgement, and nothing is deleted because of it." Only curators with the right to keep consent records see this list and the reasons. Everyone else, curators without that right too, sees one line in its place: "Some proposals are not quoted here. Each of them can be read on its own page."
@@ -95,6 +95,7 @@ While young people are still writing, the engine can group the proposals again e
 - **Suggestions.** A kept group can say "3 proposals are suggested for group g1 since the last import": the engine now puts them with proposals of that group. They stay where they are until you decide. On the page of the group's proposals, under "Suggested for this group", tick them and select **Move into this group**, or **Turn down**. A proposal turned down stays where it is, and the next run does not suggest it for that group again.
 - **Turned down.** "2 suggestions turned down for group g1" opens the list of those turned down. **Take back** lets the next run suggest the ticked ones again; it does not move them.
 - **Decisions to look at.** When a run cannot tell which new group a label, note or priority belongs to, it does not guess. It keeps them in "Decisions to look at", above the groups, with where that group's proposals are now. Choose a group in "Give the decisions of group g5 to" and select **Give**, or select **Take off the list** when they no longer apply.
+- **Withdrawn proposals.** A proposal whose writer took it back leaves its group. A group you kept then loses the engine's label and its keywords, unless the engine drew the same group without that proposal: give it a label of your own. Labels and notes that curators wrote stay, so when you know that a proposal was withdrawn, take out the words that came from it.
 
 The edit summary of each run, in the page history, says what it carried over and what needs a look.
 
@@ -115,6 +116,8 @@ By default, Benang Merah uses a proposal only when both of these hold:
 
 A no always wins, and so does a record that consent was withdrawn, even when the page says yes. If consent is recorded again later, the latest record counts: for each proposal, the latest about the writer's consent, and the latest about the guardian's agreement or the writer's age. A record counts from the next view and the next export.
 
+A no on the page also ends a consent you recorded before it. If someone other than the page's author takes that no off, the proposal stays out until the author says yes on the page, or you record consent again. Do that only when the writer has told you so. When a writer tells you no outside the wiki, record "Consent was withdrawn": nobody can undo that by editing the page.
+
 ### The form
 
 On `Special:BenangMerahConsent` ("Record consent for a proposal"):
@@ -133,11 +136,13 @@ The page then says what was recorded and, for a single page, links to "See the r
 
 ### The waiting list
 
-Under the form, "Waiting for a parent's or guardian's agreement" lists the proposals that wait only for that record: their writers already said yes (or, on a wiki in opt-out mode, did not say no). Choose the Wikithon in "Wikithon:" and select **Show the proposals that wait**. The list gives the titles of the pages you may read, 100 at a time.
+Under the form, "Waiting for a parent's or guardian's agreement" lists the proposals that wait only for that record: their writers already said yes (or, on a wiki in opt-out mode, did not say no). Choose the Wikithon in "Wikithon:" and select **Show the proposals that wait**. The menu offers only Wikithons whose page you may read, and the list gives only the titles of proposals you may read, 100 at a time.
 
 Tick the proposals whose agreement came back and select **Put the ticked proposals in the form**, or take every proposal on that page of the list with **Put these 12 proposals in the form** (the button gives the number). They go into the field for several proposal pages. Choose what to record, give a reason and select **Record**. The list then shows the proposals that still wait.
 
-If the wiki does not ask for a guardian's agreement, the page says so, and no proposal waits.
+A proposal marked "The agreement, or the record of 18 or over, was withdrawn." waits too, but a guardian may have said no. Read its records first, with the link next to it. It goes into the form only when you tick it, never with the button for the whole page.
+
+If the wiki does not ask for a guardian's agreement, the page says so, and no proposal waits. A proposal whose agreement you recorded as withdrawn is still left out.
 
 ## Read more
 

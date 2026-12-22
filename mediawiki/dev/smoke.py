@@ -72,9 +72,13 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
 - that once a quoted proposal is opted out, and once its page is deleted,
   Special:BenangMerah shows that it was withdrawn, without its words or its
   name, and counts it nowhere: neither its summary, its group, the result page
-  nor the embed, at once; that no new revision, raw view, diff or API answer
-  carries the words; then that the words and the counts come back when it is
-  restored, and that no revision of either result page ever held them; that
+  nor the embed, at once; that none of them shows the label and the keywords
+  that the engine took from its group, nor offers them in a curator's form;
+  that no new revision, raw view, diff or API answer carries the words;
+  that it stays so when someone other than its author takes
+  the opt-out off; then that the words and the counts come back when a curator
+  records its author's consent, and when its page is restored, and that no
+  revision of either result page ever held them; that
   the views keep which proposals of a result are used, a maintenance script
   keeps nothing it decides, and a purge of what they keep that the object
   cache refuses is logged and made again by a job;
@@ -116,7 +120,9 @@ an age band of 18 or over that Classmate saves on the first page spares it
 nothing, nor does one its writer saves later. With no age band property set,
 both wait, and a curator's record that the writer is 18 or over lets the
 second be used. A page the curator may not read, named on the consent page,
-is skipped in the words a title without a page gets. Once a curator records
+is skipped in the words a title without a page gets, and with Semantic
+MediaWiki the page offers no Wikithon whose page the curator may not read; it
+tells browsers and caches not to keep it. Once a curator records
 the agreement for both pages at once, each in the log with who recorded it,
 both are used, and a recorded withdrawal takes the first out again. A value
 the setting does not know keeps every proposal out.
@@ -194,7 +200,8 @@ read_first in their place, without the note or the mask, and says so; no
 revision of the result page, in the API or the raw view, names them, and
 neither does an XML dump of it; an edit that puts a reason back is refused,
 and an XML import drops them too. A reader sees one line saying that some
-proposals are not quoted, and no flagged proposal, reason or note; a curator
+proposals are not quoted, and no flagged proposal, reason or note, and not
+that line either when they may read none of those proposals; a curator
 sees each reason and the note, kept apart from the page, and still does after
 a curator action; for a result that came in an XML import, a curator sees
 read_first and that the reasons are not recorded. Once the wiki keeps the
@@ -353,6 +360,8 @@ NO_SUCH_PAGE = "WikithonResponse:Smoke_test_page_that_was_never_written"
 NOT_READABLE = "this title does not name a page you may read: {}."
 GUARDIAN_NOTE = "is shown only once a curator also recorded that a parent or guardian agreed"
 NO_GUARDIAN = "no parent's or guardian's agreement recorded"
+GUARDIAN_WITHDRAWN = "parent's or guardian's agreement withdrawn"
+RECORD_WITHDRAWN = "The agreement, or the record of 18 or over, was withdrawn."
 WAITING_SECTION = 'class="ext-benangmerah ext-benangmerah-waiting"'
 NOT_ASKED = "This wiki does not ask for a parent's or guardian's agreement"
 NEEDS_SMW = "the list needs Semantic MediaWiki, as the export does"
@@ -1675,7 +1684,8 @@ def check_withdrawal(
     once: no view quotes, names or counts it. So it is for a result that names the
     page and revision of each proposal, of which the views keep which proposals are
     used: a change to a proposal's page drops what they keep of every result that
-    names it."""
+    names it. A proposal that was opted out stays withdrawn when someone other than
+    its author takes that off again, until a curator records its author's consent."""
     admin = Session(base)
     admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
     curator = Session(base)
@@ -1792,6 +1802,22 @@ def check_withdrawal(
                 f" {total} proposals, {size} of them in g1",
                 json.dumps([stats(html), stats(page), embed_facts(issue)]),
             )
+            # The words the engine took from the proposals of g1: its label and keywords.
+            card = section(html, "g1")
+            words = {
+                "the label on the result view": "label suggested by the engine" in card,
+                "the keywords": "ext-benangmerah-keywords" in card,
+                "the label on the result page": GROUP_LABEL in page,
+                "the label in the embed": GROUP_LABEL in issue,
+            }
+            check(
+                set(words.values()) == {size > 1} and (size > 1 or GROUP_LABEL not in html),
+                f"{when}, they show the words the engine took from g1{what}"
+                if size > 1
+                else f"{when}, none of them shows the words the engine took from g1{what}, as only"
+                " one of its proposals is left",
+                json.dumps(words),
+            )
 
     def shown(when: str) -> None:
         html = view()
@@ -1815,6 +1841,15 @@ def check_withdrawal(
             "without its words or its name",
         )
         counted(when, html, 2, 1)
+        _, _, curated = curator.get("index.php", title=path, uselang="en")
+        form = form_for(curated, "rename", "g1")
+        check(
+            form is not None
+            and not any(v for k, v in form["fields"].items() if k.startswith("bm-label["))
+            and GROUP_LABEL not in curated,
+            f"{when}, nor does a curator's form offer them as a label of their own",
+            json.dumps(form["fields"] if form else None, ensure_ascii=False)[:300],
+        )
         # A curator decision now makes a new revision; neither it, its diff, the
         # raw page nor any API answer carries the words.
         before = latest_revision(curator, RESULT_PAGE)
@@ -1865,9 +1900,10 @@ def check_withdrawal(
         if undone.get("edit", {}).get("result") != "Success":
             raise SystemExit(f"FAILED: could not take the note back: {undone}")
 
-    # The author opts out, while the object cache refuses each purge of what the
-    # views keep, as when its database is busy: the extension logs that, and a
-    # job purges again once the object cache takes it.
+    # The proposal is opted out, while the object cache refuses each purge of what
+    # the views keep, as when its database is busy: the extension logs that, and a
+    # job purges again once the object cache takes it. Admin does it, since the
+    # example's author is an account of the import, which nobody can log in to.
     size = log_size(work)
     with purges_refused(work):
         edit = admin.api(
@@ -1896,7 +1932,7 @@ def check_withdrawal(
         logged[-300:] + json.dumps(ran)[:300],
     )
     run_maintenance(mw, "runJobs")
-    withdrawn("once its author opts out")
+    withdrawn("once it is opted out")
     html = view("id")
     check(
         "Usulan ini sudah ditarik" in html and "Semua 1 usulan dalam kelompok ini" in html,
@@ -1906,11 +1942,27 @@ def check_withdrawal(
         action="edit",
         title=QUOTED_RESPONSE,
         undo=str(edit["newrevid"]),
-        summary="Smoke test: opt back in",
+        summary="Smoke test: take the opt-out off",
         token=admin.token(),
     )
     run_maintenance(mw, "runJobs")
-    shown("once its author opts back in")
+    # The yes is on the page again, but its author is not who took the no off.
+    withdrawn("and still, once someone other than its author takes the opt-out off")
+    _, _, html = curator.post(
+        "index.php",
+        {
+            "title": "Special:BenangMerahConsent",
+            "wpPage": QUOTED_RESPONSE,
+            "wpRecord": "consent",
+            "wpReason": "Smoke test: the author said yes again, outside the wiki",
+            "wpEditToken": curator.token(),
+        },
+    )
+    check(
+        "ext-benangmerah-consent-saved" in html,
+        "a curator records the consent that its author gave outside the wiki",
+    )
+    shown("once a curator records its author's consent")
 
     # An admin deletes the proposal, as for safeguarding, then restores it.
     answer = admin.api(
@@ -1988,7 +2040,7 @@ def kept_decisions(work: Path, page_id: int | None = None) -> list[str]:
                 "SELECT keyname FROM objectcache WHERE keyname LIKE ?", ("%:benangmerah-used:%",)
             )
         ]
-    return [key for key in keys if page_id is None or f":benangmerah-used:1:{page_id}:" in key]
+    return [key for key in keys if page_id is None or f":benangmerah-used:2:{page_id}:" in key]
 
 
 def views_across_a_purge(mw: Path, result_page: str) -> tuple[list | None, str]:
@@ -2420,6 +2472,32 @@ def check_consent(
         write(writer, WRITER_PAGE, "yes", "Smoke test: say yes again")
         shown(WRITER_PAGE, "back in opt-in mode, once its author says yes again")
 
+        # A no ends the yes it stands next to: when someone else takes that no off
+        # again, the yes still on the page is no longer the author's own.
+        answer = writer.api(
+            action="edit",
+            title=WRITER_PAGE,
+            appendtext="\n[[Category:Benang Merah opt-out]]",
+            summary="Smoke test: say no, and leave the yes on the page",
+            token=writer.token(),
+        )
+        if answer.get("edit", {}).get("result") != "Success":
+            raise SystemExit(f"FAILED: could not say no next to the yes: {answer}")
+        withdrawn("once its author adds the opt-out category and leaves the yes")
+        write(classmate, WRITER_PAGE, "yes", "Smoke test: take someone else's no off")
+        withdrawn("and still, when another user takes that category off again")
+        if smw:
+            answer = export("--verbose")
+            check(
+                "Exported responses: 0 (" in answer.stderr
+                and f"consent not given by the author: {WRITER_PAGE}" in answer.stderr,
+                "exportResponses.php leaves it out too, as consent not given by the author",
+                answer.stderr.strip()[-300:],
+            )
+        write(writer, WRITER_PAGE, "no", "Smoke test: say no once more")
+        write(writer, WRITER_PAGE, "yes", "Smoke test: say yes once more")
+        shown(WRITER_PAGE, "until its author says yes again themself")
+
         # Only a curator with the consent right records consent given outside the wiki.
         write(classmate, WRITER_PAGE, "", "Smoke test: take someone else's yes away")
         withdrawn("once another user takes the author's yes away")
@@ -2464,6 +2542,8 @@ def check_consent(
         # The author's no wins over any record; a recorded withdrawal over any yes.
         write(writer, RENAMED_PAGE, "no", "Smoke test: say no")
         withdrawn("once its author says no, whatever a curator recorded")
+        write(classmate, RENAMED_PAGE, "", "Smoke test: take someone else's no off")
+        withdrawn("and still once another user takes that no off, whatever a curator recorded")
         write(writer, RENAMED_PAGE, "yes", "Smoke test: say yes again")
         shown(RENAMED_PAGE, "once its author says yes again")
 
@@ -2984,7 +3064,21 @@ def check_guardian(
                 and NONE_WAITING.format(GUARDIAN_WIKITHON.replace("_", " ")) in text_of(html),
                 "nor does the list of proposals that wait name a page the curator may not read",
             )
+            other_settings(work, no_bands | {"BenangMerahDevLocked": [GUARDIAN_WIKITHON]})
+            html = consent_page()
+            offered = [w for f in forms_of(html) for w in f["menus"].get("bm-wikithon", [])]
+            check(
+                bool(offered) and GUARDIAN_WIKITHON not in offered and not waiting(html),
+                "nor offer a Wikithon whose page the curator may not read, or list its proposals",
+                ", ".join(offered),
+            )
         other_settings(work, no_bands)
+        kept = cache_control(curator, "Special:BenangMerahConsent")
+        check(
+            "no-store" in kept,
+            "Special:BenangMerahConsent tells browsers and caches not to keep it",
+            kept,
+        )
 
         check(
             counted(view()) == ["1", "1"],
@@ -3019,15 +3113,63 @@ def check_guardian(
         record("guardian-withdraw", [YOUNG_PAGE], "Smoke test: a guardian withdrew")
         html = view()
         check(young_out(html), "a recorded withdrawal takes the proposal out again")
-        if smw:
-            check(
-                waiting(consent_page()) == {YOUNG_PAGE},
-                "and back into the list of proposals that wait",
-            )
         check(
             counted(html) == ["1", "1"],
             "and at once out of the counts of the result view and the result page",
             json.dumps(counted(html)),
+        )
+        exported("once it is withdrawn", f"{GUARDIAN_WITHDRAWN}: {YOUNG_PAGE}")
+        if smw:
+            html = consent_page()
+            check(
+                waiting(html) == {YOUNG_PAGE} and RECORD_WITHDRAWN in text_of(waiting_part(html)),
+                "and back into the list of proposals that wait, which says it was withdrawn",
+                text_of(waiting_part(html))[:600],
+            )
+            check(
+                not in_form(consent_page(**{"bm-fill": "all"})),
+                "where only a tick puts it in the form again, not the button for all of them",
+            )
+            page_id = str(page_info(admin, YOUNG_PAGE)[0]["pageid"])
+            html = consent_page(**{"bm-fill": "ticked", "bm-pick[]": page_id})
+            check(
+                in_form(html) == [YOUNG_PAGE.replace("_", " ")],
+                "and a tick does",
+                json.dumps(in_form(html)),
+            )
+
+        # A withdrawal is a no, and a no always wins: it counts also for a proposal
+        # that would need no such record, until a curator records one again.
+        record("guardian-withdraw", [ADULT_PAGE], "Smoke test: the writer is not 18 after all")
+        for values, when in (
+            (under18, "whose page gives an age band of 18 or over"),
+            (None, "on a wiki that asks for no such record"),
+        ):
+            other_settings(work, values)
+            html = view()
+            check(
+                young_out(html) and not names(html, ADULT_PAGE),
+                f"a recorded withdrawal also takes out a proposal {when}",
+            )
+            check(
+                not exported(
+                    "for a proposal " + when,
+                    f"{GUARDIAN_WITHDRAWN}: {YOUNG_PAGE}",
+                    f"{GUARDIAN_WITHDRAWN}: {ADULT_PAGE}",
+                ),
+                "and out of the export",
+            )
+        reason = "Smoke test: the registration was right, the writer is 18 or over"
+        record("adult", [ADULT_PAGE], reason)
+        html = view()
+        check(
+            names(html, ADULT_PAGE) and young_out(html),
+            "and until a curator records one again, for that proposal only",
+        )
+        other_settings(work, no_bands)
+        check(
+            names(view(), ADULT_PAGE),
+            "which counts on a wiki that asks for the record as well",
         )
 
         other_settings(work, {"BenangMerahGuardianRecord": "sometimes"})
@@ -3632,6 +3774,8 @@ def check_reviewed(
     admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
     writer = Session(base)
     writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    classmate = Session(base)
+    classmate.login(credentials["CLASSMATE_USER"], credentials["CLASSMATE_PASS"])
     anon = Session(base)
     path = f"Special:BenangMerah/{REVIEW_WIKITHON}"
 
@@ -3641,8 +3785,12 @@ def check_reviewed(
                 action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
             )
 
-    def write(words: str, summary: str, consent: str = "yes") -> int:
-        return write_proposal(writer, REVIEWED_PAGE, REVIEW_WIKITHON, words, summary, consent)
+    def write(
+        words: str, summary: str, consent: str = "yes", session: Session | None = None
+    ) -> int:
+        return write_proposal(
+            session or writer, REVIEWED_PAGE, REVIEW_WIKITHON, words, summary, consent
+        )
 
     def approve(revision: int) -> None:
         """Admin, who has the approverevisions right, approves a revision."""
@@ -3757,6 +3905,14 @@ def check_reviewed(
         withdrawn("as soon as its author says no in a change that waits for a reviewer")
         if smw:
             left_out("opted out", "while the author's no waits for a reviewer")
+        # And it stays: only the author gives the yes again, in an edit that waits too.
+        write(SECOND_WORDS, "Smoke test: say yes on someone else's page", session=classmate)
+        withdrawn("when another user then says yes in another change that waits")
+        if smw:
+            left_out(
+                "consent not given by the author", "while another user's yes waits for a reviewer"
+            )
+        write(SECOND_WORDS, "Smoke test: say no again", consent="no")
 
         write(FIRST_WORDS, "Smoke test: undo the changes")
         run_maintenance(mw, "runJobs")
@@ -6076,6 +6232,14 @@ def check_screening_reasons(
             "Beberapa usulan tidak dikutip di sini." in unescape(html),
             "the line for readers speaks Indonesian with uselang=id",
         )
+        other_settings(work, {"BenangMerahDevHidden": [QUOTED_RESPONSE, KONSELOR]})
+        _, _, html = anon.get("index.php", title=path, uselang="en")
+        check(
+            total(html) == "1" and NOT_QUOTED not in unescape(html),
+            "a reader who may read none of the proposals held back does not see that line",
+            json.dumps(stats(html)),
+        )
+        other_settings(work, None)
         _, _, html = curator.get("index.php", title=path, uselang="en")
         table = flags_table(html)
         check(

@@ -23,7 +23,8 @@ use stdClass;
  *   of the new result that holds more than half of its proposals, which takes
  *   its id, or else go on a list for curators;
  * - proposals the result on the wiki did not place are marked as new;
- * - proposals the new result does not place leave every group.
+ * - proposals the new result does not place leave every group, and take the
+ *   words that the engine took from a kept group along.
  *
  * Without MediaWiki dependencies, so that unit tests cover each rule.
  */
@@ -129,6 +130,7 @@ final class Carry {
 			) );
 			if ( $members !== $group->members ) {
 				$this->setMembers( $group, $members );
+				$this->renewWords( $group );
 			}
 			foreach ( $members as $member ) {
 				$this->stays[$member] = $id;
@@ -145,6 +147,34 @@ final class Carry {
 			if ( ( $this->stays[$responseId] ?? null ) === $place ) {
 				$this->moved[$responseId] = $place;
 			}
+		}
+	}
+
+	/**
+	 * Once a proposal has left a kept group, the words the engine took from the
+	 * group may be that proposal's: its keywords and, unless a curator named it,
+	 * its label. The group takes those of the group of the new result with the
+	 * same proposals, which the engine drew without the one that left. Where
+	 * there is no such group, it has none until a curator names it.
+	 *
+	 * @param stdClass $group A kept group, with the proposals left to it
+	 */
+	private function renewWords( stdClass $group ): void {
+		$same = $this->now->getGroup( $this->placed[$group->members[0] ?? ''] ?? '' );
+		if ( $same && ( count( $same->members ) !== count( $group->members )
+			|| array_diff( $group->members, $same->members )
+		) ) {
+			$same = null;
+		}
+		$group->keywords = $same ? self::copy( $same->keywords ) : [];
+		if ( isset( $same->keyword_langs ) ) {
+			$group->keyword_langs = self::copy( $same->keyword_langs );
+		} else {
+			unset( $group->keyword_langs );
+		}
+		if ( !ClustersDocument::isCuratorLabel( $group ) ) {
+			$group->label = $same ? self::copy( $same->label )
+				: (object)[ 'text' => new stdClass(), 'source' => 'auto' ];
 		}
 	}
 

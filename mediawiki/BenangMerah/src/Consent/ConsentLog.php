@@ -8,6 +8,7 @@ use MediaWiki\Extension\BenangMerah\DecisionCache;
 use MediaWiki\Title\Title;
 use MediaWiki\User\UserIdentity;
 use Wikimedia\Rdbms\IConnectionProvider;
+use Wikimedia\Timestamp\ConvertibleTimestamp;
 
 /**
  * The curators' records of consent given outside the wiki, such as a parent's
@@ -18,7 +19,8 @@ use Wikimedia\Rdbms\IConnectionProvider;
  * writer is under 18, and the record of 18 or over says that a writer is not.
  *
  * Records are kept by page id, so they stay with a proposal whose page is
- * moved. The latest record for a page is the one that counts.
+ * moved. The latest record for a page is the one that counts, and a no that
+ * the page says later ends a record of consent (see ConsentRule::endsRecord()).
  */
 class ConsentLog {
 
@@ -63,9 +65,10 @@ class ConsentLog {
 
 	/**
 	 * @param int[] $pageIds
-	 * @return array<int,string> The latest record of each page that has one, by page id:
-	 *  ConsentRule::RECORD_CONSENT or ConsentRule::RECORD_WITHDRAW. Hiding a record in
-	 *  the log does not change what it says; a curator records the opposite instead.
+	 * @return array<int,array{0:string,1:string}> The latest record of each page that has
+	 *  one, by page id: ConsentRule::RECORD_CONSENT or ConsentRule::RECORD_WITHDRAW, and
+	 *  when it was made, in 14 digits. Hiding a record in the log does not change what it
+	 *  says; a curator records the opposite instead.
 	 */
 	public function getLatest( array $pageIds ): array {
 		return $this->latest( $pageIds, [ ConsentRule::RECORD_CONSENT, ConsentRule::RECORD_WITHDRAW ] );
@@ -79,16 +82,17 @@ class ConsentLog {
 	 *  GuardianRecord::RECORD_WITHDRAW, which takes back either of the others
 	 */
 	public function getLatestGuardian( array $pageIds ): array {
-		return $this->latest(
+		return array_map( static fn ( array $record ) => $record[0], $this->latest(
 			$pageIds,
 			[ GuardianRecord::RECORD, GuardianRecord::RECORD_ADULT, GuardianRecord::RECORD_WITHDRAW ]
-		);
+		) );
 	}
 
 	/**
 	 * @param int[] $pageIds
 	 * @param string[] $actions
-	 * @return array<int,string> The latest of these records for each page, by page id
+	 * @return array<int,array{0:string,1:string}> The latest of these records for each
+	 *  page, by page id, and when it was made, in 14 digits
 	 */
 	private function latest( array $pageIds, array $actions ): array {
 		$pageIds = array_values( array_unique( array_filter( $pageIds ) ) );
@@ -96,7 +100,7 @@ class ConsentLog {
 			return [];
 		}
 		$rows = $this->dbProvider->getReplicaDatabase()->newSelectQueryBuilder()
-			->select( [ 'log_page', 'log_action' ] )
+			->select( [ 'log_page', 'log_action', 'log_timestamp' ] )
 			->from( 'logging' )
 			->where( [
 				'log_type' => self::TYPE,
@@ -108,7 +112,10 @@ class ConsentLog {
 			->fetchResultSet();
 		$latest = [];
 		foreach ( $rows as $row ) {
-			$latest[(int)$row->log_page] = (string)$row->log_action;
+			$latest[(int)$row->log_page] = [
+				(string)$row->log_action,
+				(string)ConvertibleTimestamp::convert( TS_MW, $row->log_timestamp ),
+			];
 		}
 		return $latest;
 	}
