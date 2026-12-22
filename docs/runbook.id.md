@@ -116,10 +116,10 @@ Lalu, di folder mesin:
 
 ```sh
 cd /opt/benang-merah/engine
-UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
+UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked --python 3.13
 ```
 
-Perintah ini mengunduh paket-paket Python yang dibutuhkan mesin, sekali saja. Kalau server belum punya Python 3.11 atau yang lebih baru, uv mengunduhnya juga, ke `/opt/benang-merah/python`, supaya pengguna `www-data` juga bisa memakainya. Untuk memeriksa:
+Perintah ini mengunduh paket-paket Python yang dibutuhkan mesin, sekali saja, untuk Python 3.13, versi terbaru yang dipakai dalam pengujian mesin. Kalau server belum punya Python 3.13, uv mengunduhnya juga, ke `/opt/benang-merah/python`, supaya pengguna `www-data` juga bisa memakainya. Jangan hilangkan `--python 3.13`: kalau dibiarkan memilih sendiri, uv mengunduh Python terbaru, yang pada 22 Desember 2026 adalah 3.15, dan ONNX Runtime yang dipakai mesin belum punya paket untuknya, jadi pemasangan berhenti. Saat memperbarui, lingkungan itu tetap memakai Python yang sudah ada. Untuk memeriksa:
 
 ```sh
 /opt/benang-merah/engine/.venv/bin/benang-merah --version
