@@ -18,6 +18,7 @@ Benang Merah dimaksudkan untuk berjalan di dalam wiki yang sudah dipakai sebuah 
 | 8 | Bisakah komputer itu tersambung ke internet sekali saja, atau salinan modelnya akan dibawa masuk? | Keduanya bisa | |
 | 9 | Mode persetujuan mana yang cocok untuk Wikithon ini, dan siapa yang menulis teks persetujuannya? | *Opt-in*, dengan teks dari tuan rumah dan panel anak muda | |
 | 10 | Berapa banyak usulan yang masuk dalam satu Wikithon? | Sampai 1.000 untuk mesin dan 3.000 untuk wiki, sejauh yang sudah diukur | |
+| 11 | Apakah setiap penulis menulis dengan akunnya sendiri, sambil masuk log? | Ya | |
 
 ## Catatan
 
@@ -73,13 +74,19 @@ Benang Merah dimaksudkan untuk berjalan di dalam wiki yang sudah dipakai sebuah 
 
 - **Kenapa penting.** Benang Merah hanya memakai usulan yang punya persetujuan ([privasi](../mediawiki/README.md#privacy)). Dalam mode *opt-in*, yang menjadi bawaan, persetujuan berarti "ya" dari penulisnya sendiri, yang ia simpan dalam suntingannya sendiri, atau yang ia berikan di luar wiki, misalnya di atas kertas, lalu dicatat kurator di `Special:BenangMerahConsent`. Secara bawaan, penulis yang belum 18 tahun, atau yang tidak mengisi rentang usia, juga memerlukan catatan kurator bahwa orang tua atau wali setuju, yang melengkapi "ya" dari dirinya sendiri dan tidak pernah menggantikannya ([catatan wali](runbook.id.md#catatan-wali)). Jawaban "tidak" selalu menang. Mode *opt-out* hanya untuk Wikithon yang semua penulisnya dewasa dan sudah tahu sebelum menulis bahwa kata-kata mereka dikelompokkan dan dikutip kecuali mereka menyatakan tidak ([mode persetujuan](../mediawiki/README.md#wgbenangmerahconsentmode)). Teks persetujuan ditulis oleh tuan rumah dan panel anak muda, dalam bahasa Indonesia dan bahasa daerah ([prinsip 7](principles.id.md#7-persetujuan-dan-hak-untuk-tidak-diikutkan)). Kalimat di wiki pengembangan hanyalah pengganti sementara, yang ditandai sebagai rancangan.
 - **Tanpanya.** Tanpa pertanyaan persetujuan, tidak ada penulis yang bisa menyatakan "ya", jadi mode *opt-in* hanya memakai usulan yang persetujuannya dicatat kurator. Kategori persetujuan atau kategori pilihan keluar yang belum punya halaman, atau mode yang tidak dikenal ekstensi, menghentikan ekspor dan membuat semua usulan tidak ditampilkan di `Special:BenangMerah`, dengan pesan galat yang menyebut pengaturannya.
-- **Jalan keluar.** Untuk usulan yang ditulis sebelum pertanyaan itu ada, penulisnya menambahkan "ya" dalam suntingannya sendiri, atau kurator mencatat persetujuan yang diberikan di luar wiki. Halaman yang diketikkan orang lain, misalnya guru, juga membutuhkan catatan kurator, karena penulisnya adalah akun yang membuat halaman itu. Lindungi templatnya, supaya hanya pengurus yang bisa mengubah jawaban mana yang menambahkan kategori mana.
+- **Jalan keluar.** Untuk usulan yang ditulis sebelum pertanyaan itu ada, penulisnya menambahkan "ya" dalam suntingannya sendiri, atau kurator mencatat persetujuan yang diberikan di luar wiki. Halaman yang diketikkan orang lain, misalnya guru, juga membutuhkan catatan kurator, karena penulisnya adalah akun yang membuat halaman itu (catatan 11). Lindungi templatnya, supaya hanya pengurus yang bisa mengubah jawaban mana yang menambahkan kategori mana.
 
 ### 10. Banyaknya usulan
 
 - **Kenapa penting.** Satu hasil adalah satu halaman wiki, sekitar 460 sampai 840 bita per usulan, dan MediaWiki membatasi ukuran halaman dengan `$wgMaxArticleSize`, bawaannya 2 MiB: cukup untuk kira-kira 2.500 sampai 4.600 usulan ([mengimpor hasil](../mediawiki/README.md#3-import-the-result)). Ekspor membaca paling banyak `$smwgQMaxLimit` usulan dalam sekali jalan, bawaannya 10.000. Tampilan wiki sudah diukur sampai 3.000 usulan dan menampilkan daftar panjang 50 butir per halaman, termasuk daftar usulan bertanda dan tabel kelompok di halaman hasil sejak [#137](https://github.com/raulilma/benang-merah/pull/137), dan sejak [#217](https://github.com/raulilma/benang-merah/pull/217), daftar hasil memuat lebih sedikit hasil per halaman bila hasilnya besar ([diukur pada skala besar](../mediawiki/README.md#measured-at-scale)). Mesin sudah diukur sampai 1.000 usulan.
 - **Tanpanya.** Hasil yang melewati batas ditolak, bahkan dengan `--force`, dan tidak ada yang disimpan; skripnya menyebut berapa besar hasil itu dan berapa batasnya. Bila usulannya lebih banyak daripada `$smwgQMaxLimit`, ekspor memberi tahu.
 - **Jalan keluar.** Naikkan `$wgMaxArticleSize`, yang berlaku untuk setiap halaman wiki, atau `$smwgQMaxLimit`.
+
+### 11. Akun penulis sendiri
+
+- **Kenapa penting.** Dalam mode *opt-in*, "ya" dari penulis hanya dihitung bila disimpan oleh akun yang membuat halaman usulannya ([privasi](../mediawiki/README.md#privacy)). "Ya" yang disimpan tanpa masuk log tidak dihitung, karena alamat IP yang dipakai bersama di sebuah sekolah tidak menunjukkan siapa yang menulis, begitu pula "ya" yang disimpan dengan akun sementara, yang melekat pada peramban yang bisa dipakai bersama oleh satu kelas. Untuk halaman yang diketikkan orang lain bagi seorang penulis, misalnya oleh guru, penulisnya adalah orang yang mengetikkannya. Jadi, jawaban baris ini menentukan seberapa banyak persetujuan yang dicatat kurator dengan tangan.
+- **Tanpanya.** Usulan yang "ya"-nya tidak dihitung baru dipakai setelah kurator mencatat di `Special:BenangMerahConsent`, dengan alasan, bahwa penulisnya memberi persetujuan di luar wiki, misalnya di atas kertas. Sampai saat itu, usulan tersebut tidak ikut diekspor dan tidak muncul di tampilan mana pun.
+- **Jalan keluar.** Kumpulkan "ya" setiap penulis dengan cara yang dimungkinkan proses tuan rumah sendiri, misalnya di atas kertas, lalu minta kurator mencatatnya: formulir itu menerima sampai 100 halaman sekaligus, satu per baris, seperti untuk satu kelas yang formulirnya kembali bersamaan. Catatan ini melengkapi catatan bahwa orang tua atau wali setuju, atau bahwa penulisnya berusia 18 tahun ke atas, yang secara bawaan juga dibutuhkan setiap usulan, di formulir yang sama ([catatan wali](runbook.id.md#catatan-wali)). Akun termasuk [keputusan tuan rumah dan panel anak muda](before-real-data.id.md#keputusan-tuan-rumah-dan-panel-anak-muda) sebelum usulan asli.
 
 ## Server terkecil untuk mesin
 
@@ -104,7 +111,7 @@ Uji yang sebenarnya adalah saat mesin pertama kali dijalankan di komputer tuan r
 ## Membaca jawabannya
 
 - Baris 1, 2, dan 5 menentukan apakah wiki bisa menjalankan ekstensinya, dan baris 6, 7, dan 8 apakah tuan rumah bisa menjalankan mesinnya di komputer miliknya sendiri.
-- Baris 9 diselesaikan sebelum usulan asli mana pun diekspor. Uji coba pertama di Wikithon sungguhan menunggu sampai tuan rumah menyetujuinya dan panel anak muda meninjau teks persetujuan dan pilihan keluar ([tata kelola](../GOVERNANCE.id.md#yang-berlaku-sekarang-selama-panel-belum-ada)).
+- Baris 9 dan 11 diselesaikan sebelum usulan asli mana pun diekspor, karena baris 11 menentukan seberapa banyak persetujuan yang dicatat kurator dengan tangan. Uji coba pertama di Wikithon sungguhan menunggu sampai tuan rumah menyetujuinya dan panel anak muda meninjau teks persetujuan dan pilihan keluar ([tata kelola](../GOVERNANCE.id.md#yang-berlaku-sekarang-selama-panel-belum-ada)).
 - Setelah semua baris cocok, [Sebelum usulan asli](before-real-data.id.md) adalah daftar periksa sebelum putaran pertama dengan usulan asli: keputusan tuan rumah dan panel anak muda, pengaturan yang aman, apa yang perlu dilindungi, dan cara menjalankan putaran.
 - Baris yang belum cocok, dan tidak punya jalan keluar yang bisa diterima tuan rumah, layak dijadikan issue di repositori ini.
 
