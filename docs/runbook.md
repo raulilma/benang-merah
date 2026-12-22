@@ -30,6 +30,7 @@ One command, `round.sh`, runs all three. It stops at the first step that fails a
 - The commands `flock` and `timeout`, from util-linux and GNU coreutils, which Debian, Ubuntu and most other Linux systems always have.
 - About 1 GB of free memory while the engine runs, and disk space for the engine's model (135 MB) and its Python environment ([measured figures](compatibility.md#the-smallest-server-for-the-engine)).
 - Internet once, while installing: for the code, uv, the engine's Python packages and its model. After that a round uses no network at all.
+- To check the release you install: the GitHub CLI, `gh`, logged in to a GitHub account, any account, on this server or on a computer of your own ([install step 1](#1-get-a-release-and-check-it)).
 
 The examples in this guide use these places. If your server differs, change them in every command and in the settings:
 
@@ -46,13 +47,36 @@ Always run rounds as the web server's user (`sudo -u www-data ...`), like the wi
 
 ## Install
 
-### 1. Get the code
+### 1. Get a release, and check it
+
+A wiki where young people write runs a release, never whatever was merged into main last: a release stays as it is, its notes say what changed, and it can be checked. The [releases](https://github.com/raulilma/benang-merah/releases) are listed newest first. These commands find the newest one and get its code:
 
 ```sh
+VERSION=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/raulilma/benang-merah/releases/latest)
+VERSION=${VERSION##*/v}
+echo "$VERSION"
 sudo mkdir /opt/benang-merah
 sudo chown "$USER" /opt/benang-merah
-git clone https://github.com/raulilma/benang-merah.git /opt/benang-merah
+git clone --branch "v$VERSION" https://github.com/raulilma/benang-merah.git /opt/benang-merah
+COMMIT=$(git -C /opt/benang-merah rev-parse HEAD)
+echo "$COMMIT"
 ```
+
+The first `echo` prints the number of the release, such as `0.2.0`, and the second the commit your copy holds. Git says the copy is in "detached HEAD" state, which is as it should be for a release.
+
+Check the copy before anything in it runs. GitHub built the files of each release from its tag and signed a record of the commit they were built from, the build provenance attestation that [CHANGELOG.md](../CHANGELOG.md) describes. When that record names the commit your copy holds, your copy is exactly the code of the release: nothing changed it on the way, and nobody has moved the tag since.
+
+```sh
+curl -fsSLO "https://github.com/raulilma/benang-merah/releases/download/v$VERSION/BenangMerah-$VERSION.tar.gz"
+gh attestation verify "BenangMerah-$VERSION.tar.gz" --repo raulilma/benang-merah \
+  --signer-workflow raulilma/benang-merah/.github/workflows/release.yml \
+  --source-ref "refs/tags/v$VERSION" --source-digest "$COMMIT"
+rm "BenangMerah-$VERSION.tar.gz"
+```
+
+`gh` has to be logged in to a GitHub account, any account ([how to install it](https://github.com/cli/cli#installation)). To keep a GitHub login off the wiki server, run these three commands on a computer of your own instead, after setting `VERSION` and `COMMIT` there to the two values printed above. The check passes when it prints `Verification succeeded!`. Anything else, such as `Policy verification failed`, means your copy is not that release: do not install it, delete `/opt/benang-merah`, and report it as [SECURITY.md](../SECURITY.md) says.
+
+This guide describes the code on main, which can be ahead of the newest release. When a step does not match your copy, follow the guide inside it, `/opt/benang-merah/docs/runbook.md`, which describes the code it holds.
 
 ### 2. Install the extension on the wiki
 
@@ -355,22 +379,62 @@ The messages of `round.sh` itself are in English. The messages of its steps are 
 
 ## Updating
 
-Update outside the hours of a round, or stop the schedule first.
+Update by moving to a newer release once you have read its notes, and go back to the one before if the new one does not work. Update outside the hours of a round, or stop the schedule first. Back up the wiki's database before you start, as before any run of `update.php` ([MediaWiki's guide](https://www.mediawiki.org/wiki/Manual:Backing_up_a_wiki)): what an update changes in the database, only that backup can take back.
+
+1. **Note the release you run, and read what came after it.**
+
+   ```sh
+   PREVIOUS=$(git -C /opt/benang-merah describe --tags)
+   echo "$PREVIOUS"
+   ```
+
+   It prints the release you run now, such as `v0.2.0`. Write it down: going back returns to it. Then read the notes of every release after it, on the [releases](https://github.com/raulilma/benang-merah/releases) page or in [CHANGELOG.md](../CHANGELOG.md). Their sections on upgrading list what each release needs beyond the steps here; follow them in order.
+
+2. **Get the newer release, and check it.**
+
+   ```sh
+   VERSION=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/raulilma/benang-merah/releases/latest)
+   VERSION=${VERSION##*/v}
+   echo "$VERSION"
+   git -C /opt/benang-merah fetch --tags origin
+   git -C /opt/benang-merah checkout "v$VERSION"
+   COMMIT=$(git -C /opt/benang-merah rev-parse HEAD)
+   echo "$COMMIT"
+   ```
+
+   This takes the newest release. To move to one in between first, leave out the first two lines and set `VERSION` to its number instead. Then check it with the three commands that check the copy in [install step 1](#1-get-a-release-and-check-it), and go on only when the check passes.
+
+3. **Bring the rest in line with it.**
+
+   ```sh
+   cd /opt/benang-merah/engine
+   UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
+   sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --check
+   sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
+   ```
+
+   - Moving to a release changes the extension, the engine and `round.sh` at once, since the wiki uses the extension through a link to this folder.
+   - `uv sync --locked` brings the engine's Python packages in line with the new version.
+   - Run `update.php` after every update, as for any extension: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. The update that first records each revision's consent answer as it is saved makes a table for it; right after that update, run `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` once, before anyone changes the response template. Run it again right after the update that first records each revision's age band, which adds a column to that table: it fills in the age band of the revisions recorded before. Running it again records only what is still missing, and never reads now a revision saved since answers are recorded, unless it is named with `--pages` or `--revisions`.
+   - When `--check` says the model is not downloaded, the new version uses another model: run `--fetch-model` once more.
+   - When `benang-merah-round.service` or `.timer` in the folder `mediawiki/round` changed, copy them to `/etc/systemd/system/` again and run `sudo systemctl daemon-reload`.
+
+### Going back
+
+When the new release does not work on the wiki, go back to the release you wrote down in step 1. In a new shell, set `PREVIOUS` to it first.
 
 ```sh
-cd /opt/benang-merah
-git pull
-cd engine
+git -C /opt/benang-merah checkout "$PREVIOUS"
+cd /opt/benang-merah/engine
 UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
 sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --check
-sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
 ```
 
-- `git pull` updates the extension, the engine and `round.sh` at once, since the wiki uses the extension through a link to this folder. Read the changes in the [extension's README](../mediawiki/README.md) first, the Configuration and Privacy sections above all.
-- `uv sync --locked` brings the engine's Python packages in line with the new version.
-- Run `update.php` after every update, as for any extension: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. The update that first records each revision's consent answer as it is saved makes a table for it; right after that update, run `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` once, before anyone changes the response template. Run it again right after the update that first records each revision's age band, which adds a column to that table: it fills in the age band of the revisions recorded before. Running it again records only what is still missing, and never reads now a revision saved since answers are recorded, unless it is named with `--pages` or `--revisions`.
-- When `--check` says the model is not downloaded, the new version uses another model: run `--fetch-model` once more.
-- When `benang-merah-round.service` or `.timer` in the folder `mediawiki/round` changed, copy them to `/etc/systemd/system/` again and run `sudo systemctl daemon-reload`.
+As after an update, copy the systemd files again if they changed. Going back changes the code, not the wiki: what `update.php` added to the database stays. A result that the newer release saved in a format the older one does not read is not shown on `Special:BenangMerah`, which says why, and the next round stops at step 3 with `… does not hold a grouping result that this wiki can read:` (`… tidak berisi hasil pengelompokan yang dapat dibaca wiki ini:` on an Indonesian wiki), which the [messages from the steps](#messages-from-the-steps) explain. To take everything back, restore the backup made before the update. Go back only to a release the wiki ran before, and never to 0.1.0: its files carry no attestation, and it uses every proposal whose writer did not opt out.
+
+### On a test wiki
+
+A test wiki, which holds no real proposals, can follow main instead, to try what is coming before it is released. In install step 1, leave out `--branch "v$VERSION"` and the check, since main is no release. To update, run `git -C /opt/benang-merah pull` in place of steps 1 and 2 above. A copy of a release cannot pull, since it is on no branch.
 
 ## Removing everything
 
