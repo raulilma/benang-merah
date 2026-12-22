@@ -21,19 +21,26 @@ use stdClass;
  * is no mix, rather than a wrong one.
  *
  * The words the engine took from a group's proposals, its keywords and the
- * label it suggested, show only while the reader may see at least two of them.
- * A curator's label is a person's own words, so it always shows.
+ * label it suggested, show only while the reader may see enough of them: as
+ * many as the engine needs to make a keyword or a label. A curator's label is
+ * a person's own words, so it always shows.
  *
  * This class has no MediaWiki dependencies, so it can be unit tested on its own.
  */
 class ShownCounts {
 
 	/**
-	 * A word becomes a keyword, or part of a label the engine suggests, only when at
-	 * least this many of a group's proposals use it. With fewer of them left to see,
-	 * the words could be those of a proposal that was withdrawn, or of one person.
+	 * A word becomes a keyword only when at least this many of a group's proposals
+	 * use it. With fewer of them left to see, it could be the word of one person.
 	 */
-	private const SHARED_BY = 2;
+	private const KEYWORDS_FROM = 2;
+
+	/**
+	 * The engine suggests a label only for a group of at least this many: in a pair,
+	 * a word that both use may still point at the two of them (LABEL_MIN_SIZE in
+	 * engine/src/benang_merah/pipeline.py).
+	 */
+	private const LABEL_FROM = 3;
 
 	private ClustersDocument $doc;
 
@@ -200,7 +207,7 @@ class ShownCounts {
 	 *  proposals; empty when the group shows by its id
 	 */
 	public function labels( stdClass $group ): array {
-		return ClustersDocument::isCuratorLabel( $group ) || $this->mayShowWords( $group )
+		return ClustersDocument::isCuratorLabel( $group ) || $this->mayShowWords( $group, self::LABEL_FROM )
 			? ClustersDocument::getLabels( $group )
 			: [];
 	}
@@ -221,7 +228,9 @@ class ShownCounts {
 	 *  a group of which the reader may see too few proposals
 	 */
 	public function keywords( stdClass $group ): array {
-		return $this->doc->getCombinedKeywordLanguages( $group, fn ( stdClass $part ) => $this->mayShowWords( $part ) );
+		return $this->doc->getCombinedKeywordLanguages(
+			$group, fn ( stdClass $part ) => $this->mayShowWords( $part, self::KEYWORDS_FROM )
+		);
 	}
 
 	/**
@@ -257,12 +266,17 @@ class ShownCounts {
 	}
 
 	/**
+	 * Whether the reader may see enough of the group's own proposals for the words
+	 * the engine took from them. A smaller group of which nothing is left out keeps
+	 * the label its result gives it, such as one that a curator moved a proposal out of.
+	 *
 	 * @param stdClass $group
-	 * @return bool Whether the reader may see enough of the group's own proposals for
-	 *  the words the engine took from them
+	 * @param int $least How many of them the engine needs for such words
+	 * @return bool
 	 */
-	private function mayShowWords( stdClass $group ): bool {
-		return $this->ownSize( $group ) >= self::SHARED_BY;
+	private function mayShowWords( stdClass $group, int $least ): bool {
+		$all = is_array( $group->members ?? null ) ? count( $group->members ) : 0;
+		return $this->ownSize( $group ) >= max( self::KEYWORDS_FROM, min( $least, $all ) );
 	}
 
 	/**

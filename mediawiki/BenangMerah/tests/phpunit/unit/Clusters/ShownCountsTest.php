@@ -148,7 +148,7 @@ class ShownCountsTest extends TestCase {
 		$this->assertSame( [ 'id' => 2, 'jv' => 1, 'en' => 1 ], $counts->groupLanguages( $g1 ) );
 	}
 
-	public function testTheEnginesWordsShowOnlyWhileTwoOfTheGroupsProposalsDo() {
+	public function testTheEnginesWordsShowOnlyWhileEnoughOfTheGroupsProposalsDo() {
 		$data = self::fixture();
 		$g2 = ( new ClustersDocument( $data ) )->getGroup( 'g2' );
 		$words = [ [ 'teman', null ], [ 'dengar', null ] ];
@@ -165,8 +165,14 @@ class ShownCountsTest extends TestCase {
 		}
 		$g1 = ( new ClustersDocument( $data ) )->getGroup( 'g1' );
 		$counts = self::counts( $data, '02' );
-		$this->assertSame( [ 'id' => 'ruang BK yang aman' ], $counts->labels( $g1 ), 'two of its three are left' );
+		$this->assertSame( [], $counts->labels( $g1 ), 'two of its three are left, and the engine names no pair' );
+		$this->assertNull( $counts->labelSource( $g1 ) );
 		$this->assertSame( [ [ 'ruang BK', null ], [ 'aman', null ] ], $counts->keywords( $g1 ) );
+
+		$data->groups[0]->members[] = self::P . '10';
+		$counts = self::counts( $data, '02' );
+		$this->assertSame( [ 'id' => 'ruang BK yang aman' ], $counts->labels( $g1 ), 'three of its four are left' );
+		$this->assertSame( 'auto', $counts->labelSource( $g1 ) );
 	}
 
 	public function testACuratorsLabelAlwaysShows() {
