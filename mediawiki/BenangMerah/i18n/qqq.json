@@ -434,8 +434,10 @@
 	"benangmerah-lang-id": "Name of the Indonesian language (code id). See {{msg-mw|benangmerah-lang-ace}}.",
 	"benangmerah-lang-jv": "Name of the Javanese language (code jv). See {{msg-mw|benangmerah-lang-ace}}.",
 	"benangmerah-lang-mad": "Name of the Madurese language (code mad). See {{msg-mw|benangmerah-lang-ace}}.",
+	"benangmerah-lang-mak": "Name of the Makassarese language (code mak). See {{msg-mw|benangmerah-lang-ace}}.",
 	"benangmerah-lang-min": "Name of the Minangkabau language (code min). See {{msg-mw|benangmerah-lang-ace}}.",
 	"benangmerah-lang-nij": "Name of the Ngaju language (code nij). See {{msg-mw|benangmerah-lang-ace}}.",
+	"benangmerah-lang-sas": "Name of the Sasak language (code sas). See {{msg-mw|benangmerah-lang-ace}}.",
 	"benangmerah-lang-script": "The name of a language whose code adds a script, such as ban-bali for Balinese in Balinese script, in the label form and the views.\n\nParameters:\n* $1: the name of the language, such as {{msg-mw|benangmerah-lang-ban}}\n* $2: the language code with its script, such as ban-bali; keep it as it is",
 	"benangmerah-lang-su": "Name of the Sundanese language (code su). See {{msg-mw|benangmerah-lang-ace}}."
 }
