@@ -22,10 +22,10 @@ The rules are deliberately simple, so a curator can predict them:
 ``personal_data``, ``link``, ``needs_care``
     Found by the screening rules in ``screen.py``: what looks like personal
     data, a web address, or a word from the community's needs_care list, in
-    a text as written or in the Latin reading of its script. They keep words
-    from being quoted before a person has read the proposal.
+    a text or title as written or in the Latin reading of its script. They
+    keep words from being quoted before a person has read the proposal.
 ``unscreened_script``
-    A text has script that screening cannot read word by word
+    A text or title has script that screening cannot read word by word
     (:func:`benang_merah.screen.unscreened`): Lontara or Makasar, whose
     reading loses final consonants, or Balinese or Javanese written without
     spaces between words. No word of the proposal is quoted, as above.
@@ -261,6 +261,16 @@ def copy_sets(ids: Sequence[str], flags: Mapping[str, Flag]) -> list[list[int]]:
     return [positions for positions in sets.values() if len(positions) > 1]
 
 
+def screened_fields(response: Response) -> list[str]:
+    """What screening reads of a proposal: every text, and every title that is
+    not empty, since a wiki shows a proposal's title next to others in its
+    reading box. What it finds in any of them decides what may be quoted."""
+    return [
+        *response.texts.values(),
+        *(title for title in response.title.values() if title.strip()),
+    ]
+
+
 def flag_responses(
     responses: Sequence[Response], rules: FlagRules, *, copies: Duplicates | None = None
 ) -> dict[str, Flag]:
@@ -295,9 +305,7 @@ def flag_responses(
                     "field_mismatch",
                     f"The {lang} field reads as {LANGUAGE_NAMES[other]}.",
                 )
-        # Titles too: a wiki shows a proposal's title next to others in its reading box.
-        titles = [title for title in response.title.values() if title.strip()]
-        _screen(flag, [*texts.values(), *titles], rules)
+        _screen(flag, screened_fields(response), rules)
         if response.cut:
             fields = " and ".join(
                 f"the {lang} {name}"

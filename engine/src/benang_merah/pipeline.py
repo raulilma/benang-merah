@@ -17,9 +17,10 @@ Nothing is quoted before it is screened (``screen.py``). What looks like
 personal data, a link or a word from the needs_care list is masked in every
 excerpt, a screened proposal represents its group only when no other member
 can, and it gives no words to keywords or labels. When the screen finds
-something only in the Latin reading of a script, or a text has script it
-cannot read word by word (``unscreened_script``), or a text was too long to
-read in full (``too_long``), the excerpt quotes no word of that proposal.
+something only in the Latin reading of a script, or a text or title has
+script it cannot read word by word (``unscreened_script``), or a text or
+title was too long to read in full (``too_long``), the excerpt quotes no word
+of that proposal.
 Direction controls are left out of every quote, so it shows in the order it
 was screened in. Excerpts are cut to ``EXCERPT_CHARS`` characters, well
 within what the model reads, so text the model never read cannot ride into
@@ -70,6 +71,7 @@ from .flags import (
     copy_sets,
     flag_responses,
     is_filler,
+    screened_fields,
 )
 from .grouping import CENTRE_PRIOR, MIN_CENTRE_RESPONSES, group, response_vectors
 from .keywords import class_keywords_with_languages, name_like
@@ -143,15 +145,17 @@ def excerpt(
     cannot read word by word (:func:`benang_merah.screen.unscreened`) can
     hide what they look for, as can a text too long to read in full
     (``Response.cut``), so then the excerpt is ``MASK`` alone, without a
-    reading aid. Direction controls are left out.
+    reading aid. Titles count too, though no excerpt quotes one: the flag for
+    what a title holds says that none of the proposal's words are quoted.
+    Direction controls are left out.
     """
     rules = rules or FlagRules()
     care = rules.needs_care
     lang = response.original_lang
     if lang is None:
         raise ValueError(f"{response.id} has no text")
-    texts = response.texts.values()
-    if response.cut or any(unscreened(text) or screen_reading(text, care) for text in texts):
+    fields = screened_fields(response)
+    if response.cut or any(unscreened(text) or screen_reading(text, care) for text in fields):
         withheld: dict[str, Any] = {"response_id": response.id, "lang": lang, "text": MASK}
         if response.url:
             withheld["url"] = response.url

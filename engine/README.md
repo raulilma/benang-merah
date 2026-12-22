@@ -211,7 +211,7 @@ Flags are suggestions for a human look. Nothing is deleted.
 | `personal_data` | A text has what looks like a phone number, an email address, a social media handle, a long ID number or a home address. | Grouped as usual. The words are masked in quotes (or, when only the Latin reading of a traditional script shows them, none of the proposal's words are quoted), the proposal is a representative only when no other member is left, and it gives no words to keywords or labels. |
 | `link` | A text has a web address, a bare domain such as `contoh.id/daftar`, or a short link. | As for `personal_data`. |
 | `needs_care` | A text has a word or phrase from the needs_care list. | As for `personal_data`. |
-| `unscreened_script` | A text has script that [screening](#screening) cannot read word by word: Lontara or Makasar, or Balinese or Javanese written without spaces between words. | As for `personal_data`, but none of the proposal's words are quoted. |
+| `unscreened_script` | A text or title has script that [screening](#screening) cannot read word by word: Lontara or Makasar, or Balinese or Javanese written without spaces between words. | As for `personal_data`, but none of the proposal's words are quoted. |
 | `too_long` | A text or title is longer than 20,000 characters, so the engine read it only that far (see [Screening](#screening)). | As for `unscreened_script`: grouped and counted on what was read, and none of the proposal's words are quoted. |
 | `unreadable_script` | Half or more of the letters of every text fall in tokens the model does not know, after the scripts the engine reads are written in Latin letters (see [Traditional scripts](#traditional-scripts)). Only an ONNX model can raise it. | Listed under `unique`, not grouped: the model has nothing to compare. A person reads it. |
 
@@ -219,8 +219,9 @@ Flags are suggestions for a human look. Nothing is deleted.
 
 `personal_data`, `link`, `needs_care`, `unscreened_script` and `too_long` do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` names what kind of thing was found ("Has what looks like a phone number, masked in quotes.") and never repeats it. They are found with plain patterns in [`screen.py`](src/benang_merah/screen.py), in the text and title fields, since a wiki shows titles in its reading box:
 
-- phone numbers: a number starting with `08` or `628` with 9 to 14 digits, or `+` and 8 to 15 digits, written with spaces, dots, hyphens or brackets;
-- ID numbers: a run of 15 or more digits, such as a NIK or a family card number;
+- phone numbers: a number starting with `0` with 9 to 13 digits, such as a mobile number or a landline with its area code, `628` with 11 to 14 digits, or `+` with 8 to 15 digits;
+- ID numbers: 15 or more digits, such as a NIK or a family card number;
+- either may be written in groups of digits joined by spaces, a dot or a hyphen (or the dash a word processor puts in its place), with or without spaces around it (`0812 - 0000 - 1234`), or with an area code in brackets (`(031)0000123`), and is found right after a word too (`hp0812-0000-1234`). Groups after the first have three digits or more, so a date or a time is not read as one number, and a run of years (`2019 - 2020 - 2021 - 2022`) or of amounts (`Rp 10.000.000 - 200.000.000`) is left alone;
 - email addresses, and social media handles such as `@nama_akun`;
 - home addresses: a marker such as `Jl.`, `Gg.`, `Jalan` or `Gang` followed by a house number, `RT 02 RW 05`, `RT/RW` or `Blok C3`, together with the capitalised name before it and the street, number and area after it;
 - links: anything starting with `http://`, `https://` or `www.`, and bare domains with a common ending such as `.com`, `.id` or `.ly`.

@@ -13,7 +13,7 @@ from conftest import FIXED_TIME, FIXTURES, SYNTHETIC
 from benang_merah.aksara import write
 from benang_merah.dictionary import Dictionary, load_dictionary
 from benang_merah.embed import load_embedder
-from benang_merah.flags import SCREENING
+from benang_merah.flags import SCREENING, FlagRules, flag_responses
 from benang_merah.keywords import majority_language, stems, terms
 from benang_merah.machine import cpu_features, cpu_name
 from benang_merah.models import MODELS
@@ -900,6 +900,31 @@ def test_a_proposal_whose_script_hides_a_match_is_not_quoted(words, hash_embedde
     # A field in script with nothing to find is quoted as usual.
     clean = Response("b", "W", {"ban": write("Ruang BK harus nyaman dan tenang.", "bali")})
     assert excerpt(clean, None)["text"] == clean.texts["ban"]
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        pytest.param(write("Ruang curhat yang aman", "lontara"), id="script it cannot read"),
+        pytest.param(write("Guru BK goblok", "bali"), id="a match only in the Latin reading"),
+    ],
+)
+def test_a_title_that_hides_a_match_keeps_every_word_from_quotes(title):
+    """Screening reads titles as well, since a wiki shows them in its reading
+    box. When what a title holds cannot be masked, the flag says that none of
+    the proposal's words are quoted, so the excerpt quotes none, though it
+    never quotes the title itself."""
+    response = Response(
+        "a", "W", {"id": "Ruang BK harus nyaman dan tenang."}, {"id": title}, index=0
+    )
+    flag = flag_responses([response], FlagRules())["a"]
+    assert "none of its words are quoted" in " ".join(flag.details)
+    assert excerpt(response, None) == {
+        "response_id": "a",
+        "lang": "id",
+        "text": MASK,
+        "masked": True,
+    }
 
 
 def test_script_that_screening_cannot_read_is_grouped_but_never_quoted(
