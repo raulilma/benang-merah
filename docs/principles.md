@@ -86,7 +86,7 @@ The engine runs on a small CPU server with a few gigabytes of memory, using mode
 
 The engine reads an export and writes one result file. It keeps no copy of the proposals and no log of their text. The wiki keeps its normal edit history of the result page, which is the point: decisions about whose ideas were grouped together, and why, stay visible.
 
-That history holds pointers to proposals, not their words. A result page names the proposals it quotes, and the words are read from each proposal's own page whenever they are shown, so a proposal that opts out, or whose page is deleted or hidden, leaves every view at once, and no revision of the result keeps it. Result pages saved by earlier versions of the extension still hold words in their history until an administrator hides those revisions; the [extension's README](../mediawiki/README.md#results-saved-by-earlier-versions) says how.
+That history holds pointers to proposals, not their text. A result page names the proposals it quotes, and the words are read from each proposal's own page whenever they are shown, so a proposal that opts out, or whose page is deleted or hidden, leaves every view at once, and no revision of the result keeps its text. All that a result takes from the text is each group's keywords, and the label the engine suggests from them: words that at least two of the group's proposals use (principle 3). The views leave them out once fewer than two of those proposals may be shown, and the history keeps them. Result pages saved by earlier versions of the extension still hold words in their history until an administrator hides those revisions; the [extension's README](../mediawiki/README.md#results-saved-by-earlier-versions) says how.
 
 ## What Benang Merah will not do
 

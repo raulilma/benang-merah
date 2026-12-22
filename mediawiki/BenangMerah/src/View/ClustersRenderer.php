@@ -333,7 +333,7 @@ class ClustersRenderer {
 		$status = ClustersDocument::getStatus( $group );
 		$anchor = self::anchor( $id );
 
-		$head = $this->renderLabel( $group, 'h3', [ 'id' => "$anchor-label" ] ) .
+		$head = $this->renderLabel( $doc, $group, 'h3', [ 'id' => "$anchor-label" ] ) .
 			Html::rawElement( 'ul', [ 'class' => 'ext-benangmerah-chips' ], $this->statusChips( $group ) );
 
 		$counts = $this->shownCounts( $doc );
@@ -342,7 +342,7 @@ class ClustersRenderer {
 			$this->msg( 'benangmerah-group-id' )->plaintextParams( $id )->escaped(),
 		];
 		// Who gave the label, only when there is one: a group without one shows by its id.
-		$labelSource = ClustersDocument::getLabelSource( $group );
+		$labelSource = $counts->labelSource( $group );
 		if ( $labelSource !== null ) {
 			// Messages: benangmerah-label-auto, benangmerah-label-curator
 			$facts[] = $this->msg( "benangmerah-label-$labelSource" )->escaped();
@@ -356,7 +356,7 @@ class ClustersRenderer {
 		$body .= $this->renderBorderline( $group );
 
 		$keywords = [];
-		foreach ( $doc->getCombinedKeywordLanguages( $group ) as [ $keyword, $lang ] ) {
+		foreach ( $counts->keywords( $group ) as [ $keyword, $lang ] ) {
 			// Each keyword in the language the result gives it, so a screen reader reads it in that language.
 			$keywords[] = self::isolate( $keyword, $lang );
 		}
@@ -377,12 +377,12 @@ class ClustersRenderer {
 			$items = '';
 			foreach ( $merged as $child ) {
 				$size = $counts->ownSize( $child );
-				$text = $this->labelOrNull( $child ) === null
+				$text = $this->labelOrNull( $doc, $child ) === null
 					? $this->msg( 'benangmerah-merged-item-unlabelled' )->plaintextParams( (string)$child->id )
 						->numParams( $size )->escaped()
 					: $this->msg( 'benangmerah-merged-item' )->rawParams(
 						htmlspecialchars( (string)$child->id ),
-						$this->renderLabel( $child, 'span' )
+						$this->renderLabel( $doc, $child, 'span' )
 					)->numParams( $size )->escaped();
 				$items .= Html::rawElement( 'li', [],
 					$text . $this->borderlineMark( $child ) . ( $forms ? ' ' . $forms->forMergedGroup( $child ) : '' )
@@ -726,13 +726,14 @@ class ClustersRenderer {
 	 * What readers without the benangmerah-consent right, curators who only
 	 * group included, see in place of the flagged proposals:
 	 * one line that says that some proposals are not quoted and can be read on
-	 * their pages, when the engine held any back. It names none of them.
+	 * their pages, when the engine held any back that the reader may see. It
+	 * names none of them.
 	 *
 	 * @param ClustersDocument $doc
-	 * @return string HTML, empty when the engine held no proposal back
+	 * @return string HTML, empty when the engine held no such proposal back
 	 */
 	public function renderNotQuoted( ClustersDocument $doc ): string {
-		if ( !$doc->getScreened() ) {
+		if ( !$this->shownCounts( $doc )->anyHeld() ) {
 			return '';
 		}
 		return Html::element( 'p', [ 'class' => 'ext-benangmerah-notquoted' ],
@@ -770,7 +771,7 @@ class ClustersRenderer {
 			$borderline = $borderline || ClustersDocument::getBorderline( $group );
 			$rows .= Html::rawElement( 'tr', [],
 				Html::element( 'td', [], (string)$group->id ) .
-				Html::rawElement( 'td', [], $this->renderLabel( $group, 'span' ) ) .
+				Html::rawElement( 'td', [], $this->renderLabel( $doc, $group, 'span' ) ) .
 				Html::element( 'td', [ 'class' => 'ext-benangmerah-num' ],
 					$this->language->formatNum( $counts->size( $group ) ) ) .
 				Html::rawElement( 'td', [], Html::rawElement( 'ul', [ 'class' => 'ext-benangmerah-chips' ],
@@ -880,7 +881,7 @@ class ClustersRenderer {
 					->numParams( $count )->escaped();
 			}
 			$size = $counts->size( $group );
-			$item = $this->renderLabel( $group, 'span', [ 'class' => 'ext-benangmerah-embed-label' ] ) . ' ' .
+			$item = $this->renderLabel( $doc, $group, 'span', [ 'class' => 'ext-benangmerah-embed-label' ] ) . ' ' .
 				Html::rawElement( 'span', [ 'class' => 'ext-benangmerah-embed-facts' ], $languages
 					? $this->msg( 'benangmerah-embed-facts' )
 						->numParams( $size )->rawParams( $this->language->commaList( $languages ) )->escaped()
@@ -995,15 +996,20 @@ class ClustersRenderer {
 	}
 
 	/**
-	 * The group's label in the best available language, as an element with that language.
+	 * The group's label in the best available language, as an element with that
+	 * language, or the group's id when the views show no label for it (see
+	 * ShownCounts::labels()).
 	 *
+	 * @param ClustersDocument $doc
 	 * @param stdClass $group
 	 * @param string $element
 	 * @param array $attribs
 	 * @return string HTML
 	 */
-	public function renderLabel( stdClass $group, string $element, array $attribs = [] ): string {
-		$picked = $this->pickText( ClustersDocument::getLabels( $group ) );
+	public function renderLabel(
+		ClustersDocument $doc, stdClass $group, string $element, array $attribs = []
+	): string {
+		$picked = $this->pickText( $this->shownCounts( $doc )->labels( $group ) );
 		if ( !$picked ) {
 			return Html::element( $element, $attribs,
 				$this->msg( 'benangmerah-label-missing' )->plaintextParams( (string)$group->id )->text() );
@@ -1013,22 +1019,15 @@ class ClustersRenderer {
 	}
 
 	/**
-	 * @param stdClass $group
-	 * @return string The label in the best available language, as plain text
-	 */
-	public function labelText( stdClass $group ): string {
-		return $this->labelOrNull( $group )
-			?? $this->msg( 'benangmerah-label-missing' )->plaintextParams( (string)$group->id )->text();
-	}
-
-	/**
 	 * A group of two gets no label from its words until a curator names it.
 	 *
+	 * @param ClustersDocument $doc
 	 * @param stdClass $group
-	 * @return string|null The label in the best available language, or null when the group has none
+	 * @return string|null The label in the best available language, or null when the views
+	 *  show none for the group (see ShownCounts::labels())
 	 */
-	public function labelOrNull( stdClass $group ): ?string {
-		$picked = $this->pickText( ClustersDocument::getLabels( $group ) );
+	public function labelOrNull( ClustersDocument $doc, stdClass $group ): ?string {
+		$picked = $this->pickText( $this->shownCounts( $doc )->labels( $group ) );
 		return $picked ? $picked[1] : null;
 	}
 

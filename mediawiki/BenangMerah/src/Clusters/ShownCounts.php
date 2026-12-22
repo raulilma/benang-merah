@@ -20,9 +20,20 @@ use stdClass;
  * language. When a proposal left out has no language that can be told, there
  * is no mix, rather than a wrong one.
  *
+ * The words the engine took from a group's proposals, its keywords and the
+ * label it suggested, show only while the reader may see at least two of them.
+ * A curator's label is a person's own words, so it always shows.
+ *
  * This class has no MediaWiki dependencies, so it can be unit tested on its own.
  */
 class ShownCounts {
+
+	/**
+	 * A word becomes a keyword, or part of a label the engine suggests, only when at
+	 * least this many of a group's proposals use it. With fewer of them left to see,
+	 * the words could be those of a proposal that was withdrawn, or of one person.
+	 */
+	private const SHARED_BY = 2;
 
 	private ClustersDocument $doc;
 
@@ -183,6 +194,49 @@ class ShownCounts {
 	}
 
 	/**
+	 * @param stdClass $group
+	 * @return array<string,string> The label the views show, per language code: a
+	 *  curator's, or the engine's while the reader may see enough of the group's own
+	 *  proposals; empty when the group shows by its id
+	 */
+	public function labels( stdClass $group ): array {
+		return ClustersDocument::isCuratorLabel( $group ) || $this->mayShowWords( $group )
+			? ClustersDocument::getLabels( $group )
+			: [];
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return string|null Who gave the label the views show (see
+	 *  ClustersDocument::getLabelSource()), or null when they show none
+	 */
+	public function labelSource( stdClass $group ): ?string {
+		return $this->labels( $group ) ? ClustersDocument::getLabelSource( $group ) : null;
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return array<int,array{0:string,1:?string}> The keywords of the group, then new
+	 *  ones from the groups merged into it, each with its language or null, but none of
+	 *  a group of which the reader may see too few proposals
+	 */
+	public function keywords( stdClass $group ): array {
+		return $this->doc->getCombinedKeywordLanguages( $group, fn ( stdClass $part ) => $this->mayShowWords( $part ) );
+	}
+
+	/**
+	 * @return bool Whether the engine held a proposal that the reader may see back from quotes
+	 */
+	public function anyHeld(): bool {
+		foreach ( $this->flags() as $flag ) {
+			if ( ClustersDocument::isHeld( $flag ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * @return stdClass[] The unique voices the reader may see, in stored order
 	 */
 	public function unique(): array {
@@ -200,6 +254,15 @@ class ShownCounts {
 			fn ( stdClass $flag ) => is_string( $flag->response_id ?? null )
 				&& isset( $this->shown[$flag->response_id] )
 		) );
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return bool Whether the reader may see enough of the group's own proposals for
+	 *  the words the engine took from them
+	 */
+	private function mayShowWords( stdClass $group ): bool {
+		return $this->ownSize( $group ) >= self::SHARED_BY;
 	}
 
 	/**

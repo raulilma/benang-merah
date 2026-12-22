@@ -104,7 +104,7 @@ class CurationForms {
 	public function forGroup( ClustersDocument $doc, stdClass $group, bool $open ): string {
 		$id = (string)$group->id;
 		$body = $this->reviewForm( $group ) .
-			$this->labelForm( $group ) .
+			$this->labelForm( $doc, $group ) .
 			$this->noteForm( $group ) .
 			$this->mergeLink( $doc, $group ) .
 			$this->movesLink( $group );
@@ -214,13 +214,14 @@ class CurationForms {
 	}
 
 	/**
+	 * @param ClustersDocument $doc
 	 * @param stdClass $group
 	 * @return string HTML
 	 */
-	private function labelForm( stdClass $group ): string {
+	private function labelForm( ClustersDocument $doc, stdClass $group ): string {
 		$id = (string)$group->id;
 		// Shown as the view shows them; Curation leaves direction controls out of a saved label too.
-		$labels = DirectionControls::stripAll( ClustersDocument::getLabels( $group ) );
+		$labels = DirectionControls::stripAll( $this->renderer->shownCounts( $doc )->labels( $group ) );
 		foreach ( $this->typed[$id]['labels'] ?? [] as $lang => $text ) {
 			if ( preg_match( ClustersDocument::LANGUAGE_CODE, (string)$lang ) && is_string( $text ) ) {
 				$labels[(string)$lang] = $text;
@@ -495,7 +496,7 @@ class CurationForms {
 	 *  its borderline mark in words
 	 */
 	private function groupOption( ClustersDocument $doc, stdClass $target ): string {
-		$label = $this->renderer->labelOrNull( $target );
+		$label = $this->renderer->labelOrNull( $doc, $target );
 		// An option holds text only, so the label is isolated from the words
 		// around it with the plain text form of dir="auto": U+2068 first strong
 		// isolate before it and U+2069 pop directional isolate after it.

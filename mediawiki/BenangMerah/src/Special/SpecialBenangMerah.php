@@ -676,11 +676,11 @@ class SpecialBenangMerah extends SpecialPage {
 		$renderer = $this->newRenderer( null, $counts );
 		$forms = $this->newForms( $result, $renderer );
 		$size = $counts->size( $group );
-		$label = $renderer->labelOrNull( $group );
+		$label = $renderer->labelOrNull( $doc, $group );
 		$described = $label === null
 			? $this->msg( 'benangmerah-merged-item-unlabelled' )->plaintextParams( $id )->numParams( $size )->escaped()
 			: $this->msg( 'benangmerah-merged-item' )->rawParams(
-				htmlspecialchars( $id ), $renderer->renderLabel( $group, 'span' )
+				htmlspecialchars( $id ), $renderer->renderLabel( $doc, $group, 'span' )
 			)->numParams( $size )->escaped();
 		$proposals = $size > 0
 			? Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-more' ],
@@ -810,7 +810,7 @@ class SpecialBenangMerah extends SpecialPage {
 		$out->addHTML( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ],
 			$this->savedNotice( $result ) .
 			$renderer->renderSourceNotice( $doc ) .
-			( $group ? $renderer->renderLabel( $group, 'h2' ) : '' ) .
+			( $group ? $renderer->renderLabel( $doc, $group, 'h2' ) : '' ) .
 			Html::element( 'p', [], $count ) .
 			( $group ? $renderer->renderBorderline( $group ) : '' ) .
 			( $measured ? $this->similarityHelp( $doc ) : '' ) .

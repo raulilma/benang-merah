@@ -72,8 +72,10 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
 - that once a quoted proposal is opted out, and once its page is deleted,
   Special:BenangMerah shows that it was withdrawn, without its words or its
   name, and counts it nowhere: neither its summary, its group, the result page
-  nor the embed, at once; that no new revision, raw view, diff or API answer
-  carries the words; that it stays so when someone other than its author takes
+  nor the embed, at once; that none of them shows the label and the keywords
+  that the engine took from its group, nor offers them in a curator's form;
+  that no new revision, raw view, diff or API answer carries the words;
+  that it stays so when someone other than its author takes
   the opt-out off; then that the words and the counts come back when a curator
   records its author's consent, and when its page is restored, and that no
   revision of either result page ever held them; that
@@ -118,7 +120,9 @@ an age band of 18 or over that Classmate saves on the first page spares it
 nothing, nor does one its writer saves later. With no age band property set,
 both wait, and a curator's record that the writer is 18 or over lets the
 second be used. A page the curator may not read, named on the consent page,
-is skipped in the words a title without a page gets. Once a curator records
+is skipped in the words a title without a page gets, and with Semantic
+MediaWiki the page offers no Wikithon whose page the curator may not read; it
+tells browsers and caches not to keep it. Once a curator records
 the agreement for both pages at once, each in the log with who recorded it,
 both are used, and a recorded withdrawal takes the first out again. A value
 the setting does not know keeps every proposal out.
@@ -196,7 +200,8 @@ read_first in their place, without the note or the mask, and says so; no
 revision of the result page, in the API or the raw view, names them, and
 neither does an XML dump of it; an edit that puts a reason back is refused,
 and an XML import drops them too. A reader sees one line saying that some
-proposals are not quoted, and no flagged proposal, reason or note; a curator
+proposals are not quoted, and no flagged proposal, reason or note, and not
+that line either when they may read none of those proposals; a curator
 sees each reason and the note, kept apart from the page, and still does after
 a curator action; for a result that came in an XML import, a curator sees
 read_first and that the reasons are not recorded. Once the wiki keeps the
@@ -1797,6 +1802,22 @@ def check_withdrawal(
                 f" {total} proposals, {size} of them in g1",
                 json.dumps([stats(html), stats(page), embed_facts(issue)]),
             )
+            # The words the engine took from the proposals of g1: its label and keywords.
+            card = section(html, "g1")
+            words = {
+                "the label on the result view": "label suggested by the engine" in card,
+                "the keywords": "ext-benangmerah-keywords" in card,
+                "the label on the result page": GROUP_LABEL in page,
+                "the label in the embed": GROUP_LABEL in issue,
+            }
+            check(
+                set(words.values()) == {size > 1} and (size > 1 or GROUP_LABEL not in html),
+                f"{when}, they show the words the engine took from g1{what}"
+                if size > 1
+                else f"{when}, none of them shows the words the engine took from g1{what}, as only"
+                " one of its proposals is left",
+                json.dumps(words),
+            )
 
     def shown(when: str) -> None:
         html = view()
@@ -1820,6 +1841,15 @@ def check_withdrawal(
             "without its words or its name",
         )
         counted(when, html, 2, 1)
+        _, _, curated = curator.get("index.php", title=path, uselang="en")
+        form = form_for(curated, "rename", "g1")
+        check(
+            form is not None
+            and not any(v for k, v in form["fields"].items() if k.startswith("bm-label["))
+            and GROUP_LABEL not in curated,
+            f"{when}, nor does a curator's form offer them as a label of their own",
+            json.dumps(form["fields"] if form else None, ensure_ascii=False)[:300],
+        )
         # A curator decision now makes a new revision; neither it, its diff, the
         # raw page nor any API answer carries the words.
         before = latest_revision(curator, RESULT_PAGE)
@@ -3034,7 +3064,21 @@ def check_guardian(
                 and NONE_WAITING.format(GUARDIAN_WIKITHON.replace("_", " ")) in text_of(html),
                 "nor does the list of proposals that wait name a page the curator may not read",
             )
+            other_settings(work, no_bands | {"BenangMerahDevLocked": [GUARDIAN_WIKITHON]})
+            html = consent_page()
+            offered = [w for f in forms_of(html) for w in f["menus"].get("bm-wikithon", [])]
+            check(
+                bool(offered) and GUARDIAN_WIKITHON not in offered and not waiting(html),
+                "nor offer a Wikithon whose page the curator may not read, or list its proposals",
+                ", ".join(offered),
+            )
         other_settings(work, no_bands)
+        kept = cache_control(curator, "Special:BenangMerahConsent")
+        check(
+            "no-store" in kept,
+            "Special:BenangMerahConsent tells browsers and caches not to keep it",
+            kept,
+        )
 
         check(
             counted(view()) == ["1", "1"],
@@ -6188,6 +6232,14 @@ def check_screening_reasons(
             "Beberapa usulan tidak dikutip di sini." in unescape(html),
             "the line for readers speaks Indonesian with uselang=id",
         )
+        other_settings(work, {"BenangMerahDevHidden": [QUOTED_RESPONSE, KONSELOR]})
+        _, _, html = anon.get("index.php", title=path, uselang="en")
+        check(
+            total(html) == "1" and NOT_QUOTED not in unescape(html),
+            "a reader who may read none of the proposals held back does not see that line",
+            json.dumps(stats(html)),
+        )
+        other_settings(work, None)
         _, _, html = curator.get("index.php", title=path, uselang="en")
         table = flags_table(html)
         check(
