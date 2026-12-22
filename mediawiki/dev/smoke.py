@@ -41,7 +41,11 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   replaces it only with --force; that a result page cannot be moved, except
   to the title its result names; that of two curators who opened a result at
   the same revision, the second is refused only for a group the first one
-  changed, and keeps the note typed; that the API needs a note for op=note,
+  changed, and keeps the note typed; that a note saved after an import, or
+  another curator's action, has read the page is never overwritten, at two
+  moments on the way to the save where a process of its own is held up, and
+  that the same import, run again, carries it over; that the API needs a note
+  for op=note,
   and an empty one removes it; that a group id, an operation or a language
   code with wikitext in it, sent to the API or the form, and a proposal id
   with wikitext in it, in a result page a curator saves, show in the error as
@@ -255,7 +259,9 @@ Needs the jsonschema package: uv run --no-project --with jsonschema
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import contextlib
+import functools
 import hashlib
 import http.cookiejar
 import json
@@ -515,6 +521,11 @@ MISPLACED_RESULT_PAGE = f"BenangMerah:{MISPLACED_WIKITHON}_elsewhere"
 # Two curators at work on one result, from the same revision.
 CURATORS_WIKITHON = "Wikithon:Smoke_test_two_curators"
 CURATORS_RESULT_PAGE = f"BenangMerah:{CURATORS_WIKITHON}"
+# A result that a curator works on while a script is on its way to saving it, and
+# the file that LocalSettings.dev.php writes while it holds that script up.
+MEANWHILE_WIKITHON = "Wikithon:Smoke_test_meanwhile"
+MEANWHILE_RESULT_PAGE = f"BenangMerah:{MEANWHILE_WIKITHON}"
+HELD_FILE = "held.txt"
 # A copy of the engine's result that curators regroup.
 REGROUP_WIKITHON = "Wikithon:Smoke_test_regroup"
 REGROUP_RESULT_PAGE = f"BenangMerah:{REGROUP_WIKITHON}"
@@ -5263,6 +5274,123 @@ def without_proposal(data: dict, rid: str) -> None:
     data.get("revisions", {}).pop(rid, None)
 
 
+def held_up(
+    mw: Path, work: Path, where: str, meanwhile: Callable[[], None], *args: str, typed: str = ""
+) -> subprocess.CompletedProcess:
+    """A script of the wiki, held up on its way to saving a page while something
+    else happens (see BENANG_MERAH_DEV_HOLD in LocalSettings.dev.php)."""
+    held = work / HELD_FILE
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        script = pool.submit(
+            subprocess.run,
+            ["php", "maintenance/run.php", *args],
+            cwd=mw,
+            env={**os.environ, "BENANG_MERAH_DEV_HOLD": where},
+            input=typed,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        try:
+            while not held.exists() and not script.done():
+                time.sleep(0.05)
+            meanwhile()
+        finally:
+            held.unlink(missing_ok=True)
+        return script.result()
+
+
+def check_saved_meanwhile(base: str, mw: Path, work: Path, credentials: dict[str, str]) -> None:
+    """What a curator saves after an import, or another curator's action, has
+    read the result page is never overwritten, whether it comes before Benang
+    Merah checks that the page is still the one that was read, or between that
+    check and MediaWiki's own. Whoever comes late saves nothing and says so, and
+    the same import, run again, carries everything over. The late import and the
+    late action are processes of their own, held up at that very moment; the
+    action goes through the service that the form and the API use. The first
+    import has read a page without any curation, which it would replace."""
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    engine = json.loads((work / "synthetic.clusters.json").read_text(encoding="utf-8"))
+    engine["wikithon"]["id"] = MEANWHILE_WIKITHON
+    done = import_data(mw, work, engine)
+    if done.returncode != 0:
+        raise SystemExit(f"FAILED: could not import {MEANWHILE_RESULT_PAGE}: {done.stderr}")
+    engine["generated_at"] = made_now()
+    path = work / "smoke.meanwhile.json"
+    path.write_text(json.dumps(engine, ensure_ascii=False), encoding="utf-8")
+    late_note = "\n".join(
+        [
+            "$bmServices = MediaWiki\\MediaWikiServices::getInstance()",
+            "$bmStatus = $bmServices->get( 'BenangMerah.CurationService' )->apply("
+            f" $bmServices->getUserFactory()->newFromName( '{credentials['CURATOR_USER']}' ),"
+            f" $bmServices->getTitleFactory()->newFromText( '{MEANWHILE_RESULT_PAGE}' ),"
+            " 'note', '%s', [ 'note' => 'Smoke test: too late' ] )",
+            "echo $bmStatus->isOK() ? 'Saved' : wfMessage( $bmStatus->getMessages()[0] )->text()",
+            "",
+        ]
+    )
+
+    def write_note(group_id: str, note: str) -> None:
+        answer = curator.api(
+            action="benangmerah",
+            wikithon=MEANWHILE_WIKITHON,
+            op="note",
+            group=group_id,
+            note=note,
+            token=curator.token(),
+        )
+        if answer.get("benangmerah", {}).get("result") != "Success":
+            raise SystemExit(f"FAILED: could not write a note on {group_id}: {answer}")
+
+    # Who comes late, where they are held up, and what they then say.
+    changed = "The result page changed while this was being saved, so nothing was saved"
+    turns = [
+        ("import", "summary", changed),
+        ("action", "summary", changed),
+        ("import", "save", "Edit conflict"),
+        ("action", "save", "Edit conflict"),
+    ]
+    notes = {}
+    try:
+        for entry, (who, where, says) in zip(engine["groups"], turns, strict=False):
+            note = f"Smoke test: saved while the {who} waits at its {where}"
+            meanwhile = functools.partial(write_note, entry["id"], note)
+            if who == "import":
+                script = ["BenangMerah:importClusters", str(path)]
+                late = held_up(mw, work, where, meanwhile, *script)
+            else:
+                late = held_up(mw, work, where, meanwhile, "eval", typed=late_note % entry["id"])
+            said = late.stdout + late.stderr
+            page = latest_revision(admin, MEANWHILE_RESULT_PAGE)
+            now = group(page, entry["id"])["curation"].get("note")
+            check(
+                says in said
+                and (who == "action" or late.returncode != 0)
+                and "benangmerah-curation" in page["tags"]
+                and now == note,
+                f"an {who} held up at its {where} saves nothing and says so, "
+                "and the note a curator saved meanwhile stays",
+                f"the note is {now!r}, the {who} said {said[-400:]!r}",
+            )
+            notes[entry["id"]] = note
+        run_maintenance(mw, "BenangMerah:importClusters", str(path))
+        page = latest_revision(admin, MEANWHILE_RESULT_PAGE)
+        now = {g["id"]: g["curation"].get("note") for g in page["data"]["groups"]}
+        check(
+            len(notes) == len(turns)
+            and page["data"]["generated_at"] == engine["generated_at"]
+            and now == {g["id"]: notes.get(g["id"]) for g in engine["groups"]},
+            "the same import, run again, carries over every note saved meanwhile",
+            json.dumps(now),
+        )
+    finally:
+        path.unlink()
+        delete_pages(admin, MEANWHILE_RESULT_PAGE)
+
+
 def check_carry_over(base: str, mw: Path, work: Path, credentials: dict[str, str]) -> None:
     """Two rounds with curation between them: the second import keeps the
     curators' work, by the rules of the README. A confirmed group keeps its
@@ -7577,6 +7705,7 @@ def main() -> None:
     check_two_curators(args.base, args.mw, args.work, credentials)
     check_wikitext_in_ids(args.base, credentials)
     check_regrouping(args.base, args.mw, args.work, credentials)
+    check_saved_meanwhile(args.base, args.mw, args.work, credentials)
     check_carry_over(args.base, args.mw, args.work, credentials)
     check_read_only(args.base, args.mw, args.root, args.work, credentials)
     check_empty_results(args.base, args.mw, args.root, args.work, credentials, args.smw)

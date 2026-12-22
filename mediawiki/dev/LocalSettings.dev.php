@@ -198,3 +198,29 @@ if ( is_file( $benangMerahDevConsent ) ) {
 		};
 	}
 }
+
+// The smoke test holds a script up on its way to saving a result page and has a
+// curator save a decision meanwhile, to see that the script does not overwrite
+// it. BENANG_MERAH_DEV_HOLD says where: at "summary", when it words its edit
+// summary, the script has read the page, and Benang Merah has yet to check that
+// what it read is still the latest revision; at "save" that check is done, and
+// MediaWiki has yet to make its own. The script writes a file when it gets
+// there, and goes on once the smoke test has removed it, or after a minute.
+$benangMerahDevHold = getenv( 'BENANG_MERAH_DEV_HOLD' );
+if ( $benangMerahDevHold ) {
+	$wgHooks[$benangMerahDevHold === 'save' ? 'MultiContentSave' : 'MessageCache::get'][] =
+		static function ( $first ) use ( $benangMerahDevWork ) {
+			static $held = false;
+			// MessageCache::get gives the key of each message, MultiContentSave the revision to save.
+			if ( $held || ( is_string( $first ) && !str_starts_with( $first, 'benangmerah-editsummary-' ) ) ) {
+				return;
+			}
+			$held = true;
+			$file = "$benangMerahDevWork/held.txt";
+			touch( $file );
+			for ( $waited = 0; is_file( $file ) && $waited < 600; $waited++ ) {
+				usleep( 100000 );
+				clearstatcache();
+			}
+		};
+}
