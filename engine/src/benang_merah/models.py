@@ -623,6 +623,8 @@ MODELS: dict[str, ModelSpec] = {
             group_floor=0.29,
             raw_group_floor=0.88,
             neighbour_floor=0.29,
+            chance_shares=ChanceShares(same_language=0.0181, cross_language=0.0100),
+            raw_chance_shares=ChanceShares(same_language=0.0705, cross_language=0.0163),
         ),
         ModelSpec(
             name="mpnet-base",
@@ -653,6 +655,8 @@ MODELS: dict[str, ModelSpec] = {
             group_floor=0.45,
             raw_group_floor=0.76,
             neighbour_floor=0.45,
+            chance_shares=ChanceShares(same_language=0.0171, cross_language=0.0094),
+            raw_chance_shares=ChanceShares(same_language=0.0467, cross_language=0.0091),
         ),
         ModelSpec(
             name="hash",
