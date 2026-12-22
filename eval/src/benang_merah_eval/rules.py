@@ -523,11 +523,13 @@ def copy_inputs() -> dict[str, list[Response]]:
     }
 
 
-def nusax_cases(embedder: Embedder, test: Split, seed: int) -> list[tuple[Case, list[Any]]]:
-    """The five test samples of experiment c, centred over each, with their items."""
+def nusax_cases(
+    embedder: Embedder, test: Split, seed: int, langs: Sequence[str] = SETTINGS[SETTING]
+) -> list[tuple[Case, list[Any]]]:
+    """The five test samples of experiment c in ``langs``, centred over each, with their items."""
     found = []
     for positions in partition(len(test), seed):
-        chosen = items(test, positions, SETTINGS[SETTING])
+        chosen = items(test, positions, langs)
         responses = engine.responses([(item.key, item.lang, item.text) for item in chosen])
         case = Case(
             responses=tuple(responses),

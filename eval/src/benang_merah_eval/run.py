@@ -7,6 +7,7 @@
     uv run benang-merah-eval aksara --models e5-small
     uv run benang-merah-eval methods --models e5-small
     uv run benang-merah-eval rules --models e5-small
+    uv run benang-merah-eval second_look --models mmarco-minilm
     uv run benang-merah-eval summary                  rebuild summary.json and explorer.json
     uv run benang-merah-eval report                   Markdown tables for docs/evaluation.md
 
@@ -24,6 +25,13 @@ downloadable; the rules step runs only for a model with a floor. The
 loraxbench step needs only the LoraxBench sentences, so it can run on its
 own; so does the aksara step, which writes some of them in script and reads
 them back.
+
+The three second_look steps measure the small models of issue #367 that read
+two proposals together (second_models.py), which are not in the engine's
+registry and not part of all. second_look_parity chooses each model's ONNX
+file, against the scores that scripts/upstream_scores.py makes; second_look
+runs the measures, and takes an embedding model too, as a reference;
+second_look_cost needs the line that second_look drew for the model.
 """
 
 from __future__ import annotations
@@ -52,6 +60,10 @@ from benang_merah_eval import (
     report,
     retrieval,
     rules,
+    second_look,
+    second_look_cost,
+    second_look_parity,
+    second_models,
 )
 from benang_merah_eval import stress as stress_step
 from benang_merah_eval import summary as summary_step
@@ -98,6 +110,10 @@ NUSAX_STEPS = (
     "rules",
     "neighbours",
 )
+# The steps of issue #367, for the models of second_models.py.
+SECOND_STEPS = ("second_look_parity", "second_look", "second_look_cost")
+SECOND_REFERENCE = "e5-large-instruct"
+"""The embedding model that stands beside the second models, next to the default one."""
 # Threads for encoding the accuracy vectors. The count does not change what is
 # measured; a fixed one keeps the run polite on a shared machine. The cost step
 # sets its own thread counts.
@@ -202,6 +218,37 @@ HEADERS = {
         "language with Indonesian, the focus languages and all twelve together, and with the "
         "translation taken out; the floor's source on the validation split; and the "
         "neighbours of the synthetic Wikithon against the intended ideas.",
+    ),
+    "second_look": header(
+        "A second look",
+        "test",
+        "A small model that reads two proposals together (issue #367, where the data, the measures "
+        "and what counts as passing were fixed before the run). e5-small names each proposal's "
+        "ten nearest others, the second model reads those pairs in both orders, one straight line "
+        "drawn on different NusaX validation sentences puts its scores on the scale of "
+        "e5-small's similarity, and the engine's own grouping does the rest. Average precision "
+        "over the pairs of the synthetic Wikithon, with every pair read; pair precision, recall, "
+        "F1 and ARI of the grouping; the guards of issue #136 and the NusaX grouping of the test "
+        "split; each beside the shipped rule in the same run, with percentile bootstrap intervals "
+        "over the intended ideas. An embedding model has only the average precision, as a "
+        "reference.",
+        bootstrap=True,
+    ),
+    "second_look_parity": header(
+        "Second look: which ONNX file",
+        "valid",
+        "The exports of each second model, tried in the order of issue #367, against the scores "
+        "of the model its authors published (second_look_upstream.json), on 400 pairs of NusaX "
+        "validation sentences; one run for each kind of CPU met. The file used is the first that "
+        "reaches a Pearson correlation of 0.98 in every run that checked it.",
+    ),
+    "second_look_cost": header(
+        "Second look: CPU cost",
+        "data/synthetic",
+        "Grouping the 1,000 recombined proposals of engine/scripts/benchmark.py in a fresh "
+        "process with 2 threads, as shipped and with the second model reading the nearest pairs "
+        "after e5-small is released: time from the start of the process, and peak resident "
+        "memory. The median of three runs, or one run when the first takes over 20 minutes.",
     ),
     "cost": header(
         "e. CPU cost",
@@ -385,6 +432,47 @@ def evaluate_model(model: str, steps: Sequence[str], cache_dir: str | None) -> N
         save("cost", found)
 
 
+def second_step_models(step: str) -> list[str]:
+    """The models a step of issue #367 runs for when none is named."""
+    references = [engine.default_model(), SECOND_REFERENCE] if step == "second_look" else []
+    return [*second_models.SECOND_MODELS, *references]
+
+
+def evaluate_second(model: str, step: str, cache_dir: str | None) -> None:
+    """One step of issue #367, for a second model or for an embedding model as a reference."""
+    path = RESULTS_DIR / f"{step}.json"
+    env = environment.describe()
+    if not second_models.is_second(model):
+        if step != "second_look":
+            raise ValueError(f"{step} runs only for {', '.join(second_models.SECOND_MODELS)}")
+        log(f"{model}: ranking the pairs of the synthetic Wikithon, as a reference")
+        card = engine.model_card(model)
+        loaded = engine.load(model, cache_dir, threads=ENCODE_THREADS)
+        result = second_look.reference(loaded, SEED)
+    elif step == "second_look_cost":
+        card = second_models.model_card(model)
+        result = second_look_cost.run(model, cache_dir)
+    else:
+        card = second_models.model_card(model)
+        valid = load_split("valid")
+        probe = second_look_parity.probe_pairs(valid, SEED)
+        scores = read_json(RESULTS_DIR / "second_look_upstream.json")["models"][model]["scores"]
+        upstream = np.array(scores, dtype=np.float64)
+        if step == "second_look_parity":
+            entries = read_json(path)["models"] if path.exists() else {}
+            earlier = entries[model]["result"]["runs"] if model in entries else []
+            found = second_look_parity.check(model, probe, upstream, cache_dir, ENCODE_THREADS)
+            result = second_look_parity.result(model, earlier, found)
+        else:
+            reader = second_models.load(model, cache_dir, threads=ENCODE_THREADS)
+            here = second_look_parity.here(reader, probe, upstream)
+            loaded = engine.load(engine.default_model(), cache_dir, threads=ENCODE_THREADS)
+            measured = second_look.run(loaded, reader, load_split("test"), valid, SEED, log)
+            result = {"file_on_this_machine": here, **measured}
+    update_model(path, HEADERS[step], model, {"model": card, "environment": env, "result": result})
+    log(f"{model}: {step} written")
+
+
 def write_summary(cache_dir: str | None = None) -> None:
     summary = summary_step.build()
     write_json(RESULTS_DIR / "summary.json", summary)
@@ -399,11 +487,26 @@ def write_summary(cache_dir: str | None = None) -> None:
     log(f"summary and explorer written for {model}")
 
 
+def remove_after_run(model: str, cache_dir: str | None) -> None:
+    """Delete a model from the cache, unless it is the engine's default or needs no files."""
+    if second_models.is_second(model):
+        freed = second_models.remove(second_models.files(model), cache_dir)
+    elif (
+        model != engine.default_model()
+        and not engine.is_baseline(model)
+        and engine.cached(model, cache_dir)
+    ):
+        freed = engine.remove(model, cache_dir)
+    else:
+        return
+    log(f"{model}: removed from the model cache ({freed / 1e6:.0f} MB)")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="benang-merah-eval", description=(__doc__ or "").splitlines()[0]
     )
-    parser.add_argument("step", choices=("all", *MODEL_STEPS, "summary", "report"))
+    parser.add_argument("step", choices=("all", *MODEL_STEPS, *SECOND_STEPS, "summary", "report"))
     parser.add_argument("--models", help="comma separated registry names (default: every model)")
     parser.add_argument("--cache-dir", help="model cache folder (default: the engine's)")
     parser.add_argument(
@@ -419,16 +522,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.step == "report":
         report.main(write=args.write)
         return 0
+    if args.step in SECOND_STEPS:
+        for model in args.models.split(",") if args.models else second_step_models(args.step):
+            evaluate_second(model, args.step, args.cache_dir)
+            if not args.keep_models:
+                remove_after_run(model, args.cache_dir)
+        log("DONE")
+        return 0
 
     models = args.models.split(",") if args.models else engine.evaluated_models()
     steps = MODEL_STEPS if args.step == "all" else (args.step,)
     if args.step != "summary":
         for model in models:
             evaluate_model(model, steps, args.cache_dir)
-            keep = args.keep_models or model == engine.default_model() or engine.is_baseline(model)
-            if not keep and engine.cached(model, args.cache_dir):
-                freed = engine.remove(model, args.cache_dir)
-                log(f"{model}: removed from the model cache ({freed / 1e6:.0f} MB)")
+            if not args.keep_models:
+                remove_after_run(model, args.cache_dir)
     if args.step == "summary" or (args.step == "all" and not args.no_summary):
         write_summary(args.cache_dir)
     log("DONE")

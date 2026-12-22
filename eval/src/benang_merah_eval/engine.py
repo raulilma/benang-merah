@@ -25,6 +25,8 @@ from benang_merah.grouping import group, response_vectors
 from benang_merah.pipeline import Options, build_document
 from benang_merah.responses import Response, load_responses
 
+from benang_merah_eval import second_models
+
 CacheDir = str | os.PathLike[str] | None
 
 
@@ -91,6 +93,8 @@ def model_card(name: str) -> dict[str, Any]:
 
 def fingerprint(name: str) -> str:
     """Changes whenever the model files change, so cached vectors are never reused by mistake."""
+    if second_models.is_second(name):
+        return second_models.fingerprint(name)
     spec = registry.get_model(name)
     parts = [spec.name, spec.prefix, str(spec.max_tokens), spec.pooling]
     parts += [f"{f.repo}@{f.revision}:{f.path}:{f.sha256}" for f in spec.files]

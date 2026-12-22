@@ -19,11 +19,12 @@ on:
   # By hand: run steps of the evaluation with registry models on GitHub's
   # Linux runner, one job per model, and keep the result files as one
   # artifact, for models too large to download on a small laptop. Each
-  # model's files are cached between runs.
+  # model's files are cached between runs. The second_look steps take the
+  # models of eval/src/benang_merah_eval/second_models.py too (#367).
   workflow_dispatch:
     inputs:
       models:
-        description: Registry models, comma separated
+        description: Registry models or second models, comma separated
         type: string
         default: e5-small,minilm-l12,labse,e5-base,bge-m3,hash
       steps:
@@ -31,7 +32,9 @@ on:
         type: string
         default: loraxbench
       parity:
-        description: Then make reference vectors with the upstream model and check the engine against them
+        description: >-
+          Then make reference vectors with the upstream model and check the engine against them; for a
+          second model, first score the pairs that second_look_parity compares its files on
         type: boolean
         default: false
 
@@ -111,11 +114,20 @@ jobs:
         run: |
           key=$(uv run python -c 'import sys; from benang_merah_eval.engine import fingerprint; print(fingerprint(sys.argv[1]))' "$MODEL" | sha256sum | cut -c1-16)
           echo "key=$key" >> "$GITHUB_OUTPUT"
+          second=$(uv run python -c 'import sys; from benang_merah_eval.second_models import is_second; print(str(is_second(sys.argv[1])).lower())' "$MODEL")
+          echo "second=$second" >> "$GITHUB_OUTPUT"
       - name: Restore the model from the cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/models
           key: eval-model-${{ matrix.model }}-${{ steps.files.outputs.key }}
+      # Before the steps: second_look_parity compares a second model's files with these scores.
+      - name: Scores from the upstream second model
+        if: inputs.parity && steps.files.outputs.second == 'true'
+        run: |
+          uv venv -q --python 3.12 "$RUNNER_TEMP/reference"
+          uv pip install -q --python "$RUNNER_TEMP/reference" --torch-backend cpu transformers sentencepiece protobuf
+          "$RUNNER_TEMP/reference/bin/python" scripts/upstream_scores.py --models "$MODEL"
       - name: Run the steps
         run: |
           for step in ${STEPS//,/ }; do
@@ -123,14 +135,14 @@ jobs:
           done
       # After the steps, which record a clean checkout: this writes a test fixture.
       - name: Reference vectors from the upstream model
-        if: inputs.parity
+        if: inputs.parity && steps.files.outputs.second != 'true'
         working-directory: engine
         run: |
           uv venv -q --python 3.12 "$RUNNER_TEMP/reference"
           uv pip install -q --python "$RUNNER_TEMP/reference" --torch-backend cpu sentence-transformers
           "$RUNNER_TEMP/reference/bin/python" scripts/make_reference.py --models "$MODEL" --delete-after
       - name: The engine's vectors against them
-        if: inputs.parity
+        if: inputs.parity && steps.files.outputs.second != 'true'
         working-directory: engine
         env:
           BENANG_MERAH_CACHE: ${{ runner.temp }}/models
@@ -183,13 +195,16 @@ jobs:
           from make_reference import OUT, dump
 
           steps = [step.strip() for step in os.environ["STEPS"].split(",") if step.strip()]
+          if "second_look_parity" in steps:
+              steps.append("second_look_upstream")
           for folder in sorted(Path(sys.argv[1]).glob("results-*")):
               model = folder.name.removeprefix("results-")
               # One file uploaded keeps its name; with the fixture, the paths are kept.
               results = folder / "eval" / "results"
               results = results if results.is_dir() else folder
               for step in steps:
-                  found = read_json(results / f"{step}.json")
+                  path = results / f"{step}.json"
+                  found = read_json(path) if path.exists() else {}
                   if model not in found.get("models", {}):
                       print(f"{model}: no {step} entry")
                       continue
