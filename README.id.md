@@ -28,7 +28,7 @@
 
 ![Hasil sintetis seperti yang dilihat kurator, dalam bahasa Indonesia: catatan tentang kebetulan, lalu kelompok terbesar dengan kendali untuk mengonfirmasi, menolak, atau memprioritaskannya, memberinya label, menambahkan catatan, menggabungkannya, atau memindahkan usulannya](docs/img/mediawiki-curate-id.png)
 
-*`Special:BenangMerah` di wiki pengembangan, dengan Wikithon sintetis, diambil oleh CI pada 12 Desember 2026 ([tangkapan layar lainnya, dalam bahasa Inggris](mediawiki/README.md#screenshots)).*
+*`Special:BenangMerah` di wiki pengembangan, dengan Wikithon sintetis, diambil oleh CI pada 22 Desember 2026 ([tangkapan layar lainnya, dalam bahasa Inggris](mediawiki/README.md#screenshots)).*
 
 **Yang belum.** Alat ini belum pernah dipakai di Wikithon sungguhan, dan belum ada ambang yang ditala pada usulan asli. Tanda yang diberikannya hanya dugaan yang harus dicek orang. Satu usulan paling banyak masuk satu kelompok, jadi usulan yang meminta beberapa hal hanya terhitung untuk salah satunya. Yang dihitung usulan, bukan orang: orang yang menulis beberapa usulan dengan satu gagasan terhitung sekali untuk setiap usulannya. Alat ini tidak pernah menerjemahkan.
 

@@ -28,7 +28,7 @@ Every curator decision is an ordinary edit to a page, with an edit summary, a ch
 
 ![Special:BenangMerah in English, listing two synthetic results: the example, whose one group a curator marked as a priority, and the synthetic Wikithon, with 72 proposals, 15 groups, 34 unique voices and 9 flagged](../docs/img/mediawiki-list-en.png)
 
-*Taken by CI on 12 December 2026; more under [Screenshots](#screenshots).*
+*Taken by CI on 22 December 2026; more under [Screenshots](#screenshots).*
 
 ## Requirements
 
@@ -311,7 +311,7 @@ Each text a view takes from a result or a page is marked with its language when 
 
 ![The engine's result for the synthetic Wikithon on Special:BenangMerah as readers see it, in Indonesian: the question, the counts and the languages, the note that the proposals look no more alike than chance, and the first three groups, with proposals in their writers' own words](../docs/img/mediawiki-result-id.png)
 
-*Taken by CI on 12 December 2026; more under [Screenshots](#screenshots).*
+*Taken by CI on 22 December 2026; more under [Screenshots](#screenshots).*
 
 Curators also see, under each group:
 
@@ -328,7 +328,7 @@ Curators also see, under each group:
 
 ![The merge page of group g15, a group of two, in Indonesian: the borderline mark, which says that the group would split if the engine grouped a little more strictly and asks to read its proposals again, and the menu of groups to merge it into, which starts empty](../docs/img/mediawiki-merge-id.png)
 
-*Taken by CI on 12 December 2026; more under [Screenshots](#screenshots).*
+*Taken by CI on 22 December 2026; more under [Screenshots](#screenshots).*
 
 On those pages a curator also sees how close each proposal is, as the engine measured it when it drew the groups. A member shows its similarity to the rest of its group (`member_details`, since schema 1.1). A unique voice shows the group it is closest to and its similarity to that group (`closest_group`), labelled as below the grouping threshold when it is: with the engine's average linkage it always is, since a proposal that close would have joined the group. A line above the list says what the similarity measures, that higher means closer, and that it is a hint, not a score or a percentage, and gives the result's grouping threshold to compare it with. A proposal that a curator moved shows that a curator moved it, as the engine never measured it against its new group; the others keep the similarity the engine measured, against the group it drew. A group whose proposals changed loses its cohesion and its borderline mark, which describe the group the engine drew. Readers see the lists without boxes or similarities.
 
@@ -392,7 +392,7 @@ The embed shows every reader the same groups, as a reader who is not logged in w
 
 ### Screenshots
 
-Taken on 12 December 2026 by CI, in the accessibility job on MediaWiki 1.43 (see [Development wiki and tests](#development-wiki-and-tests)), on a GitHub runner with an AMD EPYC 9V74, from commit `420dc0b` on main. They show the synthetic Wikithon as the engine grouped it there: 72 proposals, 36 of them in 15 groups, 34 unique voices and 9 flagged, the same counts as on an Apple M3 Pro, though not all the same groups (see [Known limits](#known-limits)). One group carries the borderline mark ([#68](https://github.com/raulilma/benang-merah/issues/68)): `g15`, the pair `Sintetis_054` and `Sintetis_055`, which a threshold 0.01 higher would split; the pictures of the merge page show that group, with its mark and what to check. Above the groups the result says that its proposals look no more alike than chance ([#119](https://github.com/raulilma/benang-merah/issues/119)), and in the fold under that note a curator finds the numbers: 32 of the 2,209 pairs of proposals reach the engine's floor, different sentences would give about 31 such pairs, and chance alone gives as many or more 45% of the time. Another CPU can group a few proposals near the threshold differently and count a pair or two more or fewer at the floor, so a development wiki built elsewhere may show other groups and numbers: on an AMD EPYC 7763 the same job counted 31 pairs, and the synthetic result on the [demo site](https://raulilma.github.io/benang-merah/en/) counts 33.
+Taken on 22 December 2026 by CI, in the accessibility job on MediaWiki 1.43 (see [Development wiki and tests](#development-wiki-and-tests)), on a GitHub runner with an Intel Xeon 6975P-C, from commit `6ce7257` on main ([run](https://github.com/raulilma/benang-merah/actions/runs/51008320059)). They show the synthetic Wikithon as the engine grouped it there: 72 proposals, 36 of them in 15 groups, 34 unique voices and 9 flagged, the same counts as on an Apple M3 Pro, though not all the same groups (see [Known limits](#known-limits)): this Xeon has AVX-512 VNNI, and `Sintetis_038` pairs with `Sintetis_063` there, as on the AMD EPYC 9V74 that took the pictures before. The third group of the result, `g3`, has no label, so it shows by its plain name, without saying who labelled it. One group carries the borderline mark ([#68](https://github.com/raulilma/benang-merah/issues/68)): `g15`, the pair `Sintetis_054` and `Sintetis_055`, which a threshold 0.01 higher would split; the pictures of the merge page show that group, with its mark and what to check. Above the groups the result says that its proposals look no more alike than chance ([#119](https://github.com/raulilma/benang-merah/issues/119)), and in the fold under that note a curator finds the numbers: 32 of the 2,209 pairs of proposals reach the engine's floor, different sentences would give about 31 such pairs, and chance alone gives as many or more 45% of the time. Another CPU can group a few proposals near the threshold differently and count a pair or two more or fewer at the floor, so a development wiki built elsewhere may show other groups and numbers: on an AMD EPYC 7763 the same job counted 31 pairs, and the synthetic result on the [demo site](https://raulilma.github.io/benang-merah/en/) counts 33.
 
 | View | English | Indonesian |
 |---|---|---|

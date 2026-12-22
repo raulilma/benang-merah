@@ -30,7 +30,7 @@
 
 ![The synthetic result as a curator sees it, in English: the note on chance, then the largest group with the controls to confirm, reject or prioritise it, label it, add a note, merge it or move its proposals](docs/img/mediawiki-curate-en.png)
 
-*`Special:BenangMerah` on the development wiki, with the synthetic Wikithon, taken by CI on 12 December 2026 ([more screenshots](mediawiki/README.md#screenshots)).*
+*`Special:BenangMerah` on the development wiki, with the synthetic Wikithon, taken by CI on 22 December 2026 ([more screenshots](mediawiki/README.md#screenshots)).*
 
 **What does not, yet.** It has not run on a real Wikithon, and no threshold is tuned on real proposals. Its flags are guesses for a person to check. A proposal joins at most one group, so one that asks for several things counts toward only one of them. It counts proposals, not people: someone who writes several proposals with one idea counts once for each. It never translates.
 
