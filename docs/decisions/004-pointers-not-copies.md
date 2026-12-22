@@ -21,7 +21,7 @@ This is now part of the [safety floor](../principles.md#the-floor-that-stays-fix
 
 ## Consequences
 
-- A proposal that opts out, or whose page is deleted or hidden, leaves every view at once, and no revision of a result keeps its words.
+- A proposal that opts out, or whose page is deleted or hidden, leaves every view at once, and no revision of a result keeps its text. What stays in the history is each group's keywords, and the label the engine suggests from them: words that at least two of the group's proposals use ([principle 10](../principles.md#10-what-is-kept)).
 - The history shows which proposals a decision was about, but not what they said at that moment. A quote shows a proposal as its page reads now, which is what the engine screened: once the page changes after the round, the views link to it with a note that it changed, without its words, until the next round.
 - On a wiki without Semantic MediaWiki, the view links to each proposal instead of quoting it. A proposal whose page was moved counts as withdrawn.
 - Results saved by earlier versions keep the words in their history until an administrator hides those revisions ([how](../../mediawiki/README.md#results-saved-by-earlier-versions)).
