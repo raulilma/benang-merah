@@ -22,6 +22,38 @@ const SVG = "http://www.w3.org/2000/svg";
 const ICONS = new URL("icons.svg", import.meta.url).href;
 const KNOWN = ["id", "jv", "en"];
 const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
+/* How far, in px, a card opened from the keyboard keeps from the edge of the window, and how much of its thread stays in view when both do not fit. */
+const EDGE = 8;
+const PEEK = 24;
+/* How long, in ms, the page must be still before a card opened by Tab is brought into view. */
+const SETTLE = 100;
+
+/*
+  Run a function once the page has stopped scrolling for a moment: after the
+  browser's own scroll to a focused element, which may be smooth, or soon if
+  there is none.
+*/
+function afterScroll(fn) {
+  let timer = 0;
+  const wait = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      removeEventListener("scroll", wait);
+      fn();
+    }, SETTLE);
+  };
+  addEventListener("scroll", wait, { passive: true });
+  wait();
+}
+
+/* Whether the focus came from the keyboard, as the browser decides for :focus-visible. */
+function byKeyboard(node) {
+  try {
+    return node.matches(":focus-visible");
+  } catch {
+    return true;
+  }
+}
 
 /* An element from a weave.js tree. */
 function svg(node) {
@@ -233,13 +265,18 @@ function weave(figure, model) {
 
   /* The keyboard */
 
+  /* Whether the focus is moving along the loom by the arrow keys, Home or End: then the loom scrolls, not the browser. */
+  let moving = false;
+
   function moveTo(i) {
     if (!items.length) return;
     const next = Math.max(0, Math.min(items.length - 1, i));
     items[current]?.node.setAttribute("tabindex", "-1");
     current = next;
     items[current].node.setAttribute("tabindex", "0");
-    items[current].node.focus();
+    moving = true;
+    items[current].node.focus({ preventScroll: true });
+    moving = false;
   }
 
   const unitStart = (u) => items.findIndex((it) => it.unit === u);
@@ -279,6 +316,8 @@ function weave(figure, model) {
       items[current].node.setAttribute("tabindex", "0");
     }
     show(i);
+    if (moving) keepInView(items[i]);
+    else if (byKeyboard(event.target)) afterScroll(() => keepInView(items[i]));
   });
 
   stage.addEventListener("focusout", (event) => {
@@ -379,6 +418,33 @@ function weave(figure, model) {
     }
     card.hidden = false;
     place(item, y);
+  }
+
+  /*
+    A card opened from the keyboard stays on screen. The browser scrolls only
+    the focused thread or knot into view, and on a narrow or zoomed screen the
+    card opens under its row, so it could sit partly below the window. Scroll
+    just enough to show the card with its thread or knot, or, if both do not
+    fit, with the end of it next to the card. On a screen shorter than that,
+    the end of the thread and the top of the card come first, so the focus
+    still shows. A pointer never scrolls the page.
+  */
+  function keepInView(item) {
+    if (card.hidden || items[active] !== item) return;
+    const view = window.visualViewport;
+    const top = (view ? view.offsetTop : 0) + EDGE;
+    const bottom = (view ? view.offsetTop + view.height : window.innerHeight) - EDGE;
+    const box = card.getBoundingClientRect();
+    const key = item.node.getBoundingClientRect();
+    const end = key.bottom <= box.top
+      ? [Math.max(key.top, key.bottom - PEEK), key.bottom]
+      : key.top >= box.bottom ? [key.top, Math.min(key.bottom, key.top + PEEK)] : [box.top, box.bottom];
+    const whole = [Math.min(box.top, key.top), Math.max(box.bottom, key.bottom)];
+    const near = [Math.min(box.top, end[0]), Math.max(box.bottom, end[1])];
+    const fits = ([from, to]) => to - from <= bottom - top;
+    const [from, to] = fits(whole) ? whole : near;
+    const by = from < top || !fits([from, to]) ? from - top : Math.max(0, to - bottom);
+    if (by) window.scrollTo({ top: window.scrollY + by });
   }
 
   function hide() {
