@@ -6,10 +6,44 @@ From 0.2.0 on, the release workflow ([`release.yml`](.github/workflows/release.y
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-gh attestation verify BenangMerah-0.3.0.tar.gz --repo raulilma/benang-merah
+gh attestation verify BenangMerah-0.3.1.tar.gz --repo raulilma/benang-merah
 ```
 
 The notes of 0.1.0 are kept as they were published, in the words of the time: the project said "answers" then, and "proposals" since [#65](https://github.com/raulilma/benang-merah/pull/65).
+
+## 0.3.1 (2026-12-22)
+
+A patch release about consent. In 0.3.0 and the versions before it, some edits and settings let a proposal be used again after its writer or a guardian had said no, although nobody who can give its consent had given it again. A wiki that holds real proposals should update before its next round. The engine, the result format and the demo are those of 0.3.0, and the project itself still holds synthetic data only.
+
+### What changed since 0.3.0
+
+#### MediaWiki extension
+- **A no holds until consent is given again.** In opt-in mode, the default, a proposal came back when someone other than its author took the no off its page. Now only its author, or a curator's newer record, gives the consent again. A no on the page also ends a consent that a curator recorded before it, and the same goes for edits that wait for review ([#369](https://github.com/raulilma/benang-merah/pull/369)).
+- **A withdrawn guardian's agreement always counts.** A curator's record that the agreement, or the record of 18 or over, was withdrawn did not count when the page gave an age band of 18 or over, or when `$wgBenangMerahGuardianRecord` was `'none'`. Now it keeps the proposal out whatever the page or the setting says, until a curator records one of the two again, and the export gives it a reason of its own ([#369](https://github.com/raulilma/benang-merah/pull/369)).
+- **The list of proposals that wait** marks a proposal whose agreement was withdrawn, with a link to its records, since a guardian may have said no. It goes in the form only when it is ticked, never with the button for the whole page ([#369](https://github.com/raulilma/benang-merah/pull/369)).
+- **The engine's words follow the proposals.** A group's keywords, and the label the engine suggests from them, stayed on view after proposals they came from were withdrawn. Once the reader may not see some of a group's proposals, that label shows only while they may see at least three others, and the keywords only while they may see at least two. A label that a curator wrote always shows. When a group that curators kept loses a proposal, the next round gives it the keywords and the label of the new result's group with the same proposals, or none until a curator names it ([#371](https://github.com/raulilma/benang-merah/pull/371)).
+- **The consent page** offers only the Wikithons whose page the user may read, and tells browsers and caches not to keep it. On the views, the line that says that some proposals are not quoted shows only to a reader who may see one of them ([#371](https://github.com/raulilma/benang-merah/pull/371)).
+
+#### Docs
+- The docs say which of the writers' words a result keeps, in its history too: each group's keywords, and the label the engine suggests from them. They used to say that it keeps none ([#370](https://github.com/raulilma/benang-merah/issues/370)).
+
+### Known limits
+Those of [0.3.0](https://github.com/raulilma/benang-merah/releases/tag/v0.3.0) still hold. On consent:
+
+- **A consent that a curator recorded counts for at most 50 later edits of the page**, in opt-in mode, as an author's yes already did. After that it has to be recorded again. The same can happen after a revision whose text was hidden, since that revision may have said no.
+- **In opt-out mode, a no on the page counts only while it is there.** That mode is for Wikithons where every writer is an adult. Anyone who can edit the page can take the no off, so there a curator's recorded withdrawal is the no that lasts.
+- **The new rules have not run on a wiki with FlaggedRevs.** They have unit tests, and the smoke test runs them with Approved Revs. A wiki with FlaggedRevs can check them [by hand](https://github.com/raulilma/benang-merah/blob/v0.3.1/mediawiki/README.md#reviewed-revisions-with-flaggedrevs).
+
+### Upgrading from 0.3.0
+1. Move to the tag `v0.3.1` as the runbook's [Updating](https://github.com/raulilma/benang-merah/blob/v0.3.1/docs/runbook.md#updating) says, or put the `BenangMerah` folder of the tarball, once you have checked it, in place of the old one ([Install](https://github.com/raulilma/benang-merah/blob/v0.3.1/mediawiki/README.md#install), step 1). Run `update.php`, as after every update. No table, column or setting changed, and what the views kept of earlier decisions is made again.
+2. See what is left out now: `exportResponses.php --verbose` lists each page with its reason ([Export the responses](https://github.com/raulilma/benang-merah/blob/v0.3.1/mediawiki/README.md#1-export-the-responses)). The proposals that came back after a no are among those that read "consent not given by the author", "no consent" or "parent's or guardian's agreement withdrawn". To use one again, its author takes the yes off the page and gives it anew, or a curator records the consent or the agreement, once the writer or the guardian has said so.
+3. Run a round for each Wikithon, so that its groups, keywords and labels are made without the proposals now left out.
+4. Tell the curators that undoing someone else's no, after vandalism for example, no longer brings a proposal back by itself ([curator guide](https://github.com/raulilma/benang-merah/blob/v0.3.1/docs/curator-guide.md#keep-consent-records)).
+
+### Files attached
+- `BenangMerah-0.3.1.tar.gz`: the MediaWiki extension alone.
+- `benang_merah-0.3.1-py3-none-any.whl`: the engine (Python 3.11 or newer, but not 3.15 yet).
+- `SHA256SUMS`.
 
 ## 0.3.0 (2026-12-22)
 
