@@ -7,6 +7,7 @@ use MediaWiki\Extension\BenangMerah\Clusters\Carried;
 use MediaWiki\Extension\BenangMerah\Clusters\Carry;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
+use MediaWiki\Extension\BenangMerah\Clusters\Curation;
 use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -120,6 +121,19 @@ class CarryTest extends TestCase {
 
 	private static function group( Carried $carried, string $id ): stdClass {
 		return ( new ClustersDocument( $carried->data ) )->getGroup( $id );
+	}
+
+	/**
+	 * Give a group of a result the words the engine takes from its proposals: its
+	 * keywords, their languages and, unless a curator named the group, its label.
+	 */
+	private static function setWords( stdClass $data, string $id, string ...$keywords ): void {
+		$group = ( new ClustersDocument( $data ) )->getGroup( $id );
+		$group->keywords = $keywords;
+		$group->keyword_langs = array_fill( 0, count( $keywords ), 'id' );
+		if ( !ClustersDocument::isCuratorLabel( $group ) ) {
+			$group->label->text = (object)[ 'id' => implode( ', ', $keywords ) ];
+		}
 	}
 
 	private static function unique( Carried $carried ): string {
@@ -279,6 +293,42 @@ class CarryTest extends TestCase {
 		self::assertValid( $back );
 	}
 
+	public function testWhatWasTurnedDownFollowsAGroupThatIsKeptNoLonger() {
+		// g1 was kept only because g2 was merged into it, until a curator undid the merge.
+		$worked = Curation::apply( self::result( [
+			'g1' => [ 'AB', [ 'declined' => self::ids( 'C' ) ] ],
+			'g2' => [ 'DE', [ 'status' => 'merged', 'merged_into' => 'g1' ] ],
+		], 'C' ), 'unmerge', 'g2' )->data;
+		$next = self::result( [ 'g1' => [ 'DE' ], 'g2' => [ 'AB' ] ], 'C' );
+		$carried = Carry::carry( $worked, $next );
+		$this->assertSame( [], $carried->kept );
+		$this->assertSame( [ 'g1' => 'AB', 'g2' => 'DE' ], self::groups( $carried ) );
+		$this->assertSame( self::ids( 'C' ), ClustersDocument::getDeclined( self::group( $carried, 'g1' ) ) );
+		self::assertValid( $carried );
+		self::assertSameAgain( $carried, $next );
+
+		// So once a curator confirms g1 and the engine puts C with its proposals, nobody is asked again.
+		$confirmed = Curation::apply( $carried->data, 'confirm', 'g1' )->data;
+		$later = Carry::carry( $confirmed, self::result( [ 'g1' => [ 'ABC' ], 'g2' => [ 'DE' ] ], '' ) );
+		$this->assertSame( [], ClustersDocument::getSuggested( self::group( $later, 'g1' ) ) );
+		self::assertValid( $later );
+	}
+
+	public function testWhatWasTurnedDownForARemovedGroupStaysTurnedDownForTheGroupItWasMergedInto() {
+		$worked = self::result( [
+			'g1' => [ 'AB', [ 'status' => 'confirmed' ] ],
+			'g2' => [ 'CD', [ 'status' => 'merged', 'merged_into' => 'g1', 'declined' => self::ids( 'E' ) ] ],
+		], 'E' );
+		// D is withdrawn, so g2 is removed and C joins g1. The engine still puts E with C.
+		$next = self::result( [ 'g1' => [ 'AB' ], 'g2' => [ 'CE' ] ], '' );
+		$carried = Carry::carry( $worked, $next );
+		$this->assertSame( [ 'g1' => 'ABC' ], self::groups( $carried ) );
+		$this->assertSame( [], ClustersDocument::getSuggested( self::group( $carried, 'g1' ) ) );
+		$this->assertSame( self::ids( 'E' ), ClustersDocument::getDeclined( self::group( $carried, 'g1' ) ) );
+		self::assertValid( $carried );
+		self::assertSameAgain( $carried, $next );
+	}
+
 	public function testRejectedGroupsStayRejected() {
 		$worked = self::result( [ 'g1' => [ 'ABC', [ 'status' => 'rejected' ] ] ], 'D' );
 		$carried = Carry::carry( $worked, self::result( [ 'g1' => [ 'ABCD' ] ], '' ) );
@@ -366,6 +416,87 @@ class CarryTest extends TestCase {
 		$this->assertSame( [ 'g3', 'g1', 'g2' ], $carried->removed );
 		$this->assertSame( 6, $carried->withdrawn );
 		self::assertValid( $carried );
+	}
+
+	public function testAWithdrawnProposalTakesTheWordsOfItsKeptGroupAlong() {
+		$worked = self::result( [
+			'g1' => [ 'ABCD', [ 'status' => 'confirmed' ] ],
+			'g2' => [ 'EFGH', [ 'status' => 'confirmed' ], 'Air bersih' ],
+			'g3' => [ 'IJKL', [ 'status' => 'confirmed' ] ],
+			'g4' => [ 'MNO', [ 'status' => 'confirmed' ] ],
+		], 'P' );
+		foreach ( [ 'g1', 'g2', 'g3', 'g4' ] as $id ) {
+			self::setWords( $worked, $id, "lama $id" );
+		}
+		// B, F and J are gone. The engine now puts P with what is left of g3.
+		$next = self::result( [
+			'g1' => [ 'ACD' ], 'g2' => [ 'EGH' ], 'g3' => [ 'IKLP' ], 'g4' => [ 'MNO' ],
+		], '' );
+		foreach ( [ 'g1', 'g2', 'g3', 'g4' ] as $id ) {
+			self::setWords( $next, $id, "baru $id" );
+		}
+		$carried = Carry::carry( $worked, $next );
+		$this->assertSame( [ 'g1' => 'ACD', 'g2' => 'EGH', 'g3' => 'IKL', 'g4' => 'MNO' ], self::groups( $carried ) );
+
+		$g1 = self::group( $carried, 'g1' );
+		$this->assertSame( [ [ 'baru g1', 'id' ] ], ClustersDocument::getKeywordLanguages( $g1 ),
+			'the engine drew the same group without B, so its words are not B\'s' );
+		$this->assertSame( [ 'id' => 'baru g1' ], ClustersDocument::getLabels( $g1 ) );
+		$this->assertFalse( ClustersDocument::isCuratorLabel( $g1 ) );
+		$g2 = self::group( $carried, 'g2' );
+		$this->assertSame( [ [ 'baru g2', 'id' ] ], ClustersDocument::getKeywordLanguages( $g2 ) );
+		$this->assertSame( [ 'id' => 'Air bersih' ], ClustersDocument::getLabels( $g2 ),
+			'a curator chose these words' );
+		$g3 = self::group( $carried, 'g3' );
+		$this->assertSame( [], ClustersDocument::getKeywordLanguages( $g3 ),
+			'the engine drew no group of just I, K and L, so nothing says which words are not J\'s' );
+		$this->assertSame( [], ClustersDocument::getLabels( $g3 ) );
+		$g4 = self::group( $carried, 'g4' );
+		$this->assertSame( [ [ 'lama g4', 'id' ] ], ClustersDocument::getKeywordLanguages( $g4 ),
+			'a kept group that lost no proposal keeps its words' );
+		$this->assertSame( [ 'id' => 'lama g4' ], ClustersDocument::getLabels( $g4 ) );
+		self::assertValid( $carried );
+		self::assertSameAgain( $carried, $next );
+	}
+
+	public function testAGroupThatTakesInTheLastOfAnotherTakesTheWordsOfTheSameNewGroup() {
+		$worked = self::result( [
+			'g1' => [ 'ABC', [ 'status' => 'confirmed' ] ],
+			'g2' => [ 'DE', [ 'status' => 'merged', 'merged_into' => 'g1' ] ],
+		], '' );
+		self::setWords( $worked, 'g1', 'lama' );
+		// C and E are withdrawn, so D joins A and B, which the engine now groups with it too.
+		$next = self::result( [ 'g1' => [ 'ABD' ] ], '' );
+		self::setWords( $next, 'g1', 'baru' );
+		$carried = Carry::carry( $worked, $next );
+		$this->assertSame( [ 'g1' => 'ABD' ], self::groups( $carried ) );
+		$g1 = self::group( $carried, 'g1' );
+		$this->assertSame( [ [ 'baru', 'id' ] ], ClustersDocument::getKeywordLanguages( $g1 ) );
+		$this->assertSame( [ 'id' => 'baru' ], ClustersDocument::getLabels( $g1 ) );
+		self::assertValid( $carried );
+		self::assertSameAgain( $carried, $next );
+	}
+
+	public function testKeptProposalsCountInTheLanguageTheirAuthorsCorrected() {
+		$worked = self::result( [ 'g1' => [ 'ABC', [ 'status' => 'confirmed' ] ] ], 'D', [
+			'moved' => [ self::P . 'D' => 'unique' ],
+		] );
+		// A and D are in Javanese: their authors had chosen Indonesian by mistake.
+		$next = self::result( [ 'g1' => [ 'BACD' ] ], '' );
+		foreach ( self::ids( 'AD' ) as $member ) {
+			$next->groups[0]->member_details->$member->lang = 'jv';
+		}
+		$next->groups[0]->languages = $next->summary->languages = (object)[ 'id' => 2, 'jv' => 2 ];
+		$carried = Carry::carry( $worked, $next );
+		$g1 = self::group( $carried, 'g1' );
+		$this->assertEquals( (object)[ 'id' => 2, 'jv' => 1 ], $g1->languages );
+		$this->assertSame( 'jv', $g1->member_details->{self::P . 'A'}->lang );
+		$this->assertSame( 'jv', $g1->representatives[0]->lang );
+		$this->assertSame( 0.5, $g1->cohesion, 'its proposals are the same' );
+		$this->assertSame( 'D', self::unique( $carried ) );
+		$this->assertSame( 'jv', $carried->data->unique[0]->lang );
+		self::assertValid( $carried );
+		self::assertSameAgain( $carried, $next );
 	}
 
 	public function testTheNeutralMarkerHoldsBackAQuoteAsTheReasonsDid() {

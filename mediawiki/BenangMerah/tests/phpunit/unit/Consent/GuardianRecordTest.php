@@ -3,7 +3,9 @@
 
 namespace MediaWiki\Extension\BenangMerah\Tests\Unit\Consent;
 
+use MediaWiki\Extension\BenangMerah\Consent\AgeBands;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentDecision;
+use MediaWiki\Extension\BenangMerah\Consent\ConsentLog;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
 use MediaWiki\Extension\BenangMerah\Consent\GuardianRecord;
 use PHPUnit\Framework\TestCase;
@@ -190,11 +192,65 @@ class GuardianRecordTest extends TestCase {
 		$this->assertSame( $left, GuardianRecord::decide( $left, true, GuardianRecord::RECORD_ADULT ),
 			"nor does a record of 18 or over stand in for the writer's consent" );
 
-		foreach ( [ null, GuardianRecord::RECORD_WITHDRAW ] as $record ) {
-			$decision = GuardianRecord::decide( $used, true, $record );
-			$this->assertFalse( $decision->used, 'without a guardian it waits' );
-			$this->assertSame( GuardianRecord::LEFT_NO_GUARDIAN, $decision->reason );
-		}
+		$decision = GuardianRecord::decide( $used, true, null );
+		$this->assertFalse( $decision->used, 'without a guardian it waits' );
+		$this->assertSame( GuardianRecord::LEFT_NO_GUARDIAN, $decision->reason );
+
+		$this->assertSame( $left, GuardianRecord::decide( $left, false, GuardianRecord::RECORD_WITHDRAW ),
+			'what consent alone left out keeps its reason' );
+	}
+
+	public static function provideRecords(): array {
+		$used = null;
+		$waits = GuardianRecord::LEFT_NO_GUARDIAN;
+		$refused = GuardianRecord::LEFT_WITHDRAWN;
+		return [
+			'a writer under 18 waits' => [ GuardianRecord::UNDER18, false, null, $waits ],
+			'until a guardian agrees' => [ GuardianRecord::UNDER18, false, GuardianRecord::RECORD, $used ],
+			'and not once the agreement is withdrawn' => [
+				GuardianRecord::UNDER18, false, GuardianRecord::RECORD_WITHDRAW, $refused,
+			],
+			'an age band of 18 or over spares the record' => [ GuardianRecord::UNDER18, true, null, $used ],
+			'but not once a curator records that the writer is not 18 or over after all' => [
+				GuardianRecord::UNDER18, true, GuardianRecord::RECORD_WITHDRAW, $refused,
+			],
+			'until a guardian agrees, whatever the band' => [
+				GuardianRecord::UNDER18, true, GuardianRecord::RECORD, $used,
+			],
+			'every proposal waits' => [ GuardianRecord::ALL, true, null, $waits ],
+			'every proposal, one whose agreement is withdrawn' => [
+				GuardianRecord::ALL, true, GuardianRecord::RECORD_WITHDRAW, $refused,
+			],
+			'no proposal waits' => [ GuardianRecord::NONE, false, null, $used ],
+			'but a guardian who takes the agreement back is heard there too' => [
+				GuardianRecord::NONE, false, GuardianRecord::RECORD_WITHDRAW, $refused,
+			],
+			'and a later agreement as well' => [ GuardianRecord::NONE, false, GuardianRecord::RECORD, $used ],
+		];
+	}
+
+	/**
+	 * A recorded withdrawal is a no, which always wins: no age band on the page
+	 * and no setting outweighs it, only a later record.
+	 *
+	 * @dataProvider provideRecords
+	 */
+	public function testApply( string $mode, bool $adultByBand, ?string $record, ?string $left ): void {
+		$log = $this->createMock( ConsentLog::class );
+		$log->method( 'getLatestGuardian' )->willReturn( $record === null ? [] : [ 7 => $record ] );
+		$ageBands = $this->createMock( AgeBands::class );
+		$ageBands->method( 'adultPages' )->willReturn( $adultByBand ? [ 7 => true ] : [] );
+		$page = new class {
+			public function getLatestRevID(): int {
+				return 12;
+			}
+		};
+		$consent = new ConsentDecision( true, ConsentRule::USED_AUTHOR );
+
+		$decision = ( new GuardianRecord( $mode, $log, $ageBands ) )->apply( [ 7 => $consent ], [ 7 => $page ], [] )[7];
+
+		$this->assertSame( $left === null, $decision->used );
+		$this->assertSame( $left ?? ConsentRule::USED_AUTHOR, $decision->reason );
 	}
 
 	public function testSpares(): void {

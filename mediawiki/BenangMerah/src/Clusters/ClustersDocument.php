@@ -344,13 +344,17 @@ class ClustersDocument {
 
 	/**
 	 * @param stdClass $group
+	 * @param (callable(stdClass):bool)|null $include Which of these groups to take the
+	 *  keywords of; every one when left out. The views ask ShownCounts::keywords().
 	 * @return array<int,array{0:string,1:?string}> The keywords of the group, then new
 	 *  ones from merged groups, each with the language the result gives it, or null
 	 */
-	public function getCombinedKeywordLanguages( stdClass $group ): array {
-		$keywords = self::getKeywordLanguages( $group );
-		foreach ( $this->getMergedInto( (string)$group->id ) as $merged ) {
-			$keywords = array_merge( $keywords, self::getKeywordLanguages( $merged ) );
+	public function getCombinedKeywordLanguages( stdClass $group, ?callable $include = null ): array {
+		$keywords = [];
+		foreach ( [ $group, ...$this->getMergedInto( (string)$group->id ) ] as $part ) {
+			if ( !$include || $include( $part ) ) {
+				$keywords = array_merge( $keywords, self::getKeywordLanguages( $part ) );
+			}
 		}
 		$seen = [];
 		$out = [];
@@ -523,6 +527,27 @@ class ClustersDocument {
 			is_array( $list ) ? $list : [],
 			static fn ( $entry ) => $entry instanceof stdClass && is_string( $entry->group ?? null )
 		) );
+	}
+
+	/**
+	 * @return bool Whether curators worked on the result, so that an import has
+	 *  their work to carry over (see Carry) instead of replacing the page
+	 */
+	public function hasCuration(): bool {
+		if ( $this->getMoved() || $this->getUncarried() ) {
+			return true;
+		}
+		foreach ( $this->getGroups() as $group ) {
+			if ( self::isCuratorLabel( $group )
+				|| self::getStatus( $group ) !== 'auto'
+				|| ( $group->curation->priority ?? false ) === true
+				|| self::getNote( $group ) !== ''
+				|| self::getDeclined( $group )
+			) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

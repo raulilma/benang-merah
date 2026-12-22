@@ -21,9 +21,11 @@ use stdClass;
  * - every other proposal goes where the engine puts it;
  * - the label, note and priority of a group that is not kept follow the group
  *   of the new result that holds more than half of its proposals, which takes
- *   its id, or else go on a list for curators;
+ *   its id, or else go on a list for curators; what curators turned down for
+ *   the group follows it too;
  * - proposals the result on the wiki did not place are marked as new;
- * - proposals the new result does not place leave every group.
+ * - proposals the new result does not place leave every group, and take the
+ *   words that the engine took from a kept group along.
  *
  * Without MediaWiki dependencies, so that unit tests cover each rule.
  */
@@ -62,6 +64,9 @@ final class Carry {
 
 	/** @var string[] Kept groups removed, as they kept fewer than two proposals */
 	private array $removed = [];
+
+	/** @var array<string,true> Kept groups that lost a proposal the new result does not place */
+	private array $lost = [];
 
 	/**
 	 * @param stdClass $was The result on the wiki
@@ -102,6 +107,7 @@ final class Carry {
 		$carry->keep();
 		$carry->dropSmallGroups();
 		$carry->letGo();
+		$carry->renewWords();
 		[ $groups, $suggested ] = $carry->engineGroups();
 		$carry->assemble( $groups, $suggested );
 		return $carry->report( $suggested );
@@ -129,6 +135,9 @@ final class Carry {
 			) );
 			if ( $members !== $group->members ) {
 				$this->setMembers( $group, $members );
+				$this->lost[$id] = true;
+			} elseif ( !array_diff_key( array_flip( $members ), $this->langs ) ) {
+				$this->setLanguages( $group );
 			}
 			foreach ( $members as $member ) {
 				$this->stays[$member] = $id;
@@ -153,6 +162,8 @@ final class Carry {
 	 * may have left joins the group it was merged into, and stays there as a
 	 * moved proposal does, or else goes where the engine puts it; groups
 	 * merged into it are merged no longer; and its decisions go on the list.
+	 * What curators turned down for it stays turned down for the group it was
+	 * merged into.
 	 */
 	private function dropSmallGroups(): void {
 		// A group merged into another goes first, so that the proposal it may
@@ -179,6 +190,9 @@ final class Carry {
 					// The curators' merge put it there, so the next import keeps it there too.
 					$this->moved[$last] = $target;
 				}
+			}
+			if ( isset( $this->kept[$target] ) ) {
+				$this->setDeclined( $this->kept[$target], [ $this->kept[$target], $group ] );
 			}
 			foreach ( $this->kept as $other ) {
 				if ( ClustersDocument::getStatus( $other ) === 'merged'
@@ -234,6 +248,34 @@ final class Carry {
 				$changed = true;
 			}
 		} while ( $changed );
+	}
+
+	/**
+	 * Once a proposal has left a kept group, the words the engine took from the
+	 * group may be that proposal's: its keywords and, unless a curator named it,
+	 * its label. The group takes those of the group of the new result with the
+	 * same proposals, which the engine drew without the one that left. Where
+	 * there is no such group, it has none until a curator names it.
+	 */
+	private function renewWords(): void {
+		foreach ( array_intersect_key( $this->kept, $this->lost ) as $group ) {
+			$same = $this->now->getGroup( $this->placed[$group->members[0]] );
+			if ( $same && ( count( $same->members ) !== count( $group->members )
+				|| array_diff( $group->members, $same->members )
+			) ) {
+				$same = null;
+			}
+			$group->keywords = $same ? self::copy( $same->keywords ) : [];
+			if ( isset( $same->keyword_langs ) ) {
+				$group->keyword_langs = self::copy( $same->keyword_langs );
+			} else {
+				unset( $group->keyword_langs );
+			}
+			if ( !ClustersDocument::isCuratorLabel( $group ) ) {
+				$group->label = $same ? self::copy( $same->label )
+					: (object)[ 'text' => new stdClass(), 'source' => 'auto' ];
+			}
+		}
 	}
 
 	/**
@@ -367,6 +409,7 @@ final class Carry {
 				) );
 				$from = $undecided[0] ?? null;
 			}
+			$this->setDeclined( $group, $olds );
 			$ids[(string)$engineId] = $from ? (string)$from->id : null;
 		}
 		$next = $this->highestId() + 1;
@@ -387,15 +430,7 @@ final class Carry {
 			if ( $offered ) {
 				$group->curation->suggested = array_map( 'strval', $offered );
 			}
-			// A proposal turned down stays turned down while the result places it elsewhere.
-			$own = array_flip( $group->members );
-			$declined = array_values( array_filter( ClustersDocument::getDeclined( $group ),
-				fn ( string $member ) => isset( $this->placed[$member] ) && !isset( $own[$member] )
-			) );
-			unset( $group->curation->declined );
-			if ( $declined ) {
-				$group->curation->declined = $declined;
-			}
+			$this->setDeclined( $group, [ $group ] );
 			$order[] = [ $position[$id], $group ];
 		}
 		usort( $order, static fn ( array $a, array $b ) => $a[0] <=> $b[0] );
@@ -538,6 +573,25 @@ final class Carry {
 	}
 
 	/**
+	 * Keep the record of what curators turned down for a group, and for others
+	 * whose place it takes: the proposals that the result places elsewhere.
+	 *
+	 * @param stdClass $group
+	 * @param stdClass[] $from The groups they were turned down for
+	 */
+	private function setDeclined( stdClass $group, array $from ): void {
+		$own = array_flip( $group->members );
+		$declined = array_values( array_unique( array_filter(
+			array_merge( ...array_map( [ ClustersDocument::class, 'getDeclined' ], $from ) ),
+			fn ( string $member ) => isset( $this->placed[$member] ) && !isset( $own[$member] )
+		) ) );
+		unset( $group->curation->declined );
+		if ( $declined ) {
+			$group->curation->declined = $declined;
+		}
+	}
+
+	/**
 	 * Give a group other proposals, with what depends on them: its size and
 	 * languages, its member details and its quoted proposals. The marks that
 	 * describe the group as the engine drew it go.
@@ -548,17 +602,6 @@ final class Carry {
 	private function setMembers( stdClass $group, array $members ): void {
 		$group->members = array_values( $members );
 		$group->size = count( $members );
-		$counts = [];
-		foreach ( $members as $member ) {
-			$lang = $this->langs[$member] ?? null;
-			if ( $lang !== null ) {
-				$counts[$lang] = ( $counts[$lang] ?? 0 ) + 1;
-			}
-		}
-		// Largest first, as the engine writes them; ties keep their order.
-		$order = array_flip( array_keys( $counts ) );
-		uksort( $counts, static fn ( $a, $b ) => [ $counts[$b], $order[$a] ] <=> [ $counts[$a], $order[$b] ] );
-		$group->languages = (object)$counts;
 		$in = array_flip( $members );
 		if ( isset( $group->member_details ) && $group->member_details instanceof stdClass ) {
 			foreach ( array_keys( get_object_vars( $group->member_details ) ) as $responseId ) {
@@ -578,6 +621,36 @@ final class Carry {
 		// A group left without proposals is removed later; it quotes none until then.
 		$group->representatives = $quoted ?: ( $members ? [ $this->representative( $members ) ] : [] );
 		unset( $group->cohesion, $group->borderline );
+		$this->setLanguages( $group );
+	}
+
+	/**
+	 * Give a group's proposals the languages of the new result: an author can
+	 * correct the language of a proposal, also of one that stays in its group.
+	 *
+	 * @param stdClass $group
+	 */
+	private function setLanguages( stdClass $group ): void {
+		$counts = [];
+		foreach ( $group->members as $member ) {
+			$lang = $this->langs[$member] ?? null;
+			if ( $lang === null ) {
+				continue;
+			}
+			$counts[$lang] = ( $counts[$lang] ?? 0 ) + 1;
+			if ( isset( $group->member_details->$member ) ) {
+				$group->member_details->$member->lang = $lang;
+			}
+		}
+		foreach ( $group->representatives as $excerpt ) {
+			$excerpt->lang = $this->langs[$excerpt->response_id] ?? $excerpt->lang;
+		}
+		if ( $counts != (array)$group->languages ) {
+			// Largest first, as the engine writes them; ties keep their order.
+			$order = array_flip( array_keys( $counts ) );
+			uksort( $counts, static fn ( $a, $b ) => [ $counts[$b], $order[$a] ] <=> [ $counts[$a], $order[$b] ] );
+			$group->languages = (object)$counts;
+		}
 	}
 
 	/**
@@ -588,9 +661,8 @@ final class Carry {
 	 * @return stdClass
 	 */
 	private function excerpt( string $responseId, bool $quoted ): stdClass {
-		$excerpt = isset( $this->excerpts[$responseId] )
-			? self::copy( $this->excerpts[$responseId] )
-			: (object)[ 'response_id' => $responseId, 'lang' => $this->langs[$responseId] ?? 'und' ];
+		$excerpt = self::copy( $this->excerpts[$responseId] ?? (object)[ 'response_id' => $responseId ] );
+		$excerpt->lang = $this->langs[$responseId] ?? 'und';
 		// Only the new result's unique voices name the closest group, and by the engine's ids.
 		if ( $quoted || ( $this->placed[$responseId] ?? null ) !== ClustersDocument::UNIQUE ) {
 			unset( $excerpt->closest_group );

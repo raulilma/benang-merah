@@ -136,7 +136,7 @@ class ImportClusters extends Maintenance {
 				wfMessage( 'benangmerah-import-force' )->text() );
 		}
 		$carried = null;
-		if ( $current && self::hasCuration( $current->document ) && !$force ) {
+		if ( $current && $current->document->hasCuration() && !$force ) {
 			$carried = Carry::carry( $current->document->getData(), $doc->getData() );
 			$doc = new ClustersDocument( $carried->data );
 			$errors = $services->get( 'BenangMerah.ClustersValidator' )->validate( $doc->getData() );
@@ -306,26 +306,6 @@ class ImportClusters extends Maintenance {
 		$services = $this->getServiceContainer();
 		return $services->get( 'BenangMerah.CurationService' )->format( 'benangmerah-date-utc',
 			[ $services->getContentLanguage()->timeanddate( $utc, false ) ] );
-	}
-
-	/**
-	 * @param ClustersDocument $doc
-	 * @return bool Whether any curator decision is recorded in the result
-	 */
-	private static function hasCuration( ClustersDocument $doc ): bool {
-		if ( $doc->getMoved() || $doc->getUncarried() ) {
-			return true;
-		}
-		foreach ( $doc->getGroups() as $group ) {
-			if ( ClustersDocument::isCuratorLabel( $group )
-				|| ClustersDocument::getStatus( $group ) !== 'auto'
-				|| ( $group->curation->priority ?? false ) === true
-				|| ClustersDocument::getNote( $group ) !== ''
-			) {
-				return true;
-			}
-		}
-		return false;
 	}
 }
 

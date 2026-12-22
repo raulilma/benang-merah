@@ -14,6 +14,7 @@ use Psr\Log\LoggerInterface;
 use Wikimedia\IPUtils;
 use Wikimedia\ObjectCache\WANObjectCache;
 use Wikimedia\Rdbms\IConnectionProvider;
+use Wikimedia\Timestamp\ConvertibleTimestamp;
 
 /**
  * What ConsentRule needs to know about a page's history: who made each
@@ -81,11 +82,12 @@ class ConsentHistory {
 
 	/**
 	 * @param int[] $pageIds
-	 * @return array<int,array<int,array{id:int,actor:int,named:bool,hidden:bool}>> The
-	 *  revisions of each page, oldest first, by page id. A revision is named when it was
-	 *  made by a user name, rather than an IP address or a temporary account, which
+	 * @return array<int,array<int,array{id:int,actor:int,named:bool,time:string,hidden:bool}>>
+	 *  The revisions of each page, oldest first, by page id. A revision is named when it
+	 *  was made by a user name, rather than an IP address or a temporary account, which
 	 *  ConsentRule treats alike on purpose (see ConsentRule::recordedByAuthor()), and
 	 *  hidden when its text is hidden or it was suppressed (see ProposalRule::isHidden()).
+	 *  Its time is when it was saved, in 14 digits.
 	 */
 	public function getRevisions( array $pageIds ): array {
 		$pageIds = array_values( array_unique( array_filter( $pageIds ) ) );
@@ -93,7 +95,7 @@ class ConsentHistory {
 			return [];
 		}
 		$rows = $this->dbProvider->getReplicaDatabase()->newSelectQueryBuilder()
-			->select( [ 'rev_page', 'rev_id', 'rev_actor', 'rev_deleted', 'actor_name' ] )
+			->select( [ 'rev_page', 'rev_id', 'rev_actor', 'rev_timestamp', 'rev_deleted', 'actor_name' ] )
 			->from( 'revision' )
 			->join( 'actor', null, 'actor_id = rev_actor' )
 			->where( [ 'rev_page' => $pageIds ] )
@@ -107,6 +109,7 @@ class ConsentHistory {
 				'actor' => (int)$row->rev_actor,
 				'named' => !IPUtils::isIPAddress( (string)$row->actor_name )
 					&& !$this->userNameUtils->isTemp( (string)$row->actor_name ),
+				'time' => (string)ConvertibleTimestamp::convert( TS_MW, $row->rev_timestamp ),
 				'hidden' => ProposalRule::isHidden( (int)$row->rev_deleted ),
 			];
 		}
