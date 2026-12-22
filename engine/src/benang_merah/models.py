@@ -7,20 +7,24 @@ caught before it is used.
 
 The ONNX files of the first five models are conversions (Xenova/...) of
 upstream models; those of the large models of issue #147 come from the
-model's authors (E5 large, E5 large instruct, Arctic Embed) or from
-onnx-community (Qwen3). The licence recorded here is the licence the upstream
-model card declares; the upstream repository and commit are kept next to it
-so the claim can be checked, and so the reference vectors in the tests can be
-made from the same weights.
+model's authors (E5 large, E5 large instruct, Arctic Embed L) or from
+onnx-community (Qwen3), and those of the smaller models of issue #302 from
+their authors (Arctic Embed M, Granite, MPNet) or from onnx-community (GTE).
+The licence recorded here is the licence the upstream model card declares;
+the upstream repository and commit are kept next to it so the claim can be
+checked, and so the reference vectors in the tests can be made from the same
+weights.
 
 Each model uses the smallest export whose output still matches the upstream
 model run through sentence-transformers (cosine 0.98 or more on every test
 sentence, see ``tests/test_onnx_parity.py``). That is the default 8-bit file
-(``model_quantized.onnx``) for E5, BGE M3, Arctic Embed and Qwen3, the
-authors' 8-bit file for E5 large, the unsigned 8-bit file for MiniLM, whose
-default 8-bit file falls short, and the 16-bit file for LaBSE, whose 8-bit
-files all fall far short. The authors of E5 large instruct publish only a
-32-bit export, with its weights in a second file.
+(``model_quantized.onnx``) for E5 small and base and BGE M3, the authors'
+8-bit file for E5 large and MPNet, the unsigned 8-bit file for MiniLM, whose
+default 8-bit file falls short, and the 16-bit file for LaBSE, Arctic Embed
+L and M, Qwen3 and GTE, whose 8-bit files fall short. The authors of E5 large
+instruct publish only a 32-bit export, with its weights in a second file.
+Granite's 8-bit files fall short and its 16-bit conversion does not load, so
+it uses its authors' 32-bit file.
 
 ``e5-small-fp32`` is the same model as ``e5-small`` in its full precision
 (32-bit) export. The 8-bit file rounds a little differently on different
@@ -199,6 +203,20 @@ _E5_LARGE_INSTRUCT = (
 _ARCTIC_L = ("Snowflake/snowflake-arctic-embed-l-v2.0", "ac6544c8a46e00af67e330e85a9028c66b8cfd9a")
 _QWEN3 = ("onnx-community/Qwen3-Embedding-0.6B-ONNX", "c25a394dd583836952667c12f008335071b3f43d")
 _QWEN3_UPSTREAM = ("Qwen/Qwen3-Embedding-0.6B", "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3")
+_GTE_BASE = ("onnx-community/gte-multilingual-base", "2edbf5e672aab465f9ed4c154a8b61791c082c69")
+_GTE_BASE_UPSTREAM = (
+    "Alibaba-NLP/gte-multilingual-base",
+    "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+)
+_ARCTIC_M = ("Snowflake/snowflake-arctic-embed-m-v2.0", "95c2741480856aa9666782eb4afe11959938017f")
+_GRANITE_97M = (
+    "ibm-granite/granite-embedding-97m-multilingual-r2",
+    "d0638e6c9b1f30388df3fd3187951b547c422883",
+)
+_MPNET = (
+    "sentence-transformers/paraphrase-multilingual-mpnet-base-v2",
+    "4328cf26390c98c5e3c738b4460a05b95f4911f5",
+)
 
 MODELS: dict[str, ModelSpec] = {
     spec.name: spec
@@ -513,6 +531,139 @@ MODELS: dict[str, ModelSpec] = {
             neighbour_floor=0.27,
             chance_shares=ChanceShares(same_language=0.0168, cross_language=0.0101),
             raw_chance_shares=ChanceShares(same_language=0.0397, cross_language=0.0111),
+        ),
+        ModelSpec(
+            name="gte-base",
+            backend="onnx",
+            dim=768,
+            description="GTE multilingual base: 12 layers, 768 dimensions, CLS pooling.",
+            licence="Apache-2.0",
+            upstream=_GTE_BASE_UPSTREAM[0],
+            upstream_revision=_GTE_BASE_UPSTREAM[1],
+            # The 8-bit exports reach a cosine of only 0.950 (signed) and 0.941
+            # (unsigned) with the upstream model, so this one keeps 16-bit weights
+            # (#302). The authors publish no ONNX file.
+            onnx=_onnx(
+                *_GTE_BASE,
+                627988827,
+                "f1d0f4ec988a6c17387d3b256e631deea506a891aed3a6ded4f9bf09386cc38e",
+                "onnx/model_fp16.onnx",
+            ),
+            tokenizer=_tokenizer(
+                *_GTE_BASE,
+                17082734,
+                "3a56def25aa40facc030ea8b0b87f3688e4b3c39eb8b45d5702b3a1300fe2a20",
+            ),
+            pooling="cls",
+            # The card puts no prefix before queries or documents. The model
+            # accepts 8192 tokens; 512 keeps memory bounded, as for BGE M3.
+            max_tokens=512,
+            graph_optimization="basic",
+            group_floor=0.29,
+            raw_group_floor=0.66,
+            neighbour_floor=0.29,
+            chance_shares=ChanceShares(same_language=0.0131, cross_language=0.0096),
+            raw_chance_shares=ChanceShares(same_language=0.0221, cross_language=0.0101),
+        ),
+        ModelSpec(
+            name="arctic-m-v2",
+            backend="onnx",
+            dim=768,
+            description="Snowflake Arctic Embed M 2.0: 12 layers, 768 dimensions, CLS pooling.",
+            licence="Apache-2.0",
+            upstream=_ARCTIC_M[0],
+            upstream_revision=_ARCTIC_M[1],
+            # The 8-bit exports reach a cosine of only 0.954 (signed and unsigned)
+            # with the upstream model, so this one keeps 16-bit weights (#302).
+            onnx=_onnx(
+                *_ARCTIC_M,
+                613266244,
+                "f27ab40ab6e230265ba49a202a37f1ad031556256cbbc105d0ca9c0bdc7ec42e",
+                "onnx/model_fp16.onnx",
+            ),
+            tokenizer=_tokenizer(
+                *_ARCTIC_M,
+                17083009,
+                "f1cc44ad7faaeec47241864835473fd5403f2da94673f3f764a77ebcb0a803ec",
+            ),
+            pooling="cls",
+            # As for Arctic Embed L 2.0, the card asks for a prefix on search
+            # queries only, so neither of two proposals gets it. The model
+            # accepts 8192 tokens; 512 keeps memory bounded.
+            max_tokens=512,
+            graph_optimization="basic",
+            group_floor=0.20,
+            raw_group_floor=0.55,
+            neighbour_floor=0.20,
+            chance_shares=ChanceShares(same_language=0.0232, cross_language=0.0100),
+            raw_chance_shares=ChanceShares(same_language=0.0924, cross_language=0.0083),
+        ),
+        ModelSpec(
+            name="granite-97m",
+            backend="onnx",
+            dim=384,
+            description=(
+                "Granite Embedding 97M multilingual R2: 12 layers, 384 dimensions, CLS pooling."
+            ),
+            licence="Apache-2.0",
+            upstream=_GRANITE_97M[0],
+            upstream_revision=_GRANITE_97M[1],
+            # The 8-bit exports reach a cosine of only 0.964 (IBM's) and 0.960
+            # (onnx-community's, signed and unsigned) with the upstream model, and
+            # onnx-community's 16-bit export does not load in ONNX Runtime, so
+            # this is IBM's 32-bit file (#302).
+            onnx=_onnx(
+                *_GRANITE_97M,
+                390004608,
+                "68e592b160673d30250824c1116bc6ab33f70efb22b97c9e1d7ce1e69c1c9d70",
+                "onnx/model.onnx",
+            ),
+            tokenizer=_tokenizer(
+                *_GRANITE_97M,
+                25301672,
+                "4f2842d568e2724370aec203652a42ac783c7937f8347a1a2cc7506d71f1582f",
+            ),
+            pooling="cls",
+            # The card's prompts for queries and documents are empty. The model
+            # accepts 32768 tokens; 512 keeps memory bounded.
+            max_tokens=512,
+            group_floor=0.29,
+            raw_group_floor=0.88,
+            neighbour_floor=0.29,
+            chance_shares=ChanceShares(same_language=0.0181, cross_language=0.0100),
+            raw_chance_shares=ChanceShares(same_language=0.0705, cross_language=0.0163),
+        ),
+        ModelSpec(
+            name="mpnet-base",
+            backend="onnx",
+            dim=768,
+            description=(
+                "Paraphrase multilingual MPNet base v2: 12 layers, 768 dimensions, mean pooling."
+            ),
+            licence="Apache-2.0",
+            upstream=_MPNET[0],
+            upstream_revision=_MPNET[1],
+            # The authors' signed 8-bit file, made for CPUs with AVX-512 VNNI, as
+            # for E5 large (#302).
+            onnx=_onnx(
+                *_MPNET,
+                278719559,
+                "88784a4b95fd6a28e3b3b307578e2c4d12d8d550bf55d68257c8e2283f1ee901",
+                "onnx/model_qint8_avx512_vnni.onnx",
+            ),
+            tokenizer=_tokenizer(
+                *_MPNET,
+                9081518,
+                "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8",
+            ),
+            pooling="mean",
+            # As its sentence-transformers configuration sets.
+            max_tokens=128,
+            group_floor=0.45,
+            raw_group_floor=0.76,
+            neighbour_floor=0.45,
+            chance_shares=ChanceShares(same_language=0.0171, cross_language=0.0094),
+            raw_chance_shares=ChanceShares(same_language=0.0467, cross_language=0.0091),
         ),
         ModelSpec(
             name="hash",

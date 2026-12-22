@@ -871,6 +871,314 @@
           }
         }
       }
+    },
+    "granite-97m": {
+      "model": {
+        "name": "granite-97m",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Granite Embedding 97M multilingual R2: 12 layers, 384 dimensions, CLS pooling.",
+        "licence": "Apache-2.0",
+        "upstream": "ibm-granite/granite-embedding-97m-multilingual-r2",
+        "upstream_revision": "d0638e6c9b1f30388df3fd3187951b547c422883",
+        "dim": 384,
+        "pooling": "cls",
+        "prefix": "",
+        "max_tokens": 512,
+        "download_bytes": 415306280,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "ibm-granite/granite-embedding-97m-multilingual-r2",
+          "revision": "d0638e6c9b1f30388df3fd3187951b547c422883",
+          "path": "onnx/model.onnx",
+          "bytes": 390004608,
+          "sha256": "68e592b160673d30250824c1116bc6ab33f70efb22b97c9e1d7ce1e69c1c9d70"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-22T04:03:21+00:00",
+        "repository_commit": "d4d84e501ab9167fabd9b737dfbbb21bd968b4bf",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 9V74 80-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759402496,
+          "system": "Linux 7.0.0-1024-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.2.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.29,
+            "prior": 0.2291,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 20,
+            "grouped_responses": 49,
+            "unique": 21,
+            "ari": 0.1689,
+            "nmi": 0.7058,
+            "pair_recall": 0.1167,
+            "pair_precision": 0.5833
+          },
+          "translation_threshold": {
+            "threshold": 0.29,
+            "prior": 0.26,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 20,
+            "grouped_responses": 49,
+            "unique": 21,
+            "ari": 0.1689,
+            "nmi": 0.7058,
+            "pair_recall": 0.1167,
+            "pair_precision": 0.5833
+          }
+        }
+      }
+    },
+    "mpnet-base": {
+      "model": {
+        "name": "mpnet-base",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Paraphrase multilingual MPNet base v2: 12 layers, 768 dimensions, mean pooling.",
+        "licence": "Apache-2.0",
+        "upstream": "sentence-transformers/paraphrase-multilingual-mpnet-base-v2",
+        "upstream_revision": "4328cf26390c98c5e3c738b4460a05b95f4911f5",
+        "dim": 768,
+        "pooling": "mean",
+        "prefix": "",
+        "max_tokens": 128,
+        "download_bytes": 287801077,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "sentence-transformers/paraphrase-multilingual-mpnet-base-v2",
+          "revision": "4328cf26390c98c5e3c738b4460a05b95f4911f5",
+          "path": "onnx/model_qint8_avx512_vnni.onnx",
+          "bytes": 278719559,
+          "sha256": "88784a4b95fd6a28e3b3b307578e2c4d12d8d550bf55d68257c8e2283f1ee901"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-22T04:05:42+00:00",
+        "repository_commit": "d4d84e501ab9167fabd9b737dfbbb21bd968b4bf",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759398400,
+          "system": "Linux 7.0.0-1024-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.2.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.45,
+            "prior": 0.2921,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 12,
+            "grouped_responses": 26,
+            "unique": 44,
+            "ari": 0.0924,
+            "nmi": 0.7351,
+            "pair_recall": 0.0556,
+            "pair_precision": 0.7692
+          },
+          "translation_threshold": {
+            "threshold": 0.45,
+            "prior": 0.5,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 12,
+            "grouped_responses": 26,
+            "unique": 44,
+            "ari": 0.0924,
+            "nmi": 0.7351,
+            "pair_recall": 0.0556,
+            "pair_precision": 0.7692
+          }
+        }
+      }
+    },
+    "gte-base": {
+      "model": {
+        "name": "gte-base",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "GTE multilingual base: 12 layers, 768 dimensions, CLS pooling.",
+        "licence": "Apache-2.0",
+        "upstream": "Alibaba-NLP/gte-multilingual-base",
+        "upstream_revision": "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+        "dim": 768,
+        "pooling": "cls",
+        "prefix": "",
+        "max_tokens": 512,
+        "download_bytes": 645071561,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "onnx-community/gte-multilingual-base",
+          "revision": "2edbf5e672aab465f9ed4c154a8b61791c082c69",
+          "path": "onnx/model_fp16.onnx",
+          "bytes": 627988827,
+          "sha256": "f1d0f4ec988a6c17387d3b256e631deea506a891aed3a6ded4f9bf09386cc38e"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-22T04:31:23+00:00",
+        "repository_commit": "54eeedd5bed3329d9ef24784edb6b091b49ef35f",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 9V74 80-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759402496,
+          "system": "Linux 7.0.0-1024-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.2.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.29,
+            "prior": 0.2179,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 17,
+            "grouped_responses": 42,
+            "unique": 28,
+            "ari": 0.2193,
+            "nmi": 0.7653,
+            "pair_recall": 0.1389,
+            "pair_precision": 0.8621
+          },
+          "translation_threshold": {
+            "threshold": 0.4,
+            "prior": 0.4,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 8,
+            "grouped_responses": 19,
+            "unique": 51,
+            "ari": 0.0752,
+            "nmi": 0.7344,
+            "pair_recall": 0.0444,
+            "pair_precision": 0.8
+          }
+        }
+      }
+    },
+    "arctic-m-v2": {
+      "model": {
+        "name": "arctic-m-v2",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Snowflake Arctic Embed M 2.0: 12 layers, 768 dimensions, CLS pooling.",
+        "licence": "Apache-2.0",
+        "upstream": "Snowflake/snowflake-arctic-embed-m-v2.0",
+        "upstream_revision": "95c2741480856aa9666782eb4afe11959938017f",
+        "dim": 768,
+        "pooling": "cls",
+        "prefix": "",
+        "max_tokens": 512,
+        "download_bytes": 630349253,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "Snowflake/snowflake-arctic-embed-m-v2.0",
+          "revision": "95c2741480856aa9666782eb4afe11959938017f",
+          "path": "onnx/model_fp16.onnx",
+          "bytes": 613266244,
+          "sha256": "f27ab40ab6e230265ba49a202a37f1ad031556256cbbc105d0ca9c0bdc7ec42e"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-22T04:38:44+00:00",
+        "repository_commit": "dd173a36ddb89966c8b4dade27387b38b2c04bd2",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 9V74 80-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759402496,
+          "system": "Linux 7.0.0-1024-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.2.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "responses": 72,
+        "scored_responses": 63,
+        "ideas": 14,
+        "starts": {
+          "data_driven": {
+            "threshold": 0.2,
+            "prior": 0.1719,
+            "prior_source": "quantile",
+            "centred": true,
+            "groups": 18,
+            "grouped_responses": 47,
+            "unique": 23,
+            "ari": 0.2298,
+            "nmi": 0.7536,
+            "pair_recall": 0.15,
+            "pair_precision": 0.7941
+          },
+          "translation_threshold": {
+            "threshold": 0.24,
+            "prior": 0.24,
+            "prior_source": "registry",
+            "centred": true,
+            "groups": 16,
+            "grouped_responses": 39,
+            "unique": 31,
+            "ari": 0.1932,
+            "nmi": 0.7524,
+            "pair_recall": 0.1222,
+            "pair_precision": 0.8148
+          }
+        }
+      }
     }
   }
 }
