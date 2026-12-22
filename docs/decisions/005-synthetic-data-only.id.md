@@ -13,7 +13,7 @@ Belum ada kontributor yang setuju tulisannya dipakai di sini, dan banyak penulis
 
 ## Keputusan
 
-Repositori ini, pengujiannya, situs demo, dan wiki pengembangan hanya memakai usulan rekaan yang dibuat untuk proyek ini dan ditandai sintetis di setiap berkas ([Wikithon sintetis](../../data/synthetic/README.md), bahasa Inggris), serta korpus riset berlisensi terbuka, yaitu NusaX dan LoraxBench ([evaluasi](../evaluation.md), bahasa Inggris). Tidak ada usulan asli yang ditambahkan, dikutip, atau diparafrasekan di mana pun di sini, termasuk di issue, tangkapan layar, dan contoh ([aturan dasar](../../CONTRIBUTING.id.md#aturan-dasar)).
+Repositori ini, pengujiannya, situs demo, dan wiki pengembangan hanya memakai usulan rekaan yang dibuat untuk proyek ini dan ditandai sintetis di setiap berkas ([Wikithon sintetis](../../data/synthetic/README.md), bahasa Inggris), serta korpus riset berlisensi terbuka, yaitu NusaX dan LoraxBench ([evaluasi](../evaluation.id.md)). Tidak ada usulan asli yang ditambahkan, dikutip, atau diparafrasekan di mana pun di sini, termasuk di issue, tangkapan layar, dan contoh ([aturan dasar](../../CONTRIBUTING.id.md#aturan-dasar)).
 
 Di bawah keputusan ini ada satu baris [batas aman](../principles.id.md#batas-aman-yang-tetap): tidak ada tulisan asli anak muda yang dipakai tanpa persetujuan.
 
