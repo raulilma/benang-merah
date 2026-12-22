@@ -222,6 +222,8 @@ Choose with the host which proposals need the record, with `$wgBenangMerahGuardi
 
 **Recording it.** On `Special:BenangMerahConsent`, a curator chooses "A parent or guardian agreed, outside the wiki", or "The writer is 18 or over, as the host's own registration shows", gives the proposal's page, or several, one per line (up to 100 at once, as for a class whose forms came back together), and a reason that says where the agreement or the registration is kept, without names, contact details or ages. Each page gets an entry of its own in the consent log, with who recorded it and when. A title that names no page the curator may read is skipped, and the page says so. When a guardian takes the agreement back, or a record of 18 or over was wrong, record "The parent's or guardian's agreement, or the record that the writer is 18 or over, was withdrawn": the proposal is left out from the next view and the next export. `exportResponses.php --verbose` lists the proposals still waiting, as "no parent's or guardian's agreement recorded".
 
+**What still waits.** Under the form, the same page lists, for the Wikithon the curator chooses, the proposals that wait only for one of the two records: their consent already counts, so a record is all they need. The list gives titles only, 100 at a time. Tick the proposals whose agreement came back, put them in the form with the button under the list, choose the record and give the reason. The list needs Semantic MediaWiki, as the export does.
+
 ## The first round
 
 Before the first round with real proposals, go through [Before real proposals](before-real-data.md) with the host: the decisions for the host and the youth panel, the safe settings, what to protect and how to run rounds.

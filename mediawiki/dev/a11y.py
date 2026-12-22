@@ -14,7 +14,11 @@ engine's English notes, a proposal held back from quotes for a link, which a
 reader sees only as a line saying that some proposals are not quoted and a
 curator sees with its reason, close proposals in other languages, and the note
 that its proposals look no more alike than chance, with its numbers for
-curators. It turns the reading box on, then runs tools/site-check/wiki.mjs on
+curators. Its writers give an age band of 18 or over, but for one more
+proposal, outside the result, which gives none. It turns the reading box on
+and, where Semantic MediaWiki can read age bands, asks for a parent's or
+guardian's agreement for writers under 18, so that this proposal waits for
+one. Then it runs tools/site-check/wiki.mjs on
 
 - Special:BenangMerah, the list of results;
 - the result view on Special:BenangMerah, for a reader, and for a curator with
@@ -25,7 +29,9 @@ curators. It turns the reading box on, then runs tools/site-check/wiki.mjs on
   suggested for the group, and one for each proposal turned down for it, with
   the button that takes the decline back;
 - the page of the unique voices, the merge page of a group, and
-  Special:BenangMerahConsent, for a curator;
+  Special:BenangMerahConsent, for a curator, with the proposals that wait
+  for a guardian's agreement put in its form, where the wiki has Semantic
+  MediaWiki to list them;
 - the result page in the BenangMerah namespace;
 - the Wikithon page, which embeds the result;
 - a proposal page with the reading box,
@@ -130,6 +136,15 @@ PROPOSALS: dict[int, dict[str, str]] = {
         " #RuangTenangUntukSemuaSiswaTanpaHarusMenjelaskanAlasannya",
     },
 }
+# The age band each of them gives, so that none waits for a guardian's agreement.
+ADULT_BAND = "18-19"
+# One more proposal, outside the result, whose writer gives no age band, so that
+# it waits for one on Special:BenangMerahConsent.
+WAITING = 14
+WAITING_FIELDS = {
+    "title_id": "Usulan yang menunggu persetujuan wali",
+    "text_id": "Usulan sintetis untuk memeriksa daftar usulan yang menunggu persetujuan wali.",
+}
 
 
 def write(session: Session, title: str, text: str, summary: str) -> None:
@@ -147,7 +162,8 @@ def prepare(base: str, mw: Path, work: Path, credentials: dict[str, str]) -> tup
     wikithon = result["wikithon"]["id"]
     writer = Session(base)
     writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
-    for number, fields in PROPOSALS.items():
+    proposals = {n: fields | {"age_band": ADULT_BAND} for n, fields in PROPOSALS.items()}
+    for number, fields in (proposals | {WAITING: WAITING_FIELDS}).items():
         params = {"wikithon": wikithon, **fields, "consent": "yes", "synthetic": "yes"}
         text = "{{WikithonResponse\n" + "".join(f"|{k}={v}\n" for k, v in params.items()) + "}}"
         write(writer, f"{PROPOSAL}{number:02d}", text, "Accessibility check: a synthetic proposal")
@@ -170,12 +186,21 @@ def prepare(base: str, mw: Path, work: Path, credentials: dict[str, str]) -> tup
     return result, int(page["query"]["pages"][0]["revisions"][0]["revid"])
 
 
-def plan(result: dict, revision: int) -> list[dict]:
+def plan(result: dict, revision: int, smw: bool) -> list[dict]:
     """What wiki.mjs checks: each view, who looks at it, what shows that it
     rendered, and, where the wiki writes the content around it, the
     extension's part of the page."""
     wikithon = result["wikithon"]["id"]
     view = f"Special:BenangMerah/{wikithon}"
+    consent = {"title": "Special:BenangMerahConsent", "curator": True}
+    if smw:
+        consent |= {
+            "name": "consent page, with the proposals that wait",
+            "params": {"bm-wikithon": wikithon, "bm-fill": "all"},
+            "ready": ".ext-benangmerah-waiting .ext-benangmerah-member-list",
+        }
+    else:
+        consent |= {"name": "consent page", "ready": "#mw-content-text form"}
     return [
         {
             "name": "list of results",
@@ -217,12 +242,7 @@ def plan(result: dict, revision: int) -> list[dict]:
             "curator": True,
             "ready": ".ext-benangmerah-form--merge",
         },
-        {
-            "name": "consent page",
-            "title": "Special:BenangMerahConsent",
-            "curator": True,
-            "ready": "#mw-content-text form",
-        },
+        consent,
         {
             "name": "result page",
             "title": f"BenangMerah:{wikithon}",
@@ -249,6 +269,20 @@ def main() -> None:
     parser.add_argument("--mw", required=True, type=Path, help="MediaWiki folder")
     parser.add_argument("--root", required=True, type=Path, help="Repository root")
     parser.add_argument("--work", required=True, type=Path, help="The work folder of the wiki")
+    smw = parser.add_mutually_exclusive_group()
+    smw.add_argument(
+        "--with-smw",
+        dest="smw",
+        action="store_true",
+        default=True,
+        help="the wiki has Semantic MediaWiki, the default: check the proposals that wait",
+    )
+    smw.add_argument(
+        "--without-smw",
+        dest="smw",
+        action="store_false",
+        help="it has not, so Special:BenangMerahConsent lists none",
+    )
     args = parser.parse_args()
     credentials = dict(
         line.split("=", 1)
@@ -257,8 +291,12 @@ def main() -> None:
     )
     result, revision = prepare(args.base, args.mw, args.work, credentials)
     targets = args.work / "a11y-targets.json"
-    targets.write_text(json.dumps(plan(result, revision), indent=1), encoding="utf-8")
-    other_settings(args.work, {"BenangMerahReadingBox": True})
+    targets.write_text(json.dumps(plan(result, revision, args.smw), indent=1), encoding="utf-8")
+    settings: dict = {"BenangMerahReadingBox": True}
+    if args.smw:
+        # Without Semantic MediaWiki no age band is read, so every proposal would wait.
+        settings["BenangMerahGuardianRecord"] = "under18"
+    other_settings(args.work, settings)
     try:
         checked = subprocess.run(
             ["node", str(args.root / "tools/site-check/wiki.mjs"), args.base, str(targets)],

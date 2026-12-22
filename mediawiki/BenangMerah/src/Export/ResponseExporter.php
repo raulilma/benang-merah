@@ -15,6 +15,7 @@ use SMW\DIWikiPage;
 use SMW\Query\Language\SomeProperty;
 use SMW\Query\Language\ThingDescription;
 use SMW\Query\Language\ValueDescription;
+use SMW\RequestOptions;
 use SMW\SemanticData;
 use SMW\Store;
 use SMWDataItem;
@@ -100,42 +101,8 @@ class ResponseExporter {
 			// exportResponses.php says what is wrong before it gets here.
 			throw new ExportException( 'A setting is not usable, so no response is exported.' );
 		}
-		$wikithonProperty = $this->property( $this->fieldMap->getWikithonProperty() );
-		$wikithonId = null;
-		if ( $wikithon === null ) {
-			$condition = new ThingDescription();
-		} else {
-			$item = $this->parseValue( $wikithonProperty, $wikithon );
-			$condition = new ValueDescription( $item, $wikithonProperty );
-			$wikithonId = self::toText( $item, true );
-		}
-
-		$query = new SMWQuery( new SomeProperty( $wikithonProperty, $condition ) );
-		$query->setLimit( $this->maxResults, false );
-		$query->setOffset( 0 );
-		// Sort by page, so the same wiki gives the same file.
-		$query->setSortKeys( [ '' => 'ASC' ] );
-		$query->setOption( SMWQuery::NO_CACHE, true );
-		$query->setOption( SMWQuery::NO_DEPENDENCY_TRACE, true );
-		$result = $this->store->getQueryResult( $query );
-		$errors = array_merge( $query->getErrors(), $result->getErrors() );
-		if ( $errors ) {
-			throw new ExportException( 'Semantic MediaWiki could not run the query: ' . implode( '; ',
-				array_map( static fn ( $e ) => is_string( $e ) ? $e : FormatJson::encode( $e ), $errors ) ) );
-		}
-		if ( $result->hasFurtherResults() ) {
-			throw new ExportException( "More than {$this->maxResults} pages match, which is the most one " .
-				'Semantic MediaWiki query may return. Raise $smwgQMaxLimit, or export one Wikithon at a time ' .
-				'with --wikithon.' );
-		}
-
-		$pages = [];
-		foreach ( $result->getResults() as $page ) {
-			$title = $page instanceof DIWikiPage ? $page->getTitle() : null;
-			if ( $title ) {
-				$pages[] = [ $page, $title ];
-			}
-		}
+		$wikithonId = $wikithon === null ? null : $this->normaliseWikithon( $wikithon );
+		$pages = $this->query( $wikithon );
 		$decisions = $this->policy->decide( array_column( $pages, 1 ) );
 
 		$records = [];
@@ -197,6 +164,95 @@ class ResponseExporter {
 			$leftOut[$reason] = $titles;
 		}
 		return new ExportResult( array_values( $records ), $leftOut, $counts, $warnings, count( $pending ) );
+	}
+
+	/**
+	 * The response pages that answer one Wikithon, or every Wikithon, as
+	 * Semantic MediaWiki holds them, found with the query an export runs: the
+	 * pages whose decisions export() looks at. A page with subobjects that
+	 * answer is given once, as a page. It does not look at whether a page may
+	 * be used or who may read it; the caller does.
+	 *
+	 * @param string|null $wikithon A Wikithon id, or null for every Wikithon
+	 * @return Title[] Sorted by page
+	 * @throws ExportException When the query cannot run, or matches more pages
+	 *  than one query may return
+	 */
+	public function getPages( ?string $wikithon ): array {
+		$pages = [];
+		foreach ( $this->query( $wikithon ) as [ , $title ] ) {
+			$pages[$title->getPrefixedDBkey()] ??= $title->hasFragment()
+				? $title->createFragmentTarget( '' )
+				: $title;
+		}
+		return array_values( $pages );
+	}
+
+	/**
+	 * The Wikithons that response pages answer, as an export names them: for a
+	 * page property, the prefixed title with underscores.
+	 *
+	 * @param int $limit The most to give
+	 * @return string[] Sorted
+	 * @throws ExportException When the Wikithon property in the field map is not usable
+	 */
+	public function getWikithons( int $limit ): array {
+		$options = new RequestOptions();
+		$options->limit = $limit;
+		$options->sort = true;
+		$wikithons = [];
+		foreach ( $this->store->getPropertyValues(
+			null, $this->property( $this->fieldMap->getWikithonProperty() ), $options
+		) as $item ) {
+			$id = self::toText( $item, true );
+			if ( $id !== '' ) {
+				$wikithons[$id] = true;
+			}
+		}
+		$wikithons = array_map( 'strval', array_keys( $wikithons ) );
+		sort( $wikithons, SORT_STRING );
+		return $wikithons;
+	}
+
+	/**
+	 * The pages that answer one Wikithon, or every Wikithon: each page, and each
+	 * subobject of one, that holds the Wikithon property, sorted by page.
+	 *
+	 * @param string|null $wikithon
+	 * @return array<array{0:DIWikiPage,1:Title}>
+	 * @throws ExportException
+	 */
+	private function query( ?string $wikithon ): array {
+		$wikithonProperty = $this->property( $this->fieldMap->getWikithonProperty() );
+		$condition = $wikithon === null
+			? new ThingDescription()
+			: new ValueDescription( $this->parseValue( $wikithonProperty, $wikithon ), $wikithonProperty );
+		$query = new SMWQuery( new SomeProperty( $wikithonProperty, $condition ) );
+		$query->setLimit( $this->maxResults, false );
+		$query->setOffset( 0 );
+		// Sort by page, so the same wiki gives the same file.
+		$query->setSortKeys( [ '' => 'ASC' ] );
+		$query->setOption( SMWQuery::NO_CACHE, true );
+		$query->setOption( SMWQuery::NO_DEPENDENCY_TRACE, true );
+		$result = $this->store->getQueryResult( $query );
+		$errors = array_merge( $query->getErrors(), $result->getErrors() );
+		if ( $errors ) {
+			throw new ExportException( 'Semantic MediaWiki could not run the query: ' . implode( '; ',
+				array_map( static fn ( $e ) => is_string( $e ) ? $e : FormatJson::encode( $e ), $errors ) ) );
+		}
+		if ( $result->hasFurtherResults() ) {
+			throw new ExportException( "More than {$this->maxResults} pages match, which is the most one " .
+				'Semantic MediaWiki query may return. Raise $smwgQMaxLimit, or export one Wikithon at a time ' .
+				'with --wikithon.' );
+		}
+		$pages = [];
+		foreach ( $result->getResults() as $page ) {
+			$title = $page instanceof DIWikiPage ? $page->getTitle() : null;
+			if ( $title ) {
+				$pages[] = [ $page, $title ];
+			}
+		}
+		return $pages;
 	}
 
 	/**

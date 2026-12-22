@@ -6,10 +6,17 @@ namespace MediaWiki\Extension\BenangMerah\Special;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentLog;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
 use MediaWiki\Extension\BenangMerah\Consent\GuardianRecord;
+use MediaWiki\Extension\BenangMerah\Consent\WaitingList;
+use MediaWiki\Extension\BenangMerah\Export\ExportException;
+use MediaWiki\Extension\BenangMerah\ProposalPolicy;
 use MediaWiki\Extension\BenangMerah\Rights;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
+use MediaWiki\Extension\BenangMerah\View\Slice;
 use MediaWiki\Html\Html;
 use MediaWiki\HTMLForm\HTMLForm;
+use MediaWiki\Languages\LanguageNameUtils;
+use MediaWiki\Logger\LoggerFactory;
+use MediaWiki\MainConfigNames;
 use MediaWiki\Message\Message;
 use MediaWiki\SpecialPage\FormSpecialPage;
 use MediaWiki\SpecialPage\SpecialPage;
@@ -34,6 +41,12 @@ use MediaWiki\Title\TitleFactory;
  * Each page recorded counts towards the rate limit
  * $wgRateLimits['benangmerah-consent'].
  *
+ * Under the form, where the wiki asks for a parent's or guardian's agreement,
+ * the page lists the proposals of a Wikithon that wait only for that record
+ * (see WaitingList), titles only, WaitingList::PER_PAGE at a time. The user
+ * ticks those whose agreement came back, or takes them all, and they are put
+ * in the form, which records them at once.
+ *
  * Special:BenangMerahConsent/<page> fills in the page.
  */
 class SpecialBenangMerahConsent extends FormSpecialPage {
@@ -56,9 +69,33 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 		'benangmerah-consent-record-guardian-withdraw' => GuardianRecord::RECORD_WITHDRAW,
 	];
 
+	/** Where the list of proposals that wait is, and where its links lead. */
+	private const WAITING_ID = 'bm-waiting';
+
 	private ConsentLog $log;
 
 	private TitleFactory $titleFactory;
+
+	private WaitingList $waitingList;
+
+	private ProposalPolicy $policy;
+
+	private LanguageNameUtils $languageNameUtils;
+
+	/** @var string The Wikithon whose proposals that wait are listed; '' for none */
+	private string $wikithon = '';
+
+	/** @var string[]|null The Wikithons to choose from, once looked for */
+	private ?array $wikithons = null;
+
+	/** @var Title[]|null The proposals of that Wikithon that wait, once looked for */
+	private ?array $waiting = null;
+
+	/** @var bool Whether they could not be looked for */
+	private bool $waitingFailed = false;
+
+	/** @var Title[]|null The proposals put in the form from the list; null when none were asked for */
+	private ?array $filled = null;
 
 	/** @var Title[] The pages the record was made for */
 	private array $pages = [];
@@ -71,8 +108,17 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 	/**
 	 * @param ConsentLog $log
 	 * @param TitleFactory $titleFactory
+	 * @param WaitingList $waitingList
+	 * @param ProposalPolicy $policy
+	 * @param LanguageNameUtils $languageNameUtils
 	 */
-	public function __construct( ConsentLog $log, TitleFactory $titleFactory ) {
+	public function __construct(
+		ConsentLog $log,
+		TitleFactory $titleFactory,
+		WaitingList $waitingList,
+		ProposalPolicy $policy,
+		LanguageNameUtils $languageNameUtils
+	) {
 		parent::__construct( 'BenangMerahConsent' );
 		if ( property_exists( SpecialPage::class, 'mRestriction' ) ) {
 			// MediaWiki 1.43 checks the right through this property; 1.47 calls
@@ -81,6 +127,19 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 		}
 		$this->log = $log;
 		$this->titleFactory = $titleFactory;
+		$this->waitingList = $waitingList;
+		$this->policy = $policy;
+		$this->languageNameUtils = $languageNameUtils;
+	}
+
+	/** @inheritDoc */
+	public function execute( $par ) {
+		// The form keeps it, so that the list is there again once a record is saved.
+		$this->wikithon = trim( $this->getRequest()->getText( 'bm-wikithon' ) );
+		// This checks the right before anything is looked for.
+		parent::execute( $par );
+		$this->getOutput()->addModuleStyles( [ 'ext.benangMerah.styles' ] );
+		$this->getOutput()->addHTML( $this->waitingSection() );
 	}
 
 	/** @inheritDoc */
@@ -125,6 +184,9 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 				'required' => false,
 				'label-message' => 'benangmerah-consent-pages',
 				'help-message' => [ 'benangmerah-consent-pages-help', self::PAGES_MAX ],
+				'default' => implode( "\n", array_map(
+					static fn ( Title $page ) => $page->getPrefixedText(), $this->getFilled() ?? []
+				) ),
 			],
 			'Record' => [
 				'type' => 'radio',
@@ -145,6 +207,31 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 	/** @inheritDoc */
 	protected function alterForm( HTMLForm $form ) {
 		$form->setSubmitTextMsg( 'benangmerah-consent-submit' );
+		if ( $this->wikithon !== '' ) {
+			$form->addHiddenField( 'bm-wikithon', $this->wikithon );
+			$offset = $this->getRequest()->getInt( 'bm-offset' );
+			if ( $offset > 0 ) {
+				$form->addHiddenField( 'bm-offset', (string)$offset );
+			}
+		}
+	}
+
+	/** @inheritDoc */
+	protected function preHtml() {
+		$filled = $this->getFilled();
+		if ( $filled === null ) {
+			return '';
+		}
+		if ( !$filled ) {
+			return Html::warningBox(
+				$this->msg( 'benangmerah-waiting-filled-none' )->escaped(),
+				'ext-benangmerah-waiting-filled'
+			);
+		}
+		return Html::noticeBox(
+			$this->msg( 'benangmerah-waiting-filled' )->numParams( count( $filled ) )->escaped(),
+			'ext-benangmerah-waiting-filled'
+		);
 	}
 
 	/** @inheritDoc */
@@ -241,5 +328,268 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 				'ext-benangmerah-consent-skipped'
 			) );
 		}
+	}
+
+	/**
+	 * The proposals put in the form from the list: the ones ticked that still
+	 * wait, or every one on the page of the list, at most as many as one record
+	 * can be for.
+	 *
+	 * @return Title[]|null Null when none were asked for
+	 */
+	private function getFilled(): ?array {
+		if ( $this->filled !== null ) {
+			return $this->filled;
+		}
+		$request = $this->getRequest();
+		$fill = $request->getVal( 'bm-fill' );
+		if ( $request->wasPosted() || ( $fill !== 'ticked' && $fill !== 'all' ) ) {
+			return null;
+		}
+		$waiting = $this->getWaiting();
+		if ( $fill === 'all' ) {
+			$this->filled = $this->slice( count( $waiting ) )->items( $waiting );
+		} else {
+			$ticked = array_flip( $request->getIntArray( 'bm-pick' ) ?? [] );
+			$this->filled = array_values( array_filter(
+				$waiting, static fn ( Title $page ) => isset( $ticked[$page->getArticleID()] )
+			) );
+		}
+		$this->filled = array_slice( $this->filled, 0, self::PAGES_MAX );
+		return $this->filled;
+	}
+
+	/**
+	 * @return Title[] The proposals of the chosen Wikithon that wait, which the user may
+	 *  read; none when no Wikithon is chosen or they could not be looked for
+	 */
+	private function getWaiting(): array {
+		if ( $this->waiting !== null ) {
+			return $this->waiting;
+		}
+		$this->waiting = [];
+		if ( $this->wikithon === '' || !in_array( $this->wikithon, $this->getWikithons(), true ) ) {
+			return $this->waiting;
+		}
+		try {
+			$this->waiting = $this->waitingList->getWaiting( $this->wikithon, $this->getAuthority() );
+		} catch ( ExportException $e ) {
+			$this->failed( $e );
+		}
+		return $this->waiting;
+	}
+
+	/**
+	 * @return string[] The Wikithons to choose from
+	 */
+	private function getWikithons(): array {
+		if ( $this->wikithons === null ) {
+			$this->wikithons = [];
+			try {
+				$this->wikithons = $this->waitingList->getWikithons();
+			} catch ( ExportException $e ) {
+				$this->failed( $e );
+			}
+		}
+		return $this->wikithons;
+	}
+
+	/**
+	 * The page says that the list could not be made; the log says why.
+	 *
+	 * @param ExportException $e
+	 */
+	private function failed( ExportException $e ): void {
+		$this->waitingFailed = true;
+		LoggerFactory::getInstance( 'BenangMerah' )->warning(
+			'No list of the proposals that wait for a guardian\'s record: {message}',
+			[ 'message' => $e->getMessage() ]
+		);
+	}
+
+	/**
+	 * @param int $total How many proposals wait
+	 * @return Slice The page of the list asked for
+	 */
+	private function slice( int $total ): Slice {
+		return new Slice( $total, $this->getRequest()->getInt( 'bm-offset' ), WaitingList::PER_PAGE );
+	}
+
+	/**
+	 * Where the wiki asks for a parent's or guardian's agreement: a way to choose
+	 * a Wikithon, and its proposals that wait for it, or why there are none.
+	 *
+	 * @return string HTML
+	 */
+	private function waitingSection(): string {
+		$guardian = $this->policy->getGuardian()?->getMode();
+		if ( $this->policy->getProblems() ) {
+			$items = '';
+			foreach ( $this->policy->getProblems() as $problem ) {
+				$items .= Html::element( 'li', [], $this->msg( $problem )->text() );
+			}
+			$body = Html::errorBox(
+				$this->msg( 'benangmerah-waiting-settings' )->escaped() . Html::rawElement( 'ul', [], $items )
+			);
+		} elseif ( $guardian === null || $guardian === GuardianRecord::NONE ) {
+			$body = $this->paragraph( 'benangmerah-waiting-not-asked' );
+		} elseif ( !$this->waitingList->isAvailable() ) {
+			$body = $this->paragraph( 'benangmerah-waiting-unavailable' );
+		} else {
+			// Messages: benangmerah-waiting-intro-opt-in, benangmerah-waiting-intro-opt-out
+			$body = Html::element( 'p', [ 'class' => 'ext-benangmerah-section-intro' ], $this->msg(
+				'benangmerah-waiting-intro-' .
+					( $this->policy->getConsent()->getMode() === ConsentRule::OPT_OUT ? 'opt-out' : 'opt-in' )
+			)->text() );
+			$wikithons = $this->getWikithons();
+			$waiting = $this->getWaiting();
+			if ( $this->waitingFailed ) {
+				$body .= Html::errorBox( $this->msg( 'benangmerah-waiting-error' )->escaped() );
+			} elseif ( !$wikithons ) {
+				$body .= $this->paragraph( 'benangmerah-waiting-no-wikithons' );
+			} else {
+				$body .= $this->wikithonChooser( $wikithons );
+				if ( in_array( $this->wikithon, $wikithons, true ) ) {
+					$body .= $this->waitingPages( $waiting );
+				}
+			}
+		}
+		return Html::rawElement( 'div', [ 'class' => 'ext-benangmerah ext-benangmerah-waiting' ],
+			Html::element( 'h2', [ 'id' => self::WAITING_ID ], $this->msg( 'benangmerah-waiting-heading' )->text() ) .
+			$body
+		);
+	}
+
+	/**
+	 * @param string[] $wikithons
+	 * @return string HTML form that chooses the Wikithon whose proposals are listed
+	 */
+	private function wikithonChooser( array $wikithons ): string {
+		$options = '';
+		foreach ( $wikithons as $wikithon ) {
+			$options .= Html::element( 'option', [ 'value' => $wikithon ] +
+				( $wikithon === $this->wikithon ? [ 'selected' => '' ] : [] ),
+				SpecialBenangMerah::wikithonName( $wikithon ) );
+		}
+		$inputId = 'bm-waiting-wikithon';
+		return $this->reloadForm( self::WAITING_ID,
+			$this->field( $inputId, $this->msg( 'benangmerah-waiting-wikithon' )->text(),
+				Html::rawElement( 'select', [ 'id' => $inputId, 'name' => 'bm-wikithon', 'class' => 'cdx-select' ],
+					$options )
+			) .
+			Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-buttons' ],
+				$this->button( $this->msg( 'benangmerah-waiting-show' )->text(), [] ) )
+		);
+	}
+
+	/**
+	 * @param Title[] $waiting The proposals of the chosen Wikithon that wait
+	 * @return string HTML: a page of them, each with a box to tick, and buttons that
+	 *  put them in the form above
+	 */
+	private function waitingPages( array $waiting ): string {
+		$name = SpecialBenangMerah::wikithonName( $this->wikithon );
+		if ( !$waiting ) {
+			return Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ],
+				$this->msg( 'benangmerah-waiting-none' )->plaintextParams( $name )->text() );
+		}
+		$slice = $this->slice( count( $waiting ) );
+		$ticked = [];
+		foreach ( $this->getFilled() ?? [] as $page ) {
+			$ticked[$page->getArticleID()] = true;
+		}
+		$items = '';
+		foreach ( $slice->items( $waiting ) as $page ) {
+			$id = $page->getArticleID();
+			$boxId = "bm-waiting-$id";
+			$items .= Html::rawElement( 'li', [],
+				Html::element( 'input', [
+					'type' => 'checkbox',
+					'name' => 'bm-pick[]',
+					'value' => (string)$id,
+					'id' => $boxId,
+					'class' => 'ext-benangmerah-choose-box',
+					'aria-labelledby' => "$boxId-name",
+				] + ( isset( $ticked[$id] ) ? [ 'checked' => '' ] : [] ) ) .
+				Html::rawElement( 'span', [ 'id' => "$boxId-name" ],
+					ClustersRenderer::pageLink( $this->getLinkRenderer(), $page ) )
+			);
+		}
+		$renderer = new ClustersRenderer(
+			$this->getContext(), $this->getLanguage(), $this->getLinkRenderer(), $this->languageNameUtils
+		);
+		$pager = $renderer->pager( $slice, 'waiting', $this->getPageTitle(),
+			[ 'bm-wikithon' => $this->wikithon ], 'bm-offset', self::WAITING_ID );
+		return $pager . $this->reloadForm( '',
+			Html::hidden( 'bm-wikithon', $this->wikithon ) .
+			( $slice->offset > 0 ? Html::hidden( 'bm-offset', (string)$slice->offset ) : '' ) .
+			Html::rawElement( 'fieldset', [ 'class' => 'ext-benangmerah-choose' ],
+				Html::element( 'legend', [],
+					$this->msg( 'benangmerah-waiting-legend' )->plaintextParams( $name )->text() ) .
+				Html::rawElement( 'ol', [ 'class' => 'ext-benangmerah-member-list' ] +
+					( $slice->offset > 0 ? [ 'start' => (string)$slice->first() ] : [] ), $items )
+			) .
+			Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-buttons' ],
+				$this->button( $this->msg( 'benangmerah-waiting-fill' )->text(),
+					[ 'name' => 'bm-fill', 'value' => 'ticked' ],
+					'cdx-button--action-progressive cdx-button--weight-primary' ) .
+				$this->button(
+					$this->msg( 'benangmerah-waiting-fill-all' )->numParams( $slice->count() )->text(),
+					[ 'name' => 'bm-fill', 'value' => 'all' ]
+				)
+			)
+		) . $pager;
+	}
+
+	/**
+	 * @param string $fragment Where on the page the form leads, if anywhere
+	 * @param string $body HTML
+	 * @return string HTML form that reloads this page with what it holds
+	 */
+	private function reloadForm( string $fragment, string $body ): string {
+		return Html::rawElement( 'form', [
+			'method' => 'get',
+			'action' => $this->getConfig()->get( MainConfigNames::Script ) .
+				( $fragment === '' ? '' : "#$fragment" ),
+			'class' => 'ext-benangmerah-form',
+		], Html::hidden( 'title', $this->getPageTitle()->getPrefixedDBkey() ) . $body );
+	}
+
+	/**
+	 * A Codex field: label and control.
+	 *
+	 * @param string $inputId
+	 * @param string $label
+	 * @param string $control HTML
+	 * @return string HTML
+	 */
+	private function field( string $inputId, string $label, string $control ): string {
+		return Html::rawElement( 'div', [ 'class' => 'cdx-field' ],
+			Html::rawElement( 'div', [ 'class' => 'cdx-label' ],
+				Html::rawElement( 'label', [ 'class' => 'cdx-label__label', 'for' => $inputId ],
+					Html::element( 'span', [ 'class' => 'cdx-label__label__text' ], $label ) )
+			) . Html::rawElement( 'div', [ 'class' => 'cdx-field__control' ], $control )
+		);
+	}
+
+	/**
+	 * @param string $text
+	 * @param array $attribs
+	 * @param string $modifiers Codex button classes
+	 * @return string HTML
+	 */
+	private function button( string $text, array $attribs, string $modifiers = '' ): string {
+		return Html::element( 'button', $attribs + [
+			'type' => 'submit',
+			'class' => trim( "cdx-button $modifiers" ),
+		], $text );
+	}
+
+	/**
+	 * @param string $key
+	 * @return string HTML paragraph of the message
+	 */
+	private function paragraph( string $key ): string {
+		return Html::element( 'p', [ 'class' => 'ext-benangmerah-none' ], $this->msg( $key )->text() );
 	}
 }

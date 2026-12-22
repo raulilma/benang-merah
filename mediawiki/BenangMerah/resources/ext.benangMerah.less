@@ -619,6 +619,15 @@ div.ext-benangmerah-scroll > table {
 			min-width: 0;
 		}
 	}
+
+	// Codex keeps a button's words on one line and cuts off what does not
+	// fit. The buttons under the list of proposals that wait say what they
+	// put in the form, in more words than fit there, so they wrap instead.
+	.ext-benangmerah-waiting .cdx-button {
+		padding-top: @spacing-25;
+		padding-bottom: @spacing-25;
+		white-space: normal;
+	}
 }
 
 // The reading box on a proposal's page, after the page's own content.
