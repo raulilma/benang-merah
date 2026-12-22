@@ -1,0 +1,647 @@
+{
+  "experiment": "Second look: which ONNX file",
+  "description": "The exports of each second model, tried in the order of issue #367, against the scores of the model its authors published (second_look_upstream.json), on 400 pairs of NusaX validation sentences; every run is kept, with its CPU. The file used is the first that reaches a Pearson correlation of 0.98 in every run that checked it.",
+  "split": "valid",
+  "seed": 20261203,
+  "data": {
+    "nusax_commit": "75b0be5d982348332509f296e10d9bf9cb66d60f",
+    "sha256": {
+      "test.csv": "0082161de28a0a17a85fc6e02fc07a2e2514d8dd7f344ead95a88aa86dc706cc",
+      "valid.csv": "fd148ce931676460bb89ce94205f5cea3fb0fbd1fc4b561a016dc25ceb8e049a",
+      "lexicon/acehnese.csv": "48ba2911df2a131bc2fb13d5cf6399b875e7bdb06fc5367867c73f02db7da55e",
+      "lexicon/balinese.csv": "843fea727186b4d58cfabec72bd40c9ad270e15272a1817f610fcd58d4cab629",
+      "lexicon/banjarese.csv": "7f2af3264e3601e2a5ea6089b5b03afab1c6c2c7332bf0dd205850dcf49535c0",
+      "lexicon/buginese.csv": "fc1e0de2e2ebae91705b6698ee51ccb9f9c3154d3a5455d746c8a2e065621ba8",
+      "lexicon/javanese.csv": "6a849835e3ed31ad69163ca54f32d13c3c6e2bb3c2150e7897ac972584fcc153",
+      "lexicon/madurese.csv": "409ddc815de53dc0c4966bd69a9e69e771c9f07e666515f4aeceeef03deebd20",
+      "lexicon/minangkabau.csv": "35329fe72757766f40458542c0e76d60a848a04dc2ecdfaa7c24120b85381aed",
+      "lexicon/ngaju.csv": "46fc3d86b3aca9c33869d36906249fa72b9d6c33b518e5227781a65bf45ca61a",
+      "lexicon/sundanese.csv": "43e86c4a28b1cf51712fb80018edd631ca44c17718751df8ff9a1e726c173f2f",
+      "lexicon/toba_batak.csv": "1939848cf0d69398e0f6b31aa6f26891bfca75583e26ecb76bc0ef9ffeccc20b",
+      "sentiment/indonesian/test.csv": "43b612ed6fde972c752ab9fa8b2ce290d9ffa06b176b732fcef2a947cb94a161"
+    }
+  },
+  "models": {
+    "bge-reranker": {
+      "model": {
+        "name": "bge-reranker",
+        "kind": "reranker",
+        "licence": "Apache-2.0",
+        "upstream": "BAAI/bge-reranker-v2-m3",
+        "upstream_revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+        "max_tokens": 512,
+        "tokenizer": {
+          "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+          "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+          "path": "tokenizer.json",
+          "bytes": 17082900,
+          "sha256": "8bf8afbfd11306bd872018c53bfdf2e160a56f8edbcf49933324404791c148d3"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-22T14:45:58+00:00",
+        "repository_commit": "fd6a2a4f65c616e33142e41219cb285f79a32f13",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759398400,
+          "system": "Linux 7.0.0-1024-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.3.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "pairs": 400,
+        "match": 0.98,
+        "runs": [
+          {
+            "cpu": "AMD EPYC 9V74 80-Core Processor",
+            "cpu_features": ["avx", "avx2", "fma", "f16c", "avx512f", "avx512bw", "avx512vl", "avx512_vnni", "avx512_bf16"],
+            "onnxruntime": "1.32.0",
+            "threads": 4,
+            "checks": [
+              {
+                "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+                "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+                "path": "onnx/model_quantized.onnx",
+                "bytes": 570727094,
+                "sha256": "912fc1215c2dbff6499700534bd8d31253af01573861abbfc43afd1fab6cce5d",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 99.6261,
+                "pearson": 0.9982,
+                "largest_difference": 1.4581,
+                "passes": true
+              },
+              {
+                "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+                "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+                "path": "onnx/model_uint8.onnx",
+                "bytes": 570727094,
+                "sha256": "753fd4a83b13c66f06c3cdc8734397399b7301274900f34a36afa68589a4c1f9",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 188.8932,
+                "pearson": 0.998,
+                "largest_difference": 1.4836,
+                "passes": true
+              }
+            ]
+          },
+          {
+            "cpu": "AMD EPYC 9V45 96-Core Processor",
+            "cpu_features": ["avx", "avx2", "fma", "f16c", "avx512f", "avx512bw", "avx512vl", "avx512_vnni", "avx512_bf16", "avx_vnni"],
+            "onnxruntime": "1.32.0",
+            "threads": 4,
+            "checks": [
+              {
+                "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+                "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+                "path": "onnx/model_quantized.onnx",
+                "bytes": 570727094,
+                "sha256": "912fc1215c2dbff6499700534bd8d31253af01573861abbfc43afd1fab6cce5d",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 51.7826,
+                "pearson": 0.9982,
+                "largest_difference": 1.4581,
+                "passes": true
+              },
+              {
+                "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+                "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+                "path": "onnx/model_uint8.onnx",
+                "bytes": 570727094,
+                "sha256": "753fd4a83b13c66f06c3cdc8734397399b7301274900f34a36afa68589a4c1f9",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 91.3706,
+                "pearson": 0.998,
+                "largest_difference": 1.4836,
+                "passes": true
+              }
+            ]
+          },
+          {
+            "cpu": "AMD EPYC 9V74 80-Core Processor",
+            "cpu_features": ["avx", "avx2", "fma", "f16c", "avx512f", "avx512bw", "avx512vl", "avx512_vnni", "avx512_bf16"],
+            "onnxruntime": "1.32.0",
+            "threads": 4,
+            "checks": [
+              {
+                "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+                "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+                "path": "onnx/model_quantized.onnx",
+                "bytes": 570727094,
+                "sha256": "912fc1215c2dbff6499700534bd8d31253af01573861abbfc43afd1fab6cce5d",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 96.7589,
+                "pearson": 0.9982,
+                "largest_difference": 1.4581,
+                "passes": true
+              },
+              {
+                "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+                "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+                "path": "onnx/model_uint8.onnx",
+                "bytes": 570727094,
+                "sha256": "753fd4a83b13c66f06c3cdc8734397399b7301274900f34a36afa68589a4c1f9",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 188.5703,
+                "pearson": 0.998,
+                "largest_difference": 1.4836,
+                "passes": true
+              }
+            ]
+          },
+          {
+            "cpu": "AMD EPYC 9V74 80-Core Processor",
+            "cpu_features": ["avx", "avx2", "fma", "f16c", "avx512f", "avx512bw", "avx512vl", "avx512_vnni", "avx512_bf16"],
+            "onnxruntime": "1.32.0",
+            "threads": 4,
+            "checks": [
+              {
+                "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+                "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+                "path": "onnx/model_quantized.onnx",
+                "bytes": 570727094,
+                "sha256": "912fc1215c2dbff6499700534bd8d31253af01573861abbfc43afd1fab6cce5d",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 109.8419,
+                "pearson": 0.9982,
+                "largest_difference": 1.4581,
+                "passes": true
+              },
+              {
+                "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+                "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+                "path": "onnx/model_uint8.onnx",
+                "bytes": 570727094,
+                "sha256": "753fd4a83b13c66f06c3cdc8734397399b7301274900f34a36afa68589a4c1f9",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 209.9635,
+                "pearson": 0.998,
+                "largest_difference": 1.4836,
+                "passes": true
+              }
+            ]
+          },
+          {
+            "cpu": "AMD EPYC 7763 64-Core Processor",
+            "cpu_features": ["avx", "avx2", "fma", "f16c"],
+            "onnxruntime": "1.32.0",
+            "threads": 4,
+            "checks": [
+              {
+                "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+                "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+                "path": "onnx/model_quantized.onnx",
+                "bytes": 570727094,
+                "sha256": "912fc1215c2dbff6499700534bd8d31253af01573861abbfc43afd1fab6cce5d",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 197.0642,
+                "pearson": 0.9985,
+                "largest_difference": 1.0854,
+                "passes": true
+              },
+              {
+                "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+                "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+                "path": "onnx/model_uint8.onnx",
+                "bytes": 570727094,
+                "sha256": "753fd4a83b13c66f06c3cdc8734397399b7301274900f34a36afa68589a4c1f9",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 239.7373,
+                "pearson": 0.9982,
+                "largest_difference": 1.2702,
+                "passes": true
+              }
+            ]
+          }
+        ],
+        "chosen": "onnx/model_quantized.onnx"
+      }
+    },
+    "gte-reranker": {
+      "model": {
+        "name": "gte-reranker",
+        "kind": "reranker",
+        "licence": "Apache-2.0",
+        "upstream": "Alibaba-NLP/gte-multilingual-reranker-base",
+        "upstream_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+        "max_tokens": 512,
+        "tokenizer": {
+          "repo": "onnx-community/gte-multilingual-reranker-base",
+          "revision": "ee64367e35a2db0da46bb6497e13a18f8bd585cb",
+          "path": "tokenizer.json",
+          "bytes": 17082999,
+          "sha256": "3ffb37461c391f096759f4a9bbbc329da0f36952f88bab061fcf84940c022e98"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-22T14:35:53+00:00",
+        "repository_commit": "20af68ac93d71b2a0225e1dd162137fc2bee25f6",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+          "logical_cpus": 4,
+          "memory_bytes": 16758362112,
+          "system": "Linux 7.0.0-1024-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.3.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "pairs": 400,
+        "match": 0.98,
+        "runs": [
+          {
+            "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+            "cpu_features": ["avx", "avx2", "fma", "f16c", "avx512f", "avx512bw", "avx512vl", "avx512_vnni"],
+            "onnxruntime": "1.32.0",
+            "threads": 4,
+            "checks": [
+              {
+                "repo": "onnx-community/gte-multilingual-reranker-base",
+                "revision": "ee64367e35a2db0da46bb6497e13a18f8bd585cb",
+                "path": "onnx/model_quantized.onnx",
+                "bytes": 340858200,
+                "sha256": "ccf51dba7f8aa9205753761cfaa68c55f741792501463a3bf25d7e5bcdac7c35",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 41.4219,
+                "pearson": 0.9671,
+                "largest_difference": 2.2166,
+                "passes": false
+              },
+              {
+                "repo": "onnx-community/gte-multilingual-reranker-base",
+                "revision": "ee64367e35a2db0da46bb6497e13a18f8bd585cb",
+                "path": "onnx/model_uint8.onnx",
+                "bytes": 340858200,
+                "sha256": "42593339249e2d0c3e3e0a28fe12c0b099d78ebc594e6d710db00d941580063f",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 90.0262,
+                "pearson": 0.9626,
+                "largest_difference": 2.1567,
+                "passes": false
+              },
+              {
+                "repo": "onnx-community/gte-multilingual-reranker-base",
+                "revision": "ee64367e35a2db0da46bb6497e13a18f8bd585cb",
+                "path": "onnx/model_fp16.onnx",
+                "bytes": 629118152,
+                "sha256": "baba50ee1c61dfc47601ca54518d325eab03560fd06c4b45685cc4ecc4514df4",
+                "bits": 16,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 99.6886,
+                "pearson": 1.0,
+                "largest_difference": 0.0106,
+                "passes": true
+              }
+            ]
+          }
+        ],
+        "chosen": "onnx/model_fp16.onnx"
+      }
+    },
+    "mdeberta-nli": {
+      "model": {
+        "name": "mdeberta-nli",
+        "kind": "entailment",
+        "licence": "MIT",
+        "upstream": "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7",
+        "upstream_revision": "b5113eb38ab63efdd7f280f8c144ea8b13f978ce",
+        "max_tokens": 512,
+        "tokenizer": {
+          "repo": "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7",
+          "revision": "b5113eb38ab63efdd7f280f8c144ea8b13f978ce",
+          "path": "tokenizer.json",
+          "bytes": 16316151,
+          "sha256": "e23095eb61ba944c7be3a5d3e8ec19e37ce7ced0daa03550bde03e83c21b3f8a"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-22T14:36:25+00:00",
+        "repository_commit": "20af68ac93d71b2a0225e1dd162137fc2bee25f6",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 9V45 96-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759398400,
+          "system": "Linux 7.0.0-1024-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.3.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "pairs": 400,
+        "match": 0.98,
+        "runs": [
+          {
+            "cpu": "AMD EPYC 9V45 96-Core Processor",
+            "cpu_features": ["avx", "avx2", "fma", "f16c", "avx512f", "avx512bw", "avx512vl", "avx512_vnni", "avx512_bf16", "avx_vnni"],
+            "onnxruntime": "1.32.0",
+            "threads": 4,
+            "checks": [
+              {
+                "repo": "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7",
+                "revision": "b5113eb38ab63efdd7f280f8c144ea8b13f978ce",
+                "path": "onnx/model_quantized.onnx",
+                "bytes": 338679133,
+                "sha256": "18307c3bcb5d896a624c077af061b259d341829f3d13c8b3d49a044e28d4fe6a",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 27.5059,
+                "pearson": 0.4843,
+                "largest_difference": 6.748,
+                "passes": false
+              },
+              {
+                "repo": "onnx-community/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7-ONNX",
+                "revision": "cdc8277b4682665e2f2e87cd83da7da07b153d75",
+                "path": "onnx/model_uint8.onnx",
+                "bytes": 338341647,
+                "sha256": "ff86c77b089dcef4d46e7ed9d3659c643f0f1bc9b09d6c04cb0a524dca353003",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 39.3665,
+                "pearson": 0.5092,
+                "largest_difference": 7.148,
+                "passes": false
+              },
+              {
+                "repo": "onnx-community/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7-ONNX",
+                "revision": "cdc8277b4682665e2f2e87cd83da7da07b153d75",
+                "path": "onnx/model_fp16.onnx",
+                "bytes": 558876618,
+                "sha256": "270f13492e854826361b5cba565941f34318e9a0f55ffa021728b54eaa72db9c",
+                "bits": 16,
+                "pearson": null,
+                "passes": false,
+                "problem": "Fail: [ONNXRuntimeError] : 1 : FAIL : Load model from /home/runner/work/_temp/models/onnx-community--mDeBERTa-v3-base-xnli-multilingual-nli-2mil7-ONNX/cdc8277b4682665e2f2e87cd83da7da07b153d75/onnx/model_fp16.onnx failed:Type Error: Type (tensor(float16)) of output arg (/deberta/embeddings/Cast_output_0) of node (/deberta/embeddings/Cast) does not match expected type (tensor(float))."
+              },
+              {
+                "repo": "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7",
+                "revision": "b5113eb38ab63efdd7f280f8c144ea8b13f978ce",
+                "path": "onnx/model.onnx",
+                "bytes": 1116115065,
+                "sha256": "e9238a33e07411eae1d1cef1d5f22e5f556717ce586c827581bb59598a45fe37",
+                "bits": 32,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 58.9049,
+                "pearson": 1.0,
+                "largest_difference": 0.0001,
+                "passes": true
+              }
+            ]
+          }
+        ],
+        "chosen": "onnx/model.onnx"
+      }
+    },
+    "mmarco-minilm": {
+      "model": {
+        "name": "mmarco-minilm",
+        "kind": "reranker",
+        "licence": "Apache-2.0",
+        "upstream": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+        "upstream_revision": "1427fd652930e4ba29e8149678df786c240d8825",
+        "max_tokens": 512,
+        "tokenizer": {
+          "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+          "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+          "path": "tokenizer.json",
+          "bytes": 17082660,
+          "sha256": "62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-22T14:46:12+00:00",
+        "repository_commit": "fd6a2a4f65c616e33142e41219cb285f79a32f13",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "Intel(R) Xeon(R) 6975P-C",
+          "logical_cpus": 4,
+          "memory_bytes": 16463368192,
+          "system": "Linux 7.0.0-1021-aws",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.3.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "pairs": 400,
+        "match": 0.98,
+        "runs": [
+          {
+            "cpu": "AMD EPYC 9V45 96-Core Processor",
+            "cpu_features": ["avx", "avx2", "fma", "f16c", "avx512f", "avx512bw", "avx512vl", "avx512_vnni", "avx512_bf16", "avx_vnni"],
+            "onnxruntime": "1.32.0",
+            "threads": 4,
+            "checks": [
+              {
+                "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+                "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+                "path": "onnx/model_qint8_avx512_vnni.onnx",
+                "bytes": 118620017,
+                "sha256": "1825907d6c1a9001ff78124780bbde20a614a8c3df3b63409cf3c72c6fe5c8b4",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 6.2712,
+                "pearson": 0.9977,
+                "largest_difference": 1.2037,
+                "passes": true
+              },
+              {
+                "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+                "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+                "path": "onnx/model_quint8_avx2.onnx",
+                "bytes": 118620016,
+                "sha256": "6c2513767fb63d008a4377bef7a7a3555433d9436342bb53e35a3a72ffc52d4b",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 9.6619,
+                "pearson": 0.9974,
+                "largest_difference": 0.8586,
+                "passes": true
+              }
+            ]
+          },
+          {
+            "cpu": "AMD EPYC 9V74 80-Core Processor",
+            "cpu_features": ["avx", "avx2", "fma", "f16c", "avx512f", "avx512bw", "avx512vl", "avx512_vnni", "avx512_bf16"],
+            "onnxruntime": "1.32.0",
+            "threads": 4,
+            "checks": [
+              {
+                "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+                "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+                "path": "onnx/model_qint8_avx512_vnni.onnx",
+                "bytes": 118620017,
+                "sha256": "1825907d6c1a9001ff78124780bbde20a614a8c3df3b63409cf3c72c6fe5c8b4",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 12.2111,
+                "pearson": 0.9977,
+                "largest_difference": 1.2037,
+                "passes": true
+              },
+              {
+                "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+                "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+                "path": "onnx/model_quint8_avx2.onnx",
+                "bytes": 118620016,
+                "sha256": "6c2513767fb63d008a4377bef7a7a3555433d9436342bb53e35a3a72ffc52d4b",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 19.7317,
+                "pearson": 0.9974,
+                "largest_difference": 0.8586,
+                "passes": true
+              }
+            ]
+          },
+          {
+            "cpu": "AMD EPYC 7763 64-Core Processor",
+            "cpu_features": ["avx", "avx2", "fma", "f16c"],
+            "onnxruntime": "1.32.0",
+            "threads": 4,
+            "checks": [
+              {
+                "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+                "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+                "path": "onnx/model_qint8_avx512_vnni.onnx",
+                "bytes": 118620017,
+                "sha256": "1825907d6c1a9001ff78124780bbde20a614a8c3df3b63409cf3c72c6fe5c8b4",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 20.5653,
+                "pearson": 0.9969,
+                "largest_difference": 1.2501,
+                "passes": true
+              },
+              {
+                "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+                "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+                "path": "onnx/model_quint8_avx2.onnx",
+                "bytes": 118620016,
+                "sha256": "6c2513767fb63d008a4377bef7a7a3555433d9436342bb53e35a3a72ffc52d4b",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 23.8443,
+                "pearson": 0.9974,
+                "largest_difference": 1.0426,
+                "passes": true
+              }
+            ]
+          },
+          {
+            "cpu": "AMD EPYC 7763 64-Core Processor",
+            "cpu_features": ["avx", "avx2", "fma", "f16c"],
+            "onnxruntime": "1.32.0",
+            "threads": 4,
+            "checks": [
+              {
+                "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+                "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+                "path": "onnx/model_qint8_avx512_vnni.onnx",
+                "bytes": 118620017,
+                "sha256": "1825907d6c1a9001ff78124780bbde20a614a8c3df3b63409cf3c72c6fe5c8b4",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 22.609,
+                "pearson": 0.9969,
+                "largest_difference": 1.2501,
+                "passes": true
+              },
+              {
+                "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+                "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+                "path": "onnx/model_quint8_avx2.onnx",
+                "bytes": 118620016,
+                "sha256": "6c2513767fb63d008a4377bef7a7a3555433d9436342bb53e35a3a72ffc52d4b",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 23.9522,
+                "pearson": 0.9974,
+                "largest_difference": 1.0426,
+                "passes": true
+              }
+            ]
+          },
+          {
+            "cpu": "Intel(R) Xeon(R) 6975P-C",
+            "cpu_features": ["avx", "avx2", "fma", "f16c", "avx512f", "avx512bw", "avx512vl", "avx512_vnni", "avx512_bf16", "avx512_fp16", "avx_vnni", "amx_tile", "amx_int8", "amx_bf16"],
+            "onnxruntime": "1.32.0",
+            "threads": 4,
+            "checks": [
+              {
+                "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+                "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+                "path": "onnx/model_qint8_avx512_vnni.onnx",
+                "bytes": 118620017,
+                "sha256": "1825907d6c1a9001ff78124780bbde20a614a8c3df3b63409cf3c72c6fe5c8b4",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 10.0858,
+                "pearson": 0.9977,
+                "largest_difference": 1.2037,
+                "passes": true
+              },
+              {
+                "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+                "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+                "path": "onnx/model_quint8_avx2.onnx",
+                "bytes": 118620016,
+                "sha256": "6c2513767fb63d008a4377bef7a7a3555433d9436342bb53e35a3a72ffc52d4b",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 16.7222,
+                "pearson": 0.9974,
+                "largest_difference": 0.8586,
+                "passes": true
+              }
+            ]
+          }
+        ],
+        "chosen": "onnx/model_qint8_avx512_vnni.onnx"
+      }
+    }
+  }
+}
