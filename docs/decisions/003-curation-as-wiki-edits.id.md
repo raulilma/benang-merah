@@ -9,6 +9,8 @@
 
 Sejak [#163](https://github.com/raulilma/benang-merah/pull/163), kurator juga bisa memindahkan usulan antarkelompok serta dari dan ke suara unik, dan membuat kelompok baru dari sebagian usulan. Sejak [#176](https://github.com/raulilma/benang-merah/pull/176), impor baru membawa serta kerja kurator, usulan demi usulan, dan hanya `--force` yang memulai lagi dari kelompok buatan mesin ([saat mesin berjalan lagi](../../mediawiki/README.md#when-the-engine-runs-again), bahasa Inggris). Jadi akibat ketiga di bawah tidak berlaku lagi.
 
+Sejak [#346](https://github.com/raulilma/benang-merah/pull/346), hak kurator hanya mencakup pengelompokan, dan hak kedua, `benangmerah-consent`, mencakup catatan persetujuan, log persetujuan, dan alasan sebuah usulan ditahan dari kutipan. Tuan rumah yang memutuskan siapa memegang hak yang mana ([hak](../../mediawiki/README.md#rights), bahasa Inggris), jadi pertanyaan terbuka pertama di bawah kini menjadi dua: siapa yang mengelompokkan, dan siapa yang mengelola catatan persetujuan.
+
 ## Latar belakang
 
 Memutuskan usulan mana yang dikelompokkan bersama, apa nama sebuah kelompok, dan kelompok mana yang paling penting akan mengubah cara gagasan anak muda dilihat. Keputusan seperti itu perlu terlihat, jelas siapa yang membuatnya, dan mudah dibatalkan. Wiki sudah memberi setiap suntingan riwayat, nama penyunting, ringkasan, dan tombol batalkan, dan sudah punya cara memberi hak kepada orang-orang yang dipercayainya.

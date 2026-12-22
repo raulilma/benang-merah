@@ -35,7 +35,7 @@ For these signs to be checked at all:
 
 - **The host wiki and its community** decide whether, where and how the tool is deployed on their platform.
 - **A youth panel** of eight to twelve contributors from different regions and languages, paid for their time, meets monthly. It decides the questions listed at the end of the principles, ratifies or changes the draft principles with the host wiki, and can block a change to the principles or to what contributors see. Its decisions are written up as [decision records](decisions/README.md).
-- **Curators and juries** decide which ideas matter. Curators are the staff and jurors the host wiki trusts to review groups. The tool only shows them the shape of what was written.
+- **Curators and juries** decide which ideas matter. Curators are whoever the host wiki gives the right to review groups; it decides who they are, and which of them also keep the consent records. The tool only shows them the shape of what was written.
 
 [GOVERNANCE.md](../GOVERNANCE.md) says how this works: how the panel is chosen, paid and kept safe, how it blocks a change, and what holds until it exists.
 

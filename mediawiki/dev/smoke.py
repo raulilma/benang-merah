@@ -4,7 +4,8 @@
 smoke.sh starts the web server and runs this script. It checks, over HTTP:
 
 - the list and result views, in English and Indonesian, for readers, and the
-  styles they load; and that only a curator sees the flagged proposals, each
+  styles they load; and that only a curator with the consent right sees the
+  flagged proposals, each
   with its reasons in the reader's language and the engine's own note, which
   is in English only, after them, labelled as such;
 - that each wide table of the extension, the list of results and the table of
@@ -86,8 +87,9 @@ Then consent, on a proposal that the Writer account writes and a result that
 quotes it: it is used once its author says yes, and withdrawn at once when the
 author takes the yes back, when the Classmate account says yes on the
 author's page, or when the author says no; in opt-out mode it is used without
-the author's yes; only a curator can record consent given outside the wiki,
-on Special:BenangMerahConsent, in a log that readers cannot see, and a
+the author's yes; only a curator with the consent right can record consent
+given outside the wiki, on Special:BenangMerahConsent, in a log that readers
+cannot see, and a
 recorded withdrawal wins over the author's yes; a moved proposal is followed,
 with or without a redirect; and a consent setting that cannot be used keeps
 every proposal out of the views and stops the export, saying why. With
@@ -124,6 +126,14 @@ place of the extension's 1,000, a curator account of the check's own records
 consent for one proposal, then for two at once; the next is refused with
 MediaWiki's message for a rate limit and recorded nowhere, and saved once the
 extension's limit is back.
+
+Then the two rights: as set up by default, the Admin and Curator accounts
+hold both the curator right and the consent right. Once a wiki gives them
+apart, an account with the curator right only gets the curator controls but
+no consent page, no consent log and no flagged proposal or reason, and one
+with the consent right only gets those and no curator control; and once a
+wiki takes the curator right from administrators, as docs/before-real-data.md
+suggests, Admin loses the consent right with it, while Curator keeps both.
 
 Then which pages are proposals: a page in Writer's user space that uses the
 response template, in a result next to a proposal, is neither quoted, linked
@@ -211,7 +221,7 @@ page size limit are timed on a web server of their own, and the table is
 printed, kept as bench.md in the work folder and added to the summary of a
 GitHub Actions run. With those results it checks that the
 groups, the unique voices and the flagged proposals of a result (which only
-curators see), the table of
+curators with the consent right see), the table of
 groups on its result page, the proposals of a long group and the list of
 results come a page at a time, each page saying what it shows, the list by the
 results its reader may read only, and that a result larger than a page of the
@@ -448,7 +458,8 @@ READING_SCREENED = "WikithonResponse:Smoke_test_reading_screened"
 READING_UNREVIEWED = "WikithonResponse:Smoke_test_reviewed_reading"
 READING_MISSING = "WikithonResponse:Smoke_test_reading_missing"
 READING_CLOSE_TITLE = "Usulan sintetis kanggo nguji kothak wacan"
-# A result with what the engine's screening found, which only curators see.
+# A result with what the engine's screening found, which only curators with the
+# consent right see.
 REASONS_WIKITHON = "Wikithon:Smoke_test_reasons"
 REASONS_RESULT_PAGE = f"BenangMerah:{REASONS_WIKITHON}"
 REASONS_IMPORTED_WIKITHON = "Wikithon:Smoke_test_reasons_import"
@@ -2346,7 +2357,7 @@ def check_consent(
         write(writer, WRITER_PAGE, "yes", "Smoke test: say yes again")
         shown(WRITER_PAGE, "back in opt-in mode, once its author says yes again")
 
-        # Only a curator records consent given outside the wiki.
+        # Only a curator with the consent right records consent given outside the wiki.
         write(classmate, WRITER_PAGE, "", "Smoke test: take someone else's yes away")
         withdrawn("once another user takes the author's yes away")
         form_page = f"Special:BenangMerahConsent/{WRITER_PAGE}"
@@ -2364,7 +2375,7 @@ def check_consent(
         )
         check(
             not offered and not records(curator),
-            "a user without the curator right gets no consent form, and a post records nothing",
+            "a user without the consent right gets no consent form, and a post records nothing",
         )
         # The writer's own yes, given outside the wiki; a guardian's agreement is
         # another record (see check_guardian).
@@ -2379,7 +2390,7 @@ def check_consent(
             "the record is in the Benang Merah log, with its reason",
             json.dumps(entries)[:300],
         )
-        check(not records(anon), "readers without the curator right do not see the log")
+        check(not records(anon), "readers without the consent right do not see the log")
 
         # A moved proposal is followed, with or without a redirect.
         moved(WRITER_PAGE, MOVED_PAGE, redirect=True)
@@ -2947,6 +2958,118 @@ def check_consent_limit(base: str, mw: Path, work: Path, credentials: dict[str, 
         # A failure above is the one to report.
         with contextlib.suppress(SystemExit):
             clean_up()
+
+
+def check_rights_apart(base: str, mw: Path, work: Path, credentials: dict[str, str]) -> None:
+    """The curator right and the consent right. As set up by default, both go to
+    administrators and to the Benang Merah curators, as the curator right alone
+    did before the consent right existed. A wiki can give them apart, so that
+    some curators group proposals without seeing anything about their writers;
+    and a wiki that takes the curator right from administrators, as
+    docs/before-real-data.md suggests, takes the consent right with it."""
+    admin = Session(base)
+    admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
+    both = {"benangmerah-curate", "benangmerah-consent"}
+    view = f"Special:BenangMerah/{EXAMPLE}"
+    flagged = "No text in any language"
+
+    def rights(session: Session) -> set[str]:
+        """The extension's rights that an account holds."""
+        info = session.api(action="query", meta="userinfo", uiprop="rights")["query"]["userinfo"]
+        return {right for right in info.get("rights", []) if right.startswith("benangmerah-")}
+
+    def consent_page(session: Session) -> tuple[bool, str]:
+        """Whether an account gets the form on Special:BenangMerahConsent, and the page's text."""
+        _, _, html = session.get("index.php", title="Special:BenangMerahConsent", uselang="en")
+        text = " ".join(unescape(re.sub(r"<[^>]+>", " ", content_of(html))).split())
+        return any("wpReason" in form["fields"] for form in forms_of(html)), text
+
+    def log_entries(session: Session) -> int:
+        """How many entries of the consent log an account can read, through the API."""
+        answer = session.api(action="query", list="logevents", letype="benangmerah", lelimit="50")
+        return len(answer["query"]["logevents"])
+
+    def refused(session: Session) -> bool:
+        """Whether Special:BenangMerahConsent refuses an account, naming what it may not do."""
+        form, text = consent_page(session)
+        return not form and "keep Benang Merah consent records" in text
+
+    check(
+        rights(admin) == both and rights(curator) == both,
+        "as set up by default, administrators and the Benang Merah curators hold both the curator"
+        " right and the consent right",
+        f"Admin: {sorted(rights(admin))}, Curator: {sorted(rights(curator))}",
+    )
+    _, _, html = curator.get("index.php", title=view, uselang="en")
+    check(
+        flagged in html and log_entries(curator) > 0,
+        "Curator sees the flagged proposals of the example result and reads the consent log",
+    )
+
+    # Names new at each run, which every page shows, unlike the proposals' titles.
+    stamp = int(time.time())
+    accounts = {
+        "youth-curator": f"Grouping volunteer {stamp}",
+        "consent-keeper": f"Consent keeper {stamp}",
+    }
+    password = secrets.token_hex(12)
+    groups = {
+        "youth-curator": {"benangmerah-curate": True},
+        "consent-keeper": {"benangmerah-consent": True},
+        "sysop": {"benangmerah-curate": False},
+    }
+    try:
+        # As a wiki would set them in LocalSettings.php, which the extension's defaults follow.
+        other_settings(work, {"BenangMerahDevGroupPermissions": groups})
+        sessions = {}
+        for group, name in accounts.items():
+            run_maintenance(mw, "createAndPromote", "--custom-groups", group, name, password)
+            sessions[group] = Session(base)
+            sessions[group].login(name, password)
+        grouper, keeper = sessions["youth-curator"], sessions["consent-keeper"]
+
+        check(
+            rights(grouper) == {"benangmerah-curate"} and rights(keeper) == {"benangmerah-consent"},
+            "a group the wiki gives the curator right only holds that one, and one it gives the"
+            " consent right only holds that one",
+            f"{sorted(rights(grouper))}, {sorted(rights(keeper))}",
+        )
+        _, _, html = grouper.get("index.php", title=view, uselang="en")
+        check(
+            "wpEditToken" in html
+            and "ext-benangmerah-flags" not in html
+            and "Contoh_judul_templat" not in html
+            and flagged not in html,
+            "a curator with the curator right only gets the curator controls, and no flagged"
+            " proposal, reason or note",
+        )
+        check(
+            refused(grouper) and log_entries(grouper) == 0,
+            "and Special:BenangMerahConsent refuses them, saying what they may not do, and the"
+            " consent log shows them nothing",
+            consent_page(grouper)[1][:400],
+        )
+        _, _, html = keeper.get("index.php", title=view, uselang="en")
+        check(
+            flagged in html and "wpEditToken" not in html,
+            "an account with the consent right only sees the flagged proposals and gets no curator"
+            " control",
+        )
+        check(
+            consent_page(keeper)[0] and log_entries(keeper) == log_entries(curator) > 0,
+            "and gets the form on Special:BenangMerahConsent and reads the consent log",
+        )
+        check(
+            rights(admin) == set() and rights(curator) == both and refused(admin),
+            "a wiki that takes the curator right from administrators takes the consent right"
+            " with it, and Special:BenangMerahConsent refuses Admin, while Curator keeps both",
+            f"Admin: {sorted(rights(admin))}, Curator: {sorted(rights(curator))}",
+        )
+    finally:
+        other_settings(work, None)
+    check(rights(admin) == both, "with the wiki's own settings back, Admin holds both again")
 
 
 def check_answer_script(base: str, mw: Path, work: Path, credentials: dict[str, str]) -> None:
@@ -5659,9 +5782,10 @@ def check_empty_results(
 def check_screening_reasons(
     base: str, mw: Path, root: Path, work: Path, credentials: dict[str, str]
 ) -> None:
-    """What the engine's screening found is for curators only. The wiki's copy of a
-    result gives read_first in its place, however the result arrives, and the wiki
-    keeps the reasons apart from the page, where only the curators' view reads them.
+    """What the engine's screening found is for curators with the consent right
+    only. The wiki's copy of a result gives read_first in its place, however the
+    result arrives, and the wiki keeps the reasons apart from the page, where only
+    their view reads them.
     Then, with the result kept from readers who are not curators, the list of
     results leaves it out for them, and a page that embeds it links to it."""
     curator = Session(base)
@@ -6731,7 +6855,8 @@ def check_paging(
 ) -> None:
     """Long lists come a page at a time, and each page says what it shows: the
     groups, the unique voices and the flagged proposals of a result (which only
-    curators see), the table of groups on the result page, the proposals of a
+    curators with the consent right see), the table of groups on the result page, the
+    proposals of a
     group, and the list of results, by the results its reader may read."""
     data = make_scale.result(1000)
     groups, unique, flags = len(data["groups"]), len(data["unique"]), len(data["flags"])
@@ -6772,7 +6897,8 @@ def check_paging(
         "a link to group g120 opens the page of groups that holds it",
     )
 
-    # The flagged proposals, which only curators see, and the table of groups on the result page.
+    # The flagged proposals, which only curators with the consent right see, and the table
+    # of groups on the result page.
     check(
         flag_rows(html) == 0 and "Showing flagged proposals" not in html,
         "a reader gets no list of flagged proposals, and no page of one",
@@ -7000,6 +7126,7 @@ def main() -> None:
     check_answer_script(args.base, args.mw, args.work, credentials)
     check_guardian(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_consent_limit(args.base, args.mw, args.work, credentials)
+    check_rights_apart(args.base, args.mw, args.work, credentials)
     check_proposal_pages(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_reviewed(args.base, args.mw, args.root, args.work, credentials, args.smw)
     check_pinned(args.base, args.mw, args.root, args.work, credentials, args.smw)

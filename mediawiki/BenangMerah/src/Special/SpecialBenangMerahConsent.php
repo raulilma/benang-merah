@@ -6,7 +6,7 @@ namespace MediaWiki\Extension\BenangMerah\Special;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentLog;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentRule;
 use MediaWiki\Extension\BenangMerah\Consent\GuardianRecord;
-use MediaWiki\Extension\BenangMerah\CurationService;
+use MediaWiki\Extension\BenangMerah\Rights;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Html\Html;
 use MediaWiki\HTMLForm\HTMLForm;
@@ -17,20 +17,21 @@ use MediaWiki\Title\Title;
 use MediaWiki\Title\TitleFactory;
 
 /**
- * Special:BenangMerahConsent: a curator records consent that the writer gave
- * outside the wiki, or that a parent or guardian agreed, or that the writer is
- * 18 or over, as the host's own registration shows (see GuardianRecord), or
- * that any of these was withdrawn, always with a reason. A record is for one
- * proposal or for several at once, one page per line; each page gets an entry
- * of its own in the Benang Merah log, which only curators can read (see
- * ConsentLog), with who recorded it and when. The latest record of each kind
- * for a proposal counts from the next view and the next export. The page
- * records only that consent was given; the wording a writer or a guardian
- * agrees to is the host's.
+ * Special:BenangMerahConsent: a user with the benangmerah-consent right (see
+ * Rights) records consent that the writer gave outside the wiki, or that a
+ * parent or guardian agreed, or that the writer is 18 or over, as the host's
+ * own registration shows (see GuardianRecord), or that any of these was
+ * withdrawn, always with a reason. A record is for one proposal or for several
+ * at once, one page per line; each page gets an entry of its own in the Benang
+ * Merah log, which only users with that right can read (see ConsentLog), with
+ * who recorded it and when. The latest record of each kind for a proposal
+ * counts from the next view and the next export. The page records only that
+ * consent was given; the wording a writer or a guardian agrees to is the
+ * host's.
  *
- * A page the curator may not read is skipped, and so is a title without a
- * page, with the same words, so that the form never tells whether a page
- * exists. Each page recorded counts towards the rate limit
+ * A page the user may not read is skipped, and so is a title without a page,
+ * with the same words, so that the form never tells whether a page exists.
+ * Each page recorded counts towards the rate limit
  * $wgRateLimits['benangmerah-consent'].
  *
  * Special:BenangMerahConsent/<page> fills in the page.
@@ -46,7 +47,7 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 	/** The key in $wgRateLimits: each page recorded counts once. */
 	public const RATE_LIMIT = 'benangmerah-consent';
 
-	/** The records a curator can make. */
+	/** The records the page can make. */
 	private const RECORDS = [
 		'benangmerah-consent-record-consent' => ConsentRule::RECORD_CONSENT,
 		'benangmerah-consent-record-withdraw' => ConsentRule::RECORD_WITHDRAW,
@@ -62,7 +63,7 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 	/** @var Title[] The pages the record was made for */
 	private array $pages = [];
 
-	/** @var string[] The titles given that name no page the curator may read, as typed */
+	/** @var string[] The titles given that name no page the user may read, as typed */
 	private array $skipped = [];
 
 	private string $record = '';
@@ -76,7 +77,7 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 		if ( property_exists( SpecialPage::class, 'mRestriction' ) ) {
 			// MediaWiki 1.43 checks the right through this property; 1.47 calls
 			// getRestriction() and has no such property.
-			$this->mRestriction = CurationService::RIGHT;
+			$this->mRestriction = Rights::CONSENT;
 		}
 		$this->log = $log;
 		$this->titleFactory = $titleFactory;
@@ -84,7 +85,7 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 
 	/** @inheritDoc */
 	public function getRestriction(): string {
-		return CurationService::RIGHT;
+		return Rights::CONSENT;
 	}
 
 	/** @inheritDoc */
@@ -111,7 +112,7 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 	protected function getFormFields() {
 		return [
 			'Page' => [
-				// Not 'exists': whether a page exists is checked with whether the curator
+				// Not 'exists': whether a page exists is checked with whether the user
 				// may read it, in onSubmit(), so that the form never tells.
 				'type' => 'title',
 				'required' => false,
@@ -172,7 +173,7 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 		$skipped = [];
 		foreach ( $names as $name ) {
 			$page = $this->titleFactory->newFromText( $name );
-			// A page the curator may not read is skipped like a title without a page, with
+			// A page the user may not read is skipped like a title without a page, with
 			// the same words, before anything else about it is looked at.
 			if ( !$page || !$page->canExist() || !$this->getAuthority()->definitelyCan( 'read', $page )
 				|| !$page->exists()
@@ -195,7 +196,7 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 		if ( $this->getUser()->pingLimiter( self::RATE_LIMIT, count( $pages ) ) ) {
 			return [ 'actionthrottledtext' ];
 		}
-		// Each page gets an entry of its own, which a curator can find and answer one by one.
+		// Each page gets an entry of its own, which can be found and answered one by one.
 		foreach ( $pages as $page ) {
 			$this->log->record( $this->getUser(), $page, $record, $reason );
 		}

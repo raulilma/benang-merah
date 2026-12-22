@@ -438,7 +438,21 @@ def _describe(error: Exception) -> str:
     )
 
 
+def _utf8_stdout() -> None:
+    """Write standard output in UTF-8 on every platform, as files are.
+
+    Before Python 3.15, Python on Windows writes a redirected standard output,
+    as in ``benang-merah report clusters.json > report.md``, in the system's
+    code page: other characters come out wrong, and one the code page lacks,
+    such as a letter of Balinese script, stops the run. Line endings stay as
+    the platform writes them, as in a file written with ``-o``."""
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(encoding="utf-8")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    _utf8_stdout()
     args = parser().parse_args(argv)
     debug = getattr(args, "debug", False)
     handler = logging.StreamHandler(sys.stderr)

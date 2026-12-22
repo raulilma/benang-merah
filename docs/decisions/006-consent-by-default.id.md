@@ -9,6 +9,8 @@
 
 Sejak [#191](https://github.com/raulilma/benang-merah/pull/191), persetujuan yang dicatat kurator adalah persetujuan penulisnya sendiri, yang diberikan di luar wiki, misalnya di atas kertas, sedangkan persetujuan orang tua atau wali punya catatan tersendiri. Secara bawaan, usulan yang penulisnya belum 18 tahun, atau tidak mengisi rentang usia, memerlukan keduanya: catatan wali melengkapi "ya" dari penulisnya, tidak pernah menggantikannya ([catatan wali](../runbook.id.md#catatan-wali)). Jadi persetujuan di luar wiki yang disebut keputusan di bawah adalah persetujuan penulisnya, bukan persetujuan orang tua atau wali.
 
+Sejak [#346](https://github.com/raulilma/benang-merah/pull/346), catatan persetujuan tersimpan di log yang hanya bisa dibaca pemegang hak `benangmerah-consent`, hak yang diberikan tuan rumah terpisah dari hak untuk mengelompokkan ([hak](../../mediawiki/README.md#rights), bahasa Inggris). Jadi akibat terakhir di bawah kini berlaku seperti itu, dan tuan rumah menjawab siapa yang boleh mencatat persetujuan wali dengan memberikan hak itu.
+
 ## Latar belakang
 
 [Batas aman](../principles.id.md#batas-aman-yang-tetap) menyatakan bahwa tidak ada tulisan asli anak muda yang dipakai tanpa persetujuan mereka, atau tanpa persetujuan orang tua atau wali bila mereka belum 18 tahun. Namun saat itu ekstensi masih mengekspor, mengelompokkan, dan mengutip setiap usulan, kecuali halamannya masuk kategori keluar (opt-out) ([#90](https://github.com/raulilma/benang-merah/issues/90)). Siapa pun yang bisa menyunting halaman bisa melepas kategori itu, halaman yang dipindahkan meninggalkannya di pengalihan, dan salah ketik di pengaturan menyebut kategori kosong sementara ekspor tetap berjalan.

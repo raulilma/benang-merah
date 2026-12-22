@@ -92,7 +92,7 @@ wfLoadExtension( 'BenangMerah' );
 
 Sebelum ekspor pertama, atur juga di `LocalSettings.php` ruang nama mana yang memuat usulan, properti mana yang memuat setiap kolom usulan, mode persetujuannya, dan siapa yang memerlukan [catatan wali](#catatan-wali). Semua itu dijelaskan di [README ekstensi](../mediawiki/README.md#configuration) (bahasa Inggris), termasuk bagian [Privasi](../mediawiki/README.md#privacy), yang perlu dibaca lebih dulu.
 
-Lalu jalankan `update.php`, yang membuat tiga tabel ekstensi: satu tempat Benang Merah mencatat jawaban setiap revisi baru sebuah usulan saat revisi itu disimpan, satu untuk temuan pemeriksaan mesin, yang hanya dilihat kurator, dan satu yang memberi tahu kotak bacaan hasil mana saja yang menyebut sebuah usulan. Setelah itu, catat jawaban revisi yang disimpan sebelumnya, sekali saja, sebelum ada yang mengubah templat respons:
+Lalu jalankan `update.php`, yang membuat tiga tabel ekstensi: satu tempat Benang Merah mencatat jawaban setiap revisi baru sebuah usulan saat revisi itu disimpan, satu untuk temuan pemeriksaan mesin, yang hanya dilihat pemegang hak `benangmerah-consent`, dan satu yang memberi tahu kotak bacaan hasil mana saja yang menyebut sebuah usulan. Setelah itu, catat jawaban revisi yang disimpan sebelumnya, sekali saja, sebelum ada yang mengubah templat respons:
 
 ```sh
 cd /var/www/mediawiki
@@ -116,10 +116,10 @@ Lalu, di folder mesin:
 
 ```sh
 cd /opt/benang-merah/engine
-UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked --python 3.13
+UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked --no-dev --python 3.13
 ```
 
-Perintah ini mengunduh paket-paket Python yang dibutuhkan mesin, sekali saja, untuk Python 3.13, versi terbaru yang dipakai dalam pengujian mesin. Kalau server belum punya Python 3.13, uv mengunduhnya juga, ke `/opt/benang-merah/python`, supaya pengguna `www-data` juga bisa memakainya. Jangan hilangkan `--python 3.13`: kalau dibiarkan memilih sendiri, uv mengunduh Python terbaru, yang pada 22 Desember 2026 adalah 3.15, dan ONNX Runtime yang dipakai mesin belum punya paket untuknya, jadi pemasangan berhenti. Saat memperbarui, lingkungan itu tetap memakai Python yang sudah ada. Untuk memeriksa:
+Perintah ini mengunduh paket-paket Python yang dibutuhkan mesin, sekali saja, untuk Python 3.13, versi terbaru yang dipakai dalam pengujian mesin. `--no-dev` meninggalkan alat untuk mengerjakan kode mesin itu sendiri, yaitu pengujian, linter, dan pemeriksa tipenya, yang tidak dibutuhkan wiki: alat-alat itu memakan 95 sampai 109 MB. Kalau server belum punya Python 3.13, uv mengunduhnya juga, ke `/opt/benang-merah/python`, supaya pengguna `www-data` juga bisa memakainya. Jangan hilangkan `--python 3.13`: kalau dibiarkan memilih sendiri, uv mengunduh Python terbaru, yang pada 22 Desember 2026 adalah 3.15, dan ONNX Runtime yang dipakai mesin belum punya paket untuknya, jadi pemasangan berhenti. Saat memperbarui, lingkungan itu tetap memakai Python yang sudah ada. Untuk memeriksa:
 
 ```sh
 /opt/benang-merah/engine/.venv/bin/benang-merah --version
@@ -210,7 +210,7 @@ Kalau halaman Wikithon tidak menyimpan pertanyaannya, putaran tetap berjalan: ek
 
 ## Catatan wali
 
-Banyak penulis dalam sebuah Wikithon belum berusia 18 tahun. Bagi mereka, "ya" dari penulis sendiri belum cukup: orang tua atau wali juga harus setuju, dan kurator mencatatnya di `Special:BenangMerahConsent`. Benang Merah hanya mencatat bahwa wali setuju. Apa yang ditanyakan kepada wali, dan bagaimana caranya, ditulis oleh tuan rumah dan panel anak muda; formulir yang ditandatangani, atau apa pun yang disimpan menurut proses tuan rumah sendiri, tetap berada di luar wiki.
+Banyak penulis dalam sebuah Wikithon belum berusia 18 tahun. Bagi mereka, "ya" dari penulis sendiri belum cukup: orang tua atau wali juga harus setuju, dan kurator yang memegang hak `benangmerah-consent` mencatatnya di `Special:BenangMerahConsent`. Benang Merah hanya mencatat bahwa wali setuju. Apa yang ditanyakan kepada wali, dan bagaimana caranya, ditulis oleh tuan rumah dan panel anak muda; formulir yang ditandatangani, atau apa pun yang disimpan menurut proses tuan rumah sendiri, tetap berada di luar wiki.
 
 Tentukan bersama tuan rumah usulan mana yang memerlukan catatan itu, dengan `$wgBenangMerahGuardianRecord` di `LocalSettings.php`:
 
@@ -408,13 +408,13 @@ Perbarui dengan pindah ke rilis yang lebih baru setelah membaca catatannya, dan 
 
    ```sh
    cd /opt/benang-merah/engine
-   UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
+   UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked --no-dev
    sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --check
    sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
    ```
 
    - Pindah ke sebuah rilis memperbarui ekstensi, mesin, dan `round.sh` sekaligus, karena wiki memakai ekstensi lewat tautan ke folder ini.
-   - `uv sync --locked` menyesuaikan paket Python mesin dengan versi barunya.
+   - `uv sync --locked --no-dev` menyesuaikan paket Python mesin dengan versi barunya, dan menghapus alat pengembangan mesin kalau pemasangan sebelumnya sempat memasangnya.
    - Jalankan `update.php` setiap kali memperbarui, seperti untuk ekstensi apa pun: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. Pembaruan yang pertama kali mencatat jawaban persetujuan setiap revisi saat disimpan membuat tabel untuk itu; tepat setelah pembaruan tersebut, jalankan `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` sekali, sebelum ada yang mengubah templat respons. Jalankan lagi tepat setelah pembaruan yang pertama kali mencatat rentang usia setiap revisi, yang menambah satu kolom ke tabel itu: perintah ini mengisi rentang usia revisi yang dicatat sebelumnya. Kalau dijalankan lagi, perintah ini hanya mencatat yang masih kurang. Revisi yang disimpan sejak jawaban mulai dicatat tidak pernah dibacanya sekarang, kecuali revisi itu disebut dengan `--pages` atau `--revisions`.
    - Kalau `--check` menyebutkan bahwa modelnya belum diunduh, berarti versi baru memakai model lain: jalankan `--fetch-model` sekali lagi.
    - Kalau `benang-merah-round.service` atau `.timer` di folder `mediawiki/round` berubah, salin lagi ke `/etc/systemd/system/` dan jalankan `sudo systemctl daemon-reload`.
@@ -426,7 +426,7 @@ Kalau rilis baru tidak berjalan baik di wiki, kembalilah ke rilis yang Anda cata
 ```sh
 git -C /opt/benang-merah checkout "$PREVIOUS"
 cd /opt/benang-merah/engine
-UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
+UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked --no-dev
 sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --check
 ```
 
@@ -438,7 +438,7 @@ Wiki percobaan, yang tidak memuat usulan asli, boleh mengikuti main, untuk menco
 
 ## Menghapus semuanya
 
-Benang Merah menyimpan lebih dari sekadar halamannya di wiki: tiga tabel, log yang hanya bisa dibaca kurator, tag perubahan, entri daftar pantauan, dan satu kelompok pengguna. Langkah-langkah ini menghapus semuanya, dalam urutan ini: `removeData.php` membutuhkan ekstensi yang masih terpasang, dan tabelnya baru boleh dihapus setelah ekstensi keluar dari `LocalSettings.php`. [README ekstensi](../mediawiki/README.md#removing-it) (bahasa Inggris) mencantumkan semua yang disimpannya dan di mana.
+Benang Merah menyimpan lebih dari sekadar halamannya di wiki: tiga tabel, log yang hanya bisa dibaca pemegang hak `benangmerah-consent`, tag perubahan, entri daftar pantauan, dan satu kelompok pengguna. Langkah-langkah ini menghapus semuanya, dalam urutan ini: `removeData.php` membutuhkan ekstensi yang masih terpasang, dan tabelnya baru boleh dihapus setelah ekstensi keluar dari `LocalSettings.php`. [README ekstensi](../mediawiki/README.md#removing-it) (bahasa Inggris) mencantumkan semua yang disimpannya dan di mana.
 
 1. **Hentikan jadwalnya.**
 
@@ -453,7 +453,7 @@ Benang Merah menyimpan lebih dari sekadar halamannya di wiki: tiga tabel, log ya
 2. **Putuskan dua hal bersama tuan rumah dan kurator.** Keduanya tidak bisa dibatalkan.
 
    - **Halaman hasil.** Langkah 4 menghapus setiap halaman `BenangMerah:<nama Wikithon>` beserta halaman pembicaraannya, dan membuang setiap revisinya untuk selamanya, termasuk yang sudah dihapus sebelumnya: dari basis data, bukan hanya dari tampilan. Revisi terbaru sebuah hasil menyimpan penunjuk ke usulan serta keputusan, label, dan catatan kurator; revisi yang disimpan versi-versi sebelumnya juga memuat kata-kata usulan yang dikutipnya dan alasan tanda ([hasil yang disimpan versi sebelumnya, dalam bahasa Inggris](../mediawiki/README.md#results-saved-by-earlier-versions)). Untuk menyimpan keputusan kurator, simpan dulu revisi terbaru setiap halaman hasil, dari folder wiki: `sudo -u www-data php maintenance/run.php dumpBackup --current --filter=namespace:2440 > results.xml`, dengan nomor ruang nama milik wiki itu kalau memilih nomor lain, lalu jaga berkas itu sama hati-hatinya dengan cadangan. Wiki tidak bisa menampilkan hasil tanpa ekstensinya, jadi tuan rumah yang ingin hasilnya tetap ada di wiki sebaiknya mempertahankan ekstensinya dan cukup menyembunyikan revisi-revisi lamanya.
-   - **Log persetujuan.** Catatan kurator tentang persetujuan, penarikan, dan persetujuan wali, masing-masing dengan alasan dari kuratornya. Ekstensi ini hanya membolehkan kurator membacanya. Begitu ekstensinya dilepas, MediaWiki menampilkan log itu kepada siapa pun yang bisa membaca wiki, dan catatan wali menunjukkan bahwa penulisnya berusia di bawah 18 tahun. Hapus log itu di langkah 4 dengan `--consent-log`, atau simpan dengan `--keep-consent-log` dan tambahkan baris ini ke `LocalSettings.php` sebelum langkah 5, supaya hanya pengurus yang bisa membacanya:
+   - **Log persetujuan.** Catatan kurator tentang persetujuan, penarikan, dan persetujuan wali, masing-masing dengan alasan dari kuratornya. Ekstensi ini hanya membolehkan pemegang hak `benangmerah-consent` membacanya. Begitu ekstensinya dilepas, MediaWiki menampilkan log itu kepada siapa pun yang bisa membaca wiki, dan catatan wali menunjukkan bahwa penulisnya berusia di bawah 18 tahun. Hapus log itu di langkah 4 dengan `--consent-log`, atau simpan dengan `--keep-consent-log` dan tambahkan baris ini ke `LocalSettings.php` sebelum langkah 5, supaya hanya pengurus yang bisa membacanya:
 
      ```php
      $wgLogRestrictions['benangmerah'] = 'deletelogentry';
@@ -476,7 +476,7 @@ Benang Merah menyimpan lebih dari sekadar halamannya di wiki: tiga tabel, log ya
 
    Atau `--keep-consent-log`, sesuai keputusan di langkah 2. Bila tidak satu pun dari keduanya diberikan, perintah ini menolak berjalan selama log itu masih berisi entri. Skrip ini menghapus setiap halaman hasil dan halaman pembicaraannya seperti MediaWiki menghapus halaman, sehingga tautan, entri pencarian, dan baris yang disimpan ekstensi untuk halaman itu ikut hilang, dan log penghapusan mendapat satu entri untuk setiap halaman, dengan alasan "Benang Merah sedang dilepas dari wiki ini", dalam bahasa wiki itu (`--reason` memberi alasan lain). Lalu skrip ini membuang setiap revisinya untuk selamanya, beserta teksnya dan ringkasan suntingan yang tidak dipakai di tempat lain, mencabutnya dari setiap daftar pantauan, menghapus tag perubahan `benangmerah-import` dan `benangmerah-curation`, dan, dengan `--consent-log`, log persetujuan beserta alasan para kurator. Halaman usulan tidak pernah diubahnya. Terakhir, skrip ini menampilkan apa yang tersisa, yang semestinya tinggal tabel-tabelnya saja. Bila ada halaman yang gagal dihapus, disebutkan halaman mana dan sebabnya; jalankan lagi setelah masalahnya beres. Bila wiki menyimpan teks revisinya di penyimpanan eksternal, disebutkan berapa teks yang ada di sana, untuk dihapus oleh administrator basis data. `deleteArchivedRevisions.php` bawaan MediaWiki tidak cocok untuk ini: skrip itu mengosongkan arsip seluruh wiki dan membiarkan teksnya tetap di basis data.
 
-5. **Lepas ekstensinya.** Hapus `wfLoadExtension( 'BenangMerah' );`, pengaturan `$wgBenangMerah...`, dan baris apa pun yang memberi hak `benangmerah-curate` dari `LocalSettings.php`. Lalu:
+5. **Lepas ekstensinya.** Hapus `wfLoadExtension( 'BenangMerah' );`, pengaturan `$wgBenangMerah...`, dan baris apa pun yang memberi hak `benangmerah-curate` atau `benangmerah-consent` dari `LocalSettings.php`. Lalu:
 
    ```sh
    sudo -u www-data php maintenance/run.php sql /opt/benang-merah/mediawiki/BenangMerah/sql/drop-tables.sql
@@ -484,7 +484,7 @@ Benang Merah menyimpan lebih dari sekadar halamannya di wiki: tiga tabel, log ya
    sudo rm /var/www/mediawiki/extensions/BenangMerah
    ```
 
-   Perintah pertama menghapus ketiga tabelnya, dengan awalan tabel wiki kalau ada, di MySQL, MariaDB, SQLite, atau PostgreSQL: `benangmerah_answer`, jawaban setiap revisi halaman usulan saat disimpan, misalnya apakah revisi itu menjawab ya atau tidak, dan apakah rentang usianya 18 tahun ke atas; `benangmerah_screening`, alasan tanda dari mesin beserta catatannya, untuk kurator; dan `benangmerah_reading`, hasil mana yang menyebut usulan mana, dan di halaman mana. Setiap tabel dihapus utuh, apa pun isinya yang masih tersisa. Perintah itu juga menghapus catatan yang disimpan `update.php` tentang kapan ekstensi mulai mencatat jawaban, supaya pemasangan berikutnya mulai dari awal. Perintah kedua mengeluarkan semua orang dari kelompok kurator.
+   Perintah pertama menghapus ketiga tabelnya, dengan awalan tabel wiki kalau ada, di MySQL, MariaDB, SQLite, atau PostgreSQL: `benangmerah_answer`, jawaban setiap revisi halaman usulan saat disimpan, misalnya apakah revisi itu menjawab ya atau tidak, dan apakah rentang usianya 18 tahun ke atas; `benangmerah_screening`, alasan tanda dari mesin beserta catatannya, untuk pemegang hak `benangmerah-consent`; dan `benangmerah_reading`, hasil mana yang menyebut usulan mana, dan di halaman mana. Setiap tabel dihapus utuh, apa pun isinya yang masih tersisa. Perintah itu juga menghapus catatan yang disimpan `update.php` tentang kapan ekstensi mulai mencatat jawaban, supaya pemasangan berikutnya mulai dari awal. Perintah kedua mengeluarkan semua orang dari kelompok kurator; jalankan lagi untuk setiap kelompok yang dibuat wiki untuk salah satu hak itu.
 
 6. **Hapus pengaturan, folder kerja, dan kodenya.** Folder kerja memuat log dan model.
 
