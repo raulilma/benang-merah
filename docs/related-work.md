@@ -87,6 +87,10 @@ Sources, checked 12 December 2026: the [BERTopic repository](https://github.com/
 
 Sources, checked 12 December 2026: the [NusaX repository](https://github.com/IndoNLP/nusax) and [paper](https://aclanthology.org/2023.eacl-main.57/), the [LoraxBench dataset card](https://huggingface.co/datasets/google/LoraxBench) and [paper](https://aclanthology.org/2025.emnlp-main.881/), and the [NusaCrowd repository](https://github.com/IndoNLP/nusa-crowd) and [paper](https://aclanthology.org/2023.findings-acl.868/).
 
+## Why now
+
+The public corpora that the evaluation measures local languages on are recent: NusaX was published at EACL in 2023, and LoraxBench, which added Sasak, at EMNLP in 2025. In the Wikimedia world, MinT, announced in June 2023, serves open translation models, optimised to run without a GPU, for all the languages here but Sasak and Makassarese. Jigsaw's sensemaking tools, by contrast, call Gemini models through an API key, and for writing by minors, sending text to a hosted model raises questions of consent and of Indonesia's Personal Data Protection Law of 2022 ([principle 7](principles.md#7-consent-and-the-right-to-be-left-out)). And it is still early: neither corpus holds policy proposals, Makassarese cannot be measured yet, and the proposals labelled by idea that a grouping threshold needs are still a plan ([language resources](#language-resources)).
+
 ## Where Benang Merah differs, and why
 
 **Processing stays on the organisation's server.** Tools built on large language models usually send the text to a hosted model. For writing by minors, that raises questions of consent and of Indonesia's Personal Data Protection Law. Benang Merah uses small multilingual models that run offline on a CPU, so young people's policy proposals never leave the wiki's own server.

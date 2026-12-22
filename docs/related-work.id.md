@@ -87,6 +87,10 @@ Sumber, diperiksa 12 Desember 2026: [repositori BERTopic](https://github.com/Maa
 
 Sumber, diperiksa 12 Desember 2026: [repositori](https://github.com/IndoNLP/nusax) dan [makalah](https://aclanthology.org/2023.eacl-main.57/) NusaX, [kartu dataset](https://huggingface.co/datasets/google/LoraxBench) dan [makalah](https://aclanthology.org/2025.emnlp-main.881/) LoraxBench, serta [repositori](https://github.com/IndoNLP/nusa-crowd) dan [makalah](https://aclanthology.org/2023.findings-acl.868/) NusaCrowd.
 
+## Mengapa sekarang
+
+Korpus publik yang dipakai evaluasi untuk mengukur bahasa daerah masih baru: NusaX terbit di EACL pada 2023, dan LoraxBench, yang menambahkan bahasa Sasak, di EMNLP pada 2025. Di lingkungan Wikimedia, MinT, yang diumumkan pada Juni 2023, menyediakan model terjemahan terbuka yang dioptimalkan untuk berjalan tanpa GPU bagi semua bahasa di sini kecuali Sasak dan Makassar. Sebaliknya, sensemaking tools dari Jigsaw memanggil model Gemini lewat kunci API, dan untuk tulisan anak di bawah umur, mengirim teks ke model yang dijalankan pihak lain memunculkan pertanyaan tentang persetujuan dan tentang Undang-Undang Pelindungan Data Pribadi tahun 2022 ([prinsip 7](principles.id.md#7-persetujuan-dan-hak-untuk-tidak-diikutkan)). Semua ini juga masih di tahap awal: kedua korpus itu tidak memuat usulan kebijakan, bahasa Makassar belum bisa diukur, dan usulan berlabel gagasan yang dibutuhkan untuk menetapkan ambang pengelompokan masih berupa rencana ([sumber daya bahasa](#sumber-daya-bahasa)).
+
 ## Di mana Benang Merah berbeda, dan mengapa
 
 **Pemrosesan tetap di server organisasi.** Alat yang dibangun di atas model bahasa besar biasanya mengirim teks ke model yang dijalankan pihak lain. Untuk tulisan anak di bawah umur, hal itu memunculkan pertanyaan tentang persetujuan dan tentang Undang-Undang Pelindungan Data Pribadi. Benang Merah memakai model multibahasa kecil yang berjalan luring di CPU, sehingga usulan kebijakan anak muda tidak pernah keluar dari server wiki itu sendiri.
