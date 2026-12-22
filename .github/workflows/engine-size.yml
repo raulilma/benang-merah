@@ -63,6 +63,8 @@ jobs:
           together=$(mb .venv "$UV_PYTHON_INSTALL_DIR" "$UV_CACHE_DIR")
           uv cache clean --quiet
           after=$(mb .venv "$UV_PYTHON_INSTALL_DIR")
+          uv sync --locked --python 3.13 --no-dev --quiet
+          runtime=$(mb .venv)
           tools=$(mb "$(command -v uv)" "$(command -v uvx)")
           clone=$(mb "$RUNNER_TEMP/clone")
           {
@@ -77,6 +79,7 @@ jobs:
             echo "| uv's cache after the install | $cache |"
             echo "| All three, counting the files they share once | $together |"
             echo "| The environment and its Python, after uv cache clean | $after |"
+            echo "| The environment without the development tools, uv sync --no-dev | $runtime |"
             echo "| uv and uvx | $tools |"
             echo "| A full clone of the repository | $clone |"
           } | tee -a "$GITHUB_STEP_SUMMARY"
