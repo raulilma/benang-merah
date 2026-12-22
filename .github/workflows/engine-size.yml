@@ -1,11 +1,11 @@
 # How much disk the engine takes on a Linux server, measured on GitHub's
 # x86_64 and arm64 runners for docs/compatibility.md. It installs the engine
-# as the runbook does, with uv sync --locked in engine/, in the runbook's case
-# of a server without Python 3.11 or newer, where uv also downloads a Python of
-# its own into the folder that UV_PYTHON_INSTALL_DIR names. Each job writes
-# what it measured into its summary. It runs by hand, and on a pull request
-# that changes what the environment holds, so that the published figures can
-# be measured again.
+# with uv sync --locked in engine/, on Python 3.13 as the engine workflow tests
+# it, in the case of a server without that Python, where uv also downloads it
+# into the folder that UV_PYTHON_INSTALL_DIR names. Each job writes what it
+# measured into its summary. It runs by hand, and on a pull request that
+# changes what the environment holds, so that the published figures can be
+# measured again.
 name: engine size
 
 on:
@@ -38,13 +38,13 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      - name: Install as the runbook does, with a Python of uv's own
+      - name: Install with a Python 3.13 of uv's own
         env:
           UV_PYTHON_INSTALL_DIR: ${{ runner.temp }}/python
           UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
           UV_PYTHON_PREFERENCE: only-managed
         run: |
-          uv sync --locked
+          uv sync --locked --python 3.13
           .venv/bin/benang-merah --version
       - name: Measure
         env:
