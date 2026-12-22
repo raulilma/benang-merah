@@ -7,20 +7,24 @@ caught before it is used.
 
 The ONNX files of the first five models are conversions (Xenova/...) of
 upstream models; those of the large models of issue #147 come from the
-model's authors (E5 large, E5 large instruct, Arctic Embed) or from
-onnx-community (Qwen3). The licence recorded here is the licence the upstream
-model card declares; the upstream repository and commit are kept next to it
-so the claim can be checked, and so the reference vectors in the tests can be
-made from the same weights.
+model's authors (E5 large, E5 large instruct, Arctic Embed L) or from
+onnx-community (Qwen3), and those of the smaller models of issue #302 from
+their authors (Arctic Embed M, Granite, MPNet) or from onnx-community (GTE).
+The licence recorded here is the licence the upstream model card declares;
+the upstream repository and commit are kept next to it so the claim can be
+checked, and so the reference vectors in the tests can be made from the same
+weights.
 
 Each model uses the smallest export whose output still matches the upstream
 model run through sentence-transformers (cosine 0.98 or more on every test
 sentence, see ``tests/test_onnx_parity.py``). That is the default 8-bit file
-(``model_quantized.onnx``) for E5, BGE M3, Arctic Embed and Qwen3, the
-authors' 8-bit file for E5 large, the unsigned 8-bit file for MiniLM, whose
-default 8-bit file falls short, and the 16-bit file for LaBSE, whose 8-bit
-files all fall far short. The authors of E5 large instruct publish only a
-32-bit export, with its weights in a second file.
+(``model_quantized.onnx``) for E5 small and base and BGE M3, the authors'
+8-bit file for E5 large and MPNet, the unsigned 8-bit file for MiniLM, whose
+default 8-bit file falls short, and the 16-bit file for LaBSE, Arctic Embed
+L and M, Qwen3 and GTE, whose 8-bit files fall short. The authors of E5 large
+instruct publish only a 32-bit export, with its weights in a second file.
+Granite's 8-bit files fall short and its 16-bit conversion does not load, so
+it uses its authors' 32-bit file.
 
 ``e5-small-fp32`` is the same model as ``e5-small`` in its full precision
 (32-bit) export. The 8-bit file rounds a little differently on different
@@ -209,26 +213,10 @@ _GRANITE_97M = (
     "ibm-granite/granite-embedding-97m-multilingual-r2",
     "d0638e6c9b1f30388df3fd3187951b547c422883",
 )
-_GRANITE_97M_ONNX = (
-    "onnx-community/granite-embedding-97m-multilingual-r2-ONNX",
-    "536a9f241cb3f02a9c5995a1e708c784bd274859",
-)
 _MPNET = (
     "sentence-transformers/paraphrase-multilingual-mpnet-base-v2",
     "4328cf26390c98c5e3c738b4460a05b95f4911f5",
 )
-_MPNET_XENOVA = (
-    "Xenova/paraphrase-multilingual-mpnet-base-v2",
-    "e5d116277351513fd260955ece953ecddde7046e",
-)
-_EMBEDDINGGEMMA_2 = (
-    "onnx-community/embeddinggemma-2-ONNX",
-    "daa72c51243991dfcaf9f9137d2c573d8f7790c0",
-)
-_EMBEDDINGGEMMA_2_UPSTREAM = ("google/embeddinggemma-2", "f9972ac22e696a105c482202646979e33e4b5a1e")
-CLUSTERING_PREFIX = "task: clustering | query: "
-"""EmbeddingGemma 2's task prefix for clustering, fixed in issue #302 before any run: its
-card puts the same task prefix before every text of a symmetric task."""
 
 MODELS: dict[str, ModelSpec] = {
     spec.name: spec
@@ -552,10 +540,14 @@ MODELS: dict[str, ModelSpec] = {
             licence="Apache-2.0",
             upstream=_GTE_BASE_UPSTREAM[0],
             upstream_revision=_GTE_BASE_UPSTREAM[1],
+            # The 8-bit exports reach a cosine of only 0.950 (signed) and 0.941
+            # (unsigned) with the upstream model, so this one keeps 16-bit weights
+            # (#302). The authors publish no ONNX file.
             onnx=_onnx(
                 *_GTE_BASE,
-                340318797,
-                "ab2bd164ebd8ca9003dc49a981b611e849b5d326f504c8873ba76e07fa6c0082",
+                627988827,
+                "f1d0f4ec988a6c17387d3b256e631deea506a891aed3a6ded4f9bf09386cc38e",
+                "onnx/model_fp16.onnx",
             ),
             tokenizer=_tokenizer(
                 *_GTE_BASE,
@@ -566,6 +558,7 @@ MODELS: dict[str, ModelSpec] = {
             # The card puts no prefix before queries or documents. The model
             # accepts 8192 tokens; 512 keeps memory bounded, as for BGE M3.
             max_tokens=512,
+            graph_optimization="basic",
         ),
         ModelSpec(
             name="arctic-m-v2",
@@ -575,10 +568,13 @@ MODELS: dict[str, ModelSpec] = {
             licence="Apache-2.0",
             upstream=_ARCTIC_M[0],
             upstream_revision=_ARCTIC_M[1],
+            # The 8-bit exports reach a cosine of only 0.954 (signed and unsigned)
+            # with the upstream model, so this one keeps 16-bit weights (#302).
             onnx=_onnx(
                 *_ARCTIC_M,
-                310916060,
-                "03d923bb1850ebdccb068e2f3abd8aa43fe81c50d07d037ef103fe3d0fb78e3b",
+                613266244,
+                "f27ab40ab6e230265ba49a202a37f1ad031556256cbbc105d0ca9c0bdc7ec42e",
+                "onnx/model_fp16.onnx",
             ),
             tokenizer=_tokenizer(
                 *_ARCTIC_M,
@@ -590,6 +586,7 @@ MODELS: dict[str, ModelSpec] = {
             # queries only, so neither of two proposals gets it. The model
             # accepts 8192 tokens; 512 keeps memory bounded.
             max_tokens=512,
+            graph_optimization="basic",
         ),
         ModelSpec(
             name="granite-97m",
@@ -601,11 +598,15 @@ MODELS: dict[str, ModelSpec] = {
             licence="Apache-2.0",
             upstream=_GRANITE_97M[0],
             upstream_revision=_GRANITE_97M[1],
+            # The 8-bit exports reach a cosine of only 0.964 (IBM's) and 0.960
+            # (onnx-community's, signed and unsigned) with the upstream model, and
+            # onnx-community's 16-bit export does not load in ONNX Runtime, so
+            # this is IBM's 32-bit file (#302).
             onnx=_onnx(
                 *_GRANITE_97M,
-                98247878,
-                "a6022dd8220ea6f6595562a1328ee216f4a94faa55362f2f4747c80f1e78772e",
-                "onnx/model_quint8_avx2.onnx",
+                390004608,
+                "68e592b160673d30250824c1116bc6ab33f70efb22b97c9e1d7ce1e69c1c9d70",
+                "onnx/model.onnx",
             ),
             tokenizer=_tokenizer(
                 *_GRANITE_97M,
@@ -627,6 +628,8 @@ MODELS: dict[str, ModelSpec] = {
             licence="Apache-2.0",
             upstream=_MPNET[0],
             upstream_revision=_MPNET[1],
+            # The authors' signed 8-bit file, made for CPUs with AVX-512 VNNI, as
+            # for E5 large (#302).
             onnx=_onnx(
                 *_MPNET,
                 278719559,
@@ -641,189 +644,6 @@ MODELS: dict[str, ModelSpec] = {
             pooling="mean",
             # As its sentence-transformers configuration sets.
             max_tokens=128,
-        ),
-        ModelSpec(
-            name="embeddinggemma-2",
-            backend="onnx",
-            dim=768,
-            description=(
-                "EmbeddingGemma 2, text model: 24 layers, 768 dimensions, mean pooling, "
-                "with a task prefix."
-            ),
-            licence="Apache-2.0",
-            upstream=_EMBEDDINGGEMMA_2_UPSTREAM[0],
-            upstream_revision=_EMBEDDINGGEMMA_2_UPSTREAM[1],
-            onnx=_onnx(
-                *_EMBEDDINGGEMMA_2,
-                495165,
-                "d06edd601f851c633a2519304cbeb8dc6170d7ceb61b436625c17fb9b6e74953",
-            ),
-            onnx_data=RemoteFile(
-                *_EMBEDDINGGEMMA_2,
-                "onnx/model_quantized.onnx_data",
-                313724928,
-                "278a7ff1248c3618e4bd11a607fc54f7bdc7778854230f3956d3f86bd9db4f3b",
-            ),
-            tokenizer=_tokenizer(
-                *_EMBEDDINGGEMMA_2,
-                32170510,
-                "4d777ef5bdc1aa36227abdfb77c3e49e7b9c892d16e1b6bda41c393504828be4",
-            ),
-            pooling="mean",
-            prefix=CLUSTERING_PREFIX,
-            # The model accepts 8192 tokens; 512 keeps memory bounded.
-            max_tokens=512,
-        ),
-        # Parity probes for issue #302, removed once each model's file is chosen.
-        ModelSpec(
-            name="gte-base-fp16",
-            backend="onnx",
-            dim=768,
-            description="Probe.",
-            licence="Apache-2.0",
-            upstream=_GTE_BASE_UPSTREAM[0],
-            upstream_revision=_GTE_BASE_UPSTREAM[1],
-            onnx=_onnx(
-                *_GTE_BASE,
-                627988827,
-                "f1d0f4ec988a6c17387d3b256e631deea506a891aed3a6ded4f9bf09386cc38e",
-                "onnx/model_fp16.onnx",
-            ),
-            tokenizer=_tokenizer(
-                *_GTE_BASE,
-                17082734,
-                "3a56def25aa40facc030ea8b0b87f3688e4b3c39eb8b45d5702b3a1300fe2a20",
-            ),
-            pooling="cls",
-            max_tokens=512,
-            graph_optimization="basic",
-        ),
-        ModelSpec(
-            name="arctic-m-v2-fp16",
-            backend="onnx",
-            dim=768,
-            description="Probe.",
-            licence="Apache-2.0",
-            upstream=_ARCTIC_M[0],
-            upstream_revision=_ARCTIC_M[1],
-            onnx=_onnx(
-                *_ARCTIC_M,
-                613266244,
-                "f27ab40ab6e230265ba49a202a37f1ad031556256cbbc105d0ca9c0bdc7ec42e",
-                "onnx/model_fp16.onnx",
-            ),
-            tokenizer=_tokenizer(
-                *_ARCTIC_M,
-                17083009,
-                "f1cc44ad7faaeec47241864835473fd5403f2da94673f3f764a77ebcb0a803ec",
-            ),
-            pooling="cls",
-            max_tokens=512,
-            graph_optimization="basic",
-        ),
-        ModelSpec(
-            name="granite-97m-fp16",
-            backend="onnx",
-            dim=384,
-            description="Probe.",
-            licence="Apache-2.0",
-            upstream=_GRANITE_97M[0],
-            upstream_revision=_GRANITE_97M[1],
-            onnx=_onnx(
-                *_GRANITE_97M_ONNX,
-                195200670,
-                "15a914a2ff40bd45bb3348f35e51359f83b00a3e39d4e20c4bdeabab567dd7dc",
-                "onnx/model_fp16.onnx",
-            ),
-            tokenizer=_tokenizer(
-                *_GRANITE_97M_ONNX,
-                25301671,
-                "51947676cae1f991fa51c6b9a24e14ee5460e5f0b9f692f13bb3159829d1592a",
-            ),
-            pooling="cls",
-            max_tokens=512,
-            graph_optimization="basic",
-        ),
-        ModelSpec(
-            name="granite-97m-fp32",
-            backend="onnx",
-            dim=384,
-            description="Probe.",
-            licence="Apache-2.0",
-            upstream=_GRANITE_97M[0],
-            upstream_revision=_GRANITE_97M[1],
-            onnx=_onnx(
-                *_GRANITE_97M,
-                390004608,
-                "68e592b160673d30250824c1116bc6ab33f70efb22b97c9e1d7ce1e69c1c9d70",
-                "onnx/model.onnx",
-            ),
-            tokenizer=_tokenizer(
-                *_GRANITE_97M,
-                25301672,
-                "4f2842d568e2724370aec203652a42ac783c7937f8347a1a2cc7506d71f1582f",
-            ),
-            pooling="cls",
-            max_tokens=512,
-        ),
-        ModelSpec(
-            name="embeddinggemma-2-fp16",
-            backend="onnx",
-            dim=768,
-            description="Probe.",
-            licence="Apache-2.0",
-            upstream=_EMBEDDINGGEMMA_2_UPSTREAM[0],
-            upstream_revision=_EMBEDDINGGEMMA_2_UPSTREAM[1],
-            onnx=_onnx(
-                *_EMBEDDINGGEMMA_2,
-                425780,
-                "a49e227d7e0e5f4ee606d79879d084264366367bc6318f344ab179e35d4fd6a4",
-                "onnx/model_fp16.onnx",
-            ),
-            onnx_data=RemoteFile(
-                *_EMBEDDINGGEMMA_2,
-                "onnx/model_fp16.onnx_data",
-                542085120,
-                "b9dbe09415d77c8686ba6e216a244086f4ada1608238c13f2bfaa587ba627207",
-            ),
-            tokenizer=_tokenizer(
-                *_EMBEDDINGGEMMA_2,
-                32170510,
-                "4d777ef5bdc1aa36227abdfb77c3e49e7b9c892d16e1b6bda41c393504828be4",
-            ),
-            pooling="mean",
-            prefix=CLUSTERING_PREFIX,
-            max_tokens=512,
-            graph_optimization="basic",
-        ),
-        ModelSpec(
-            name="embeddinggemma-2-fp32",
-            backend="onnx",
-            dim=768,
-            description="Probe.",
-            licence="Apache-2.0",
-            upstream=_EMBEDDINGGEMMA_2_UPSTREAM[0],
-            upstream_revision=_EMBEDDINGGEMMA_2_UPSTREAM[1],
-            onnx=_onnx(
-                *_EMBEDDINGGEMMA_2,
-                421421,
-                "bc47de15f81208a5c99e5ab10f746d5e33b51ea228b7dc0bef9c133a94f1c1c3",
-                "onnx/model.onnx",
-            ),
-            onnx_data=RemoteFile(
-                *_EMBEDDINGGEMMA_2,
-                "onnx/model.onnx_data",
-                1084170240,
-                "9fd452bfc6916e5a92f080f8dada35598ca4512b21c65897d4c5974d5f9630a2",
-            ),
-            tokenizer=_tokenizer(
-                *_EMBEDDINGGEMMA_2,
-                32170510,
-                "4d777ef5bdc1aa36227abdfb77c3e49e7b9c892d16e1b6bda41c393504828be4",
-            ),
-            pooling="mean",
-            prefix=CLUSTERING_PREFIX,
-            max_tokens=512,
         ),
         ModelSpec(
             name="hash",
