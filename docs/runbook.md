@@ -116,10 +116,10 @@ Then, in the engine's folder:
 
 ```sh
 cd /opt/benang-merah/engine
-UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
+UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked --python 3.13
 ```
 
-This downloads the Python packages the engine needs, once. When the server has no Python 3.11 or newer, uv downloads one as well, into `/opt/benang-merah/python`, so that the `www-data` user can use it too. To check:
+This downloads the Python packages the engine needs, once, for Python 3.13, the newest version the engine's tests run on. When the server has no Python 3.13, uv downloads it as well, into `/opt/benang-merah/python`, so that the `www-data` user can use it too. Keep `--python 3.13`: left to choose, uv downloads the newest Python, which on 22 December 2026 was 3.15, and the engine's ONNX Runtime has no package for it yet, so the install stops. Updates keep the Python the environment already has. To check:
 
 ```sh
 /opt/benang-merah/engine/.venv/bin/benang-merah --version
