@@ -55,6 +55,10 @@ const INDEX_WORDS = 60;
 
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ESCAPES[c]);
+const REPO = "https://github.com/raulilma/benang-merah/blob/main/";
+
+/* Escape a text, then turn [words](repo:path) into a link to that file of the repository. */
+const linked = (text) => esc(text).replace(/\[([^\]]+)\]\(repo:([^)\s]+)\)/g, (_, words, path) => `<a href="${REPO}${path}">${words}</a>`);
 const read = (path) => readFileSync(at(path), "utf8");
 const list = (x) => (Array.isArray(x) ? x : []);
 const known = (lang) => (LANGS.includes(lang) ? lang : "und");
@@ -329,6 +333,7 @@ function block(page, model) {
     "  <div class=\"wrap\">",
     `    <h2 class="reader__title" id="reader-title"><span class="reader__kicker">${esc(R.kicker)}</span> ${esc(R.title)}</h2>`,
     `    <p class="reader__lede">${esc(R.lede)}</p>`,
+    `    <p class="reader__where"><b>${esc(R.whereLead)}</b> ${linked(R.where)}</p>`,
     model.floor === null
       ? `    <p class="reader__floor">${esc(R.noNeighbours)}</p>`
       : `    <p class="reader__floor"><b>${esc(R.floorLead)}</b> ${esc(R.floor(model.floor))}</p>`,

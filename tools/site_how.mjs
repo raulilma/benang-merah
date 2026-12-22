@@ -14,6 +14,12 @@
     questions young people would answer before anything is built and what is
     not known yet.
 
+  Step 5 shows the extension as a curator sees it: a screenshot the
+  extension's CI takes into docs/img, copied to site/assets because Pages
+  publishes only site/, and loaded only when the reader comes near it, so
+  the first load stays light. This tool makes the copy, and with --check
+  fails when the copy and docs/img differ.
+
   The texts are in site/assets/how-strings.js. The sketches take their
   proposals, groups and counts from site/data/synthetic.clusters.json, and
   the thread of the diagram is the proposal the contributor sketch shows, so
@@ -28,7 +34,7 @@
   of date, which is what CI runs.
 */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LANGS, borderlineOf, excerpt, labelOf, shortId } from "../site/assets/weave.js";
@@ -73,6 +79,25 @@ function inline(text) {
   return esc(text)
     .replace(/`([^`]+)`/g, (_, code) => `<code>${breakable(code)}</code>`)
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, words, url) => `<a href="${esc(href(url))}">${words}</a>`);
+}
+
+/* The width and height of a PNG, from its header, so the page keeps room for a picture before it loads. */
+function pngSize(path) {
+  const bytes = readFileSync(at(path));
+  if (bytes.toString("latin1", 1, 4) !== "PNG" || bytes.toString("latin1", 12, 16) !== "IHDR") throw new Error(`${path} is not a PNG`);
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+}
+
+/* A screenshot in a step, with its caption and a link to it at full size. */
+function shot(page, picture) {
+  const src = `${page.assets}${picture.file}`;
+  const { width, height } = pngSize(`docs/img/${picture.file}`);
+  return [
+    `            <figure class="how-shot" id="${esc(picture.anchor)}">`,
+    `              <img src="${esc(src)}" width="${width}" height="${height}" alt="${esc(picture.alt)}" loading="lazy" decoding="async">`,
+    `              <figcaption>${inline(picture.caption)} <a href="${esc(src)}">${esc(picture.open)}</a>.</figcaption>`,
+    "            </figure>",
+  ];
 }
 
 /* A language's dye and pattern: the loom knows Indonesian, Javanese and English, and keeps one undyed thread for the rest. */
@@ -242,6 +267,7 @@ function howSection(page, pick) {
       lines.push("            </ul>");
     }
     if (step.note) lines.push(`            <p class="how-step__note">${inline(step.note)}</p>`);
+    if (step.shot) lines.push(...shot(page, step.shot));
     lines.push("          </div>");
     lines.push('          <div class="how-step__code">');
     lines.push(`            <p><b>${esc(T.codeLead)}</b> ${inline(step.code)}</p>`);
@@ -431,10 +457,27 @@ function block(part, page, pick) {
   return lines.map((line) => (line ? `  ${line}` : line)).join("\n");
 }
 
+/* Copy each screenshot a step shows from docs/img to site/assets, or, with --check, name the copies that differ. */
+function copyShots() {
+  const stale = [];
+  const files = PAGES.flatMap((page) => HOW[page.lang].how.steps.filter((step) => step.shot).map((step) => step.shot.file));
+  for (const file of new Set(files)) {
+    const from = `docs/img/${file}`;
+    const to = `site/assets/${file}`;
+    if (existsSync(at(to)) && readFileSync(at(from)).equals(readFileSync(at(to)))) continue;
+    if (CHECK) stale.push(to);
+    else {
+      copyFileSync(at(from), at(to));
+      console.log(`copied ${from} to ${to}`);
+    }
+  }
+  return stale;
+}
+
 function main() {
   const doc = JSON.parse(read("site/data/synthetic.clusters.json"));
   const pick = select(doc);
-  const stale = [];
+  const stale = copyShots();
   for (const page of PAGES) {
     const html = read(page.file);
     let next = html;
@@ -455,7 +498,7 @@ function main() {
     console.error(`Out of date: ${stale.join(", ")}.\nRun node tools/site_how.mjs and commit what it writes.`);
     return 1;
   }
-  if (CHECK) console.log("How it works and the design sketches on both pages match the synthetic result.");
+  if (CHECK) console.log("How it works and the design sketches on both pages match the synthetic result, and the screenshots match docs/img.");
   return 0;
 }
 

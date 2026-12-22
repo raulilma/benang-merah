@@ -240,6 +240,16 @@ a:hover {
   line-height: 1.45;
 }
 
+/* What curators can do in the wiki today, before what the engine gets right and wrong. */
+.hero__today {
+  max-width: 34rem;
+  margin-top: var(--space-s);
+}
+
+.hero__today strong {
+  font-weight: 650;
+}
+
 .status {
   max-width: 30rem;
   padding-left: 0.9rem;

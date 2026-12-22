@@ -268,6 +268,8 @@ async function main() {
   try {
     cpSync(join(REPO, "site"), join(root, "site"), { recursive: true });
     cpSync(join(REPO, "data/synthetic"), join(root, "data/synthetic"), { recursive: true });
+    /* The screenshots site_how.mjs keeps a copy of in site/assets. */
+    cpSync(join(REPO, "docs/img"), join(root, "docs/img"), { recursive: true });
     mkdirSync(join(root, "tools"));
     for (const tool of TOOLS) cpSync(join(REPO, "tools", tool), join(root, "tools", tool));
 

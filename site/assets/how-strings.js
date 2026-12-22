@@ -80,7 +80,15 @@ const id = {
       {
         zone: "back",
         title: "Kurator meninjau dan menata ulang kelompok",
-        body: "Kurator adalah staf dan juri yang dipercaya wiki tuan rumah dengan hak kurasi. Mereka mengonfirmasi atau menolak setiap kelompok, mengganti namanya, menggabungkannya ke kelompok lain atau memecahnya, memindahkan usulan antarkelompok, juga dari dan ke suara unik, menandai prioritas, dan menambahkan catatan. Semua itu suntingan wiki biasa, dengan nama kurator, ringkasan, dan waktu di riwayat halaman, dan semuanya bisa dibatalkan. Putaran pengelompokan berikutnya membawa serta kerja mereka. Kelompok prioritas bisa ditampilkan di halaman wiki mana pun.",
+        body: "Kurator adalah siapa pun yang diberi hak kurasi oleh wiki tuan rumah; wiki itu yang memutuskan siapa mereka. Mereka mengonfirmasi atau menolak setiap kelompok, mengganti namanya, menggabungkannya ke kelompok lain atau memecahnya, memindahkan usulan antarkelompok, juga dari dan ke suara unik, menandai prioritas, dan menambahkan catatan. Semua itu suntingan wiki biasa, dengan nama kurator, ringkasan, dan waktu di riwayat halaman, dan semuanya bisa dibatalkan. Putaran pengelompokan berikutnya membawa serta kerja mereka. Kelompok prioritas bisa ditampilkan di halaman wiki mana pun.",
+        shot: {
+          /* The opening links here. */
+          anchor: "tampilan-kurator",
+          file: "mediawiki-curate-id.png",
+          alt: "Hasil sintetis seperti yang dilihat kurator, dalam bahasa Indonesia: catatan tentang kebetulan, lalu kelompok terbesar dengan kendali untuk mengonfirmasi, menolak, atau memprioritaskannya, memberinya label, menambahkan catatan, menggabungkannya, atau memindahkan usulannya",
+          caption: "`Special:BenangMerah` seperti yang dilihat kurator saat ini, dengan kendali kelompok terbesar terbuka. Gambar ini diambil secara otomatis saat pengujian di wiki pengembangan. Di sana hasil pengelompokan Wikithon sintetis sedikit berbeda, jadi angkanya tidak persis sama dengan angka di halaman ini ([semua tangkapan layar](repo:mediawiki/README.md#screenshots), bahasa Inggris).",
+          open: "Buka gambar dalam ukuran penuh",
+        },
         code: "Tindakan kurator di `Special:BenangMerah`, bagi pengguna dengan hak `benangmerah-curate`; `{{#benangmerah:}}` menampilkan prioritasnya.",
         docsLead: "Dokumentasi (bahasa Inggris)",
         docs: [
@@ -107,7 +115,7 @@ const id = {
     kicker: "Pertanyaan desain",
     title: "Untuk kontributor dan juri, pertanyaan dulu, baru fitur",
     lede: [
-      "Usulan di sebuah wiki punya tiga kelompok pembaca: sesama kontributor, staf, dan juri. Saat ini tampilan alat ini dibuat untuk kurator, yaitu staf dan juri yang meninjau kelompok. Siapa pun bisa membaca hasilnya, tetapi sesama kontributor dan juri belum punya tampilan sendiri, dan di dalam alat ini kontributor hanya bisa menjawab setuju atau tidak. Apa yang sebaiknya dilihat kontributor dan juri adalah pertanyaan untuk dijawab bersama anak muda, bukan fitur yang dirilis pengelola lebih dulu ([prinsip](repo:docs/principles.id.md#pertanyaan-untuk-dijawab-bersama-anak-muda)).",
+      "Usulan di sebuah wiki punya tiga kelompok pembaca: sesama kontributor, staf, dan juri. Saat ini tampilan alat ini dibuat untuk kurator, yaitu orang yang dipilih wiki tuan rumah untuk meninjau kelompok. Siapa pun bisa membaca hasilnya, tetapi sesama kontributor dan juri belum punya tampilan sendiri, dan di dalam alat ini kontributor hanya bisa menjawab setuju atau tidak. Apa yang sebaiknya dilihat kontributor dan juri adalah pertanyaan untuk dijawab bersama anak muda, bukan fitur yang dirilis pengelola lebih dulu ([prinsip](repo:docs/principles.id.md#pertanyaan-untuk-dijawab-bersama-anak-muda)).",
       "Karena itu, dua tampilan di bawah ini berupa sketsa, digambar dari Wikithon sintetis. Keduanya belum dibangun, dan keduanya bisa berubah total atau dibuang. Sketsa ini dibuat sebelum ada percakapan dengan kontributor muda, untuk memulai percakapan itu.",
     ],
     stamp: "Sketsa, belum dibangun",
@@ -245,7 +253,14 @@ const en = {
       {
         zone: "back",
         title: "Curators review and regroup",
-        body: "Curators are the staff and jurors the host wiki trusts with the right to curate. They confirm or reject each group, rename it, merge it into another or split it, move proposals between groups and the unique voices, mark priorities and add notes. Each of these is an ordinary wiki edit, with their name, a summary and a time in the page history, and any of them can be undone. The next round of grouping carries their work over. The priority groups can be shown on any page of the wiki.",
+        body: "Curators are whoever the host wiki gives the right to curate; it decides who they are. They confirm or reject each group, rename it, merge it into another or split it, move proposals between groups and the unique voices, mark priorities and add notes. Each of these is an ordinary wiki edit, with their name, a summary and a time in the page history, and any of them can be undone. The next round of grouping carries their work over. The priority groups can be shown on any page of the wiki.",
+        shot: {
+          anchor: "curator-view",
+          file: "mediawiki-curate-en.png",
+          alt: "The synthetic result as a curator sees it, in English: the note on chance, then the largest group with the controls to confirm, reject or prioritise it, label it, add a note, merge it or move its proposals",
+          caption: "`Special:BenangMerah` as a curator sees it today, with the controls of the largest group open. It was taken automatically during the project's tests on the development wiki. There the grouping of the synthetic Wikithon came out a little different, so its numbers are not quite the same as this page's ([all screenshots](repo:mediawiki/README.md#screenshots)).",
+          open: "Open the picture at full size",
+        },
         code: "The curator actions of `Special:BenangMerah`, for users with `benangmerah-curate`; `{{#benangmerah:}}` shows the priorities.",
         docs: [
           ["Review the groups", "repo:mediawiki/README.md#4-review-the-groups"],
@@ -271,7 +286,7 @@ const en = {
     kicker: "Design questions",
     title: "For contributors and juries, questions come before features",
     lede: [
-      "Proposals on a wiki have three groups of readers: fellow contributors, staff and juries. Today the tool's views are built for curators, the staff and jurors who review groups. Anyone can read a result, but fellow contributors and juries have no view of their own, and in the tool a contributor can only say yes or no. What contributors and juries should see is for young people to work out, not for the maintainer to ship first ([principles](repo:docs/principles.md#questions-to-work-out-with-young-people)).",
+      "Proposals on a wiki have three groups of readers: fellow contributors, staff and juries. Today the tool's views are built for curators, the people the host wiki chooses to review groups. Anyone can read a result, but fellow contributors and juries have no view of their own, and in the tool a contributor can only say yes or no. What contributors and juries should see is for young people to work out, not for the maintainer to ship first ([principles](repo:docs/principles.md#questions-to-work-out-with-young-people)).",
       "So the two views below are sketches, drawn on the synthetic Wikithon. Neither is built, and either may change completely or be dropped. They were drawn before any conversation with young contributors, to start one.",
     ],
     stamp: "Sketch, not built",

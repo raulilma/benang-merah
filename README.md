@@ -48,7 +48,7 @@ uv run benang-merah report synthetic.clusters.json --lang en > report.md
 
 Whether a given wiki can run it, and what it would need, is a [checklist](docs/compatibility.md) to fill in with the host.
 
-![The demo site: what Benang Merah does, that it is an early prototype on synthetic data, the question, the note on chance, and the loom of proposals as threads, with red knots for the groups](docs/img/site-en.png)
+![The demo site: what Benang Merah does, what curators can do in the wiki today, that it is an early prototype on synthetic data, the question, the note on chance, and the loom of proposals as threads, with red knots for the groups](docs/img/site-en.png)
 
 ## Why
 
