@@ -30,7 +30,7 @@ The maintainer does not decide which ideas matter, whether the tool runs on a wi
 The host wiki is a community wiki that runs Wikithons and chooses to install Benang Merah. On its own platform it decides:
 
 - whether the tool runs, for which Wikithons, and when it stops;
-- who gets the curator right (`benangmerah-curate`). Curators are the staff and jurors it trusts to review groups;
+- who gets which of the two rights: `benangmerah-curate`, to group proposals, and `benangmerah-consent`, to keep the consent records, read the consent log and see why a proposal is held back from quotes. Curators are whoever it gives them, and a curator can hold one without the other, so that, for example, young volunteers group proposals without seeing the consent records of writers under 18 ([rights](mediawiki/README.md#rights));
 - its consent and opt-out process, including consent from parents or guardians ([principle 7](docs/principles.md#7-consent-and-the-right-to-be-left-out)), with wording agreed with the youth panel;
 - the needs_care list it uses, in the languages its contributors write in, and who keeps it, with the youth panel's say on which words belong on it ([principle 8](docs/principles.md#8-care-when-someone-is-not-okay));
 - before a Wikithon on a sensitive topic, who curators tell when a proposal worries them (also principle 8);

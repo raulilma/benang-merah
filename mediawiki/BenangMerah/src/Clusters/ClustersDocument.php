@@ -63,7 +63,8 @@ class ClustersDocument {
 	 * proposal is not quoted until a person has read it on its page. The engine
 	 * never writes it. A wiki's copy of a result says no more than this, so that
 	 * a reader of the result does not learn what the engine found where: the
-	 * reasons themselves are kept for curators only (see withoutReasons()).
+	 * reasons themselves are kept only for users with the benangmerah-consent
+	 * right (see withoutReasons() and Rights).
 	 */
 	public const READ_FIRST = 'read_first';
 

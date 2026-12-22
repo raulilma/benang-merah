@@ -30,7 +30,7 @@ Pengelola tidak memutuskan gagasan mana yang penting, apakah alat ini dipasang d
 Wiki tuan rumah adalah wiki komunitas yang mengadakan Wikithon dan memilih memasang Benang Merah. Di platformnya sendiri, wiki itu memutuskan:
 
 - apakah alat ini dijalankan, untuk Wikithon yang mana, dan kapan dihentikan;
-- siapa yang mendapat hak kurator (`benangmerah-curate`). Kurator adalah staf dan juri yang dipercaya wiki itu untuk meninjau kelompok;
+- siapa yang mendapat hak yang mana dari dua hak berikut: `benangmerah-curate`, untuk mengelompokkan usulan, dan `benangmerah-consent`, untuk mengelola catatan persetujuan, membaca log persetujuan, dan melihat alasan sebuah usulan ditahan dari kutipan. Kurator adalah siapa pun yang diberi hak itu, dan seorang kurator bisa memegang satu hak tanpa yang lain, misalnya supaya relawan muda bisa mengelompokkan usulan tanpa melihat catatan persetujuan penulis yang belum berusia 18 tahun ([hak](mediawiki/README.md#rights), bahasa Inggris);
 - proses persetujuan dan pilihan keluarnya, termasuk persetujuan orang tua atau wali ([prinsip 7](docs/principles.id.md#7-persetujuan-dan-hak-untuk-tidak-diikutkan)), dengan kalimat yang disepakati bersama panel anak muda;
 - daftar needs_care yang dipakainya, dalam bahasa-bahasa yang dipakai kontributornya, dan siapa yang mengelolanya, dengan panel anak muda ikut menentukan kata apa saja yang masuk ([prinsip 8](docs/principles.id.md#8-peduli-saat-seseorang-sedang-tidak-baik-baik-saja));
 - sebelum Wikithon bertopik sensitif, kepada siapa kurator melapor kalau ada usulan yang mengkhawatirkan (juga prinsip 8);

@@ -563,15 +563,16 @@ class ClustersRenderer {
 	}
 
 	/**
-	 * The flagged proposals, for curators: each with its reasons in the reader's
-	 * language, the proposal it repeats, and the engine's own note. A wiki's copy
-	 * of a result gives read_first in place of the screening reasons, so those,
-	 * and the note that says what was found, come from what the wiki keeps for
-	 * curators apart from the result (see ScreeningReasons).
+	 * The flagged proposals, for users with the benangmerah-consent right: each
+	 * with its reasons in the reader's language, the proposal it repeats, and the
+	 * engine's own note. A wiki's copy of a result gives read_first in place of
+	 * the screening reasons, so those, and the note that says what was found,
+	 * come from what the wiki keeps for them apart from the result (see
+	 * ScreeningReasons).
 	 *
 	 * @param ClustersDocument $doc
 	 * @param Slice|null $slice The page of flags to show; all of them when null
-	 * @param array<string,stdClass> $kept The screening reasons kept for curators, by
+	 * @param array<string,stdClass> $kept The screening reasons kept apart from the result, by
 	 *  response id, as ScreeningReasons::get() gives them
 	 * @return string HTML table of flagged responses
 	 */
@@ -642,7 +643,7 @@ class ClustersRenderer {
 	}
 
 	/**
-	 * For curators, above the flagged proposals: one line that says that the
+	 * Above the flagged proposals: one line that says that the
 	 * engine's duplicate check stopped at its limit on work, so some proposals
 	 * nearly the same as an earlier one may not be flagged. It gives no count,
 	 * since the engine's count would include proposals withdrawn since.
@@ -659,7 +660,8 @@ class ClustersRenderer {
 	}
 
 	/**
-	 * What readers who are not curators see in place of the flagged proposals:
+	 * What readers without the benangmerah-consent right, curators who only
+	 * group included, see in place of the flagged proposals:
 	 * one line that says that some proposals are not quoted and can be read on
 	 * their pages, when the engine held any back. It names none of them.
 	 *

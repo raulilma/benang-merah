@@ -42,7 +42,7 @@ require_once "$IP/maintenance/Maintenance.php";
  * it shows them. Nor does it say what the engine's screening found: each flag
  * gives read_first in place of the reasons personal_data, link, needs_care,
  * unscreened_script and too_long, without the engine's note, and the reasons are kept apart
- * from the page, for curators only (see ScreeningReasons).
+ * from the page, only for users with the benangmerah-consent right (see ScreeningReasons).
  *
  * Usage: php maintenance/run.php BenangMerah:importClusters path/to/clusters.json
  */
@@ -96,7 +96,7 @@ class ImportClusters extends Maintenance {
 		$fields = array_map( static fn ( string $field ): string => "/$field", ClustersDocument::WORD_FIELDS );
 		$glossed = array_intersect( $words, $fields );
 		$quoted = count( $words ) - count( $glossed );
-		// Kept for curators, apart from the page.
+		// Kept apart from the page, for users with the benangmerah-consent right.
 		$reasons = $doc->getScreeningReasons();
 		// What the page will hold: the result without the proposals' words, and with
 		// read_first in place of what the engine's screening found.
@@ -178,7 +178,7 @@ class ImportClusters extends Maintenance {
 		if ( $reasons ) {
 			$this->output( 'The page gives read_first in place of the screening reasons of ' .
 				( count( $reasons ) === 1 ? 'one proposal' : count( $reasons ) . ' proposals' ) .
-				'; only curators see the reasons, on Special:BenangMerah.' . "\n" );
+				'; only users with the benangmerah-consent right see the reasons, on Special:BenangMerah.' . "\n" );
 		}
 		$carriedText = $carried ? $this->describeCarried( $carried ) : '';
 		if ( $this->hasOption( 'dry-run' ) ) {
@@ -219,8 +219,8 @@ class ImportClusters extends Maintenance {
 	}
 
 	/**
-	 * Keep the screening reasons of the result the page now holds for curators,
-	 * in place of those of the result it held before.
+	 * Keep the screening reasons of the result the page now holds, apart from
+	 * the page, in place of those of the result it held before.
 	 *
 	 * @param int $pageId The result page
 	 * @param array<string,stdClass> $reasons As ClustersDocument::getScreeningReasons()

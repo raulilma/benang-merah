@@ -8,7 +8,8 @@ use stdClass;
 use Wikimedia\Rdbms\IConnectionProvider;
 
 /**
- * Why the engine held proposals back from quotes, kept for curators only.
+ * Why the engine held proposals back from quotes, kept only for users with
+ * the benangmerah-consent right (see Rights).
  *
  * The engine flags a proposal that seems to hold personal data or a link, has
  * a word from the community's needs_care list, or is in a script it cannot
@@ -19,7 +20,7 @@ use Wikimedia\Rdbms\IConnectionProvider;
  * dumps, and a list of where such words are is not for everyone. The reasons,
  * with the engine's note, are kept here instead, in the benangmerah_screening
  * table: one row for each result page, which no page, revision, log, search
- * index or XML dump holds, and only the curators' view of a result reads.
+ * index or XML dump holds, and only their view of a result reads.
  *
  * importClusters.php writes the reasons of each result it imports, and a save
  * of a result that still carries them, such as one imported before the wiki

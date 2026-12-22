@@ -11,6 +11,7 @@
 	"requires": {
 		"MediaWiki": ">= 1.43.0"
 	},
+	"callback": "MediaWiki\\Extension\\BenangMerah\\Rights::onRegistration",
 	"namespaces": [
 		{
 			"id": 2440,
@@ -28,7 +29,8 @@
 		}
 	],
 	"AvailableRights": [
-		"benangmerah-curate"
+		"benangmerah-curate",
+		"benangmerah-consent"
 	],
 	"GroupPermissions": {
 		"sysop": {
@@ -40,7 +42,8 @@
 	},
 	"GrantPermissions": {
 		"editpage": {
-			"benangmerah-curate": true
+			"benangmerah-curate": true,
+			"benangmerah-consent": true
 		}
 	},
 	"ContentHandlers": {
@@ -79,7 +82,7 @@
 		"benangmerah"
 	],
 	"LogRestrictions": {
-		"benangmerah": "benangmerah-curate"
+		"benangmerah": "benangmerah-consent"
 	},
 	"RateLimits": {
 		"benangmerah-consent": {
