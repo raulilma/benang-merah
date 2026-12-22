@@ -104,4 +104,8 @@ if command -v uv >/dev/null 2>&1; then
 else
 	python=(python3)
 fi
-"${python[@]}" "$DEV/a11y.py" --base "$base" --mw "$MW" --root "$ROOT" --work "$WORK"
+smw=--with-smw
+if [ -z "$SMW_VERSION" ]; then
+	smw=--without-smw
+fi
+"${python[@]}" "$DEV/a11y.py" --base "$base" --mw "$MW" --root "$ROOT" --work "$WORK" "$smw"

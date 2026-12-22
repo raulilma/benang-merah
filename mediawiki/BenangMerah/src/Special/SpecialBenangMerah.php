@@ -1187,7 +1187,7 @@ class SpecialBenangMerah extends SpecialPage {
 	 * @param string $wikithonId
 	 * @return string The Wikithon's name as text, with spaces and without direction controls
 	 */
-	private static function wikithonName( string $wikithonId ): string {
+	public static function wikithonName( string $wikithonId ): string {
 		return DirectionControls::strip( str_replace( '_', ' ', $wikithonId ) );
 	}
 

@@ -74,7 +74,10 @@
 			"class": "MediaWiki\\Extension\\BenangMerah\\Special\\SpecialBenangMerahConsent",
 			"services": [
 				"BenangMerah.ConsentLog",
-				"TitleFactory"
+				"TitleFactory",
+				"BenangMerah.WaitingList",
+				"BenangMerah.ProposalPolicy",
+				"LanguageNameUtils"
 			]
 		}
 	},

@@ -10,6 +10,7 @@ use MediaWiki\Extension\BenangMerah\Consent\ConsentLog;
 use MediaWiki\Extension\BenangMerah\Consent\ConsentPolicy;
 use MediaWiki\Extension\BenangMerah\Consent\GuardianRecord;
 use MediaWiki\Extension\BenangMerah\Consent\RevisionAnswers;
+use MediaWiki\Extension\BenangMerah\Consent\WaitingList;
 use MediaWiki\Extension\BenangMerah\CurationService;
 use MediaWiki\Extension\BenangMerah\DecisionCache;
 use MediaWiki\Extension\BenangMerah\Export\FieldMap;
@@ -29,6 +30,32 @@ use MediaWiki\MediaWikiServices;
 use MediaWiki\Registration\ExtensionRegistry;
 use SMW\StoreFactory;
 use Wikimedia\ObjectCache\WANObjectCache;
+
+/**
+ * What reads response pages as exportResponses.php does: through Semantic
+ * MediaWiki and the field map. Null without Semantic MediaWiki, or with a
+ * field map that cannot be used, which the log then names.
+ */
+$newExporter = static function ( MediaWikiServices $services ): ?ResponseExporter {
+	if ( !ExtensionRegistry::getInstance()->isLoaded( 'SemanticMediaWiki' ) ) {
+		return null;
+	}
+	try {
+		return new ResponseExporter(
+			new FieldMap( (array)$services->getMainConfig()->get( 'BenangMerahFieldMap' ) ),
+			$services->get( 'BenangMerah.ProposalPolicy' ),
+			StoreFactory::getStore(),
+			$services->get( 'BenangMerah.RevisionData' ),
+			(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 ),
+			(bool)$services->getMainConfig()->get( 'BenangMerahSubobjects' )
+		);
+	} catch ( InvalidArgumentException $e ) {
+		LoggerFactory::getInstance( 'BenangMerah' )->warning(
+			'$wgBenangMerahFieldMap: {message}', [ 'message' => $e->getMessage() ]
+		);
+		return null;
+	}
+};
 
 /** @phpcs-require-sorted-array */
 return [
@@ -153,25 +180,11 @@ return [
 		return new MovedPages( $services->getConnectionProvider(), $services->getTitleFactory() );
 	},
 
-	'BenangMerah.ProposalLookup' => static function ( MediaWikiServices $services ): ProposalLookup {
-		$logger = LoggerFactory::getInstance( 'BenangMerah' );
-		// Views read the words of proposals where exportResponses.php does: through
-		// Semantic MediaWiki and the field map. Without it, they quote nobody.
-		$source = null;
-		if ( ExtensionRegistry::getInstance()->isLoaded( 'SemanticMediaWiki' ) ) {
-			try {
-				$source = new ResponseExporter(
-					new FieldMap( (array)$services->getMainConfig()->get( 'BenangMerahFieldMap' ) ),
-					$services->get( 'BenangMerah.ProposalPolicy' ),
-					StoreFactory::getStore(),
-					$services->get( 'BenangMerah.RevisionData' ),
-					(int)( $GLOBALS['smwgQMaxLimit'] ?? 10000 ),
-					(bool)$services->getMainConfig()->get( 'BenangMerahSubobjects' )
-				);
-			} catch ( InvalidArgumentException $e ) {
-				$logger->warning( '$wgBenangMerahFieldMap: {message}', [ 'message' => $e->getMessage() ] );
-			}
-		}
+	'BenangMerah.ProposalLookup' => static function (
+		MediaWikiServices $services
+	) use ( $newExporter ): ProposalLookup {
+		// Views read the words of proposals where exportResponses.php does. Without
+		// Semantic MediaWiki, they quote nobody.
 		return new ProposalLookup(
 			$services->get( 'BenangMerah.ProposalPolicy' ),
 			$services->get( 'BenangMerah.MovedPages' ),
@@ -179,8 +192,8 @@ return [
 			$services->getTitleFactory(),
 			$services->getPageStore(),
 			$services->getRevisionLookup(),
-			$source,
-			$logger,
+			$newExporter( $services ),
+			LoggerFactory::getInstance( 'BenangMerah' ),
 			(bool)$services->getMainConfig()->get( 'BenangMerahSubobjects' ),
 			$services->get( 'BenangMerah.DecisionCache' )
 		);
@@ -237,6 +250,10 @@ return [
 
 	'BenangMerah.ScreeningReasons' => static function ( MediaWikiServices $services ): ScreeningReasons {
 		return new ScreeningReasons( $services->getConnectionProvider() );
+	},
+
+	'BenangMerah.WaitingList' => static function ( MediaWikiServices $services ) use ( $newExporter ): WaitingList {
+		return new WaitingList( $services->get( 'BenangMerah.ProposalPolicy' ), $newExporter( $services ) );
 	},
 
 	'BenangMerah.WikithonPages' => static function ( MediaWikiServices $services ): WikithonPages {

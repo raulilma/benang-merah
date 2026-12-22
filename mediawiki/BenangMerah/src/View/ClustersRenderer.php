@@ -508,7 +508,7 @@ class ClustersRenderer {
 	 * sense on their own, without a script.
 	 *
 	 * @param Slice $slice
-	 * @param string $kind What the list holds: groups, unique, flags, members or results
+	 * @param string $kind What the list holds: groups, unique, flags, members, results or waiting
 	 * @param Title $page Where the links go
 	 * @param array<string,string|int> $query Query of the links, besides the offset
 	 * @param string $param The query parameter that holds the offset
@@ -534,7 +534,8 @@ class ClustersRenderer {
 			// benangmerah-pager-unique-previous, benangmerah-pager-unique-next,
 			// benangmerah-pager-flags-previous, benangmerah-pager-flags-next,
 			// benangmerah-pager-members-previous, benangmerah-pager-members-next,
-			// benangmerah-pager-results-previous, benangmerah-pager-results-next
+			// benangmerah-pager-results-previous, benangmerah-pager-results-next,
+			// benangmerah-pager-waiting-previous, benangmerah-pager-waiting-next
 			$links .= Html::rawElement( 'li', [], $this->linkRenderer->makeKnownLink(
 				$target,
 				$this->msg( "benangmerah-pager-$kind-$direction" )->numParams( $count )->text(),
@@ -550,12 +551,12 @@ class ClustersRenderer {
 
 	/**
 	 * @param Slice $slice
-	 * @param string $kind What the list holds: groups, unique, flags, members or results
+	 * @param string $kind What the list holds: groups, unique, flags, members, results or waiting
 	 * @return string HTML that says which items are shown, of how many
 	 */
 	private function sliceCount( Slice $slice, string $kind ): string {
 		// Messages: benangmerah-pager-groups, benangmerah-pager-unique, benangmerah-pager-flags,
-		// benangmerah-pager-members, benangmerah-pager-results
+		// benangmerah-pager-members, benangmerah-pager-results, benangmerah-pager-waiting
 		return Html::element( 'p', [ 'class' => 'ext-benangmerah-pager-count' ],
 			$this->msg( "benangmerah-pager-$kind" )
 				->numParams( $slice->first(), $slice->last(), $slice->total )->text()

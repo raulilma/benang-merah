@@ -349,6 +349,10 @@ NO_SUCH_PAGE = "WikithonResponse:Smoke_test_page_that_was_never_written"
 NOT_READABLE = "this title does not name a page you may read: {}."
 GUARDIAN_NOTE = "is shown only once a curator also recorded that a parent or guardian agreed"
 NO_GUARDIAN = "no parent's or guardian's agreement recorded"
+WAITING_SECTION = 'class="ext-benangmerah ext-benangmerah-waiting"'
+NOT_ASKED = "This wiki does not ask for a parent's or guardian's agreement"
+NEEDS_SMW = "the list needs Semantic MediaWiki, as the export does"
+NONE_WAITING = "No proposal for {} waits for a parent's or guardian's agreement."
 # A low rate limit for Special:BenangMerahConsent, as pages and seconds, in
 # place of the 1,000 an hour of extension.json, and four proposals to record:
 # one more than it allows.
@@ -2627,7 +2631,10 @@ def check_guardian(
     curator's record that a parent or guardian agreed, or that its writer is 18
     or over, then is used. Only the band the writer saved counts, one way. The
     result names the page and revision of each proposal, so the views keep which
-    are used, and each record changes their counts at once."""
+    are used, and each record changes their counts at once. With Semantic
+    MediaWiki, Special:BenangMerahConsent lists the proposals of the Wikithon
+    that wait, puts the ones ticked in its form, and lists them no more once
+    recorded; without it, it says that the list needs it."""
     admin = Session(base)
     admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
     writer = Session(base)
@@ -2683,6 +2690,63 @@ def check_guardian(
     def text_of(html: str) -> str:
         return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
 
+    def consent_page(**params: str) -> str:
+        """Special:BenangMerahConsent as the curator sees it, with the Wikithon of
+        this check chosen in the list of proposals that wait."""
+        query = {"bm-wikithon": GUARDIAN_WIKITHON, **params}
+        status, _, html = curator.get(
+            "index.php", title="Special:BenangMerahConsent", uselang="en", **query
+        )
+        if status != 200:
+            raise SystemExit(f"FAILED: Special:BenangMerahConsent answered {status}")
+        return html
+
+    def waiting_part(html: str) -> str:
+        """The list of proposals that wait, under the form."""
+        return html.split(WAITING_SECTION, 1)[1] if WAITING_SECTION in html else ""
+
+    def waiting(html: str) -> set[str]:
+        """Which of this check's proposals the list names."""
+        return {title for title in (YOUNG_PAGE, ADULT_PAGE) if names(waiting_part(html), title)}
+
+    def in_form(html: str) -> list[str]:
+        """The pages in the form's field for several pages, one per line."""
+        found = re.search(r'<textarea[^>]*name="wpPages"[^>]*>(.*?)</textarea>', html, re.S)
+        return unescape(found.group(1)).split("\n") if found and found.group(1) else []
+
+    def record_from_list(kind: str, title: str, reason: str) -> None:
+        """Tick a proposal in the list, put it in the form, and record it there."""
+        page_id = str(page_info(admin, title)[0]["pageid"])
+        html = consent_page(**{"bm-fill": "ticked", "bm-pick[]": page_id})
+        check(
+            in_form(html) == [title.replace("_", " ")]
+            and "One proposal is now in the field for several proposal pages" in html,
+            "a proposal ticked in the list is put in the form, which says so",
+            json.dumps(in_form(html)),
+        )
+        form = next((f for f in forms_of(html) if "wpReason" in f["fields"]), None)
+        check(
+            form is not None and form["fields"].get("bm-wikithon") == GUARDIAN_WIKITHON,
+            "the form keeps the Wikithon of the list",
+        )
+        assert form is not None
+        html = submit(
+            curator,
+            base,
+            form,
+            wpPages="\n".join(in_form(html)),
+            wpRecord=kind,
+            wpReason=reason,
+        )[2]
+        check(
+            "ext-benangmerah-consent-saved" in html and names(html, title),
+            f"the curator records {kind} for it from the form",
+        )
+        check(
+            title not in waiting(html) and WAITING_SECTION in html,
+            "once recorded, the list of that Wikithon, shown again, no longer names it",
+        )
+
     def logged(kind: str, reason: str) -> set[str]:
         """The pages that the curator's entries of this kind, with this reason, are for."""
         entries = curator.api(
@@ -2731,6 +2795,11 @@ def check_guardian(
             names(html, YOUNG_PAGE) and GUARDIAN_NOTE not in html,
             "with no guardian's record asked for, as in the development wiki, a yes is enough",
         )
+        html = consent_page()
+        check(
+            NOT_ASKED in text_of(html) and not waiting(html),
+            "and Special:BenangMerahConsent says that no proposal waits for one",
+        )
         check(
             bool(kept_decisions(work, page_info(admin, GUARDIAN_RESULT_PAGE)[0]["pageid"])),
             "the views keep which of its proposals are used",
@@ -2748,6 +2817,24 @@ def check_guardian(
                 "without Semantic MediaWiki no age band can be read, so that proposal waits too",
             )
         exported("while it waits", f"{NO_GUARDIAN}: {YOUNG_PAGE}", "Guardian's record: needed")
+        html = consent_page()
+        if smw:
+            check(
+                GUARDIAN_WIKITHON
+                in next((f["menus"]["bm-wikithon"] for f in forms_of(html) if f["menus"]), []),
+                "Special:BenangMerahConsent offers the Wikithon in its list of proposals that wait",
+            )
+            check(
+                waiting(html) == {YOUNG_PAGE},
+                "and lists the proposal whose writer is under 18, not the one 18 or over",
+                json.dumps(sorted(waiting(html))),
+            )
+        else:
+            check(
+                NEEDS_SMW in text_of(html) and not waiting(html),
+                "Special:BenangMerahConsent says that its list of proposals that wait needs"
+                " Semantic MediaWiki",
+            )
 
         # Only the age band the writer saved counts, and only one way: once the page
         # gave a band under 18, no later band spares it the record.
@@ -2773,7 +2860,27 @@ def check_guardian(
             "with no age band read, the proposal whose writer gave 18 or over waits too",
         )
         reason = "Smoke test: the host's registration shows the writer is 18 or over"
-        record("adult", [ADULT_PAGE], reason)
+        if smw:
+            html = consent_page()
+            check(
+                waiting(html) == {YOUNG_PAGE, ADULT_PAGE},
+                "the list of proposals that wait names both",
+                json.dumps(sorted(waiting(html))),
+            )
+            html = consent_page(**{"bm-fill": "all"})
+            check(
+                in_form(html) == sorted(t.replace("_", " ") for t in (ADULT_PAGE, YOUNG_PAGE)),
+                "all of them can be put in the form at once",
+                json.dumps(in_form(html)),
+            )
+            html = consent_page(**{"bm-fill": "ticked"})
+            check(
+                not in_form(html) and "No proposal was put in the form" in html,
+                "with none ticked, none is put in the form, and the page says so",
+            )
+            record_from_list("adult", ADULT_PAGE, reason)
+        else:
+            record("adult", [ADULT_PAGE], reason)
         html = view()
         check(
             names(html, ADULT_PAGE) and young_out(html),
@@ -2811,6 +2918,13 @@ def check_guardian(
             and logged("guardian", reason) == {ADULT_PAGE},
             "named with a page the curator may read, it is skipped and the other is recorded",
         )
+        if smw:
+            html = consent_page()
+            check(
+                not waiting(html)
+                and NONE_WAITING.format(GUARDIAN_WIKITHON.replace("_", " ")) in text_of(html),
+                "nor does the list of proposals that wait name a page the curator may not read",
+            )
         other_settings(work, no_bands)
 
         check(
@@ -2838,9 +2952,19 @@ def check_guardian(
             ids = exported("once it is recorded")
             check(YOUNG_PAGE in ids and ADULT_PAGE in ids, "exportResponses.php exports both")
 
+        if smw:
+            check(
+                not waiting(consent_page()),
+                "and no longer waits for a record in the list on Special:BenangMerahConsent",
+            )
         record("guardian-withdraw", [YOUNG_PAGE], "Smoke test: a guardian withdrew")
         html = view()
         check(young_out(html), "a recorded withdrawal takes the proposal out again")
+        if smw:
+            check(
+                waiting(consent_page()) == {YOUNG_PAGE},
+                "and back into the list of proposals that wait",
+            )
         check(
             counted(html) == ["1", "1"],
             "and at once out of the counts of the result view and the result page",
@@ -2854,6 +2978,14 @@ def check_guardian(
             and "$wgBenangMerahGuardianRecord" in html
             and not names(html, ADULT_PAGE),
             "a value the setting does not know keeps every proposal out, and the view says why",
+        )
+        html = consent_page()
+        check(
+            "No proposal is listed here until an administrator fixes these settings"
+            in text_of(html)
+            and "$wgBenangMerahGuardianRecord" in waiting_part(html)
+            and not waiting(html),
+            "and Special:BenangMerahConsent lists no proposal that waits, and says why",
         )
     finally:
         # A failure above is the one to report.
