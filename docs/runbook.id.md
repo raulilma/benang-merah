@@ -62,7 +62,7 @@ COMMIT=$(git -C /opt/benang-merah rev-parse HEAD)
 echo "$COMMIT"
 ```
 
-Perintah `echo` yang pertama mencetak nomor rilisnya, misalnya `0.2.0`, dan yang kedua mencetak commit yang ada di salinan Anda. Git menyebut salinan itu dalam keadaan "detached HEAD", dan memang begitulah seharusnya untuk sebuah rilis.
+Perintah `echo` yang pertama mencetak nomor rilisnya, misalnya `0.3.0`, dan yang kedua mencetak commit yang ada di salinan Anda. Git menyebut salinan itu dalam keadaan "detached HEAD", dan memang begitulah seharusnya untuk sebuah rilis.
 
 Periksa salinan itu sebelum ada isinya yang dijalankan. GitHub membangun berkas setiap rilis dari tag-nya dan menandatangani catatan tentang commit asal berkas itu, yaitu atestasi asal usul build (*build provenance*) yang dijelaskan [CHANGELOG.md](../CHANGELOG.md). Bila catatan itu menyebut commit yang ada di salinan Anda, berarti salinan Anda sama persis dengan kode rilis itu: tidak ada yang mengubahnya di perjalanan, dan tidak ada yang memindahkan tag-nya sejak itu.
 
