@@ -7,6 +7,7 @@
 	"benangmerah": "Benang Merah",
 	"benangmerah-desc": "Suggests a few groups among the policy proposals written for a Wikithon, keeps the voices that stand alone, and lets curators review and regroup them as ordinary wiki edits",
 	"benangmerah-summary": "Benang Merah suggests a few groups among the policy proposals written for a Wikithon, keeps the voices that stand alone and flags proposals that need a look. On synthetic test data most of the groups it suggested were right, but it left most proposals that share an idea apart, so curators do most of the grouping. Every curator decision is an ordinary edit to the result page, so it shows in the page history and can be undone.",
+	"benangmerah-guide-url": "https://github.com/raulilma/benang-merah/blob/main/docs/curator-guide.md",
 	"right-benangmerah-curate": "Review Benang Merah groups: rename, confirm, reject, prioritise, annotate and merge them",
 	"action-benangmerah-curate": "review Benang Merah groups",
 	"right-benangmerah-consent": "Keep Benang Merah consent records: record consent given outside the wiki, a parent's or guardian's agreement and that a writer is 18 or over, read the consent log, and see which proposals were held back from quotes and why",

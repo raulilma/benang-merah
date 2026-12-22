@@ -68,8 +68,6 @@ use stdClass;
  */
 class SpecialBenangMerah extends SpecialPage {
 
-	private const HELP_URL = 'https://github.com/raulilma/benang-merah/blob/main/mediawiki/README.md';
-
 	/** Curator actions that act on proposals chosen with their boxes. */
 	private const CHOOSING_OPS = [ 'move', 'split', 'take', 'decline', 'undecline' ];
 
@@ -140,7 +138,8 @@ class SpecialBenangMerah extends SpecialPage {
 	public function execute( $subPage ) {
 		$this->setHeaders();
 		$this->outputHeader();
-		$this->addHelpLink( self::HELP_URL, true );
+		// The curator guide in the reader's language, or in the one it falls back to.
+		$this->addHelpLink( $this->msg( 'benangmerah-guide-url' )->plain(), true );
 		$this->getOutput()->addModuleStyles( [ 'ext.benangMerah.styles' ] );
 		$this->getOutput()->addHTML( $this->settingsProblems() );
 

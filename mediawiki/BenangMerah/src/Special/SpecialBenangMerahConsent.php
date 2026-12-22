@@ -134,6 +134,9 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 
 	/** @inheritDoc */
 	public function execute( $par ) {
+		// The curator guide, which says how to keep the records, as on Special:BenangMerah;
+		// a user without the right finds there why the page is closed to them.
+		$this->addHelpLink( $this->msg( 'benangmerah-guide-url' )->plain(), true );
 		// The form keeps it, so that the list is there again once a record is saved.
 		$this->wikithon = trim( $this->getRequest()->getText( 'bm-wikithon' ) );
 		// This checks the right before anything is looked for.
