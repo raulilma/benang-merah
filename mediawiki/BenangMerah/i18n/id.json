@@ -177,7 +177,7 @@
 	"benangmerah-waiting-filled": "Sebanyak $1 usulan kini ada di kolom untuk beberapa halaman usulan, di atas. Pilih yang dicatat, tulis alasannya, lalu catat.",
 	"benangmerah-waiting-filled-none": "Tidak ada usulan yang dimasukkan ke formulir. Centang paling sedikit satu usulan yang masih menunggu.",
 	"benangmerah-waiting-none": "Tidak ada usulan untuk $1 yang menunggu persetujuan orang tua atau wali.",
-	"benangmerah-waiting-no-wikithons": "Belum ada halaman usulan yang menyebut sebuah Wikithon.",
+	"benangmerah-waiting-no-wikithons": "Tidak ada halaman usulan yang menyebut Wikithon yang boleh Anda baca.",
 	"benangmerah-waiting-not-asked": "Wiki ini tidak meminta persetujuan orang tua atau wali, jadi tidak ada usulan yang menunggunya. Usulan tetap tidak dipakai kalau kurator sudah mencatat bahwa persetujuan itu ditarik.",
 	"benangmerah-waiting-unavailable": "Wiki ini tidak bisa menampilkan daftarnya: daftar ini memerlukan Semantic MediaWiki, seperti ekspor.",
 	"benangmerah-waiting-settings": "Tidak ada usulan yang ditampilkan di sini sampai pengurus membetulkan pengaturan berikut:",

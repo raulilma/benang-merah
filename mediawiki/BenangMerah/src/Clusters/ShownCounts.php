@@ -20,9 +20,27 @@ use stdClass;
  * language. When a proposal left out has no language that can be told, there
  * is no mix, rather than a wrong one.
  *
+ * The words the engine took from a group's proposals, its keywords and the
+ * label it suggested, show only while the reader may see enough of them: as
+ * many as the engine needs to make a keyword or a label. A curator's label is
+ * a person's own words, so it always shows.
+ *
  * This class has no MediaWiki dependencies, so it can be unit tested on its own.
  */
 class ShownCounts {
+
+	/**
+	 * A word becomes a keyword only when at least this many of a group's proposals
+	 * use it. With fewer of them left to see, it could be the word of one person.
+	 */
+	private const KEYWORDS_FROM = 2;
+
+	/**
+	 * The engine suggests a label only for a group of at least this many: in a pair,
+	 * a word that both use may still point at the two of them (LABEL_MIN_SIZE in
+	 * engine/src/benang_merah/pipeline.py).
+	 */
+	private const LABEL_FROM = 3;
 
 	private ClustersDocument $doc;
 
@@ -183,6 +201,51 @@ class ShownCounts {
 	}
 
 	/**
+	 * @param stdClass $group
+	 * @return array<string,string> The label the views show, per language code: a
+	 *  curator's, or the engine's while the reader may see enough of the group's own
+	 *  proposals; empty when the group shows by its id
+	 */
+	public function labels( stdClass $group ): array {
+		return ClustersDocument::isCuratorLabel( $group ) || $this->mayShowWords( $group, self::LABEL_FROM )
+			? ClustersDocument::getLabels( $group )
+			: [];
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return string|null Who gave the label the views show (see
+	 *  ClustersDocument::getLabelSource()), or null when they show none
+	 */
+	public function labelSource( stdClass $group ): ?string {
+		return $this->labels( $group ) ? ClustersDocument::getLabelSource( $group ) : null;
+	}
+
+	/**
+	 * @param stdClass $group
+	 * @return array<int,array{0:string,1:?string}> The keywords of the group, then new
+	 *  ones from the groups merged into it, each with its language or null, but none of
+	 *  a group of which the reader may see too few proposals
+	 */
+	public function keywords( stdClass $group ): array {
+		return $this->doc->getCombinedKeywordLanguages(
+			$group, fn ( stdClass $part ) => $this->mayShowWords( $part, self::KEYWORDS_FROM )
+		);
+	}
+
+	/**
+	 * @return bool Whether the engine held a proposal that the reader may see back from quotes
+	 */
+	public function anyHeld(): bool {
+		foreach ( $this->flags() as $flag ) {
+			if ( ClustersDocument::isHeld( $flag ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * @return stdClass[] The unique voices the reader may see, in stored order
 	 */
 	public function unique(): array {
@@ -200,6 +263,20 @@ class ShownCounts {
 			fn ( stdClass $flag ) => is_string( $flag->response_id ?? null )
 				&& isset( $this->shown[$flag->response_id] )
 		) );
+	}
+
+	/**
+	 * Whether the reader may see enough of the group's own proposals for the words
+	 * the engine took from them. A smaller group of which nothing is left out keeps
+	 * the label its result gives it, such as one that a curator moved a proposal out of.
+	 *
+	 * @param stdClass $group
+	 * @param int $least How many of them the engine needs for such words
+	 * @return bool
+	 */
+	private function mayShowWords( stdClass $group, int $least ): bool {
+		$all = is_array( $group->members ?? null ) ? count( $group->members ) : 0;
+		return $this->ownSize( $group ) >= max( self::KEYWORDS_FROM, min( $least, $all ) );
 	}
 
 	/**

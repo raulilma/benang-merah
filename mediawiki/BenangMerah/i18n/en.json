@@ -177,7 +177,7 @@
 	"benangmerah-waiting-filled": "{{PLURAL:$1|One proposal is|$1 proposals are}} now in the field for several proposal pages, above. Choose what to record, give a reason, and record {{PLURAL:$1|it|them}}.",
 	"benangmerah-waiting-filled-none": "No proposal was put in the form. Tick at least one proposal that still waits.",
 	"benangmerah-waiting-none": "No proposal for $1 waits for a parent's or guardian's agreement.",
-	"benangmerah-waiting-no-wikithons": "No proposal page names a Wikithon yet.",
+	"benangmerah-waiting-no-wikithons": "No proposal page names a Wikithon that you may read.",
 	"benangmerah-waiting-not-asked": "This wiki does not ask for a parent's or guardian's agreement, so no proposal waits for one. A proposal is still left out once a curator recorded that such an agreement was withdrawn.",
 	"benangmerah-waiting-unavailable": "This wiki cannot list them: the list needs Semantic MediaWiki, as the export does.",
 	"benangmerah-waiting-settings": "No proposal is listed here until an administrator fixes these settings:",

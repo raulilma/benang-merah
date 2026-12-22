@@ -10,7 +10,8 @@ use PHPUnit\Framework\TestCase;
 use stdClass;
 
 /**
- * The counts the views give leave out the proposals a reader may not see.
+ * The counts the views give leave out the proposals a reader may not see, and
+ * so do the words the engine took from them.
  *
  * The test result has nine proposals: g1 holds 01 (jv), 02 and 03, g2 holds
  * 04 and 05 (en), g3 holds 06 and 07, 08 (en) is a unique voice and 09 is
@@ -147,6 +148,69 @@ class ShownCountsTest extends TestCase {
 		$this->assertSame( [ 'id' => 2, 'jv' => 1, 'en' => 1 ], $counts->groupLanguages( $g1 ) );
 	}
 
+	public function testTheEnginesWordsShowOnlyWhileEnoughOfTheGroupsProposalsDo() {
+		$data = self::fixture();
+		$g2 = ( new ClustersDocument( $data ) )->getGroup( 'g2' );
+		$words = [ [ 'teman', null ], [ 'dengar', null ] ];
+
+		$counts = self::counts( $data );
+		$this->assertSame( [ 'id' => 'teman sebaya', 'en' => 'peer listeners' ], $counts->labels( $g2 ) );
+		$this->assertSame( 'auto', $counts->labelSource( $g2 ) );
+		$this->assertSame( $words, $counts->keywords( $g2 ) );
+		foreach ( [ [ '05' ], [ '04', '05' ] ] as $hidden ) {
+			$counts = self::counts( $data, ...$hidden );
+			$this->assertSame( [], $counts->labels( $g2 ), 'what is left of the group is one proposal, or none' );
+			$this->assertNull( $counts->labelSource( $g2 ) );
+			$this->assertSame( [], $counts->keywords( $g2 ) );
+		}
+		$g1 = ( new ClustersDocument( $data ) )->getGroup( 'g1' );
+		$counts = self::counts( $data, '02' );
+		$this->assertSame( [], $counts->labels( $g1 ), 'two of its three are left, and the engine names no pair' );
+		$this->assertNull( $counts->labelSource( $g1 ) );
+		$this->assertSame( [ [ 'ruang BK', null ], [ 'aman', null ] ], $counts->keywords( $g1 ) );
+
+		$data->groups[0]->members[] = self::P . '10';
+		$counts = self::counts( $data, '02' );
+		$this->assertSame( [ 'id' => 'ruang BK yang aman' ], $counts->labels( $g1 ), 'three of its four are left' );
+		$this->assertSame( 'auto', $counts->labelSource( $g1 ) );
+	}
+
+	public function testACuratorsLabelAlwaysShows() {
+		$data = Curation::apply( self::fixture(), 'rename', 'g2', [ 'labels' => [ 'id' => 'Teman bicara' ] ] )->data;
+		$g2 = ( new ClustersDocument( $data ) )->getGroup( 'g2' );
+		$counts = self::counts( $data, '04', '05' );
+
+		$this->assertSame( [ 'id' => 'Teman bicara' ], $counts->labels( $g2 ) );
+		$this->assertSame( 'curator', $counts->labelSource( $g2 ) );
+		$this->assertSame( [], $counts->keywords( $g2 ), 'its keywords are still the engine\'s' );
+	}
+
+	public function testEachGroupMergedIntoAnotherShowsItsOwnWords() {
+		$data = Curation::apply( self::fixture(), 'merge', 'g2', [ 'into' => 'g1' ] )->data;
+		$doc = new ClustersDocument( $data );
+		$g1 = $doc->getGroup( 'g1' );
+		$g2 = $doc->getGroup( 'g2' );
+
+		$this->assertSame( [ 'ruang BK', 'aman', 'teman', 'dengar' ],
+			array_column( self::counts( $data )->keywords( $g1 ), 0 ) );
+		$counts = self::counts( $data, '05' );
+		$this->assertSame( [ 'ruang BK', 'aman' ], array_column( $counts->keywords( $g1 ), 0 ),
+			'one proposal of g2 is left, whatever g1 holds' );
+		$this->assertSame( [], $counts->labels( $g2 ) );
+		$counts = self::counts( $data, '01', '03' );
+		$this->assertSame( [ 'teman', 'dengar' ], array_column( $counts->keywords( $g1 ), 0 ) );
+		$this->assertSame( [], $counts->labels( $g1 ), 'three proposals show in it, but only one is its own' );
+	}
+
+	public function testWhatTheEngineHeldBackIsToldOnlyOfProposalsShown() {
+		$data = self::fixture();
+		$this->assertFalse( self::counts( $data )->anyHeld(), 'none of its flags keeps a proposal from quotes' );
+		$data->flags[] = (object)[ 'response_id' => self::P . '06', 'reasons' => [ 'read_first' ] ];
+		$this->assertTrue( self::counts( $data )->anyHeld() );
+		$this->assertTrue( self::counts( $data, '07' )->anyHeld() );
+		$this->assertFalse( self::counts( $data, '06' )->anyHeld(), 'the reader may not see the one held back' );
+	}
+
 	public function testWithNothingShownEveryCountIsNothing() {
 		$doc = new ClustersDocument( self::fixture() );
 		$counts = new ShownCounts( $doc, [] );
@@ -155,5 +219,7 @@ class ShownCountsTest extends TestCase {
 		$this->assertSame( [], $counts->languages() );
 		$this->assertSame( 0, $counts->size( $doc->getGroup( 'g1' ) ) );
 		$this->assertSame( [], $counts->groupLanguages( $doc->getGroup( 'g1' ) ) );
+		$this->assertSame( [], $counts->labels( $doc->getGroup( 'g1' ) ) );
+		$this->assertSame( [], $counts->keywords( $doc->getGroup( 'g1' ) ) );
 	}
 }

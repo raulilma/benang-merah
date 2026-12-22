@@ -122,6 +122,19 @@ class CarryTest extends TestCase {
 		return ( new ClustersDocument( $carried->data ) )->getGroup( $id );
 	}
 
+	/**
+	 * Give a group of a result the words the engine takes from its proposals: its
+	 * keywords, their languages and, unless a curator named the group, its label.
+	 */
+	private static function setWords( stdClass $data, string $id, string ...$keywords ): void {
+		$group = ( new ClustersDocument( $data ) )->getGroup( $id );
+		$group->keywords = $keywords;
+		$group->keyword_langs = array_fill( 0, count( $keywords ), 'id' );
+		if ( !ClustersDocument::isCuratorLabel( $group ) ) {
+			$group->label->text = (object)[ 'id' => implode( ', ', $keywords ) ];
+		}
+	}
+
 	private static function unique( Carried $carried ): string {
 		return self::letters( array_column( $carried->data->unique, 'response_id' ) );
 	}
@@ -366,6 +379,47 @@ class CarryTest extends TestCase {
 		$this->assertSame( [ 'g3', 'g1', 'g2' ], $carried->removed );
 		$this->assertSame( 6, $carried->withdrawn );
 		self::assertValid( $carried );
+	}
+
+	public function testAWithdrawnProposalTakesTheWordsOfItsKeptGroupAlong() {
+		$worked = self::result( [
+			'g1' => [ 'ABCD', [ 'status' => 'confirmed' ] ],
+			'g2' => [ 'EFGH', [ 'status' => 'confirmed' ], 'Air bersih' ],
+			'g3' => [ 'IJKL', [ 'status' => 'confirmed' ] ],
+			'g4' => [ 'MNO', [ 'status' => 'confirmed' ] ],
+		], 'P' );
+		foreach ( [ 'g1', 'g2', 'g3', 'g4' ] as $id ) {
+			self::setWords( $worked, $id, "lama $id" );
+		}
+		// B, F and J are gone. The engine now puts P with what is left of g3.
+		$next = self::result( [
+			'g1' => [ 'ACD' ], 'g2' => [ 'EGH' ], 'g3' => [ 'IKLP' ], 'g4' => [ 'MNO' ],
+		], '' );
+		foreach ( [ 'g1', 'g2', 'g3', 'g4' ] as $id ) {
+			self::setWords( $next, $id, "baru $id" );
+		}
+		$carried = Carry::carry( $worked, $next );
+		$this->assertSame( [ 'g1' => 'ACD', 'g2' => 'EGH', 'g3' => 'IKL', 'g4' => 'MNO' ], self::groups( $carried ) );
+
+		$g1 = self::group( $carried, 'g1' );
+		$this->assertSame( [ [ 'baru g1', 'id' ] ], ClustersDocument::getKeywordLanguages( $g1 ),
+			'the engine drew the same group without B, so its words are not B\'s' );
+		$this->assertSame( [ 'id' => 'baru g1' ], ClustersDocument::getLabels( $g1 ) );
+		$this->assertFalse( ClustersDocument::isCuratorLabel( $g1 ) );
+		$g2 = self::group( $carried, 'g2' );
+		$this->assertSame( [ [ 'baru g2', 'id' ] ], ClustersDocument::getKeywordLanguages( $g2 ) );
+		$this->assertSame( [ 'id' => 'Air bersih' ], ClustersDocument::getLabels( $g2 ),
+			'a curator chose these words' );
+		$g3 = self::group( $carried, 'g3' );
+		$this->assertSame( [], ClustersDocument::getKeywordLanguages( $g3 ),
+			'the engine drew no group of just I, K and L, so nothing says which words are not J\'s' );
+		$this->assertSame( [], ClustersDocument::getLabels( $g3 ) );
+		$g4 = self::group( $carried, 'g4' );
+		$this->assertSame( [ [ 'lama g4', 'id' ] ], ClustersDocument::getKeywordLanguages( $g4 ),
+			'a kept group that lost no proposal keeps its words' );
+		$this->assertSame( [ 'id' => 'lama g4' ], ClustersDocument::getLabels( $g4 ) );
+		self::assertValid( $carried );
+		self::assertSameAgain( $carried, $next );
 	}
 
 	public function testTheNeutralMarkerHoldsBackAQuoteAsTheReasonsDid() {
