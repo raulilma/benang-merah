@@ -12,22 +12,24 @@ proposal curators turned down for it, decisions an import could not carry
 over, an empty proposal and a duplicate with the
 engine's English notes, a proposal held back from quotes for a link, which a
 reader sees only as a line saying that some proposals are not quoted and a
-curator sees with its reason, close proposals in other languages, and the note
-that its proposals look no more alike than chance, with its numbers for
-curators. Its writers give an age band of 18 or over, but for one more
-proposal, outside the result, which gives none. It turns the reading box on
-and, where Semantic MediaWiki can read age bands, asks for a parent's or
-guardian's agreement for writers under 18, so that this proposal waits for
-one. Then it runs tools/site-check/wiki.mjs on
+curator sees with its reason, close proposals in other languages, in the
+same group, in another and among the unique voices, and the note that its
+proposals look no more alike than chance, with its numbers for curators. Its
+writers give an age band of 18 or over, but for one more proposal, outside
+the result, which gives none. It turns the reading box on and, where Semantic
+MediaWiki can read age bands, asks for a parent's or guardian's agreement for
+writers under 18, so that this proposal waits for one. Then it runs
+tools/site-check/wiki.mjs on
 
 - Special:BenangMerah, the list of results;
 - the result view on Special:BenangMerah, for a reader, and for a curator with
   the controls of the first group open, the notice of a saved action and a
   menu for each decision an import could not carry over;
 - the page of one group's proposals, for a reader, and for a curator, with a
-  box for each and the menu of where to move them, a box for each proposal
-  suggested for the group, and one for each proposal turned down for it, with
-  the button that takes the decline back;
+  box for each, the close proposals in other languages under them and the
+  menu of where to move them, a box for each proposal suggested for the
+  group, and one for each proposal turned down for it, with the button that
+  takes the decline back;
 - the page of the unique voices, the merge page of a group, and
   Special:BenangMerahConsent, for a curator, with the proposals that wait
   for a guardian's agreement put in its form, where the wiki has Semantic

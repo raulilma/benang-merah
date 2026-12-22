@@ -209,7 +209,11 @@ Indonesian, and none that the result flags for personal data, that waits for
 a reviewer or that has no page; a reader who may not read the result gets no
 box from it; it follows a moved page, tells browsers and caches not to keep
 the page, and drops a proposal at once when its author says no; and with the
-engine's own neighbours, a synthetic proposal's page lists some of them.
+engine's own neighbours, a synthetic proposal's page lists some of them. On
+Special:BenangMerah, a curator sees the same close proposals under each
+proposal of the group, with the box off as by default, each with its language
+and where it is now, in English and Indonesian, and readers see none; they
+follow the move and leave at the no as well.
 
 Then it measures the result views at scale: make_scale.py writes 3,000
 synthetic proposal pages and results for 72, 1,000 and 3,000 of them, which
@@ -6160,11 +6164,15 @@ def check_reading_box(
     and none that the result flags for personal data, that waits for a
     reviewer or that has no page; it follows a page that moved, tells browsers
     and caches not to keep the page, and drops a proposal at once when its
-    author says no."""
+    author says no. A curator sees the same close proposals under each proposal
+    on the page of the group's proposals, whether the box is on or not, and a
+    reader sees none there."""
     admin = Session(base)
     admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
     writer = Session(base)
     writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    curator = Session(base)
+    curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
     anon = Session(base)
     pages = (READING_PAGE, READING_MOVED_PAGE, READING_CLOSE, READING_SCREENED, READING_UNREVIEWED)
 
@@ -6199,6 +6207,22 @@ def check_reading_box(
         if status != 200:
             raise SystemExit(f"FAILED: {title} answered {status}")
         return reading_box(html)
+
+    def close_lines(session: Session, lang: str = "en") -> list[str]:
+        """What the page of group g1's proposals on Special:BenangMerah says under
+        each of them about its close proposals in other languages."""
+        path = f"Special:BenangMerah/{READING_WIKITHON}"
+        status, _, html = session.get("index.php", title=path, uselang=lang, **{"bm-members": "g1"})
+        if status != 200:
+            raise SystemExit(f"FAILED: {path} answered {status}")
+        return re.findall(
+            r'<div class="ext-benangmerah-member-note ext-benangmerah-member-close">(.*?)</div>',
+            html,
+            re.S,
+        )
+
+    def plain(html: str) -> str:
+        return " ".join(unescape(re.sub(r"<[^>]+>", "", html)).split())
 
     clean_up()
     try:
@@ -6266,6 +6290,21 @@ def check_reading_box(
         run_maintenance(mw, "runJobs")
 
         check(box(READING_PAGE) == "", "the reading box is off by default")
+        lines = close_lines(curator)
+        check(
+            [linked_pages(line) for line in lines] == [[READING_CLOSE], [READING_PAGE]]
+            and "(Javanese, this group)" in plain(lines[0])
+            and "(Indonesian, this group)" in plain(lines[1]),
+            "a curator sees, under each proposal of the group on Special:BenangMerah, its close"
+            " proposal in another language, linked, with its language and where it is, and none"
+            " that the result flags, that waits for a reviewer or that has no page",
+            json.dumps(lines)[:800],
+        )
+        check(
+            "(bahasa Jawa, kelompok ini)" in plain(" ".join(close_lines(curator, "id"))),
+            "in Indonesian with uselang=id",
+        )
+        check(not close_lines(anon), "a reader sees no close proposals there")
         other_settings(work, {"BenangMerahReadingBox": True})
 
         shown = box(READING_PAGE)
@@ -6334,6 +6373,11 @@ def check_reading_box(
             and linked_pages(box(READING_CLOSE)) == [READING_MOVED_PAGE],
             "after a move, the proposal's new page keeps its box, and the close one links there",
         )
+        check(
+            [linked_pages(line) for line in close_lines(curator)]
+            == [[READING_CLOSE], [READING_MOVED_PAGE]],
+            "and what a curator sees under the close proposal links there too",
+        )
 
         write(
             READING_CLOSE,
@@ -6347,6 +6391,10 @@ def check_reading_box(
             box(READING_MOVED_PAGE) == "" and box(READING_CLOSE) == "",
             "when the close proposal's author says no, it leaves the box at once, and its own"
             " page shows none",
+        )
+        check(
+            not close_lines(curator),
+            "and what a curator sees under the proposals of the group",
         )
 
         # The engine's own neighbours for the synthetic Wikithon, if it kept any. The

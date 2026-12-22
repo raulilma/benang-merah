@@ -428,6 +428,22 @@ class ClustersDocument {
 	}
 
 	/**
+	 * @param string $responseId
+	 * @return string|null Where the list of groups shows the proposal: the id of
+	 *  the group that holds it, or of the group that one is merged into, UNIQUE
+	 *  for a unique voice, or null when the result places it nowhere, or in a
+	 *  merged group whose target is gone
+	 */
+	public function getShownPlace( string $responseId ): ?string {
+		$place = $this->getPlace( $responseId );
+		if ( $place === null || $place === self::UNIQUE ) {
+			return $place;
+		}
+		$group = $this->getShownGroup( $place );
+		return $group ? (string)$group->id : null;
+	}
+
+	/**
 	 * The similarity the engine gave a proposal, where the result has one: for a
 	 * member, its mean similarity to the other members of its group, and for a
 	 * unique voice, to the members of the group it is closest to (since schema 1.1).

@@ -706,9 +706,10 @@ class SpecialBenangMerah extends SpecialPage {
 	 * Every proposal of one group, and of the groups merged into it, or every
 	 * unique voice, that the reader may see, a page at a time. A curator can
 	 * choose some of them, to move them or make a new group of them, and sees
-	 * how close each one is, under a line on what that number measures, and
-	 * under them the proposals suggested for the group and those turned down
-	 * for it.
+	 * how close each one is, under a line on what that number measures, the
+	 * proposals in other languages that the engine found closest to each one,
+	 * and under them the proposals suggested for the group and those turned
+	 * down for it.
 	 *
 	 * @param LoadedResult $result
 	 * @param stdClass|null $group The group, or null for the unique voices
@@ -752,8 +753,20 @@ class SpecialBenangMerah extends SpecialPage {
 		$members = $counts->filter( $members );
 		$slice = new Slice( count( $members ), $request->getInt( 'bm-offset' ), self::MEMBERS_PER_PAGE );
 		$shown = $slice->items( $members );
+		// For a curator, the proposals in other languages that the engine found
+		// closest to each one, decided with them, as the reading box decides them.
+		$close = [];
+		if ( $canCurate ) {
+			foreach ( $shown as $responseId ) {
+				$close[$responseId] = $doc->getReadingList( $responseId ) ?? [];
+			}
+		}
+		$closeIds = array_map(
+			static fn ( stdClass $pointer ): string => (string)$pointer->response_id,
+			array_merge( [], ...array_values( $close ) )
+		);
 		$proposals = $this->proposalLookup->load(
-			$this->getAuthority(), $doc, array_merge( $shown, $suggested, $declined ), []
+			$this->getAuthority(), $doc, array_merge( $shown, $suggested, $declined, $closeIds ), []
 		);
 		$counts = $counts->withDecided( $proposals->getDecidedIds(), $proposals->getShownIds() );
 		$shown = $counts->filter( $shown );
@@ -769,12 +782,25 @@ class SpecialBenangMerah extends SpecialPage {
 		$op = $request->getRawVal( 'bm-op' );
 		$suggestionAction = in_array( $op, [ 'take', 'decline' ], true );
 		$declineAction = $op === 'undecline';
+		$closeHtml = [];
 		if ( $canCurate ) {
 			$chosen = $suggestionAction || $declineAction ? [] : $sent;
 			$notes = $this->closeness( $doc, $proposals, $shown, $wikithonId, $measured );
+			$here = $group ? array_fill_keys( $members, true ) : [];
+			foreach ( $shown as $responseId ) {
+				// A withdrawn proposal gets no line, as it gets no similarity.
+				$html = $proposals->getPage( $responseId )
+					? $renderer->renderClose( $doc, $close[$responseId] ?? [], $here )
+					: '';
+				if ( $html !== '' ) {
+					$closeHtml[$responseId] = $html;
+				}
+			}
 		}
 		$new = $canCurate ? array_fill_keys( $doc->getNew(), true ) : [];
-		$list = $pager . $renderer->renderMemberList( $shown, $slice->first(), $notes, $chosen, $new ) . $pager;
+		$list = $pager .
+			$renderer->renderMemberList( $shown, $slice->first(), $notes, $chosen, $new, 'bm-proposal-', $closeHtml ) .
+			$pager;
 		if ( $canCurate && $members ) {
 			$list = $this->newForms( $result, $renderer )->moveForm(
 				$doc, $group, $list, $error ? (string)$request->getRawVal( 'bm-into' ) : ''
@@ -789,6 +815,8 @@ class SpecialBenangMerah extends SpecialPage {
 			Html::element( 'p', [], $count ) .
 			( $group ? $renderer->renderBorderline( $group ) : '' ) .
 			( $measured ? $this->similarityHelp( $doc ) : '' ) .
+			( $closeHtml ? Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ],
+				$this->msg( 'benangmerah-close-help' )->text() ) : '' ) .
 			$list .
 			( $canCurate && $group
 				? $this->suggestions( $result, $group, $renderer, $counts->filter( $suggested ), $wikithonId, $new,

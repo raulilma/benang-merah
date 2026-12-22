@@ -447,8 +447,9 @@ class ClustersRenderer {
 	/**
 	 * Proposals of a group as a numbered list of links, for the page that lists
 	 * them all. For a curator, each proposal that is not withdrawn has a box to
-	 * choose it, named by its link, a line on how close it is, and a mark when
-	 * it is new since the last import.
+	 * choose it, named by its link, a line on how close it is, the proposals in
+	 * other languages that the engine found closest to it, and a mark when it is
+	 * new since the last import.
 	 *
 	 * @param string[] $responseIds
 	 * @param int $start Position of the first, counted from 1
@@ -458,11 +459,13 @@ class ClustersRenderer {
 	 * @param array<string,true> $new The proposals to mark as new since the last import
 	 * @param string $boxPrefix The start of each box's id, which a second list of
 	 *  boxes on the same page needs to be another
+	 * @param array<string,string> $close HTML of the close proposals in other languages
+	 *  under some of them, by response id (see renderClose())
 	 * @return string HTML
 	 */
 	public function renderMemberList(
 		array $responseIds, int $start = 1, array $notes = [], ?array $chosen = null, array $new = [],
-		string $boxPrefix = 'bm-proposal-'
+		string $boxPrefix = 'bm-proposal-', array $close = []
 	): string {
 		$items = '';
 		$position = $start;
@@ -487,10 +490,65 @@ class ClustersRenderer {
 			if ( isset( $notes[$responseId] ) ) {
 				$item .= Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-member-note' ], $notes[$responseId] );
 			}
+			$item .= $close[$responseId] ?? '';
 			$items .= Html::rawElement( 'li', [], $item );
 		}
 		return Html::rawElement( 'ol', [ 'class' => 'ext-benangmerah-member-list' ] +
 			( $start > 1 ? [ 'start' => (string)$start ] : [] ), $items );
+	}
+
+	/**
+	 * For a curator, under a proposal on the page that lists a group's proposals
+	 * or the unique voices: the proposals in other languages that the engine
+	 * found closest to it (its neighbours in the result, since schema 1.1),
+	 * closest first, that the curator may see now, each linked, with the
+	 * language it was written in and where it is now. It decides like the
+	 * reading box: the pointers leave out a proposal that the result flags for
+	 * words a person should read first (see ClustersDocument::getReadingList),
+	 * and this leaves out one that the views do not show. It shows no words of
+	 * the engine and no scores.
+	 *
+	 * @param ClustersDocument $doc
+	 * @param stdClass[] $pointers From ClustersDocument::getReadingList
+	 * @param array<string,true> $here The proposals of the group the page lists, with
+	 *  those of the groups merged into it, by response id; none for the unique voices
+	 * @return string HTML, empty when the curator may see none of them
+	 */
+	public function renderClose( ClustersDocument $doc, array $pointers, array $here ): string {
+		$items = [];
+		foreach ( $pointers as $pointer ) {
+			$id = (string)$pointer->response_id;
+			$page = $this->proposals ? $this->proposals->getPage( $id ) : null;
+			if ( !$page ) {
+				continue;
+			}
+			$place = $doc->getShownPlace( $id );
+			// Messages: benangmerah-close-unique, benangmerah-close-here,
+			// benangmerah-close-group, benangmerah-close-item
+			$key = match ( true ) {
+				$place === ClustersDocument::UNIQUE => 'benangmerah-close-unique',
+				isset( $here[$id] ) => 'benangmerah-close-here',
+				$place === null => 'benangmerah-close-item',
+				default => 'benangmerah-close-group',
+			};
+			$message = $this->msg( $key )->rawParams( $this->link( $page ) )
+				->plaintextParams( $this->languageName( (string)$pointer->lang ) );
+			if ( $key === 'benangmerah-close-group' ) {
+				$message->rawParams( $this->linkRenderer->makeKnownLink(
+					SpecialPage::getTitleFor( 'BenangMerah', $doc->getWikithonId() ),
+					$place,
+					[],
+					[ 'bm-members' => $place ]
+				) );
+			}
+			$items[] = $message->escaped();
+		}
+		if ( !$items ) {
+			return '';
+		}
+		return Html::rawElement( 'div', [ 'class' => 'ext-benangmerah-member-note ext-benangmerah-member-close' ],
+			$this->msg( 'benangmerah-close' )->rawParams( $this->language->commaList( $items ) )->escaped()
+		);
 	}
 
 	/**
