@@ -122,7 +122,6 @@ const id = {
     sketchedButton: "Tombol dalam sketsa:",
     sketchedLink: "Tautan dalam sketsa:",
     labelNote: "label saran mesin",
-    unnamed: (group) => `Kelompok ${group}`,
     count(n, mix) {
       return `${n} usulan: ${mix}`;
     },
@@ -293,7 +292,6 @@ const en = {
     sketchedButton: "Sketched button:",
     sketchedLink: "Sketched link:",
     labelNote: "label suggested by the engine",
-    unnamed: (group) => `Group ${group}`,
     count(n, mix) {
       return `${n} proposals: ${mix}`;
     },

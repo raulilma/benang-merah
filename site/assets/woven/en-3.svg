@@ -203,35 +203,35 @@
       <path class="spool__rim" d="M6 63.1h14M6 80.1h14"/>
     </g>
     <g class="tags">
-      <g class="tag" data-g="0">
-        <path class="tag__string" d="M47.7 152.7V161.7"/>
-        <rect class="tag__card" x="39.7" y="161.7" width="168" height="19" rx="2"/>
-        <circle class="tag__eyelet" cx="47.7" cy="162.2" r="2"/>
-        <text class="tag__text" x="46.7" y="174.9" lang="id">kotak, nama, dibaca guru</text>
+      <g class="tag" data-g="2">
+        <path class="tag__string" d="M128.9 152.7V161.7"/>
+        <rect class="tag__card" x="29.9" y="161.7" width="107" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="128.9" cy="162.2" r="2"/>
+        <text class="tag__text" x="36.9" y="174.9" lang="id">sekolah, siswa</text>
       </g>
-      <g class="tag" data-g="5">
-        <path class="tag__string" d="M239.6 152.7V161.7"/>
-        <rect class="tag__card" x="231.6" y="161.7" width="33" height="19" rx="2"/>
-        <circle class="tag__eyelet" cx="239.6" cy="162.2" r="2"/>
-        <text class="tag__text" x="238.6" y="174.9">BK</text>
+      <g class="tag" data-g="3">
+        <path class="tag__string" d="M167.3 152.7V161.7"/>
+        <rect class="tag__card" x="159.3" y="161.7" width="69" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="167.3" cy="162.2" r="2"/>
+        <text class="tag__text" x="166.3" y="174.9" lang="en">Group g4</text>
       </g>
-      <g class="tag" data-g="8">
-        <path class="tag__string" d="M328.1 152.7V161.7"/>
-        <rect class="tag__card" x="280.1" y="161.7" width="56" height="19" rx="2"/>
-        <circle class="tag__eyelet" cx="328.1" cy="162.2" r="2"/>
-        <text class="tag__text" x="287.1" y="174.9">mental</text>
+      <g class="tag" data-g="6">
+        <path class="tag__string" d="M269.1 152.7V161.7"/>
+        <rect class="tag__card" x="261.1" y="161.7" width="69" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="269.1" cy="162.2" r="2"/>
+        <text class="tag__text" x="268.1" y="174.9" lang="en">Group g7</text>
       </g>
       <g class="tag tag--borderline" data-g="10">
         <path class="tag__string" d="M66.4 357.3V366.3"/>
-        <rect class="tag__card" x="27.9" y="366.3" width="77" height="19" rx="2"/>
+        <rect class="tag__card" x="58.4" y="366.3" width="77" height="19" rx="2"/>
         <circle class="tag__eyelet" cx="66.4" cy="366.8" r="2"/>
-        <text class="tag__text" x="34.9" y="379.5">wali kelas</text>
+        <text class="tag__text" x="65.4" y="379.5" lang="en">Group g11</text>
       </g>
-      <g class="tag" data-g="12">
-        <path class="tag__string" d="M121.4 357.3V366.3"/>
-        <rect class="tag__card" x="113.4" y="366.3" width="41" height="19" rx="2"/>
-        <circle class="tag__eyelet" cx="121.4" cy="366.8" r="2"/>
-        <text class="tag__text" x="120.4" y="379.5">tidur</text>
+      <g class="tag" data-g="14">
+        <path class="tag__string" d="M176.4 357.3V366.3"/>
+        <rect class="tag__card" x="168.4" y="366.3" width="77" height="19" rx="2"/>
+        <circle class="tag__eyelet" cx="176.4" cy="366.8" r="2"/>
+        <text class="tag__text" x="175.4" y="379.5" lang="en">Group g15</text>
       </g>
     </g>
   </g>

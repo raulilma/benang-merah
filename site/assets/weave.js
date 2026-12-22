@@ -14,6 +14,7 @@
 */
 
 import { mayQuote } from "./quoting.js";
+import { STRINGS } from "./strings.js";
 
 /* Languages in the order the legend and every group list them. */
 export const LANGS = ["id", "jv", "en"];
@@ -77,14 +78,26 @@ export function borderlineOf(group) {
   return kinds.length > 1 ? "both" : kinds[0] || null;
 }
 
-/* A group label in the page's language where there is one, otherwise in the language it was written in. */
-export function labelOf(label, keywords, lang) {
+/*
+  A group label in the page's language where there is one, otherwise in the
+  language it was written in; null when the group has none. Its keywords never
+  stand in for one: the engine suggests a label only for a group of three or
+  more whose members share words other than the question's own.
+*/
+export function labelOf(label, lang) {
   const text = label && typeof label.text === "object" && label.text ? label.text : {};
   for (const key of [lang, "id", "en", ...Object.keys(text)]) {
     if (str(text[key])) return { text: str(text[key]), lang: key };
   }
-  const words = list(keywords).filter(str).slice(0, 3);
-  return words.length ? { text: words.join(", "), lang: "" } : null;
+  return null;
+}
+
+/* What the page calls a group: its label, or without one the plain name the extension gives it, such as "Kelompok g3". */
+export function nameOf(group, lang) {
+  const found = labelOf(group && group.label, lang);
+  if (found) return found;
+  const words = STRINGS[lang] ? lang : "id";
+  return { text: STRINGS[words].unnamed(str(group && group.id)), lang: words };
 }
 
 const langRank = (lang) => (LANGS.includes(lang) ? LANGS.indexOf(lang) : LANGS.length);
@@ -145,7 +158,7 @@ export function buildModel(doc, proposals, lang) {
     .forEach(({ g }) => {
       const threads = list(g.members).map(take).filter(Boolean).sort(byLanguage);
       if (threads.length) {
-        units.push({ kind: "group", id: str(g.id), label: labelOf(g.label, g.keywords, lang), borderline: borderlineOf(g), threads });
+        units.push({ kind: "group", id: str(g.id), label: labelOf(g.label, lang), name: nameOf(g, lang), borderline: borderlineOf(g), threads });
       }
     });
   const groups = units.slice();
@@ -263,17 +276,17 @@ function seeded(seed) {
 }
 
 /*
-  Tags hang under the loom where they fit, each on a string from its group's
-  fringe, never over another tag or across another string. Many orders are
-  tried; the one that hangs the tags of borderline groups wins, since the
-  legend shows their mark at every width, then the one that hangs the most
-  tags, then the one that labels the bigger groups, then the one with the
-  shorter strings.
+  Tags hang under the loom where they fit, each with its group's name (its
+  label, or its plain name until a curator names it) on a string from the
+  group's fringe, never over another tag or across another string. Many
+  orders are tried; the one that hangs the tags of borderline groups wins,
+  since the legend shows their mark at every width, then the one that hangs
+  the most labels, since a plain name says less, then the one that hangs the
+  most tags, then the one that names the bigger groups, then the one with
+  the shorter strings.
 */
 function placeTags(row, tiers, bounds) {
-  const groups = row.groups
-    .filter((g) => g.group.label)
-    .map((g) => ({ ...g, w: Math.ceil(textWidth(g.group.label.text, TAG.font) + TAG.pad * 2) }));
+  const groups = row.groups.map((g) => ({ ...g, w: Math.ceil(textWidth(g.group.name.text, TAG.font) + TAG.pad * 2) }));
   if (!groups.length || !tiers) return [];
   const random = seeded(groups.length * 7919 + Math.round(row.bottom));
   const orders = [
@@ -289,13 +302,24 @@ function placeTags(row, tiers, bounds) {
     }
     orders.push(order);
   }
-  /* Last, so the orders above keep their sides: borderline groups first, then the bigger ones. */
-  orders.push(groups.slice().sort((a, b) => Number(Boolean(b.group.borderline)) - Number(Boolean(a.group.borderline)) || b.threads.length - a.threads.length || a.x - b.x));
+  /* Last, so the orders above keep their sides: borderline groups first, then labelled ones, then the bigger ones. */
+  const first = (key) => (a, b) => Number(Boolean(b.group[key])) - Number(Boolean(a.group[key]));
+  orders.push(groups.slice().sort((a, b) => first("borderline")(a, b) || first("label")(a, b) || b.threads.length - a.threads.length || a.x - b.x));
   const boxFor = (g, tier, side) => {
     const left = side > 0 ? g.x - TAG.hang : side < 0 ? g.x + TAG.hang - g.w : g.x - g.w / 2;
     return { x: left, y: row.tagTop + tier * TIER, w: g.w, h: TAG.height };
   };
-  let best = { score: -Infinity, placed: [] };
+  /* Compared in turn: borderline tags, labels, then tags, bigger groups and shorter strings together. */
+  const scoreOf = (placed) => [
+    placed.filter((p) => p.group.borderline).length,
+    placed.filter((p) => p.group.label).length,
+    placed.reduce((sum, p) => sum + 1000 + p.size * 10 - p.tier, 0),
+  ];
+  const beats = (a, b) => {
+    const i = a.findIndex((x, k) => x !== b[k]);
+    return i >= 0 && a[i] > b[i];
+  };
+  let best = { score: null, placed: [] };
   orders.forEach((order, n) => {
     const sides = n % 2 ? [-1, 1, 0] : [1, -1, 0];
     const placed = [];
@@ -317,8 +341,8 @@ function placeTags(row, tiers, bounds) {
       }
       if (spot) placed.push(spot);
     }
-    const score = placed.reduce((sum, p) => sum + (p.group.borderline ? 100000 : 0) + 1000 + p.size * 10 - p.tier, 0);
-    if (score > best.score) best = { score, placed };
+    const score = scoreOf(placed);
+    if (!best.score || beats(score, best.score)) best = { score, placed };
   });
   return best.placed.sort((a, b) => a.x - b.x);
 }
@@ -463,7 +487,7 @@ export function drawLoom(geo, { end = true } = {}) {
     ["path", { class: "tag__string", d: `M${round(tag.x)} ${round(tag.top)}V${round(tag.box.y)}` }],
     ["rect", { class: "tag__card", x: round(tag.box.x), y: round(tag.box.y), width: tag.box.w, height: tag.box.h, rx: 2 }],
     ["circle", { class: "tag__eyelet", cx: round(tag.x), cy: round(tag.box.y + 0.5), r: 2 }],
-    ["text", { class: "tag__text", x: round(tag.box.x + TAG.pad), y: round(tag.box.y + 13.2), lang: tag.group.label.lang || null }, tag.group.label.text]]);
+    ["text", { class: "tag__text", x: round(tag.box.x + TAG.pad), y: round(tag.box.y + 13.2), lang: tag.group.name.lang || null }, tag.group.name.text]]);
   return ["g", { class: "loom-weave" },
     ["g", { class: "beams" }, ...beams],
     ["path", { class: "weft", d: geo.weft.d, pathLength: geo.weft.length }],

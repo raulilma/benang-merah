@@ -85,10 +85,10 @@ const easeOut = (t) => 1 - (1 - t) ** 3;
 const easeInOut = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
 
-/* A label in its own language, marked when that is not the page's. */
-function labelText(label) {
-  if (!label) return S.noLabel;
-  return label.lang && label.lang !== LANG ? h("span", { lang: label.lang }, label.text) : label.text;
+/* A group's name, its label or its plain name, in its own language, marked when that is not the page's. */
+function nameText(group) {
+  const { text, lang } = group.name;
+  return lang && lang !== LANG ? h("span", { lang }, text) : text;
 }
 
 function weave(figure, model) {
@@ -364,7 +364,7 @@ function weave(figure, model) {
         ? h("p", { class: "loom-card__note" }, S.flagged(t.flags.map((r) => (S.reasons[r] ? S.reasons[r](t) : r))))
         : null;
       const foot = t.group
-        ? h("p", { class: "loom-card__foot" }, icon("knot"), h("span", null, `${S.groupOf(t.group, total)}: `, labelText(t.group.label),
+        ? h("p", { class: "loom-card__foot" }, icon("knot"), h("span", null, `${S.groupOf(t.group, total)}: `, nameText(t.group),
           t.group.borderline ? [" ", h("span", { class: "tag" }, S.borderline)] : null))
         : h("p", { class: "loom-card__foot" }, icon("single"), h("span", null, S.single));
       card.replaceChildren(...[
@@ -374,8 +374,8 @@ function weave(figure, model) {
     } else {
       const g = item.group;
       card.replaceChildren(...[
-        h("p", { class: "loom-card__meta" }, icon("knot"), h("span", null, S.groupOf(g, total)), h("span", { class: "tag" }, S.labelNote)),
-        h("p", { class: "loom-card__label" }, labelText(g.label)),
+        h("p", { class: "loom-card__meta" }, icon("knot"), h("span", null, S.groupOf(g, total)), g.label ? h("span", { class: "tag" }, S.labelNote) : null),
+        h("p", { class: "loom-card__label" }, nameText(g)),
         h("p", { class: "loom-card__note" }, S.groupSize(g)),
         // A group at the edge of the engine's threshold, in the extension's words: a hint about the grouping only.
         g.borderline ? h("p", { class: "loom-card__note" }, h("span", { class: "tag" }, S.borderline), " ", S.borderlineShort) : null,
