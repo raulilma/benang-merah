@@ -12,6 +12,8 @@
 
 **Who it is for.** First, the young people who write policy proposals for a *Wikithon*: their ideas should count whatever language they write in. In a Wikithon, a community wiki posts a civic question or topic, and young people answer it in writing. Next, the staff, juries and fellow contributors who read those proposals, on a community wiki that runs MediaWiki. Among them are the curators: the staff and jurors the wiki trusts to review groups.
 
+**Who can use it today.** The tool's views are built for curators. Anyone can read a result, but fellow contributors and juries have no view of their own yet, and in the tool a writer can only say yes or no to the use of their proposal. Views for contributors and juries are [sketches on the demo site](https://raulilma.github.io/benang-merah/en/#design-questions), not built; they wait for co-design with young people and may change completely or be dropped. The plan to build what co-design asks for is in [quarter 3 of the roadmap](docs/roadmap.md#quarter-3-december-2027-to-february-2028-contributors-and-juries).
+
 **Consent and child safety.**
 
 - By default, a proposal is used only with its writer's yes (opt-in), given on the wiki or recorded by a curator. A writer can take the yes back at any time, and a no always wins.

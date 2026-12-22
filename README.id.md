@@ -10,6 +10,8 @@
 
 **Untuk siapa.** Pertama, anak muda yang menulis usulan kebijakan untuk sebuah *Wikithon*: gagasan mereka patut diperhitungkan, apa pun bahasa yang mereka pakai. Dalam sebuah Wikithon, wiki komunitas mengajukan satu pertanyaan atau topik tentang isu publik, lalu anak muda menanggapinya secara tertulis. Berikutnya, staf, juri, dan sesama kontributor yang membaca usulan-usulan itu, di wiki komunitas yang memakai MediaWiki. Di antara mereka ada kurator, yaitu staf dan juri yang dipercaya wiki itu untuk meninjau kelompok.
 
+**Siapa yang bisa memakainya sekarang.** Tampilan alat ini dibuat untuk kurator. Siapa pun bisa membaca hasilnya, tetapi sesama kontributor dan juri belum punya tampilan sendiri, dan di dalam alat ini penulis hanya bisa menjawab "ya" atau "tidak" untuk pemakaian usulannya. Tampilan untuk kontributor dan juri baru berupa [sketsa di situs demo](https://raulilma.github.io/benang-merah/#pertanyaan-desain) dan belum dibangun; keduanya menunggu rancang bersama dengan anak muda dan bisa berubah total atau dibuang. Rencana membangun apa yang diminta dalam sesi rancang bersama ada di [kuartal 3 peta jalan](docs/roadmap.id.md#kuartal-3-desember-2027-sampai-februari-2028-kontributor-dan-juri).
+
 **Persetujuan dan perlindungan anak.**
 
 - Secara bawaan, usulan hanya dipakai dengan "ya" dari penulisnya (*opt-in*), yang diberikan di wiki atau dicatat kurator. Penulis bisa menarik kembali "ya" itu kapan saja, dan "tidak" selalu menang.
