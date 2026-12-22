@@ -116,10 +116,10 @@ Then, in the engine's folder:
 
 ```sh
 cd /opt/benang-merah/engine
-UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked --python 3.13
+UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked --no-dev --python 3.13
 ```
 
-This downloads the Python packages the engine needs, once, for Python 3.13, the newest version the engine's tests run on. When the server has no Python 3.13, uv downloads it as well, into `/opt/benang-merah/python`, so that the `www-data` user can use it too. Keep `--python 3.13`: left to choose, uv downloads the newest Python, which on 22 December 2026 was 3.15, and the engine's ONNX Runtime has no package for it yet, so the install stops. Updates keep the Python the environment already has. To check:
+This downloads the Python packages the engine needs, once, for Python 3.13, the newest version the engine's tests run on. `--no-dev` leaves out the tools for working on the engine's own code, its tests, linter and type checker, which a wiki does not need: they take 95 to 109 MB. When the server has no Python 3.13, uv downloads it as well, into `/opt/benang-merah/python`, so that the `www-data` user can use it too. Keep `--python 3.13`: left to choose, uv downloads the newest Python, which on 22 December 2026 was 3.15, and the engine's ONNX Runtime has no package for it yet, so the install stops. Updates keep the Python the environment already has. To check:
 
 ```sh
 /opt/benang-merah/engine/.venv/bin/benang-merah --version
@@ -408,13 +408,13 @@ Update by moving to a newer release once you have read its notes, and go back to
 
    ```sh
    cd /opt/benang-merah/engine
-   UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
+   UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked --no-dev
    sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --check
    sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
    ```
 
    - Moving to a release changes the extension, the engine and `round.sh` at once, since the wiki uses the extension through a link to this folder.
-   - `uv sync --locked` brings the engine's Python packages in line with the new version.
+   - `uv sync --locked --no-dev` brings the engine's Python packages in line with the new version, and removes the engine's development tools if an earlier install put them in.
    - Run `update.php` after every update, as for any extension: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. The update that first records each revision's consent answer as it is saved makes a table for it; right after that update, run `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` once, before anyone changes the response template. Run it again right after the update that first records each revision's age band, which adds a column to that table: it fills in the age band of the revisions recorded before. Running it again records only what is still missing, and never reads now a revision saved since answers are recorded, unless it is named with `--pages` or `--revisions`.
    - When `--check` says the model is not downloaded, the new version uses another model: run `--fetch-model` once more.
    - When `benang-merah-round.service` or `.timer` in the folder `mediawiki/round` changed, copy them to `/etc/systemd/system/` again and run `sudo systemctl daemon-reload`.
@@ -426,7 +426,7 @@ When the new release does not work on the wiki, go back to the release you wrote
 ```sh
 git -C /opt/benang-merah checkout "$PREVIOUS"
 cd /opt/benang-merah/engine
-UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
+UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked --no-dev
 sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --check
 ```
 

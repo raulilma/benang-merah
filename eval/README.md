@@ -6,7 +6,7 @@ This folder answers those questions on the [NusaX](data/nusax/README.md) paralle
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/). From this folder:
+You need [uv](https://docs.astral.sh/uv/). Here it takes Python 3.12, as [`.python-version`](.python-version) says, the version the results were made with and the [eval workflow](../.github/workflows/eval.yml) runs on, and downloads it when the machine has none. From this folder:
 
 ```sh
 uv sync

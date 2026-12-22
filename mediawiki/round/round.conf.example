@@ -19,7 +19,7 @@ WIKITHON=Wikithon:Sampah_Upacara
 WORK=/var/lib/benang-merah
 
 # The engine: the benang-merah program in the engine folder of this checkout,
-# after "uv sync --locked" there.
+# after "uv sync --locked --no-dev" there.
 ENGINE=/opt/benang-merah/engine/.venv/bin/benang-merah
 
 # yes: a round never uses the network. Fetch the model first, once, with

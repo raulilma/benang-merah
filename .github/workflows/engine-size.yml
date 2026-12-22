@@ -1,10 +1,12 @@
-# How much disk the engine takes on a Linux server, measured on GitHub's
-# x86_64 and arm64 runners for docs/compatibility.md. It installs the engine
-# with uv sync --locked in engine/, on Python 3.13 as the engine workflow tests
-# it, in the case of a server without that Python, where uv also downloads it
-# into the folder that UV_PYTHON_INSTALL_DIR names. Each job writes what it
-# measured into its summary. It runs by hand, and on a pull request that
-# changes what the environment holds, so that the published figures can be
+# How much disk the engine takes on a Linux server, measured on GitHub's x86_64
+# and arm64 runners for docs/compatibility.md. It installs the engine as
+# install step 3 of docs/runbook.md does, with uv sync --locked --no-dev in
+# engine/, on Python 3.13 as the engine workflow tests it, in the case of a
+# server without that Python, where uv also downloads it into the folder that
+# UV_PYTHON_INSTALL_DIR names. Last it adds the development tools, which the
+# runbook leaves out, to measure what leaving them out saves. Each job writes
+# what it measured into its summary. It runs by hand, and on a pull request
+# that changes what the environment holds, so that the published figures can be
 # measured again.
 name: engine size
 
@@ -38,13 +40,13 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      - name: Install with a Python 3.13 of uv's own
+      - name: Install as the runbook does, with a Python 3.13 of uv's own
         env:
           UV_PYTHON_INSTALL_DIR: ${{ runner.temp }}/python
           UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
           UV_PYTHON_PREFERENCE: only-managed
         run: |
-          uv sync --locked --python 3.13
+          uv sync --locked --no-dev --python 3.13
           .venv/bin/benang-merah --version
       - name: Measure
         env:
@@ -63,10 +65,10 @@ jobs:
           together=$(mb .venv "$UV_PYTHON_INSTALL_DIR" "$UV_CACHE_DIR")
           uv cache clean --quiet
           after=$(mb .venv "$UV_PYTHON_INSTALL_DIR")
-          uv sync --locked --python 3.13 --no-dev --quiet
-          runtime=$(mb .venv)
           tools=$(mb "$(command -v uv)" "$(command -v uvx)")
           clone=$(mb "$RUNNER_TEMP/clone")
+          uv sync --locked --python 3.13 --quiet
+          dev=$(mb .venv)
           {
             echo "### $(. /etc/os-release && echo "$PRETTY_NAME"), $(uname -m)"
             echo
@@ -79,7 +81,7 @@ jobs:
             echo "| uv's cache after the install | $cache |"
             echo "| All three, counting the files they share once | $together |"
             echo "| The environment and its Python, after uv cache clean | $after |"
-            echo "| The environment without the development tools, uv sync --no-dev | $runtime |"
             echo "| uv and uvx | $tools |"
             echo "| A full clone of the repository | $clone |"
+            echo "| The environment with the development tools too, uv sync without --no-dev | $dev |"
           } | tee -a "$GITHUB_STEP_SUMMARY"
