@@ -1,0 +1,230 @@
+{
+  "experiment": "Second look: CPU cost",
+  "description": "Grouping the 1,000 recombined proposals of engine/scripts/benchmark.py in a fresh process with 2 threads, as shipped and with the second model reading the nearest pairs after e5-small is released: time from the start of the process, and peak resident memory. The median of three runs, or one run when the first takes over 20 minutes.",
+  "split": "data/synthetic",
+  "seed": 20261203,
+  "data": {
+    "nusax_commit": "75b0be5d982348332509f296e10d9bf9cb66d60f",
+    "sha256": {
+      "test.csv": "0082161de28a0a17a85fc6e02fc07a2e2514d8dd7f344ead95a88aa86dc706cc",
+      "valid.csv": "fd148ce931676460bb89ce94205f5cea3fb0fbd1fc4b561a016dc25ceb8e049a",
+      "lexicon/acehnese.csv": "48ba2911df2a131bc2fb13d5cf6399b875e7bdb06fc5367867c73f02db7da55e",
+      "lexicon/balinese.csv": "843fea727186b4d58cfabec72bd40c9ad270e15272a1817f610fcd58d4cab629",
+      "lexicon/banjarese.csv": "7f2af3264e3601e2a5ea6089b5b03afab1c6c2c7332bf0dd205850dcf49535c0",
+      "lexicon/buginese.csv": "fc1e0de2e2ebae91705b6698ee51ccb9f9c3154d3a5455d746c8a2e065621ba8",
+      "lexicon/javanese.csv": "6a849835e3ed31ad69163ca54f32d13c3c6e2bb3c2150e7897ac972584fcc153",
+      "lexicon/madurese.csv": "409ddc815de53dc0c4966bd69a9e69e771c9f07e666515f4aeceeef03deebd20",
+      "lexicon/minangkabau.csv": "35329fe72757766f40458542c0e76d60a848a04dc2ecdfaa7c24120b85381aed",
+      "lexicon/ngaju.csv": "46fc3d86b3aca9c33869d36906249fa72b9d6c33b518e5227781a65bf45ca61a",
+      "lexicon/sundanese.csv": "43e86c4a28b1cf51712fb80018edd631ca44c17718751df8ff9a1e726c173f2f",
+      "lexicon/toba_batak.csv": "1939848cf0d69398e0f6b31aa6f26891bfca75583e26ecb76bc0ef9ffeccc20b",
+      "sentiment/indonesian/test.csv": "43b612ed6fde972c752ab9fa8b2ce290d9ffa06b176b732fcef2a947cb94a161"
+    }
+  },
+  "models": {
+    "mmarco-minilm": {
+      "model": {
+        "name": "mmarco-minilm",
+        "kind": "reranker",
+        "licence": "Apache-2.0",
+        "upstream": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+        "upstream_revision": "1427fd652930e4ba29e8149678df786c240d8825",
+        "max_tokens": 512,
+        "tokenizer": {
+          "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+          "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+          "path": "tokenizer.json",
+          "bytes": 17082660,
+          "sha256": "62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626"
+        },
+        "onnx": {
+          "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+          "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+          "path": "onnx/model_qint8_avx512_vnni.onnx",
+          "bytes": 118620017,
+          "sha256": "1825907d6c1a9001ff78124780bbde20a614a8c3df3b63409cf3c72c6fe5c8b4",
+          "bits": 8
+        },
+        "download_bytes": 135702677
+      },
+      "environment": {
+        "measured_at": "2026-12-22T14:56:52+00:00",
+        "repository_commit": "42fa633879cf61407a3e3442d49865251127ef31",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 9V45 96-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759398400,
+          "system": "Linux 7.0.0-1024-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.3.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "limits": {
+          "seconds": 600,
+          "peak_memory_bytes": 1000000000
+        },
+        "threads": 2,
+        "shipped": {
+          "seconds": 6.0255,
+          "peak_memory_bytes": 665931776,
+          "under_1_gb": true,
+          "under_10_minutes": true,
+          "runs": [
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 0.9323,
+                "first_model": 5.0932,
+                "total": 6.0255
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 136519680,
+                "first_model": 665931776
+              },
+              "peak_memory_bytes": 665931776
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 0.9434,
+                "first_model": 4.8969,
+                "total": 5.8403
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 136613888,
+                "first_model": 666312704
+              },
+              "peak_memory_bytes": 666312704
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 0.9251,
+                "first_model": 5.4243,
+                "total": 6.3493
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135704576,
+                "first_model": 665235456
+              },
+              "peak_memory_bytes": 665235456
+            }
+          ]
+        },
+        "second_look": {
+          "seconds": 122.0538,
+          "peak_memory_bytes": 674222080,
+          "under_1_gb": true,
+          "under_10_minutes": true,
+          "runs": [
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "memory_after_release_bytes": 200454144,
+              "pairs_read": 6352,
+              "model_calls": 17192,
+              "mean_tokens": 72.6386,
+              "groups": 190,
+              "seconds": {
+                "start": 1.0142,
+                "first_model": 5.3557,
+                "release": 0.268,
+                "second_model_load": 0.7272,
+                "reading": 115.5767,
+                "grouping": 0.0608,
+                "total": 123.0026
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135606272,
+                "first_model": 665174016,
+                "release": 620642304,
+                "second_model_load": 644898816,
+                "reading": 654761984,
+                "grouping": 682303488
+              },
+              "peak_memory_bytes": 682303488
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "memory_after_release_bytes": 200413184,
+              "pairs_read": 6352,
+              "model_calls": 17192,
+              "mean_tokens": 72.6386,
+              "groups": 190,
+              "seconds": {
+                "start": 0.9522,
+                "first_model": 5.2344,
+                "release": 0.2857,
+                "second_model_load": 0.7332,
+                "reading": 112.6268,
+                "grouping": 0.0538,
+                "total": 119.886
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135704576,
+                "first_model": 665223168,
+                "release": 620695552,
+                "second_model_load": 636563456,
+                "reading": 646557696,
+                "grouping": 674099200
+              },
+              "peak_memory_bytes": 674099200
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "memory_after_release_bytes": 200675328,
+              "pairs_read": 6352,
+              "model_calls": 17192,
+              "mean_tokens": 72.6386,
+              "groups": 190,
+              "seconds": {
+                "start": 0.9209,
+                "first_model": 5.1226,
+                "release": 0.2858,
+                "second_model_load": 0.7235,
+                "reading": 114.9505,
+                "grouping": 0.0506,
+                "total": 122.0538
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135847936,
+                "first_model": 665489408,
+                "release": 620859392,
+                "second_model_load": 636796928,
+                "reading": 646680576,
+                "grouping": 674222080
+              },
+              "peak_memory_bytes": 674222080
+            }
+          ]
+        }
+      }
+    }
+  }
+}
