@@ -19,7 +19,7 @@ from typing import Any
 
 from benang_merah import models as registry
 
-from benang_merah_eval import aksara, loraxbench, rules
+from benang_merah_eval import aksara, loraxbench, rules, second_look, second_models
 from benang_merah_eval.engine import default_model, in_registry_order
 from benang_merah_eval.jsonio import read_json
 from benang_merah_eval.nusax import FOCUS, LANGUAGE_NAMES, LANGUAGES, PIVOT
@@ -53,6 +53,9 @@ def load() -> Results:
     ruled = read_json(path) if path.exists() else {"models": {}, "seed": None}
     found["rules"] = ruled["models"]
     found["rules_header"] = {"seed": ruled["seed"]}
+    for step in ("second_look_parity", "second_look", "second_look_cost"):
+        path = RESULTS_DIR / f"{step}.json"
+        found[step] = read_json(path)["models"] if path.exists() else {}
     return found
 
 
@@ -1221,6 +1224,251 @@ def aksara_words_table(results: Results) -> str:
     return _table(["Sentences", "Words that come back as written"], rows)
 
 
+# A second look (issue #367).
+
+
+def _second(results: Results, step: str = "second_look") -> list[tuple[str, dict[str, Any]]]:
+    """Each second model that ``step`` was run for, in the order of the issue."""
+    found = results[step]
+    return [(name, found[name]["result"]) for name in second_models.SECOND_MODELS if name in found]
+
+
+def _cpu(name: str) -> str:
+    return _machine({"environment": {"machine": {"cpu": name}}})
+
+
+def second_look_files_table(results: Results) -> str:
+    """Every ONNX file that was checked against the upstream model, and which one is used."""
+    rows = []
+    for name, found in _second(results, "second_look_parity"):
+        for export in second_models.get(name).candidates:
+            checks = [
+                (check, run)
+                for run in found["runs"]
+                for check in run["checks"]
+                if (check["repo"], check["path"]) == (export.onnx.repo, export.path)
+            ]
+            if not checks:
+                continue
+            scores = [check["pearson"] for check, _ in checks if check["pearson"] is not None]
+            passed = sum(1 for check, _ in checks if check["passes"])
+            rows.append(
+                [
+                    f"`{name}`",
+                    f"`{export.path.rsplit('/', 1)[-1]}`",
+                    str(export.bits),
+                    _mb(export.size),
+                    f"{min(scores):.4f}" if len(scores) == len(checks) else "does not run",
+                    f"{passed} of {len(checks)}",
+                    "yes" if export.path == found["chosen"] else "no",
+                ]
+            )
+    header = [
+        "Candidate",
+        "File",
+        "Bits",
+        "Size (MB)",
+        "Lowest correlation",
+        "Runs that pass",
+        "Used",
+    ]
+    return _table(header, rows, left=2)
+
+
+def _signed(value: float, interval: Sequence[float], digits: int = 2) -> str:
+    low, high = interval
+    return f"{value:+.{digits}f} ({low:+.{digits}f} to {high:+.{digits}f})"
+
+
+def second_look_ranking_table(results: Results) -> str:
+    """Average precision over the pairs of the scored synthetic proposals, every pair read."""
+    first = default_model()
+    found = results["second_look"]
+    rows = []
+    for name in in_registry_order(n for n in found if not second_models.is_second(n)):
+        scores = found[name]["result"]["ranking"]["average_precision"][name]
+        label = f"`{name}` (the engine's)" if name == first else f"`{name}`"
+        cells = [_ranked(scores[kind]) for kind in second_look.PAIR_KINDS]
+        rows.append([label, *cells, "n/a"])
+    for name, result in _second(results):
+        ranking = result["ranking"]
+        scores = ranking["average_precision"][name]
+        difference = ranking["difference"]["all"]
+        rows.append(
+            [
+                f"`{name}`",
+                *(_ranked(scores[kind]) for kind in second_look.PAIR_KINDS),
+                _signed(difference["value"], difference["interval"]),
+            ]
+        )
+    header = [
+        "Model",
+        "All pairs",
+        "Pairs in one language",
+        "Pairs in two languages",
+        f"All pairs, minus `{first}`",
+    ]
+    return _table(header, rows)
+
+
+def _ranked(score: Mapping[str, Any]) -> str:
+    low, high = score["interval"]
+    return f"{score['value']:.2f} ({low:.2f} to {high:.2f})"
+
+
+def _grouped_row(label: str, result: Mapping[str, Any], rule: str) -> list[str]:
+    data = result["synthetic"]
+    entry = {**data["rules"][rule], **data["over_ideas"][rule]}
+    difference = "n/a"
+    if rule == second_look.SECOND:
+        difference = _signed(
+            entry["f1_minus_shipped"], data["over_ideas"]["f1_minus_shipped_interval"]
+        )
+    return [
+        label,
+        f"{entry['threshold']:.2f}",
+        str(entry["groups"]),
+        str(entry["unique"] + data["left_out"]),
+        _with_interval(entry, "precision"),
+        _with_interval(entry, "recall"),
+        _with_interval(entry, "f1"),
+        difference,
+        _with_interval(entry, "ari"),
+    ]
+
+
+def second_look_grouping_table(results: Results) -> str:
+    """The grouping of the synthetic Wikithon, as shipped and with each second model.
+
+    The shipped rule is measured again in every job. Its row appears once for
+    each different result, as a different CPU can round it differently."""
+    rows: list[list[str]] = []
+    shipped: list[list[str]] = []
+    for name, result in _second(results):
+        row = _grouped_row("Shipped rule", result, second_look.SHIPPED)
+        if row not in shipped:
+            shipped.append(row)
+        rows.append(_grouped_row(f"With `{name}`", result, second_look.SECOND))
+    header = [
+        "Grouping",
+        "Threshold",
+        "Groups",
+        "Unique voices",
+        "Pair precision",
+        "Pair recall",
+        "Pair F1",
+        "F1 minus the shipped rule",
+        "ARI",
+    ]
+    return _table(header, [*shipped, *rows])
+
+
+def _guard_row(label: str, result: Mapping[str, Any], rule: str) -> list[str]:
+    cells = []
+    for kind in second_look.KINDS:
+        found = result["unrelated"][kind][rule]
+        cells.append(f"{found['in_groups']:.1f}; {found['largest']}")
+    together = all(all(found["rules"][rule]["together"]) for found in result["copies"].values())
+    nusax = [
+        f"{found['rules'][rule]['ari']:.3f}"
+        for found in (result["nusax"][name] for name in second_look.nusax_settings())
+    ]
+    worse = "n/a"
+    if rule == second_look.SECOND:
+        guards = result["verdict"]["guards"]
+        worse = _check(result["verdict"]["no_guard_worse"])
+        failed = sum(1 for passed in guards.values() if not passed)
+        worse += f" ({failed} of {len(guards)} worse)" if failed else ""
+    return [label, *cells, _check(together), *nusax, worse]
+
+
+def second_look_guards_table(results: Results) -> str:
+    """The guards of #136, as shipped and with each second model."""
+    rows: list[list[str]] = []
+    shipped: list[list[str]] = []
+    for name, result in _second(results):
+        row = _guard_row("Shipped rule", result, second_look.SHIPPED)
+        if row not in shipped:
+            shipped.append(row)
+        rows.append(_guard_row(f"With `{name}`", result, second_look.SECOND))
+    header = [
+        "Grouping",
+        "40 unrelated proposals: in groups; largest group",
+        "Words shuffled: mean; largest",
+        "Order shuffled: mean; largest",
+        "Copies together",
+        "NusaX ARI, six languages",
+        "Buginese",
+        "Madurese",
+        "No guard worse",
+    ]
+    return _table(header, [*shipped, *rows], left=len(header))
+
+
+def second_look_cost_table(results: Results) -> str:
+    """What grouping 1,000 proposals costs with each second model, beside the shipped rule."""
+    rows = []
+    for name, result in _second(results, "second_look_cost"):
+        entry = results["second_look_cost"][name]
+        spent, beside = result["second_look"], result["shipped"]
+        runs = spent["runs"]
+        rows.append(
+            [
+                f"`{name}`",
+                _mb(entry["model"]["download_bytes"]),
+                _mb(spent["peak_memory_bytes"]),
+                f"{spent['seconds']:,.0f}",
+                f"{runs[0]['pairs_read']:,}",
+                f"{runs[0]['model_calls']:,}",
+                str(len(runs)),
+                _mb(beside["peak_memory_bytes"]),
+                f"{beside['seconds']:,.0f}",
+                _machine(entry),
+            ]
+        )
+    header = [
+        "Second model",
+        "Download (MB)",
+        "Peak memory (MB)",
+        "1,000 proposals (s)",
+        "Pairs read",
+        "Model calls",
+        "Runs",
+        "Shipped rule there: peak (MB)",
+        "Its time (s)",
+        "Measured on",
+    ]
+    return _table(header, rows)
+
+
+def second_look_verdict_table(results: Results) -> str:
+    """The five criteria of the issue for each candidate."""
+    spent = dict(_second(results, "second_look_cost"))
+    rows = []
+    for name, result in _second(results):
+        found = result["verdict"]
+        cost = spent.get(name, {}).get("second_look", {})
+        answers = [
+            found["f1_above_shipped"],
+            found["precision_enough"],
+            found["no_guard_worse"],
+            cost.get("under_1_gb"),
+            cost.get("under_10_minutes"),
+        ]
+        passes = None if None in answers else all(answers)
+        rows.append([f"`{name}`", *(_check(answer) for answer in answers), _check(passes)])
+    header = [
+        "Candidate",
+        "1. F1 above the shipped rule's, outside the interval",
+        f"2. Pair precision at least {second_look.MIN_PRECISION:.2f}",
+        "3. No guard worse",
+        "4. Peak under 1 GB",
+        "5. Under 10 minutes",
+        "Passes",
+    ]
+    return _table(header, rows, left=len(header))
+
+
 TABLES: dict[str, Callable[[Results], str]] = {
     "models": model_table,
     "retrieval": retrieval_table,
@@ -1252,6 +1500,12 @@ TABLES: dict[str, Callable[[Results], str]] = {
     "rules_models_criteria": rules_models_criteria_table,
     "rules_models_synthetic": rules_models_synthetic_table,
     "rules_models_chance": rules_models_chance_table,
+    "second_look_files": second_look_files_table,
+    "second_look_ranking": second_look_ranking_table,
+    "second_look_grouping": second_look_grouping_table,
+    "second_look_guards": second_look_guards_table,
+    "second_look_cost": second_look_cost_table,
+    "second_look_verdict": second_look_verdict_table,
     "aksara": aksara_table,
     "aksara_words": aksara_words_table,
 }

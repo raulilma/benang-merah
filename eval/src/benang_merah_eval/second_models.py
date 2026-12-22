@@ -26,6 +26,7 @@ from __future__ import annotations
 import os
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -212,6 +213,7 @@ SECOND_MODELS: dict[str, SecondModel] = {
                     bits=32,
                 ),
             ),
+            chosen="onnx/model_fp16.onnx",
         ),
         SecondModel(
             name="bge-reranker",
@@ -320,6 +322,7 @@ SECOND_MODELS: dict[str, SecondModel] = {
                     bits=32,
                 ),
             ),
+            chosen="onnx/model.onnx",
         ),
     )
 }
@@ -450,6 +453,10 @@ class OnnxPairReader(PairReader):
     fail to load with every graph optimisation on, as one in the engine's
     registry does; it is then opened with the basic ones, which
     ``graph_optimization`` records.
+
+    With ``workers`` above 1, that many pairs are read at the same time, each
+    still in a model call of its own. That only saves time, on a machine with
+    cores to spare; the cost step reads one pair after the other.
     """
 
     def __init__(
@@ -459,6 +466,7 @@ class OnnxPairReader(PairReader):
         cache_dir: CacheDir = None,
         *,
         threads: int | None = None,
+        workers: int = 1,
     ) -> None:
         import onnxruntime as ort
         from tokenizers import Tokenizer
@@ -484,6 +492,7 @@ class OnnxPairReader(PairReader):
         tokenizer.no_padding()
         tokenizer.enable_truncation(max_length=MAX_TOKENS, strategy="longest_first")
         self._tokenizer = tokenizer
+        self._workers = workers
         self.calls = 0
         """Model calls so far: one for each ordered pair of texts."""
         self.tokens = 0
@@ -503,28 +512,35 @@ class OnnxPairReader(PairReader):
             str(path), sess_options=options, providers=["CPUExecutionProvider"]
         )
 
+    def _read_one(self, pair: tuple[str, str]) -> tuple[float, int]:
+        """The score of one ordered pair, and the tokens read for it."""
+        encoding = self._tokenizer.encode(*pair)
+        given = {
+            "input_ids": encoding.ids,
+            "attention_mask": encoding.attention_mask,
+            "token_type_ids": encoding.type_ids,
+        }
+        feeds = {
+            name: np.array([given[name]], dtype=np.int32 if kind == "tensor(int32)" else np.int64)
+            for name, kind in self._inputs.items()
+        }
+        logits = self._session.run([self._output], feeds)[0]
+        return log_odds(logits, self.kind), len(encoding.ids)
+
     def read(self, pairs: Sequence[tuple[str, str]]) -> np.ndarray:
-        out = np.empty(len(pairs), dtype=np.float64)
-        for row, (first, second) in enumerate(pairs):
-            encoding = self._tokenizer.encode(first, second)
-            self.calls += 1
-            self.tokens += len(encoding.ids)
-            given = {
-                "input_ids": encoding.ids,
-                "attention_mask": encoding.attention_mask,
-                "token_type_ids": encoding.type_ids,
-            }
-            feeds = {
-                name: np.array(
-                    [given[name]], dtype=np.int32 if kind == "tensor(int32)" else np.int64
-                )
-                for name, kind in self._inputs.items()
-            }
-            out[row] = log_odds(self._session.run([self._output], feeds)[0], self.kind)
-        return out
+        if self._workers > 1:
+            with ThreadPoolExecutor(self._workers) as pool:
+                found = list(pool.map(self._read_one, pairs))
+        else:
+            found = [self._read_one(pair) for pair in pairs]
+        self.calls += len(found)
+        self.tokens += sum(tokens for _, tokens in found)
+        return np.array([score for score, _ in found], dtype=np.float64)
 
 
-def load(name: str, cache_dir: CacheDir = None, threads: int | None = None) -> OnnxPairReader:
+def load(
+    name: str, cache_dir: CacheDir = None, threads: int | None = None, workers: int = 1
+) -> OnnxPairReader:
     """The chosen export of second model ``name``, ready to read pairs."""
     model = get(name)
-    return OnnxPairReader(model, model.export, cache_dir, threads=threads)
+    return OnnxPairReader(model, model.export, cache_dir, threads=threads, workers=workers)

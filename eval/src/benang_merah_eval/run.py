@@ -239,7 +239,7 @@ HEADERS = {
         "valid",
         "The exports of each second model, tried in the order of issue #367, against the scores "
         "of the model its authors published (second_look_upstream.json), on 400 pairs of NusaX "
-        "validation sentences; one run for each kind of CPU met. The file used is the first that "
+        "validation sentences; every run is kept, with its CPU. The file used is the first that "
         "reaches a Pearson correlation of 0.98 in every run that checked it.",
     ),
     "second_look_cost": header(
@@ -464,7 +464,8 @@ def evaluate_second(model: str, step: str, cache_dir: str | None) -> None:
             found = second_look_parity.check(model, probe, upstream, cache_dir, ENCODE_THREADS)
             result = second_look_parity.result(model, earlier, found)
         else:
-            reader = second_models.load(model, cache_dir, threads=ENCODE_THREADS)
+            # Each thread reads a pair of its own, which is faster than sharing one pair.
+            reader = second_models.load(model, cache_dir, threads=1, workers=ENCODE_THREADS)
             here = second_look_parity.here(reader, probe, upstream)
             loaded = engine.load(engine.default_model(), cache_dir, threads=ENCODE_THREADS)
             measured = second_look.run(loaded, reader, load_split("test"), valid, SEED, log)

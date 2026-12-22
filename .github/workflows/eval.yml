@@ -89,7 +89,7 @@ jobs:
     name: Steps with ${{ matrix.model }}
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
@@ -128,7 +128,9 @@ jobs:
           uv venv -q --python 3.12 "$RUNNER_TEMP/reference"
           uv pip install -q --python "$RUNNER_TEMP/reference" --torch-backend cpu torch transformers sentencepiece protobuf
           "$RUNNER_TEMP/reference/bin/python" scripts/upstream_scores.py --models "$MODEL"
+      # A limit below the job's, so that the results of the steps that finished are kept.
       - name: Run the steps
+        timeout-minutes: 335
         run: |
           for step in ${STEPS//,/ }; do
             uv run benang-merah-eval "$step" --models "$MODEL" --cache-dir "$RUNNER_TEMP/models" --keep-models

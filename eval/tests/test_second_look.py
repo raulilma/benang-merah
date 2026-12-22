@@ -210,6 +210,14 @@ def test_the_reader_gives_the_model_both_texts_as_its_tokenizer_joins_them(
     assert reader.read([("a " * 900, "b " * 900)]).tolist() == [second_models.MAX_TOKENS]
     ids = reader._session.fed[-1]["input_ids"][0].tolist()
     assert ids.count(3) == ids.count(4) == (second_models.MAX_TOKENS - 4) / 2
+    # Several pairs read at the same time keep their order, one model call for each.
+    pairs = [("a " * n, "b " * (n % 3)) for n in range(1, 40)]
+    several = second_models.OnnxPairReader(
+        model, model.candidates[0], tmp_path, threads=3, workers=4
+    )
+    assert several.read(pairs).tolist() == [n + n % 3 + 4 for n in range(1, 40)]
+    assert several.calls == len(several._session.fed) == len(pairs)
+    assert several.tokens == sum(n + n % 3 + 4 for n in range(1, 40))
 
 
 # The line.
