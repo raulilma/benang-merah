@@ -43,8 +43,8 @@ use Wikimedia\Rdbms\IDBAccessObject;
  * the save checks, has them taken out before the revision is stored. Any
  * other way in is refused by ClustersContent::isValid(). The same goes for
  * what the engine's screening found (see ClustersDocument::withoutReasons()):
- * a wiki's copy says read_first in place of the reasons, which only curators
- * see (see ScreeningReasons). An import checks nothing else, so the page view
+ * a wiki's copy says read_first in place of the reasons, which only users
+ * with the benangmerah-consent right see (see ScreeningReasons). An import checks nothing else, so the page view
  * reads a result with the checks of a save, and shows a page that fails them
  * as JSON, under a message that says what is wrong.
  *
@@ -188,7 +188,7 @@ class ClustersContentHandler extends JsonContentHandler {
 
 	/**
 	 * A deleted result page leaves the reading index, and the screening reasons
-	 * kept for curators go with it.
+	 * kept apart from it go with it.
 	 *
 	 * @inheritDoc
 	 */

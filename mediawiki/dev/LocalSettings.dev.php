@@ -123,9 +123,11 @@ $wgBenangMerahAgeBandProperty = 'Response age band';
 
 // The smoke test tries other settings, such as opt-out mode, a category that
 // has no page or the reading box, by writing them to this file, and removes it
-// again. Only those eight settings are read from it, and six more: TemporaryAccounts,
+// again. Only those eight settings are read from it, and seven more: TemporaryAccounts,
 // which lets a logged-out visitor edit with a temporary account, as on a wiki that
-// turns them on; BenangMerahDevHidden, the pages that only curators may read,
+// turns them on; BenangMerahDevGroupPermissions, rights a wiki gives or takes
+// from groups, as $wgGroupPermissions would, such as the curator right without
+// the consent right; BenangMerahDevHidden, the pages that only curators may read,
 // as a wiki can keep pages from some readers with an extension such as Lockdown;
 // BenangMerahDevLocked, the pages that only administrators may read, not
 // even curators; BenangMerahDevConsentLimit, how many pages an account may
@@ -149,6 +151,15 @@ if ( is_file( $benangMerahDevConsent ) ) {
 	] as $name ) {
 		if ( is_array( $benangMerahDevSettings ) && array_key_exists( $name, $benangMerahDevSettings ) ) {
 			$GLOBALS["wg$name"] = $benangMerahDevSettings[$name];
+		}
+	}
+	// Set here as in LocalSettings.php, before the extension adds its defaults.
+	$benangMerahDevGroups = $benangMerahDevSettings['BenangMerahDevGroupPermissions'] ?? null;
+	if ( is_array( $benangMerahDevGroups ) ) {
+		foreach ( $benangMerahDevGroups as $benangMerahDevGroup => $benangMerahDevRights ) {
+			foreach ( (array)$benangMerahDevRights as $benangMerahDevRight => $benangMerahDevValue ) {
+				$wgGroupPermissions[$benangMerahDevGroup][$benangMerahDevRight] = (bool)$benangMerahDevValue;
+			}
 		}
 	}
 	// MediaWiki gives a temporary account only to a visitor who may create an account.

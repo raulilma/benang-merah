@@ -13,9 +13,9 @@ use Wikimedia\Rdbms\IConnectionProvider;
  * The curators' records of consent given outside the wiki, such as a parent's
  * or guardian's, of consent withdrawn, and that a writer is 18 or over. Each
  * record is an entry in the Benang Merah log, with the curator's reason. Only
- * curators can read that log ($wgLogRestrictions), since a guardian's consent
- * says that a writer is under 18, and the record of 18 or over says that a
- * writer is not.
+ * users with the benangmerah-consent right can read that log
+ * ($wgLogRestrictions; see Rights), since a guardian's consent says that a
+ * writer is under 18, and the record of 18 or over says that a writer is not.
  *
  * Records are kept by page id, so they stay with a proposal whose page is
  * moved. The latest record for a page is the one that counts.
@@ -40,7 +40,7 @@ class ConsentLog {
 
 	/**
 	 * Write a record. It is not sent to recent changes, so only the log,
-	 * which only curators can read, shows it. What the views keep of the results
+	 * which only users with the benangmerah-consent right can read, shows it. What the views keep of the results
 	 * that name the page goes, so that their counts follow the record at once.
 	 *
 	 * @param UserIdentity $curator Who records it

@@ -92,7 +92,7 @@ wfLoadExtension( 'BenangMerah' );
 
 Before the first export, also set in `LocalSettings.php` which namespaces hold proposals, which properties hold each field of a proposal, the consent mode, and who needs a [guardian's record](#the-guardians-record). The [extension's README](../mediawiki/README.md#configuration) explains all of it, with the [Privacy](../mediawiki/README.md#privacy) section, which comes first.
 
-Then run `update.php`, which makes the extension's three tables: one where Benang Merah records what each new revision of a proposal answers as it is saved, one for what the engine's screening found, which only curators see, and one that tells the reading box which results name a proposal. Then record the answers of the revisions saved before, once, before anyone changes the response template:
+Then run `update.php`, which makes the extension's three tables: one where Benang Merah records what each new revision of a proposal answers as it is saved, one for what the engine's screening found, which only those with the right `benangmerah-consent` see, and one that tells the reading box which results name a proposal. Then record the answers of the revisions saved before, once, before anyone changes the response template:
 
 ```sh
 cd /var/www/mediawiki
@@ -210,7 +210,7 @@ When the Wikithon's page does not store its question, a round still runs: the ex
 
 ## The guardian's record
 
-Many writers in a Wikithon are under 18. For them, the writer's own yes is not enough: a parent or guardian has to agree too, and a curator records that on `Special:BenangMerahConsent`. Benang Merah only records that a guardian agreed. What a guardian is asked, and how, is for the host and the youth panel to write; the signed forms, or whatever the host's own process keeps, stay outside the wiki.
+Many writers in a Wikithon are under 18. For them, the writer's own yes is not enough: a parent or guardian has to agree too, and a curator with the right `benangmerah-consent` records that on `Special:BenangMerahConsent`. Benang Merah only records that a guardian agreed. What a guardian is asked, and how, is for the host and the youth panel to write; the signed forms, or whatever the host's own process keeps, stay outside the wiki.
 
 Choose with the host which proposals need the record, with `$wgBenangMerahGuardianRecord` in `LocalSettings.php`:
 
@@ -438,7 +438,7 @@ A test wiki, which holds no real proposals, can follow main instead, to try what
 
 ## Removing everything
 
-Benang Merah keeps more on a wiki than its pages: three tables, a log that only curators can read, change tags, watchlist entries and a group of users. These steps remove all of it, in this order: `removeData.php` needs the extension installed, and its tables can go only once it is out of `LocalSettings.php`. The [extension's README](../mediawiki/README.md#removing-it) lists everything it keeps and where.
+Benang Merah keeps more on a wiki than its pages: three tables, a log that only those with the right `benangmerah-consent` can read, change tags, watchlist entries and a group of users. These steps remove all of it, in this order: `removeData.php` needs the extension installed, and its tables can go only once it is out of `LocalSettings.php`. The [extension's README](../mediawiki/README.md#removing-it) lists everything it keeps and where.
 
 1. **Stop the schedule.**
 
@@ -453,7 +453,7 @@ Benang Merah keeps more on a wiki than its pages: three tables, a log that only 
 2. **Decide two things with the host and the curators.** Neither can be undone.
 
    - **The result pages.** Step 4 deletes every page `BenangMerah:<Wikithon name>` and its talk page, and removes every revision of them for good, also those deleted before: from the database, not only from view. A result's latest revision keeps pointers to proposals and the curators' decisions, labels and notes; revisions saved by earlier versions also hold the words of the proposals they quoted and the screening reasons ([results saved by earlier versions](../mediawiki/README.md#results-saved-by-earlier-versions)). To keep what the curators decided, save the latest revision of each result page first, in the wiki's folder: `sudo -u www-data php maintenance/run.php dumpBackup --current --filter=namespace:2440 > results.xml`, with the wiki's own number if it picked another, and keep that file as carefully as a backup. A wiki cannot show a result without the extension, so a host who wants the results on the wiki keeps the extension and hides the older revisions instead.
-   - **The consent log.** The curators' records of consent, of withdrawals and of guardians' agreements, each with the curator's reason. The extension lets only curators read it. Once it is gone, MediaWiki shows that log to everyone who can read the wiki, and a guardian's record says that a writer is under 18. Delete it in step 4 with `--consent-log`, or keep it with `--keep-consent-log` and add this line to `LocalSettings.php` before step 5, so that only administrators can read it:
+   - **The consent log.** The curators' records of consent, of withdrawals and of guardians' agreements, each with the curator's reason. The extension lets only users with the right `benangmerah-consent` read it. Once it is gone, MediaWiki shows that log to everyone who can read the wiki, and a guardian's record says that a writer is under 18. Delete it in step 4 with `--consent-log`, or keep it with `--keep-consent-log` and add this line to `LocalSettings.php` before step 5, so that only administrators can read it:
 
      ```php
      $wgLogRestrictions['benangmerah'] = 'deletelogentry';
@@ -476,7 +476,7 @@ Benang Merah keeps more on a wiki than its pages: three tables, a log that only 
 
    Or `--keep-consent-log`, as decided in step 2. With neither, it refuses to start while the log has entries. It deletes every result page and talk page as MediaWiki deletes a page, so their links, search entries and the rows the extension keeps for them go too, and the deletion log gets an entry for each, with the reason "Benang Merah is being removed from this wiki", in the wiki's language (`--reason` gives another). Then it removes every revision of them for good, with their text and the edit summaries that nothing else uses, takes them off every watchlist, deletes the change tags `benangmerah-import` and `benangmerah-curation`, and, with `--consent-log`, the consent log with the curators' reasons. It never changes a proposal page. Last, it shows what is left, which should be the tables alone. When a page could not be deleted, it says which and why; run it again once that is fixed. Where the wiki keeps the text of its revisions in external storage, it says how many texts are there, for the database's administrator to remove. MediaWiki's own `deleteArchivedRevisions.php` would not do: it empties the archive of the whole wiki and leaves the text in the database.
 
-5. **Take the extension out.** Take `wfLoadExtension( 'BenangMerah' );`, the `$wgBenangMerah...` settings and any line that gives the right `benangmerah-curate` out of `LocalSettings.php`. Then:
+5. **Take the extension out.** Take `wfLoadExtension( 'BenangMerah' );`, the `$wgBenangMerah...` settings and any line that gives the right `benangmerah-curate` or `benangmerah-consent` out of `LocalSettings.php`. Then:
 
    ```sh
    sudo -u www-data php maintenance/run.php sql /opt/benang-merah/mediawiki/BenangMerah/sql/drop-tables.sql
@@ -484,7 +484,7 @@ Benang Merah keeps more on a wiki than its pages: three tables, a log that only 
    sudo rm /var/www/mediawiki/extensions/BenangMerah
    ```
 
-   The first command drops the three tables, with the wiki's table prefix if it has one, on MySQL, MariaDB, SQLite or PostgreSQL: `benangmerah_answer`, what each revision of a proposal page answered when it was saved, such as whether it said yes or no, and whether its age band was 18 or over; `benangmerah_screening`, the reasons of the engine's flags and its notes, for curators; and `benangmerah_reading`, which results name which proposal, and on which page. It drops each whole, whatever rows it still holds. It also deletes the note `update.php` keeps of when the extension began to record answers, so that installing it again starts afresh. The second takes everyone out of the curators' group.
+   The first command drops the three tables, with the wiki's table prefix if it has one, on MySQL, MariaDB, SQLite or PostgreSQL: `benangmerah_answer`, what each revision of a proposal page answered when it was saved, such as whether it said yes or no, and whether its age band was 18 or over; `benangmerah_screening`, the reasons of the engine's flags and its notes, for those with the right `benangmerah-consent`; and `benangmerah_reading`, which results name which proposal, and on which page. It drops each whole, whatever rows it still holds. It also deletes the note `update.php` keeps of when the extension began to record answers, so that installing it again starts afresh. The second takes everyone out of the curators' group; run it again for any group the wiki made for either right.
 
 6. **Delete the settings, the work folder and the code.** The work folder holds the log and the model.
 

@@ -13,6 +13,7 @@ use MediaWiki\Extension\BenangMerah\LoadedResult;
 use MediaWiki\Extension\BenangMerah\ProposalLookup;
 use MediaWiki\Extension\BenangMerah\ProposalPolicy;
 use MediaWiki\Extension\BenangMerah\ProposalSet;
+use MediaWiki\Extension\BenangMerah\Rights;
 use MediaWiki\Extension\BenangMerah\ScreeningReasons;
 use MediaWiki\Extension\BenangMerah\View\ClustersRenderer;
 use MediaWiki\Extension\BenangMerah\View\CurationForms;
@@ -48,10 +49,11 @@ use stdClass;
  * flagged proposals (bm-flags) of a result, and the proposals of one group,
  * on a page of their own (bm-members, bm-offset).
  *
- * Only curators see the flagged proposals, with the reasons the engine gave
- * and its notes: a flag asks for a person to read the proposal first, and for
- * anyone else a list of them would be a list of where to look. Other readers
- * see one line that says some proposals are not quoted.
+ * Only users with the benangmerah-consent right see the flagged proposals,
+ * with the reasons the engine gave and its notes: a flag asks for a person to
+ * read the proposal first, and for anyone else a list of them would be a list
+ * of where to look. Other readers, curators who only group included, see one
+ * line that says some proposals are not quoted (see Rights).
  * Merging a group (bm-merge) has a page of its own too. A curator moves
  * proposals on the page that lists a group's proposals, or the unique voices
  * (bm-members=unique), where each has a box to choose it. The proposals an
@@ -552,9 +554,10 @@ class SpecialBenangMerah extends SpecialPage {
 		$counts = $this->countAll( $result );
 		$unique = $counts->unique();
 		$uniqueSlice = new Slice( count( $unique ), $request->getInt( 'bm-unique' ), self::UNIQUE_PER_PAGE );
-		// The flagged proposals are for curators only: no other reader gets them.
-		$isCurator = $this->getAuthority()->isAllowed( CurationService::RIGHT );
-		$flags = $isCurator ? $counts->flags() : [];
+		// The flagged proposals are for those who keep the consent records only: no
+		// other reader gets them, not even a curator who only groups.
+		$seesFlags = $this->getAuthority()->isAllowed( Rights::CONSENT );
+		$flags = $seesFlags ? $counts->flags() : [];
 		$flagSlice = new Slice( count( $flags ), $request->getInt( 'bm-flags' ), self::FLAGS_PER_PAGE );
 		$pageGroups = $groupSlice->items( $groups );
 		if ( $notice !== '' && !in_array( $shown, $pageGroups, true ) ) {
@@ -631,7 +634,7 @@ class SpecialBenangMerah extends SpecialPage {
 				$this->msg( 'benangmerah-unique-intro' )->text() ) .
 			( $forms && $unique ? $forms->voicesLink() : '' ) .
 			$uniquePager . $renderer->renderUnique( $doc, $uniqueSlice ) . $uniquePager;
-		if ( $isCurator ) {
+		if ( $seesFlags ) {
 			$flagsPager = $renderer->pager( $flagSlice, 'flags', $page,
 				array_diff_key( $keep, [ 'bm-flags' => true ] ), 'bm-flags', 'ext-benangmerah-flags' );
 			$html .= $renderer->heading( 'h2', 'benangmerah-heading-flags', [ 'id' => 'ext-benangmerah-flags' ] ) .

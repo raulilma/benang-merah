@@ -35,7 +35,7 @@ Supaya tanda-tanda itu bisa diperiksa:
 
 - **Wiki tuan rumah dan komunitasnya** memutuskan apakah, di mana, dan bagaimana alat ini dipasang di platform mereka.
 - **Panel anak muda** berisi delapan sampai dua belas kontributor dari berbagai daerah dan bahasa, dibayar untuk waktunya, dan bertemu setiap bulan. Panel ini memutuskan pertanyaan-pertanyaan di akhir dokumen prinsip, mengesahkan atau mengubah rancangan prinsip bersama wiki tuan rumah, dan bisa menahan perubahan pada prinsip atau pada apa yang dilihat kontributor. Keputusannya ditulis sebagai [catatan keputusan](decisions/README.id.md).
-- **Kurator dan juri** memutuskan gagasan mana yang penting. Kurator adalah staf dan juri yang dipercaya wiki tuan rumah untuk meninjau kelompok. Alat ini hanya memperlihatkan bentuk dari apa yang ditulis.
+- **Kurator dan juri** memutuskan gagasan mana yang penting. Kurator adalah siapa pun yang diberi wiki tuan rumah hak untuk meninjau kelompok; wiki itu yang memutuskan siapa mereka, dan siapa di antara mereka yang juga mengelola catatan persetujuan. Alat ini hanya memperlihatkan bentuk dari apa yang ditulis.
 
 [GOVERNANCE.id.md](../GOVERNANCE.id.md) menjelaskan cara kerjanya: bagaimana panel dipilih, dibayar, dan dijaga keamanannya, bagaimana panel menahan perubahan, dan apa yang berlaku selama panel belum ada.
 

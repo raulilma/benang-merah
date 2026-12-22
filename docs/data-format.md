@@ -219,7 +219,7 @@ Excerpts quote only a few proposals of each group. So that whoever shows any pro
 
 Flags are suggestions for a human, not judgements, and nothing is deleted because of them. `personal_data`, `link`, `needs_care`, `unscreened_script` and `too_long` do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` says what kind of thing was found, and whether only the Latin reading of a traditional script showed it, or which script could not be read word by word, and never repeats it. `unreadable_script` says nothing about the writer or the script either, only about the model.
 
-Which of the five a proposal has, and the `detail`, still tell a reader something about it that its words do not show at a glance, and anyone who may read a wiki page may read its history and its raw text. So the [MediaWiki extension](../mediawiki/README.md#privacy) keeps them for curators only, apart from the result page, which gives the one neutral reason `read_first` instead. A proposal with `read_first` is held back from quotes as for the five.
+Which of the five a proposal has, and the `detail`, still tell a reader something about it that its words do not show at a glance, and anyone who may read a wiki page may read its history and its raw text. So the [MediaWiki extension](../mediawiki/README.md#privacy) keeps them only for users with the `benangmerah-consent` right, apart from the result page, which gives the one neutral reason `read_first` instead. A proposal with `read_first` is held back from quotes as for the five.
 
 ## Licence
 

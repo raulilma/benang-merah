@@ -51,7 +51,7 @@ require_once "$IP/maintenance/Maintenance.php";
  * entries, with the curators' reasons where nothing else uses the same words,
  * and --keep-consent-log keeps them. While the log has entries, --remove
  * needs one of the two, because once the extension is gone MediaWiki no
- * longer knows that only curators may read it.
+ * longer knows that only users with the benangmerah-consent right may read it.
  *
  * It never changes a proposal page. The extension's tables stay, since it
  * reads them for as long as it is installed: sql/drop-tables.sql drops them
@@ -146,7 +146,8 @@ class RemoveData extends Maintenance {
 		}
 		if ( $found['log'] && !$dropLog && !$keepLog ) {
 			$this->fatalError( "The consent log has {$found['log']} entries. Once the extension is gone, " .
-				'MediaWiki no longer knows that only curators may read it and shows it to everyone. ' .
+				'MediaWiki no longer knows that only users with the benangmerah-consent right may read it ' .
+				'and shows it to everyone. ' .
 				'Decide with the host: --consent-log deletes the entries, --keep-consent-log keeps them, ' .
 				'and the runbook says how to keep them from readers. Nothing was removed.' );
 		}

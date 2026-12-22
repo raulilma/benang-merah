@@ -44,8 +44,8 @@ use Wikimedia\Rdbms\ReadOnlyMode;
  */
 class CurationService {
 
-	/** Right needed for curator actions. */
-	public const RIGHT = 'benangmerah-curate';
+	/** Right needed for curator actions (see Rights). */
+	public const RIGHT = Rights::CURATE;
 
 	/** Change tag on curator actions. */
 	public const TAG_CURATION = 'benangmerah-curation';
