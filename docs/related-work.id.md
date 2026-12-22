@@ -95,7 +95,7 @@ Sumber, diperiksa 12 Desember 2026: [repositori](https://github.com/IndoNLP/nusa
 
 **Tidak ada kata buatan yang diatasnamakan anak muda.** Ringkasan buatan mesin bisa terbaca seperti ucapan anak muda, padahal tidak satu pun dari mereka yang menulisnya. Benang Merah menampilkan kata-kata asli penulis lebih dulu, tidak memakai terjemahan mesin, dan memberi tanda pada setiap label kelompok yang disarankan mesin.
 
-**Bahasa daerah diukur, bukan diandaikan.** Seberapa baik model besar menangani bahasa Bali, Bugis, Banjar, atau Sasak belum banyak diukur. Benang Merah menerbitkan [evaluasinya](evaluation.md) (dalam bahasa Inggris) per bahasa, termasuk di bagian mana ia lemah, dan merencanakan set uji buatan penutur untuk bahasa yang tidak ada di korpus publik.
+**Bahasa daerah diukur, bukan diandaikan.** Seberapa baik model besar menangani bahasa Bali, Bugis, Banjar, atau Sasak belum banyak diukur. Benang Merah menerbitkan [evaluasinya](evaluation.id.md) per bahasa, termasuk di bagian mana ia lemah, dan merencanakan set uji buatan penutur untuk bahasa yang tidak ada di korpus publik.
 
 **Di dalam platform yang sudah dijalankan komunitas.** Benang Merah adalah ekstensi MediaWiki, jadi keputusan kurasi adalah suntingan wiki yang punya riwayat, di bawah tata kelola komunitas yang sudah ada. Alat-alat lain kebanyakan berjalan sebagai platform atau pipeline terpisah; MinT pengecualiannya, karena melayani perkakas terjemahan Wikimedia sendiri.
 

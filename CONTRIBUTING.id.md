@@ -59,7 +59,7 @@ python3 tools/check_versions.py
 Setiap bagian proyek punya pengujian dan petunjuknya sendiri (dalam bahasa Inggris):
 
 - mesin: [`engine/README.md`](engine/README.md)
-- evaluasi: [`eval/README.md`](eval/README.md), dengan temuannya di [`docs/evaluation.md`](docs/evaluation.md)
+- evaluasi: [`eval/README.md`](eval/README.md), dengan temuannya di [`docs/evaluation.md`](docs/evaluation.md) (ringkasannya dalam bahasa Indonesia: [`docs/evaluation.id.md`](docs/evaluation.id.md))
 - ekstensi MediaWiki dan wiki pengembangan: [`mediawiki/README.md`](mediawiki/README.md)
 - situs demo: [`site/README.md`](site/README.md)
 
