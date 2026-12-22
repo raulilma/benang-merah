@@ -116,10 +116,10 @@ Lalu, di folder mesin:
 
 ```sh
 cd /opt/benang-merah/engine
-UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked --python 3.13
+UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked --no-dev --python 3.13
 ```
 
-Perintah ini mengunduh paket-paket Python yang dibutuhkan mesin, sekali saja, untuk Python 3.13, versi terbaru yang dipakai dalam pengujian mesin. Kalau server belum punya Python 3.13, uv mengunduhnya juga, ke `/opt/benang-merah/python`, supaya pengguna `www-data` juga bisa memakainya. Jangan hilangkan `--python 3.13`: kalau dibiarkan memilih sendiri, uv mengunduh Python terbaru, yang pada 22 Desember 2026 adalah 3.15, dan ONNX Runtime yang dipakai mesin belum punya paket untuknya, jadi pemasangan berhenti. Saat memperbarui, lingkungan itu tetap memakai Python yang sudah ada. Untuk memeriksa:
+Perintah ini mengunduh paket-paket Python yang dibutuhkan mesin, sekali saja, untuk Python 3.13, versi terbaru yang dipakai dalam pengujian mesin. `--no-dev` meninggalkan alat untuk mengerjakan kode mesin itu sendiri, yaitu pengujian, linter, dan pemeriksa tipenya, yang tidak dibutuhkan wiki: alat-alat itu memakan 95 sampai 109 MB. Kalau server belum punya Python 3.13, uv mengunduhnya juga, ke `/opt/benang-merah/python`, supaya pengguna `www-data` juga bisa memakainya. Jangan hilangkan `--python 3.13`: kalau dibiarkan memilih sendiri, uv mengunduh Python terbaru, yang pada 22 Desember 2026 adalah 3.15, dan ONNX Runtime yang dipakai mesin belum punya paket untuknya, jadi pemasangan berhenti. Saat memperbarui, lingkungan itu tetap memakai Python yang sudah ada. Untuk memeriksa:
 
 ```sh
 /opt/benang-merah/engine/.venv/bin/benang-merah --version
@@ -408,13 +408,13 @@ Perbarui dengan pindah ke rilis yang lebih baru setelah membaca catatannya, dan 
 
    ```sh
    cd /opt/benang-merah/engine
-   UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
+   UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked --no-dev
    sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --check
    sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
    ```
 
    - Pindah ke sebuah rilis memperbarui ekstensi, mesin, dan `round.sh` sekaligus, karena wiki memakai ekstensi lewat tautan ke folder ini.
-   - `uv sync --locked` menyesuaikan paket Python mesin dengan versi barunya.
+   - `uv sync --locked --no-dev` menyesuaikan paket Python mesin dengan versi barunya, dan menghapus alat pengembangan mesin kalau pemasangan sebelumnya sempat memasangnya.
    - Jalankan `update.php` setiap kali memperbarui, seperti untuk ekstensi apa pun: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. Pembaruan yang pertama kali mencatat jawaban persetujuan setiap revisi saat disimpan membuat tabel untuk itu; tepat setelah pembaruan tersebut, jalankan `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` sekali, sebelum ada yang mengubah templat respons. Jalankan lagi tepat setelah pembaruan yang pertama kali mencatat rentang usia setiap revisi, yang menambah satu kolom ke tabel itu: perintah ini mengisi rentang usia revisi yang dicatat sebelumnya. Kalau dijalankan lagi, perintah ini hanya mencatat yang masih kurang. Revisi yang disimpan sejak jawaban mulai dicatat tidak pernah dibacanya sekarang, kecuali revisi itu disebut dengan `--pages` atau `--revisions`.
    - Kalau `--check` menyebutkan bahwa modelnya belum diunduh, berarti versi baru memakai model lain: jalankan `--fetch-model` sekali lagi.
    - Kalau `benang-merah-round.service` atau `.timer` di folder `mediawiki/round` berubah, salin lagi ke `/etc/systemd/system/` dan jalankan `sudo systemctl daemon-reload`.
@@ -426,7 +426,7 @@ Kalau rilis baru tidak berjalan baik di wiki, kembalilah ke rilis yang Anda cata
 ```sh
 git -C /opt/benang-merah checkout "$PREVIOUS"
 cd /opt/benang-merah/engine
-UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
+UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked --no-dev
 sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --check
 ```
 
