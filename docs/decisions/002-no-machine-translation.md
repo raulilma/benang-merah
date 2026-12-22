@@ -18,7 +18,7 @@ Benang Merah does not use machine translation. The only reading aids are the aut
 ## Consequences
 
 - What a reader sees in a language they do not know is always the author's own words, or a gloss that says it is one.
-- A reader who does not read a proposal's language depends on the author's own Indonesian version, when there is one. On the wiki that is the only aid, because dictionary glosses are shown only in the engine's report and on the demo site ([known limits](../../mediawiki/README.md#known-limits)).
+- A reader who does not read a proposal's language depends on the author's own Indonesian version, when there is one. On the wiki that is the only aid, because dictionary glosses are shown only in the engine's report and on the demo site ([known limits](../../mediawiki/README.md#known-limits)). Curators also see, under each proposal, the closest proposals in other languages: other writers' own words, which may talk about something similar, not a translation ([how](../../mediawiki/README.md#4-review-the-groups)).
 - So some proposals stay hard to follow for some readers. The first sign of done in the [roadmap](../roadmap.md#what-done-looks-like-after-twelve-months) is that readers understand proposals in languages they do not read, and without machine translation that rests on the aids above and on people. That is why this question stays open.
 
 ## Open questions for the panel

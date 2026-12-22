@@ -333,6 +333,11 @@
         "response_id": "WikithonResponse:Accessibility_check_04",
         "lang": "en",
         "similarity": 0.57
+      },
+      {
+        "response_id": "WikithonResponse:Accessibility_check_11",
+        "lang": "jv",
+        "similarity": 0.51
       }
     ],
     "WikithonResponse:Accessibility_check_02": [
@@ -357,6 +362,18 @@
         "response_id": "WikithonResponse:Accessibility_check_02",
         "lang": "jv",
         "similarity": 0.55
+      }
+    ],
+    "WikithonResponse:Accessibility_check_11": [
+      {
+        "response_id": "WikithonResponse:Accessibility_check_09",
+        "lang": "en",
+        "similarity": 0.53
+      },
+      {
+        "response_id": "WikithonResponse:Accessibility_check_01",
+        "lang": "id",
+        "similarity": 0.51
       }
     ]
   },

@@ -204,6 +204,17 @@ class ClustersDocumentTest extends TestCase {
 		$this->assertSame( $g1, $doc->getShownGroup( 'g2' ), 'a merged group is shown in the group it joined' );
 		$this->assertSame( $g3, $doc->getShownGroup( 'g3' ) );
 		$this->assertNull( $doc->getShownGroup( 'g9' ) );
+
+		$this->assertSame( 'g1', $doc->getShownPlace( 'WikithonResponse:Uji_01' ) );
+		$this->assertSame( 'g1', $doc->getShownPlace( 'WikithonResponse:Uji_04' ),
+			'a proposal of a merged group shows in the group it joined' );
+		$this->assertSame( 'g3', $doc->getShownPlace( 'WikithonResponse:Uji_06' ), 'a rejected group still shows' );
+		$this->assertSame( ClustersDocument::UNIQUE, $doc->getShownPlace( 'WikithonResponse:Uji_08' ) );
+		$this->assertNull( $doc->getShownPlace( 'WikithonResponse:Uji_09' ), 'not in the result' );
+
+		$data->groups[1]->curation->merged_into = 'g9';
+		$this->assertNull( ( new ClustersDocument( $data ) )->getShownPlace( 'WikithonResponse:Uji_04' ),
+			'nor in a group merged into one that is gone' );
 	}
 
 	/**

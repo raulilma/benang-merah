@@ -18,7 +18,7 @@ Benang Merah tidak memakai terjemahan mesin. Alat bantu baca hanya ada dua: teks
 ## Akibatnya
 
 - Yang dilihat pembaca dalam bahasa yang tidak dikuasainya selalu kata-kata penulis sendiri, atau glosa yang menyebut dirinya glosa.
-- Pembaca yang tidak bisa membaca bahasa sebuah usulan bergantung pada versi bahasa Indonesia dari penulisnya sendiri, kalau ada. Di wiki, hanya itu alat bantunya, karena glosa dari kamus hanya ditampilkan di laporan mesin dan di situs demo ([keterbatasan yang diketahui](../../mediawiki/README.md#known-limits), bahasa Inggris).
+- Pembaca yang tidak bisa membaca bahasa sebuah usulan bergantung pada versi bahasa Indonesia dari penulisnya sendiri, kalau ada. Di wiki, hanya itu alat bantunya, karena glosa dari kamus hanya ditampilkan di laporan mesin dan di situs demo ([keterbatasan yang diketahui](../../mediawiki/README.md#known-limits), bahasa Inggris). Kurator juga melihat usulan terdekat dalam bahasa lain di bawah setiap usulan: itu kata-kata penulis lain yang mungkin membahas hal serupa, bukan terjemahan ([caranya](../../mediawiki/README.md#4-review-the-groups), bahasa Inggris).
 - Jadi sebagian usulan tetap sulit diikuti oleh sebagian pembaca. Tanda "selesai" yang pertama di [peta jalan](../roadmap.id.md#seperti-apa-selesai-setelah-dua-belas-bulan) adalah pembaca memahami usulan dalam bahasa yang tidak mereka baca, dan tanpa terjemahan mesin, hal itu bergantung pada alat bantu di atas dan pada manusia. Karena itulah pertanyaan ini tetap terbuka.
 
 ## Pertanyaan terbuka untuk panel
