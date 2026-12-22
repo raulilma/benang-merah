@@ -269,7 +269,7 @@ check_tools() {
 	if [ ! -f "$ENGINE" ] || [ ! -x "$ENGINE" ]; then
 		problem "The engine is not found at $ENGINE. Install it as the runbook says, or set ENGINE to the benang-merah program."
 	elif ! "$ENGINE" --version >/dev/null 2>&1; then
-		problem "The engine at $ENGINE does not start. In its folder, run \"uv sync --locked\" again."
+		problem "The engine at $ENGINE does not start. Install it again as the runbook says, in install step 3."
 	fi
 	for name in QUESTION DICTIONARY NEEDS_CARE; do
 		eval "value=\$$name"
