@@ -913,6 +913,12 @@ def check_reader_views(anon: Session, curator: Session, smw: bool) -> None:
         status == 200 and "Ringkasan" in html and "Dengan kata-kata mereka sendiri" in html,
         "the result view speaks Indonesian with uselang=id",
     )
+    check(
+        "Kepaduan adalah seberapa dekat usulan-usulan sebuah kelompok" in html
+        and "Ambang batas pengelompokan hasil ini" not in html,
+        "the line on cohesion speaks Indonesian, and names no threshold for a result that gives"
+        " none",
+    )
     _, _, html = curator.get("index.php", title=f"Special:BenangMerah/{EXAMPLE}", uselang="id")
     engine_note = html.find(
         'Catatan mesin sendiri, dalam bahasa Inggris:</span> <bdi lang="en">No text in any language'
@@ -1334,6 +1340,14 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
     check(
         status == 200 and all(section(html, g["id"]) for g in groups),
         "the result view shows every group of the engine's result",
+    )
+    check(
+        "Cohesion is how close the proposals of a group are, on average, to the centre" in html
+        and "It is a hint, not a score or a percentage." in html
+        and "The grouping threshold of this result, " in html
+        and ", is for the similarity between proposals, not for cohesion." in html,
+        "a line above the groups says what cohesion measures, and that the result's grouping"
+        " threshold is for the similarity between proposals, not for cohesion",
     )
 
     # Merge the smallest group into the largest, as a curator would: the
@@ -5315,6 +5329,13 @@ def check_regrouping_forms(base: str, curator: Session, one: str, other: str, se
         f"the list of {one}'s proposals gives a curator a box for each, how close each is, "
         "and a menu that starts empty",
     )
+    check(
+        "Similarity is how alike a proposal is, on average, to the proposals of a group" in html
+        and "The grouping threshold of this result is " in html
+        and html.find("Similarity is how alike") < html.find("similarity to the rest of the group"),
+        "a line above the list says what the similarity measures and gives the result's"
+        " grouping threshold to compare it with",
+    )
 
     def combined(revision: dict, group_id: str) -> int:
         """How many proposals a group holds, with those of the groups merged into it."""
@@ -5385,9 +5406,10 @@ def check_regrouping_forms(base: str, curator: Session, one: str, other: str, se
         and voices is not None
         and "unique" not in voices["menus"].get("bm-into", [])
         and "closest group: " in html
-        and "below the grouping threshold of " in html,
+        and "below the grouping threshold of " in html
+        and "Similarity is how alike a proposal is" in html,
         "the list of unique voices gives a curator a box for each, and each one's closest group, "
-        "below the grouping threshold",
+        "below the grouping threshold, under a line on what the similarity measures",
         content_of(html)[:300],
     )
     status, _, html = Session(base).get(
@@ -5397,7 +5419,8 @@ def check_regrouping_forms(base: str, curator: Session, one: str, other: str, se
         status == 200
         and form_for(html, "move", one) is None
         and 'name="bm-proposals[]"' not in html
-        and "similarity to the rest" not in html,
+        and "similarity to the rest" not in html
+        and "Similarity is how alike" not in html,
         "a reader sees the list of proposals without boxes or similarities",
     )
 
