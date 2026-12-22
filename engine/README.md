@@ -53,7 +53,7 @@ It writes a `clusters.json` that follows [schema/clusters.schema.json](../schema
 | `--cache-dir DIR` | `$BENANG_MERAH_CACHE` | Folder with model files. |
 | `--generated-at TIME` | now | Fixed time for `generated_at`, for reproducible files. `SOURCE_DATE_EPOCH` works too. |
 | `--encoding NAME` | `utf-8` | Encoding of input files without a byte order mark, such as `cp1252` for files from older Windows programs. `report` has it too. |
-| `-o FILE` | standard output | Where to write. |
+| `-o FILE` | standard output | Where to write. Either way the text is UTF-8, on every platform. |
 | `--debug` | off | When something goes wrong, also print the traceback. Works before or after the command name. |
 
 Every setting that shapes the result is recorded in `generator.settings` of the output, including the threshold that was chosen and why, and with an ONNX model the machine it ran on (see [Results on other CPUs](#results-on-other-cpus)).

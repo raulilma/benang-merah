@@ -12,8 +12,10 @@ import pytest
 from conftest import FIXTURES, SYNTHETIC
 
 from benang_merah import cli
+from benang_merah.aksara import write
 from benang_merah.cli import main
 from benang_merah.models import MODELS, ChanceShares
+from benang_merah.report import render
 
 RESPONSES = str(SYNTHETIC / "responses.jsonl")
 WIKITHON = str(SYNTHETIC / "wikithon.json")
@@ -305,6 +307,43 @@ def test_a_reader_that_stops_early_gets_no_traceback(monkeypatch, caplog):
     monkeypatch.setattr(sys, "stdout", ClosedPipe())
     assert main(["report", str(FIXTURES / "synthetic.hash.clusters.json")]) == 1
     assert caplog.text == ""
+
+
+def test_standard_output_is_utf8_on_every_platform(tmp_path, monkeypatch):
+    """Before Python 3.15, Windows writes a redirected standard output in its
+    code page, so `report clusters.json > report.md` stopped at the first
+    letter of Balinese script. A stream in Windows-1252 stands in for it."""
+    responses = tmp_path / "responses.jsonl"
+    proposals = [
+        {
+            "id": "a",
+            "wikithon": "W",
+            "text": {"ban": write("Ruang BK harus nyaman dan tenang.", "bali")},
+        },
+        {
+            "id": "b",
+            "wikithon": "W",
+            "text": {"id": "Ruang BK harus nyaman, tenang, dan ramah\u2026"},
+        },
+    ]
+    responses.write_text("".join(json.dumps(p) + "\n" for p in proposals), encoding="utf-8")
+    wikithon = tmp_path / "wikithon.json"
+    wikithon.write_text(json.dumps({"id": "W", "question": {"id": "Apa?"}}), encoding="utf-8")
+
+    def run(*args):
+        written = io.BytesIO()
+        stream = io.TextIOWrapper(written, encoding="cp1252", newline="\n")
+        monkeypatch.setattr(sys, "stdout", stream)
+        assert main(list(args)) == 0
+        stream.flush()
+        return written.getvalue()
+
+    raw = run("group", str(responses), "--wikithon", str(wikithon), "--model", "hash")
+    doc = json.loads(raw.decode("utf-8"))
+    saved = tmp_path / "clusters.json"
+    saved.write_bytes(raw)
+    for lang in ("id", "en"):
+        assert run("report", str(saved), "--lang", lang) == render(doc, lang).encode("utf-8")
 
 
 def test_report_reads_a_file_saved_with_a_byte_order_mark(tmp_path, capsys):
