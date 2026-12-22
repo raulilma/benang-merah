@@ -1,0 +1,85 @@
+# How much disk the engine takes on a Linux server, measured on GitHub's
+# x86_64 and arm64 runners for docs/compatibility.md. It installs the engine
+# with uv sync --locked in engine/, on Python 3.13 as the engine workflow tests
+# it, in the case of a server without that Python, where uv also downloads it
+# into the folder that UV_PYTHON_INSTALL_DIR names. Each job writes what it
+# measured into its summary. It runs by hand, and on a pull request that
+# changes what the environment holds, so that the published figures can be
+# measured again.
+name: engine size
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - engine/pyproject.toml
+      - engine/uv.lock
+      - .github/workflows/engine-size.yml
+
+permissions:
+  contents: read
+
+jobs:
+  size:
+    name: Engine size on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No cache from earlier runs, so that uv's cache holds only this install.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Install with a Python 3.13 of uv's own
+        env:
+          UV_PYTHON_INSTALL_DIR: ${{ runner.temp }}/python
+          UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
+          UV_PYTHON_PREFERENCE: only-managed
+        run: |
+          uv sync --locked --python 3.13
+          .venv/bin/benang-merah --version
+      - name: Measure
+        env:
+          UV_PYTHON_INSTALL_DIR: ${{ runner.temp }}/python
+          UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
+          REPOSITORY: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          # Disk used, as du counts it, in MB of 1,000,000 bytes. Given several
+          # folders, du counts a file that more than one of them holds once:
+          # uv links the files of its cache into the environment.
+          mb() { du -s -B1 -c "$@" | tail -n 1 | awk '{ printf "%d", $1 / 1000000 + 0.5 }'; }
+          git clone --quiet "$REPOSITORY" "$RUNNER_TEMP/clone"
+          venv=$(mb .venv)
+          python=$(mb "$UV_PYTHON_INSTALL_DIR")
+          cache=$(mb "$UV_CACHE_DIR")
+          together=$(mb .venv "$UV_PYTHON_INSTALL_DIR" "$UV_CACHE_DIR")
+          uv cache clean --quiet
+          after=$(mb .venv "$UV_PYTHON_INSTALL_DIR")
+          uv sync --locked --python 3.13 --no-dev --quiet
+          runtime=$(mb .venv)
+          tools=$(mb "$(command -v uv)" "$(command -v uvx)")
+          clone=$(mb "$RUNNER_TEMP/clone")
+          {
+            echo "### $(. /etc/os-release && echo "$PRETTY_NAME"), $(uname -m)"
+            echo
+            echo "$(date -u +%Y-%m-%d): $(uv --version), $(.venv/bin/python --version), $(.venv/bin/benang-merah --version)"
+            echo
+            echo "| What | MB |"
+            echo "|---|---|"
+            echo "| The engine's environment, engine/.venv | $venv |"
+            echo "| The Python that uv downloaded for it | $python |"
+            echo "| uv's cache after the install | $cache |"
+            echo "| All three, counting the files they share once | $together |"
+            echo "| The environment and its Python, after uv cache clean | $after |"
+            echo "| The environment without the development tools, uv sync --no-dev | $runtime |"
+            echo "| uv and uvx | $tools |"
+            echo "| A full clone of the repository | $clone |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
