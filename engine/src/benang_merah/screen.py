@@ -5,11 +5,14 @@ nothing about the writer: they keep words from being quoted before a person
 has read the proposal on its page.
 
 ``personal_data``
-    What looks like a phone number (starting with 0, 62 or +), an email
-    address, a social media handle (``@name``), an ID number (a run of 15 or
-    more digits, such as a NIK or a family card number) or a home address
+    What looks like a phone number (starting with 0, 628 or +), an email
+    address, a social media handle (``@name``), an ID number (15 or more
+    digits, such as a NIK or a family card number) or a home address
     (``Jl.``, ``Jln.``, ``Gg.``, ``Jalan`` or ``Gang`` with a house number,
-    ``RT 02``, ``RW 05``, ``Blok C3``).
+    ``RT 02``, ``RW 05``, ``Blok C3``). A number may be written in groups of
+    digits joined by spaces, a dot or a hyphen, with or without spaces around
+    it, or with an area code in brackets, and right after a word, as in
+    ``hp0812-0000-1234``.
 ``link``
     A web address: ``https://...``, ``www...``, or a bare domain or short
     link such as ``example.com`` or ``bit.ly/abc``.
@@ -113,16 +116,31 @@ _HANDLE = re.compile(r"(?<![\w@./])@[A-Za-z0-9_][A-Za-z0-9_.]{0,28}[A-Za-z0-9_]"
 # number in Javanese digits can be three numbers, each in its own pair.
 _NUMBER_MARKS = "".join(sorted({s.number_mark for s in aksara.SPELLINGS.values()} - {""}))
 _M = f"[{_NUMBER_MARKS}]?"
-# Digit groups joined by one space, dot or hyphen (or, in Javanese, by the
+# Spaces of any width and tabs, but no line break: a page shows a run of
+# them as one space. Hyphens are the hyphen-minus, the Unicode hyphens and
+# dashes, which a word processor may put in its place, and the minus sign.
+_GAP = "[ \t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]"
+_HYPHENS = "\\-\u2010-\u2015\u2212"
+_JOIN = rf"{_GAP}*[.{_HYPHENS}]{_GAP}*|{_GAP}+"
+# Digit groups joined by spaces, a dot or a hyphen, with or without spaces
+# around it, or by nothing after a closing bracket (or, in Javanese, by the
 # pada pangkat that closes one group and opens the next), with an optional +
 # and brackets around an area code. Groups after the first have three digits
 # or more, so a list such as "10 11 12", a date or a time is not read as one
-# long number.
+# long number. A number may follow letters ("hp0812-0000-1234"), but never
+# starts or ends inside a run of digits.
 _NUMBER = re.compile(
-    rf"(?<![\w+])\(?\+?\(?{_M}\d+{_M}\)?"
-    rf"(?:(?:[ .\-]|(?<=[{_NUMBER_MARKS}])(?=[{_NUMBER_MARKS}]))\(?{_M}\d{{3,}}{_M}\)?)*(?!\w)"
+    rf"(?<![\d+])\(?\+?\(?{_M}\d+{_M}\)?"
+    rf"(?:(?:{_JOIN}|(?<=\))|(?<=[{_NUMBER_MARKS}])(?=[{_NUMBER_MARKS}]))"
+    rf"\(?{_M}\d{{3,}}{_M}\)?)*(?!\d)"
+)
+# The groups of a number as written: what spaces, a hyphen or a pair of pada
+# pangkat keep apart.
+_GROUPS = re.compile(
+    rf"{_GAP}*[{_HYPHENS}]{_GAP}*|{_GAP}+|(?<=[{_NUMBER_MARKS}])(?=[{_NUMBER_MARKS}])"
 )
 _AMOUNT = re.compile(r"[1-9]\d{0,2}(?:[.,]\d{3})+(?:[.,]\d{1,2})?")
+_YEAR = re.compile(r"(?:19|20)\d\d")
 
 _ADDRESS = re.compile(
     r"""
@@ -341,11 +359,15 @@ class _Words:
 
 
 def _number_kind(candidate: str) -> str | None:
+    groups = [re.sub(f"[{_NUMBER_MARKS}]", "", group) for group in _GROUPS.split(candidate)]
     candidate = re.sub(f"[{_NUMBER_MARKS}]", "", candidate)
     digits = re.sub(r"\D", "", candidate)
     international = candidate.lstrip("(").startswith("+")
-    if not international and _AMOUNT.fullmatch(candidate.replace(" ", "")):
-        return None  # an amount such as 1.000.000
+    if not international:
+        if all(_AMOUNT.fullmatch(group) for group in groups):
+            return None  # an amount such as 1.000.000, or a range or list of amounts
+        if len(groups) > 1 and all(_YEAR.fullmatch(group) for group in groups):
+            return None  # years, such as 2019 - 2020 - 2021 - 2022
     if international:
         return "phone" if 8 <= len(digits) <= 15 else None
     if digits.startswith("628") and 11 <= len(digits) <= 14:
@@ -567,6 +589,12 @@ _SCRIPTS = "".join(f"\\U{s.first:08x}-\\U{s.last:08x}" for s in aksara.SCRIPTS.v
 _SCRIPT_DIGITS = "".join(digit for s in aksara.SCRIPTS.values() for digit in s.digits)
 # Everything in those scripts but their digits and number marks.
 _SCRIPT_LETTERS = re.compile(f"(?![{_SCRIPT_DIGITS}{_NUMBER_MARKS}])[{_SCRIPTS}]")
+_SCRIPT_SPACE = "\x1f"
+"""What each of those characters becomes for the personal data and link
+patterns: white space, which ends an email address, a handle, a link or a
+word of an address as a space does, but which does not join the digit groups
+of a number, so two numbers with a word or a comma in script between them
+are not read as one."""
 
 
 def _find(text: str, care: WordList) -> dict[str, list[Span]]:
@@ -575,9 +603,9 @@ def _find(text: str, care: WordList) -> dict[str, list[Span]]:
     Personal data and links are written in Latin letters and digits, and the
     scripts above are often written without spaces, so a number or a link
     can follow a word in script directly. For those patterns every other
-    character of these scripts counts as a space; a link still runs on to
-    the next space, script included."""
-    latin = _SCRIPT_LETTERS.sub(" ", text)
+    character of these scripts counts as white space (``_SCRIPT_SPACE``); a
+    link still runs on to the next space, script included."""
+    latin = _SCRIPT_LETTERS.sub(_SCRIPT_SPACE, text)
     links = find_links(text) if latin == text else _merge([*find_links(text), *find_links(latin)])
     found = {
         "personal_data": find_personal_data(latin),

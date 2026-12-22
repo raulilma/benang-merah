@@ -219,8 +219,9 @@ Flags are suggestions for a human look. Nothing is deleted.
 
 `personal_data`, `link`, `needs_care`, `unscreened_script` and `too_long` do not judge or score anyone: they keep words from being quoted before a person has read them. Their `detail` names what kind of thing was found ("Has what looks like a phone number, masked in quotes.") and never repeats it. They are found with plain patterns in [`screen.py`](src/benang_merah/screen.py), in the text and title fields, since a wiki shows titles in its reading box:
 
-- phone numbers: a number starting with `08` or `628` with 9 to 14 digits, or `+` and 8 to 15 digits, written with spaces, dots, hyphens or brackets;
-- ID numbers: a run of 15 or more digits, such as a NIK or a family card number;
+- phone numbers: a number starting with `0` with 9 to 13 digits, such as a mobile number or a landline with its area code, `628` with 11 to 14 digits, or `+` with 8 to 15 digits;
+- ID numbers: 15 or more digits, such as a NIK or a family card number;
+- either may be written in groups of digits joined by spaces, a dot or a hyphen (or the dash a word processor puts in its place), with or without spaces around it (`0812 - 0000 - 1234`), or with an area code in brackets (`(031)0000123`), and is found right after a word too (`hp0812-0000-1234`). Groups after the first have three digits or more, so a date or a time is not read as one number, and a run of years (`2019 - 2020 - 2021 - 2022`) or of amounts (`Rp 10.000.000 - 200.000.000`) is left alone;
 - email addresses, and social media handles such as `@nama_akun`;
 - home addresses: a marker such as `Jl.`, `Gg.`, `Jalan` or `Gang` followed by a house number, `RT 02 RW 05`, `RT/RW` or `Blok C3`, together with the capitalised name before it and the street, number and area after it;
 - links: anything starting with `http://`, `https://` or `www.`, and bare domains with a common ending such as `.com`, `.id` or `.ly`.

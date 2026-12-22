@@ -49,6 +49,14 @@ PHONE_NUMBERS = [
     "6281200001234",
     "(031) 0000123",
     "021 0000 1234",
+    # Spaces around a hyphen, a run of spaces, no-break spaces, the dash a
+    # word processor puts in place of a hyphen, and no space after brackets.
+    "0812 - 0000 - 1234",
+    "+62 812 - 0000 - 1234",
+    "0812  0000  1234",
+    "0812\u00a00000\u00a01234",
+    "0812\u20130000\u20131234",
+    "(031)0000123",
 ]
 ID_NUMBERS = ["9999011203070001", "9999 0112 0307 0001", "999901120307000"]
 
@@ -56,6 +64,19 @@ ID_NUMBERS = ["9999011203070001", "9999 0112 0307 0001", "999901120307000"]
 @pytest.mark.parametrize("number", PHONE_NUMBERS)
 def test_phone_numbers(number):
     assert found(f"WA aku di {number}, aku siap dengerin.") == [(number, "phone")]
+
+
+@pytest.mark.parametrize(
+    ("text", "number"),
+    [
+        ("Hubungi hp0812-0000-1234 ya.", "0812-0000-1234"),
+        ("Hubungi WA081200005678 ya.", "081200005678"),
+        ("Hubungi Telp(031)0000123 ya.", "(031)0000123"),
+        ("Hubungi 0812 . 0000 . 1234 ya.", "0812 . 0000 . 1234"),
+    ],
+)
+def test_phone_numbers_right_after_a_word_or_with_spaced_dots(text, number):
+    assert found(text) == [(number, "phone")]
 
 
 @pytest.mark.parametrize("number", ID_NUMBERS)
@@ -94,6 +115,11 @@ ORDINARY = [
     "Ada banyak jalan sukses, dan jalan keluar selalu ada.",
     "Diskon 100% untuk 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 siswa.",
     "Satu blok sekolah isinya kelas 10.",
+    "Tahun ajaran 2025 - 2026, ujian tanggal 12 - 08 - 2026 pukul 08.00 - 10.00.",
+    "Sekolah kami juara 2019 - 2020 - 2021 - 2022, lalu 2023 2024 2025 2026.",
+    "Seragam Rp 100.000 - 150.000, dana kegiatan Rp 10.000.000 - 200.000.000 setahun.",
+    # Written in script, the words and commas between these numbers keep them apart.
+    "Rapat tanggal 01, kelas 2024, ruang 1234.",
 ]
 
 
@@ -511,6 +537,9 @@ of their length, each would take an hour or more."""
         pytest.param("a" + "\u0301\u0316" * 100_000, id="200 KB of accents on one letter"),
         pytest.param("ꦲ꧈" * 100_000, id="200 KB of Javanese letters and commas"),
         pytest.param("ꦧꦺꦴꦕꦃ" + "ꧏ" * 100_000, id="100 KB of Javanese repeat signs"),
+        pytest.param("1" + " " * 500_000 + "-", id="500 KB of spaces after a digit"),
+        pytest.param("1 -" * 170_000, id="500 KB of digits and hyphens"),
+        pytest.param("0812 - " * 70_000, id="500 KB of one number in groups"),
     ],
 )
 def test_long_texts_are_screened_in_time_that_grows_with_their_length(text):
