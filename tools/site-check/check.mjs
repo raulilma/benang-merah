@@ -242,6 +242,9 @@ async function checkLargeText(browser, origin, path) {
     await cdp.send("Page.enable");
     await cdp.send("Page.setFontSizes", { fontSizes: { standard: LARGE_TEXT.size } });
     await page.goto(origin + path, { waitUntil: "networkidle" });
+    /* The run means something only if the browser took the larger size. */
+    const size = await page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+    if (size !== `${LARGE_TEXT.size}px`) return [`the browser kept its text at ${size}, not ${LARGE_TEXT.size}px, so this run checks nothing`];
     for (const opened of [false, true]) {
       if (opened) problems.push(...(await openDisclosures(page)));
       await settle(page);
