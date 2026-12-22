@@ -590,6 +590,9 @@ MODELS: dict[str, ModelSpec] = {
             # accepts 8192 tokens; 512 keeps memory bounded.
             max_tokens=512,
             graph_optimization="basic",
+            group_floor=0.20,
+            raw_group_floor=0.55,
+            neighbour_floor=0.20,
         ),
         ModelSpec(
             name="granite-97m",
