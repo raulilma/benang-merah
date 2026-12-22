@@ -1372,6 +1372,21 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
         f"the merge page of {merged_id} has one required menu of every other group,"
         " with an empty first choice",
     )
+    # The page links to the group's proposals, to read them again before merging.
+    found = re.search(
+        rf'<a href="([^"]*)"[^>]*>All (\d+) proposals? of group {re.escape(merged_id)}</a>', html
+    )
+    described = re.search(r'<p class="ext-benangmerah-merge-group">(.*?)</p>', html, re.DOTALL)
+    status, _, listed = follow(curator, base, unescape(found.group(1)) if found else None)
+    check(
+        found is not None
+        and described is not None
+        and f"({found.group(2)} proposal" in described.group(1)
+        and status == 200
+        and form_for(listed, "move", merged_id) is not None,
+        f"the merge page of {merged_id} links to the page of all its proposals, as many as it"
+        " says the group has",
+    )
     # An option holds text only, so a label in it is isolated from the words
     # around it, as dir="auto" would: U+2068 before it, U+2069 after it.
     labelled = [

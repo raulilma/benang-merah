@@ -650,7 +650,9 @@ class SpecialBenangMerah extends SpecialPage {
 
 	/**
 	 * The second step of a merge: the page with the menu of groups that the
-	 * given group can be merged into. It names no proposal, only groups.
+	 * given group can be merged into. It names no proposal, only groups, and
+	 * links under the group to the page of all its proposals, so that a curator
+	 * can read them again before merging, as the borderline mark may ask.
 	 *
 	 * @param LoadedResult $result
 	 * @param stdClass $group A group that is not merged into another
@@ -678,9 +680,20 @@ class SpecialBenangMerah extends SpecialPage {
 			: $this->msg( 'benangmerah-merged-item' )->rawParams(
 				htmlspecialchars( $id ), $renderer->renderLabel( $group, 'span' )
 			)->numParams( $size )->escaped();
+		$proposals = $size > 0
+			? Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-more' ],
+				$this->getLinkRenderer()->makeKnownLink(
+					$this->getPageTitle( $wikithonId ),
+					$this->msg( 'benangmerah-members-all' )->numParams( $size )->plaintextParams( $id )->text(),
+					[],
+					[ 'bm-members' => $id ]
+				)
+			)
+			: '';
 		$out->addHTML( Html::rawElement( 'div', [ 'class' => 'ext-benangmerah' ],
 			$renderer->renderSourceNotice( $doc ) .
 			Html::rawElement( 'p', [ 'class' => 'ext-benangmerah-merge-group' ], $described ) .
+			$proposals .
 			$renderer->renderBorderline( $group ) .
 			$forms->mergeForm( $doc, $group )
 		) );
