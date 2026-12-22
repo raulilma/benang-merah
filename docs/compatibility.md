@@ -18,6 +18,7 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 | 8 | Can that machine reach the internet once, or will a copy of the model be brought in? | Either | |
 | 9 | Which consent mode fits the Wikithon, and who writes the consent texts? | Opt-in, with texts by the host and the youth panel | |
 | 10 | How many proposals does a Wikithon get? | Up to 1,000 for the engine and 3,000 for the wiki, as measured | |
+| 11 | Does every writer write with an account of their own, logged in? | Yes | |
 
 ## Notes
 
@@ -73,13 +74,19 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 
 - **Why it matters.** Benang Merah uses a proposal only with consent ([privacy](../mediawiki/README.md#privacy)). In opt-in mode, the default, that is the author's own yes, saved in an edit of their own, or given outside the wiki, such as on paper, and recorded by a curator on `Special:BenangMerahConsent`. By default a writer under 18, or one who gives no age band, also needs a curator's record that a parent or guardian agreed, in addition to their own yes, never instead of it ([the guardian's record](runbook.md#the-guardians-record)). A no always wins. Opt-out mode is only for a Wikithon where every writer is an adult and knew before writing that their words are grouped and quoted unless they say no ([consent mode](../mediawiki/README.md#wgbenangmerahconsentmode)). The host and the youth panel write the consent texts, in Indonesian and the local language ([principle 7](principles.md#7-consent-and-the-right-to-be-left-out)). The wording on the development wiki is a placeholder, marked as a draft.
 - **Without it.** With no consent question, no author can say yes, so opt-in mode uses only the proposals whose consent a curator recorded. A consent or opt-out category without a page, or a mode the extension does not know, stops the export and keeps every proposal out of `Special:BenangMerah`, with an error that names the setting.
-- **Workaround.** For proposals written before the question was asked, their authors add the yes in an edit of their own, or a curator records consent given outside the wiki. A page typed in by someone else, such as a teacher, needs a curator's record too, because the author is the account that created the page. Protect the template, so that only administrators can change which answer adds which category.
+- **Workaround.** For proposals written before the question was asked, their authors add the yes in an edit of their own, or a curator records consent given outside the wiki. A page typed in by someone else, such as a teacher, needs a curator's record too, because the author is the account that created the page (note 11). Protect the template, so that only administrators can change which answer adds which category.
 
 ### 10. How many proposals
 
 - **Why it matters.** A result is one wiki page, of about 460 to 840 bytes per proposal, and MediaWiki caps a page at `$wgMaxArticleSize`, 2 MiB by default: roughly 2,500 to 4,600 proposals ([import the result](../mediawiki/README.md#3-import-the-result)). The export reads at most `$smwgQMaxLimit` proposals in one run, 10,000 by default. The wiki's views were measured up to 3,000 proposals and show long lists 50 at a time, the flagged proposals and the table of groups on the result page included since [#137](https://github.com/raulilma/benang-merah/pull/137), and fewer results a page on the list of results when they are large since [#217](https://github.com/raulilma/benang-merah/pull/217) ([measured at scale](../mediawiki/README.md#measured-at-scale)). The engine was measured up to 1,000.
 - **Without it.** A result over the limit is refused, even with `--force`, and nothing is saved; the script says how large it would be and what the limit is. With more proposals than `$smwgQMaxLimit`, the export says so.
 - **Workaround.** Raise `$wgMaxArticleSize`, which raises it for every page of the wiki, or `$smwgQMaxLimit`.
+
+### 11. Writers' own accounts
+
+- **Why it matters.** In opt-in mode a writer's yes counts only when the account that created the proposal's page saved it ([privacy](../mediawiki/README.md#privacy)). A yes saved logged out does not count, since a school's shared IP address says nothing about who wrote it, and neither does one saved with a temporary account, which belongs to a browser that a whole class may share. A page that someone else typed in for a writer, such as a teacher, has that person as its author. So the answer to this line sets how much consent curators record by hand.
+- **Without it.** A proposal whose yes does not count is used only once a curator records on `Special:BenangMerahConsent`, with a reason, that its writer gave consent outside the wiki, such as on paper. Until then it is left out of the export and of every view.
+- **Workaround.** Collect each writer's yes the way the host's own process allows, such as on paper, and have a curator record them: the form takes up to 100 pages at once, one per line, as for a class whose forms came back together. This comes in addition to the record that a parent or guardian agreed, or that the writer is 18 or over, which by default every proposal needs too, on the same form ([the guardian's record](runbook.md#the-guardians-record)). Accounts are among the [decisions for the host and the youth panel](before-real-data.md#decisions-for-the-host-and-the-youth-panel) before real proposals.
 
 ## The smallest server for the engine
 
@@ -104,7 +111,7 @@ The first run on the host's own machine is the real test, and `generator.setting
 ## Reading the answers
 
 - Lines 1, 2 and 5 decide whether the wiki can run the extension, and lines 6, 7 and 8 whether the host can run the engine on a machine of its own.
-- Line 9 is settled before any real proposal is exported. The first pilot on a real Wikithon waits until the host has agreed to it and the youth panel has reviewed the consent and opt-out text ([governance](../GOVERNANCE.md#what-holds-today-while-there-is-no-panel)).
+- Lines 9 and 11 are settled before any real proposal is exported, since line 11 says how much consent curators record by hand. The first pilot on a real Wikithon waits until the host has agreed to it and the youth panel has reviewed the consent and opt-out text ([governance](../GOVERNANCE.md#what-holds-today-while-there-is-no-panel)).
 - Once every line fits, [Before real proposals](before-real-data.md) is the checklist to go through before the first real round: the decisions for the host and the youth panel, the safe settings, what to protect and how to run rounds.
 - A line that does not fit yet, and has no workaround the host can accept, is worth an issue in this repository.
 
