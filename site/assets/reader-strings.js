@@ -42,11 +42,12 @@ const id = {
     "masing-masing dengan kata-kata penulisnya sendiri. Pilih salah satunya untuk membacanya.",
   /* Where each reading aid appears today: the wiki shows fewer than this reader. */
   whereLead: "Di wiki saat ini:",
-  where: "Special:BenangMerah hanya menampilkan versi penulis sendiri dalam bahasa Indonesia, bila ada. " +
-    "Usulan terdekat dalam bahasa lain hanya muncul dalam kotak bacaan pada halaman usulan, yang secara bawaan tidak aktif " +
+  where: "Special:BenangMerah menampilkan versi penulis sendiri dalam bahasa Indonesia kepada setiap pembaca, bila ada, " +
+    "dan usulan terdekat dalam bahasa lain hanya kepada kurator, di bawah setiap usulan sebuah kelompok atau suara unik. " +
+    "Kotak bacaan pada halaman usulan menampilkannya kepada setiap pembaca, tetapi secara bawaan tidak aktif " +
     "sampai panel anak muda memutuskan apakah kontributor menginginkannya " +
-    "([kotak bacaan, dalam bahasa Inggris](repo:mediawiki/README.md#wgbenangmerahreadingbox)), " +
-    "dan glosa kamus hanya ada di laporan mesin dan di situs ini.",
+    "([kotak bacaan, dalam bahasa Inggris](repo:mediawiki/README.md#wgbenangmerahreadingbox)). " +
+    "Glosa kamus hanya ada di laporan mesin dan di situs ini.",
   floorLead: "Seberapa dekat:",
   floor(floor) {
     return `mesin hanya mencantumkan usulan dalam bahasa lain bila kemiripan keduanya paling sedikit ${this.similarity(floor)}, ` +
@@ -149,11 +150,12 @@ const en = {
     "The engine translates nothing. Instead, it points to the proposals in other languages that come closest to this one, " +
     "each in its author's own words. Choose one to read it.",
   whereLead: "In the wiki today:",
-  where: "Special:BenangMerah shows only the author's own version in Indonesian, when there is one. " +
-    "The closest proposals in other languages appear only in the reading box on proposal pages, off by default " +
+  where: "Special:BenangMerah shows every reader the author's own version in Indonesian, when there is one, " +
+    "and only curators the closest proposals in other languages, under each proposal of a group or of the unique voices. " +
+    "The reading box on proposal pages shows them to every reader, but it is off by default " +
     "until the youth panel decides whether contributors want it " +
-    "([reading box](repo:mediawiki/README.md#wgbenangmerahreadingbox)), " +
-    "and dictionary glosses only in the engine's report and on this site.",
+    "([reading box](repo:mediawiki/README.md#wgbenangmerahreadingbox)). " +
+    "Dictionary glosses are only in the engine's report and on this site.",
   floorLead: "How close:",
   floor(floor) {
     return `the engine lists a proposal in another language only when the two have a similarity of at least ${this.similarity(floor)}, ` +

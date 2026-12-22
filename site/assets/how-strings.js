@@ -80,7 +80,7 @@ const id = {
       {
         zone: "back",
         title: "Kurator meninjau dan menata ulang kelompok",
-        body: "Kurator adalah siapa pun yang diberi hak kurasi oleh wiki tuan rumah; wiki itu yang memutuskan siapa mereka. Mereka mengonfirmasi atau menolak setiap kelompok, mengganti namanya, menggabungkannya ke kelompok lain atau memecahnya, memindahkan usulan antarkelompok, juga dari dan ke suara unik, menandai prioritas, dan menambahkan catatan. Semua itu suntingan wiki biasa, dengan nama kurator, ringkasan, dan waktu di riwayat halaman, dan semuanya bisa dibatalkan. Putaran pengelompokan berikutnya membawa serta kerja mereka. Kelompok prioritas bisa ditampilkan di halaman wiki mana pun.",
+        body: "Kurator adalah siapa pun yang diberi hak kurasi oleh wiki tuan rumah; wiki itu yang memutuskan siapa mereka dan, secara terpisah, siapa yang mengelola catatan persetujuan. Mereka mengonfirmasi atau menolak setiap kelompok, mengganti namanya, menggabungkannya ke kelompok lain atau memecahnya, memindahkan usulan antarkelompok, juga dari dan ke suara unik, menandai prioritas, dan menambahkan catatan. Semua itu suntingan wiki biasa, dengan nama kurator, ringkasan, dan waktu di riwayat halaman, dan semuanya bisa dibatalkan. Putaran pengelompokan berikutnya membawa serta kerja mereka. Kelompok prioritas bisa ditampilkan di halaman wiki mana pun.",
         shot: {
           /* The opening links here. */
           anchor: "tampilan-kurator",
@@ -177,7 +177,7 @@ const id = {
         "Apakah juri bisa menangkap apa yang diminta sebuah usulan dari versi penulisnya sendiri dan glosa per kata, dalam bahasa yang tidak mereka baca. Peta jalan berencana memeriksanya dalam uji coba.",
         "Bagaimana juri membaca usulan saat ini. Jalur yang biasa dari Wikithon ke policy brief masih berupa dugaan, yang akan dipetakan bersama staf, fasilitator, dan juri.",
         "Apakah menampilkan besar kelompok membuat juri menganggap kelompok besar sebagai gagasan yang lebih baik. Besar kelompok hanya menunjukkan berapa banyak usulan yang disatukan, bukan mutu gagasannya, dan mesin hanya menyatukan sebagian kecil usulan yang berbagi gagasan.",
-        "Seberapa sering penulis sungguhan menulis versi bahasa Indonesianya sendiri. Di wiki, saat ini itulah satu-satunya alat bantu baca; glosa per kata hanya ada di laporan mesin dan di situs demo.",
+        "Seberapa sering penulis sungguhan menulis versi bahasa Indonesianya sendiri. Di wiki, secara bawaan, itulah satu-satunya alat bantu baca bagi pembaca saat ini; hanya kurator yang juga melihat usulan terdekat dalam bahasa lain, dan glosa per kata hanya ada di laporan mesin dan di situs demo.",
       ],
     },
     closing: "Dokumen prinsip menyerahkan pertanyaan seperti ini kepada panel anak muda, yang memutuskannya setelah membahasnya bersama kontributor, staf, dan juri. Panel itu belum ada, jadi belum ada yang diputuskan dari sketsa ini, dan [peta jalan](repo:docs/roadmap.id.md#kuartal-3-desember-2027-sampai-februari-2028-kontributor-dan-juri) baru menyebut tampilan seperti ini sebagai calon yang mungkin dibangun nanti.",
@@ -252,7 +252,7 @@ const en = {
       {
         zone: "back",
         title: "Curators review and regroup",
-        body: "Curators are whoever the host wiki gives the right to curate; it decides who they are. They confirm or reject each group, rename it, merge it into another or split it, move proposals between groups and the unique voices, mark priorities and add notes. Each of these is an ordinary wiki edit, with their name, a summary and a time in the page history, and any of them can be undone. The next round of grouping carries their work over. The priority groups can be shown on any page of the wiki.",
+        body: "Curators are whoever the host wiki gives the right to curate; it decides who they are and, separately, who keeps the consent records. They confirm or reject each group, rename it, merge it into another or split it, move proposals between groups and the unique voices, mark priorities and add notes. Each of these is an ordinary wiki edit, with their name, a summary and a time in the page history, and any of them can be undone. The next round of grouping carries their work over. The priority groups can be shown on any page of the wiki.",
         shot: {
           anchor: "curator-view",
           file: "mediawiki-curate-en.png",
@@ -347,7 +347,7 @@ const en = {
         "Whether jurors can tell what a proposal asks for from its author's own version and word by word glosses, in a language they do not read. The roadmap plans to check this in a pilot.",
         "How juries read proposals today. The usual path from a Wikithon to a policy brief is still an assumption, to be mapped with staff, facilitators and juries.",
         "Whether showing the size of a group leads juries to treat a large group as a better idea. Size only says how many proposals were put together, not how good the idea is, and the engine puts together only a few of the proposals that share an idea.",
-        "How often real authors write their own Indonesian version. On the wiki it is the only reading aid today; word by word glosses are only in the engine's report and on the demo site.",
+        "How often real authors write their own Indonesian version. On the wiki, by default, it is the only reading aid readers get today; only curators also see the closest proposals in other languages, and word by word glosses are only in the engine's report and on the demo site.",
       ],
     },
     closing: "The principles leave questions like these to the youth panel, which decides them after working them through with contributors, staff and juries. The panel does not exist yet, so nothing in these sketches is decided, and the [roadmap](repo:docs/roadmap.md#quarter-3-december-2027-to-february-2028-contributors-and-juries) names views like these only as likely candidates for later.",

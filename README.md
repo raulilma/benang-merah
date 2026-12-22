@@ -10,14 +10,14 @@
 
 > **Status: early prototype, started December 2026.** This is an independent open source project. It is not affiliated with or endorsed by any wiki, organisation or funder named here. The repository holds no real policy proposals from young people: tests and demos use a synthetic dataset written for this project, and the evaluation uses an openly licensed research corpus.
 
-**Who it is for.** First, the young people who write policy proposals for a *Wikithon*: their ideas should count whatever language they write in. In a Wikithon, a community wiki posts a civic question or topic, and young people answer it in writing. Next, the staff, juries and fellow contributors who read those proposals on a wiki that runs MediaWiki, among them the curators who review the groups. The host wiki decides who curates.
+**Who it is for.** First, the young people who write policy proposals for a *Wikithon*: their ideas should count whatever language they write in. In a Wikithon, a community wiki posts a civic question or topic, and young people answer it in writing. Next, the staff, juries and fellow contributors who read those proposals on a wiki that runs MediaWiki, among them the curators who review the groups. The host wiki decides who curates and, separately, who keeps the consent records, which say something about the writers, so young volunteers can group proposals without seeing them ([rights](mediawiki/README.md#rights)).
 
 **Who can use it today.** The tool's views are built for curators. Anyone can read a result, but fellow contributors and juries have no view of their own yet, and in the tool a writer can only say yes or no to the use of their proposal. Views for contributors and juries are [sketches on the demo site](https://raulilma.github.io/benang-merah/en/#design-questions), not built; they wait for co-design with young people and may change completely or be dropped. The plan to build what co-design asks for is in [quarter 3 of the roadmap](docs/roadmap.md#quarter-3-december-2027-to-february-2028-contributors-and-juries).
 
 **Consent and child safety.**
 
 - By default, a proposal is used only with its writer's yes (opt-in), given on the wiki or recorded by a curator. A writer can take the yes back at any time, and a no always wins.
-- By default, a proposal also waits for a curator's record: that a parent or guardian agreed, for a writer under 18, or that the writer is 18 or over.
+- By default, a proposal also waits for a curator's record: that a parent or guardian agreed, for a writer under 18, or that the writer is 18 or over. `Special:BenangMerahConsent` lists the proposals of a Wikithon that wait only for that record, so whoever keeps the consent records can record it for up to 100 at once, as for a class whose forms came back together.
 - The tool never guesses anyone's mood and detects no crisis: a person still reads every proposal.
 - What the host and the wiki's team decide and set before any real proposal is in [docs/before-real-data.md](docs/before-real-data.md).
 
@@ -30,7 +30,7 @@
 
 ![The synthetic result as a curator sees it, in English: the note on chance, then the largest group with the controls to confirm, reject or prioritise it, label it, add a note, merge it or move its proposals](docs/img/mediawiki-curate-en.png)
 
-*`Special:BenangMerah` on the development wiki, with the synthetic Wikithon, taken by CI on 12 December 2026 ([more screenshots](mediawiki/README.md#screenshots)).*
+*`Special:BenangMerah` on the development wiki, with the synthetic Wikithon, taken by CI on 22 December 2026 ([more screenshots](mediawiki/README.md#screenshots)).*
 
 **What does not, yet.** It has not run on a real Wikithon, and no threshold is tuned on real proposals. Its flags are guesses for a person to check. A proposal joins at most one group, so one that asks for several things counts toward only one of them. It counts proposals, not people: someone who writes several proposals with one idea counts once for each. It never translates.
 
@@ -70,7 +70,7 @@ flowchart LR
 
 The engine runs on the organisation's own server, with no GPU, and no third-party AI service sees the proposals. A small multilingual model places a proposal close to its translation, even in another language; the engine groups only proposals clearly close in meaning, suggests labels from the writers' own words and flags entries for a person to check, such as what looks like personal data or a text longer than the 20,000 characters it reads. Nothing is dropped, and flagged words are hidden in quotes until a person has read the proposal ([flags](docs/data-format.md#flags)). Balinese, Javanese, Lontara and Makasar script are read in Latin letters by fixed rules, for matching and screening only. Grouping 1,000 short proposals took 4.0 to 12.5 seconds, depending on the CPU, with two threads and a peak memory of about 600 MB, on a shared GitHub cloud computer with an x86 processor ([measurements](engine/README.md#on-x86)).
 
-Reading aids come after the original words and are always labelled. On `Special:BenangMerah` the only one is the author's own Indonesian version, when there is one; the closest proposals in other languages appear only in the reading box on proposal pages, off by default until the youth panel decides whether contributors want it ([reading box](mediawiki/README.md#wgbenangmerahreadingbox)), and dictionary glosses only in the engine's report and on the demo site.
+Reading aids come after the original words and are always labelled. On `Special:BenangMerah`, every reader gets the author's own Indonesian version, when there is one. Curators also see, under each proposal on the page of a group's proposals and on that of the unique voices, up to three proposals in other languages that the engine found closest to it, each linked, to read next to it ([how](mediawiki/README.md#4-review-the-groups)). The reading box on proposal pages shows those to every reader, but it is off by default until the youth panel decides whether contributors want it ([reading box](mediawiki/README.md#wgbenangmerahreadingbox)). Dictionary glosses appear only in the engine's report and on the demo site.
 
 Nobody is scored, ranked or profiled: age band and school never reach the results, and labels use only words found in at least two proposals of a group. Of the [principles](docs/principles.md), only a short safety floor is fixed; the rest is a draft until the host wiki and a youth panel ratify it. Nearby tools, from Pol.is and Decidim to U-Report and Wikimedia's MinT, and methods such as BERTopic are compared in [docs/related-work.md](docs/related-work.md).
 
