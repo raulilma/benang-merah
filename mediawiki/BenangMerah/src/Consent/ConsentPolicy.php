@@ -202,33 +202,50 @@ class ConsentPolicy {
 		}
 		$records = $this->log->getLatest( $ids );
 
-		// A page's history matters only when its own yes decides.
-		$traced = array_filter( $ids, static fn ( int $id ) => isset( $saysYes[$id] )
-			&& !isset( $optedOut[$id] ) && !isset( $records[$id] ) );
+		// A page's history matters only when its own yes decides, or when a curator's
+		// record of consent does, which a no that the page said later may have ended.
+		$traced = $mode !== ConsentRule::OPT_IN ? [] : array_filter(
+			$ids,
+			static fn ( int $id ) => !isset( $optedOut[$id] ) && ( isset( $records[$id] )
+				? $records[$id][0] === ConsentRule::RECORD_CONSENT
+				: isset( $saysYes[$id] ) )
+		);
 		$histories = $traced ? $this->history->getRevisions( $traced ) : [];
-		foreach ( $accepted as $id => $revId ) {
-			if ( isset( $histories[$id] ) ) {
-				$histories[$id] = ConsentRule::historyUntil( $histories[$id], $revId );
-			}
-		}
 		// One query for what the revisions that may be read below answered.
 		$read = [];
-		foreach ( $histories as $history ) {
-			$read[] = array_column( array_slice( $history, -ConsentRule::MAX_REVISIONS_READ - 1 ), 'id' );
+		foreach ( $histories as $id => $history ) {
+			$parts = [ $history ];
+			if ( isset( $accepted[$id] ) ) {
+				$parts[] = ConsentRule::historyUntil( $history, $accepted[$id] );
+			}
+			foreach ( $parts as $part ) {
+				$read[] = array_column( array_slice( $part, -ConsentRule::MAX_REVISIONS_READ - 1 ), 'id' );
+			}
 		}
 		if ( $read ) {
-			$this->history->preload( array_merge( ...$read ), [ $categoryKey ] );
+			$this->history->preload(
+				array_values( array_unique( array_merge( ...$read ) ) ), [ $categoryKey, $optOutKey ]
+			);
+		}
+		$saysNo = fn ( int $revId ): ?bool => $this->history->isInCategory( $revId, $optOutKey );
+		$carriesYes = fn ( int $revId ): ?bool => ConsentRule::carriesYes(
+			$this->history->isInCategory( $revId, $categoryKey ),
+			static fn () => $saysNo( $revId )
+		);
+		foreach ( array_intersect_key( $records, $traced ) as $id => [ , $recordedAt ] ) {
+			if ( ConsentRule::endsRecord( $histories[$id] ?? [], $recordedAt, $saysNo ) ) {
+				unset( $records[$id] );
+			}
 		}
 
 		foreach ( $ids as $id ) {
 			$decisions[$id] = ConsentRule::decide(
 				$mode,
 				isset( $optedOut[$id] ),
-				$records[$id] ?? null,
+				$records[$id][0] ?? null,
 				isset( $saysYes[$id] ),
-				fn () => ConsentRule::recordedByAuthor(
-					$histories[$id] ?? [],
-					fn ( int $revId ) => $this->history->isInCategory( $revId, $categoryKey )
+				static fn () => ConsentRule::givenByAuthor(
+					$histories[$id] ?? [], $accepted[$id] ?? null, $carriesYes
 				)
 			);
 		}

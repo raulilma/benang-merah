@@ -273,6 +273,10 @@ class ConsentRuleTest extends TestCase {
 				[ [ $a, false ], [ $o, true ], [ $a, true ] ], false ],
 			'only someone else made the accepted revision, after the author\'s yes' => [
 				[ [ $a, true ], [ $o, true ], [ $o, true ] ], true ],
+			'the author took the yes back in an edit that waits, someone else put it back' => [
+				[ [ $a, true ], [ $a, true ], [ $a, false ], [ $o, true ] ], false ],
+			'the author took it back and gave it again, both in edits that wait' => [
+				[ [ $a, true ], [ $o, true ], [ $a, false ], [ $a, true ] ], true ],
 		];
 	}
 
@@ -281,12 +285,70 @@ class ConsentRuleTest extends TestCase {
 	 * @param array[] $history
 	 * @param bool $expected
 	 */
-	public function testRecordedByAuthorOnTheAcceptedRevision( array $history, bool $expected ): void {
+	public function testGivenByAuthorWhileEditsWait( array $history, bool $expected ): void {
 		[ $revisions, $carries ] = self::history( $history );
-		$this->assertSame( $expected, ConsentRule::recordedByAuthor(
-			ConsentRule::historyUntil( $revisions, 2 ),
-			static fn ( int $id ) => $carries[$id]
+		$this->assertSame( $expected, ConsentRule::givenByAuthor(
+			$revisions, 2, static fn ( int $id ) => $carries[$id]
 		) );
+	}
+
+	public static function provideCarried(): array {
+		return [
+			// in the consent category, in the opt-out category => carries the yes
+			'a yes' => [ true, false, true ],
+			'a yes next to a no' => [ true, true, false ],
+			'a yes next to what cannot be told' => [ true, null, null ],
+			'no yes' => [ false, null, false ],
+			'a yes that cannot be told' => [ null, false, null ],
+		];
+	}
+
+	/**
+	 * @dataProvider provideCarried
+	 */
+	public function testCarriesYes( ?bool $yes, ?bool $no, ?bool $expected ): void {
+		$this->assertSame( $expected, ConsentRule::carriesYes( $yes, static fn () => $no ) );
+	}
+
+	public function testOnlyANamedAuthorTakesTheNoOff(): void {
+		$revisions = self::noAfterARecord();
+		$saysNo = static fn ( int $id ) => $id === 2;
+		$this->assertFalse( ConsentRule::endsRecord( $revisions, '20260102030401', $saysNo ),
+			'the author said no after the record, and took it off again' );
+		$revisions[0]['named'] = false;
+		$this->assertTrue( ConsentRule::endsRecord( $revisions, '20260102030401', $saysNo ),
+			'an IP address can be shared, so whoever took the no off is not known to be its author' );
+	}
+
+	public function testANoInTheSecondOfTheRecordCounts(): void {
+		$revisions = self::noAfterARecord();
+		$revisions[2]['actor'] = self::OTHER;
+		$saysNo = static fn ( int $id ) => $id === 2;
+		$this->assertTrue( ConsentRule::endsRecord( $revisions, '20260102030402', $saysNo ),
+			'which of the two came first cannot be told' );
+		$this->assertFalse( ConsentRule::endsRecord( $revisions, '20260102030403', $saysNo ),
+			'the record is newer than the no' );
+		$this->assertFalse( ConsentRule::endsRecord( $revisions, '20260102030404', self::noRead() ),
+			'no revision is newer than the record, so none is read' );
+	}
+
+	public function testARecordTooFarBack(): void {
+		$revisions = self::noAfterARecord();
+		$never = static fn () => false;
+		$this->assertFalse( ConsentRule::endsRecord( $revisions, '20260102030401', $never, 3 ) );
+		$this->assertTrue( ConsentRule::endsRecord( $revisions, '20260102030401', $never, 2 ),
+			'a record with more revisions after it than are read is not confirmed' );
+	}
+
+	/**
+	 * @return array[] Three revisions by the author, one a second, as ConsentRule takes them
+	 */
+	private static function noAfterARecord(): array {
+		[ $revisions ] = self::history( [ [ self::AUTHOR, false ], [ self::AUTHOR, false ], [ self::AUTHOR, false ] ] );
+		foreach ( $revisions as $index => &$revision ) {
+			$revision['time'] = '2026010203040' . ( $index + 1 );
+		}
+		return $revisions;
 	}
 
 	/**

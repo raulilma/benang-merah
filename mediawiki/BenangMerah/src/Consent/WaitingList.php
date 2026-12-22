@@ -17,6 +17,9 @@ use MediaWiki\Title\Title;
  * mode their writers said yes, on the wiki or on paper; in opt-out mode they
  * did not say no.
  *
+ * A proposal whose latest record is a withdrawal waits as well, for a new one,
+ * and is told apart from one that never had any: a guardian may have said no.
+ *
  * Special:BenangMerahConsent lists them, a page at a time, so that a user with
  * the benangmerah-consent right can record the agreements that came back. The
  * pages of a Wikithon are found as the export finds them, through Semantic
@@ -32,6 +35,9 @@ class WaitingList {
 
 	/** The most Wikithons to offer. */
 	public const WIKITHONS_MAX = 500;
+
+	/** Why ProposalPolicy leaves out a proposal that waits only for a record. */
+	private const REASONS = [ GuardianRecord::LEFT_NO_GUARDIAN, GuardianRecord::LEFT_WITHDRAWN ];
 
 	private ProposalPolicy $policy;
 
@@ -66,8 +72,8 @@ class WaitingList {
 	/**
 	 * @param string $wikithon A Wikithon id
 	 * @param Authority $reader Who asks: only the pages they may read are given
-	 * @return Title[] The pages of that Wikithon that wait only for the record, in
-	 *  the order of their titles
+	 * @return array<array{0:Title,1:bool}> The pages of that Wikithon that wait only for
+	 *  the record, in the order of their titles, each with whether one was withdrawn
 	 * @throws ExportException When the pages cannot be found, as for an export
 	 */
 	public function getWaiting( string $wikithon, Authority $reader ): array {
@@ -82,10 +88,10 @@ class WaitingList {
 		}
 		$titles = array_map( static fn ( Title $page ) => $page->getPrefixedText(), $pages );
 		$waiting = [];
-		foreach ( self::select( $titles, $this->policy->decide( $pages ) ) as $id ) {
+		foreach ( self::select( $titles, $this->policy->decide( $pages ) ) as $id => $withdrawn ) {
 			// A page the reader may not read is not named, as on the form below.
 			if ( $reader->definitelyCan( 'read', $pages[$id] ) ) {
-				$waiting[] = $pages[$id];
+				$waiting[] = [ $pages[$id], $withdrawn ];
 			}
 		}
 		return $waiting;
@@ -95,18 +101,22 @@ class WaitingList {
 	 * @param array<int,string> $titles The pages to choose from, page id => title
 	 * @param array<int,ConsentDecision> $decisions What ProposalPolicy decided for
 	 *  them, by page id
-	 * @return int[] The ids of the pages that wait only for that record, in the
-	 *  order of their titles
+	 * @return array<int,bool> The pages that wait only for that record, by page id, in
+	 *  the order of their titles: whether the latest record is a withdrawal
 	 */
 	public static function select( array $titles, array $decisions ): array {
 		$waiting = [];
 		foreach ( $titles as $id => $title ) {
 			$decision = $decisions[$id] ?? null;
-			if ( $decision && !$decision->used && $decision->reason === GuardianRecord::LEFT_NO_GUARDIAN ) {
+			if ( $decision && !$decision->used && in_array( $decision->reason, self::REASONS, true ) ) {
 				$waiting[(int)$id] = (string)$title;
 			}
 		}
 		asort( $waiting, SORT_STRING );
-		return array_keys( $waiting );
+		$withdrawn = [];
+		foreach ( $waiting as $id => $title ) {
+			$withdrawn[$id] = $decisions[$id]->reason === GuardianRecord::LEFT_WITHDRAWN;
+		}
+		return $withdrawn;
 	}
 }

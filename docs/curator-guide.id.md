@@ -115,6 +115,8 @@ Secara bawaan, Benang Merah hanya memakai sebuah usulan kalau kedua hal ini terp
 
 Pernyataan "tidak" selalu menang, begitu pula catatan bahwa persetujuan sudah ditarik, walaupun halamannya menyatakan "ya". Kalau kemudian persetujuan dicatat lagi, yang berlaku adalah catatan terbaru: untuk setiap usulan, catatan terbaru tentang persetujuan penulis, dan catatan terbaru tentang persetujuan wali atau usia penulis. Catatan berlaku sejak tampilan dan ekspor berikutnya.
 
+Pernyataan "tidak" di halaman juga mengakhiri persetujuan yang Anda catat sebelumnya. Kalau pernyataan itu kemudian dihapus oleh orang lain, bukan oleh pembuat halamannya, usulan itu tetap tidak dipakai sampai pembuat halamannya menyatakan "ya" di halaman, atau sampai Anda mencatat persetujuan lagi. Catat hanya kalau penulisnya memang sudah menyampaikannya kepada Anda. Kalau penulis menyampaikan "tidak" di luar wiki, catat "Persetujuan ditarik": catatan itu tidak bisa dibatalkan dengan menyunting halaman.
+
 ### Formulirnya
 
 Di `Special:BenangMerahConsent` ("Catat persetujuan untuk usulan"):
@@ -137,7 +139,9 @@ Di bawah formulir, "Menunggu persetujuan orang tua atau wali" mencantumkan usula
 
 Centang usulan yang persetujuannya sudah kembali, lalu pilih **Masukkan usulan yang dicentang ke formulir**, atau ambil semua usulan di halaman daftar itu dengan **Masukkan 12 usulan ini ke formulir** (tombolnya menyebut jumlahnya). Usulan itu masuk ke kolom untuk beberapa halaman usulan. Pilih yang dicatat, tulis alasannya, lalu pilih **Catat**. Setelah itu, daftarnya menampilkan usulan yang masih menunggu.
 
-Kalau wiki tidak meminta persetujuan wali, halaman itu menyebutkannya, dan tidak ada usulan yang menunggu.
+Usulan yang ditandai "Persetujuannya, atau catatan 18 tahun ke atas, sudah ditarik." juga menunggu, tetapi mungkin walinya sudah menyatakan "tidak". Baca dulu catatannya lewat tautan di sebelahnya. Usulan itu hanya masuk ke formulir kalau Anda mencentangnya, tidak lewat tombol untuk seluruh halaman.
+
+Kalau wiki tidak meminta persetujuan wali, halaman itu menyebutkannya, dan tidak ada usulan yang menunggu. Usulan yang persetujuannya Anda catat sudah ditarik tetap tidak dipakai.
 
 ## Bacaan lanjutan
 

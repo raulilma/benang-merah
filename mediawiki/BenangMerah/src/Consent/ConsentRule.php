@@ -19,7 +19,11 @@ namespace MediaWiki\Extension\BenangMerah\Consent;
  *   used unless it says no.
  *
  * A no always wins, in both modes: the opt-out category, or a curator's
- * record that consent was withdrawn.
+ * record that consent was withdrawn. In opt-in mode, a no that the page said,
+ * or a yes that was taken off it, also holds when someone else edits the page
+ * next: only its author, or a curator's newer record, gives the consent again
+ * (see carriesYes() and endsRecord()). In opt-out mode, the opt-out category
+ * counts while the page is in it.
  *
  * Consent is decided on the revision whose words are used (see ProposalRule).
  * Where a later edit waits for review, that is the revision a reviewer
@@ -59,8 +63,9 @@ class ConsentRule {
 
 	/**
 	 * At most this many older revisions of one page are read to find the one
-	 * that recorded consent. A yes that lies further back is not confirmed,
-	 * so it does not count.
+	 * that recorded consent, or a no since a curator recorded it. A yes, or a
+	 * curator's record, that lies further back is not confirmed, so it does not
+	 * count.
 	 */
 	public const MAX_REVISIONS_READ = 50;
 
@@ -174,9 +179,90 @@ class ConsentRule {
 	}
 
 	/**
+	 * Whether a revision carries the yes: it is in the consent category, and
+	 * not in the opt-out category as well, since a no always wins. So a yes
+	 * left next to a no is not a yes, and once the no is off again, it is a new
+	 * one, which only the author can give (see recordedByAuthor()).
+	 *
+	 * @param bool|null $yes Whether the revision is in the consent category, or null when
+	 *  that cannot be told
+	 * @param callable():?bool $no The same for the opt-out category. Called only when the
+	 *  revision is in the consent category.
+	 * @return bool|null Null when it cannot be told
+	 */
+	public static function carriesYes( ?bool $yes, callable $no ): ?bool {
+		if ( $yes !== true ) {
+			return $yes;
+		}
+		$saysNo = $no();
+		return $saysNo === null ? null : !$saysNo;
+	}
+
+	/**
+	 * Whether the yes of a page is its author's own, on the revision consent is
+	 * decided on and, where later edits wait for review, on the latest one too.
+	 * Those edits give no yes, but what the author takes back in one of them
+	 * counts at once (see saysNo() and saysYes()), and stays taken back when
+	 * someone else edits next: only the author gives the yes again.
+	 *
+	 * @param array<int,array{id:int,actor:int,named:bool}> $revisions The page's
+	 *  revisions, oldest first
+	 * @param int|null $accepted The revision a reviewer accepted, when later edits wait
+	 *  for review; null when consent is decided on the latest
+	 * @param callable(int):?bool $carriesYes Whether the revision with this id carries the
+	 *  yes (see carriesYes()), or null when that cannot be told
+	 * @return bool
+	 */
+	public static function givenByAuthor( array $revisions, ?int $accepted, callable $carriesYes ): bool {
+		return self::recordedByAuthor( $revisions, $carriesYes )
+			&& ( $accepted === null
+				|| self::recordedByAuthor( self::historyUntil( $revisions, $accepted ), $carriesYes ) );
+	}
+
+	/**
+	 * Whether a no that a page said after a curator recorded consent for it
+	 * ended that record. Only the page's author can take that no off again (see
+	 * recordedByAuthor() for who that is). When anyone else does, the record
+	 * no longer counts, until a curator records consent again or the author
+	 * says yes. What the page said before the record does not end it.
+	 *
+	 * @param array<int,array{id:int,actor:int,named:bool,time:string}> $revisions The
+	 *  page's revisions, oldest first, each with when it was saved, in 14 digits
+	 * @param string $recordedAt When the curator recorded consent, in 14 digits
+	 * @param callable(int):?bool $saysNo Whether the revision with this id is in the
+	 *  opt-out category, or null when that cannot be told, which counts as a no
+	 * @param int $maxRead Read at most this many revisions with $saysNo. A record with more
+	 *  revisions after it is not confirmed, so it does not count.
+	 * @return bool
+	 */
+	public static function endsRecord(
+		array $revisions,
+		string $recordedAt,
+		callable $saysNo,
+		int $maxRead = self::MAX_REVISIONS_READ
+	): bool {
+		$revisions = array_values( $revisions );
+		$next = null;
+		$read = 0;
+		foreach ( array_reverse( $revisions ) as $revision ) {
+			if ( $revision['time'] < $recordedAt ) {
+				return false;
+			}
+			if ( $read++ >= $maxRead ) {
+				return true;
+			}
+			if ( $saysNo( $revision['id'] ) !== false ) {
+				return !$next || !$revisions[0]['named'] || $next['actor'] !== $revisions[0]['actor'];
+			}
+			$next = $revision;
+		}
+		return false;
+	}
+
+	/**
 	 * A page's history up to the revision its consent is decided on, for
-	 * recordedByAuthor(): the edits after it wait for review, so they neither
-	 * give the yes nor take it from its author.
+	 * givenByAuthor(): the edits after it wait for review, so they do not give
+	 * the yes.
 	 *
 	 * @param array<int,array{id:int,actor:int,named:bool}> $revisions The page's
 	 *  revisions, oldest first

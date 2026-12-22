@@ -218,7 +218,9 @@ class ExportResponses extends Maintenance {
 		$reasons = array_diff(
 			array_unique( array_merge(
 				ProposalRule::leftOutReasons( $mode, (bool)$reviewers ),
-				$guardian === GuardianRecord::NONE ? [] : [ GuardianRecord::LEFT_NO_GUARDIAN ],
+				$guardian === GuardianRecord::NONE
+					? []
+					: [ GuardianRecord::LEFT_NO_GUARDIAN, GuardianRecord::LEFT_WITHDRAWN ],
 				array_keys( $result->leftOut )
 			) ),
 			[ ProposalRule::LEFT_ELSEWHERE ]
@@ -231,7 +233,8 @@ class ExportResponses extends Maintenance {
 			// benangmerah-left-out-no-consent, benangmerah-left-out-not-author,
 			// benangmerah-left-out-unreviewed, benangmerah-left-out-hidden,
 			// benangmerah-left-out-missing, benangmerah-left-out-settings,
-			// benangmerah-left-out-subobject, benangmerah-left-out-no-guardian
+			// benangmerah-left-out-subobject, benangmerah-left-out-no-guardian,
+			// benangmerah-left-out-guardian-withdrawn
 			$labels[$reason] = wfMessage( "benangmerah-left-out-$reason" )->text();
 			$count = count( $result->leftOut[$reason] ?? [] );
 			$total += $count;

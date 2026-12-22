@@ -76,7 +76,7 @@ class DecisionCache {
 	public const GLOBALS = [ 'egApprovedRevsEnabledNamespaces', 'egApprovedRevsNamespaces' ];
 
 	/** Raised whenever what is kept, or how it is decided, changes. */
-	private const VERSION = 1;
+	private const VERSION = 2;
 
 	/** A result is purged again for the same process's next change after this many seconds. */
 	private const PURGE_EVERY = 1.0;
