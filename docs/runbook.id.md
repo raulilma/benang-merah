@@ -2,7 +2,7 @@
 
 [English](runbook.md)
 
-Panduan ini untuk tim wiki sendiri: orang yang mengurus server wiki, baik pengembang maupun bukan. Isinya: cara memasang Benang Merah, putaran pengelompokan pertama, putaran selama Wikithon, arti setiap pesan, cara memperbarui, dan cara menghapus semuanya lagi.
+Panduan ini untuk tim wiki sendiri: orang yang mengurus server wiki, baik pengembang maupun bukan. Isinya meliputi cara memasang Benang Merah, putaran pengelompokan pertama, putaran selama Wikithon, arti setiap pesan, cara memperbarui, dan cara menghapus semuanya lagi.
 
 Satu putaran pengelompokan terdiri atas tiga langkah:
 
@@ -66,7 +66,7 @@ Lalu tambahkan baris ini di akhir `/var/www/mediawiki/LocalSettings.php`:
 wfLoadExtension( 'BenangMerah' );
 ```
 
-Sebelum ekspor pertama, atur juga di `LocalSettings.php`: ruang nama mana yang memuat usulan, properti mana yang memuat setiap kolom usulan, mode persetujuannya, dan siapa yang memerlukan [catatan wali](#catatan-wali). Semua itu dijelaskan di [README ekstensi](../mediawiki/README.md#configuration) (bahasa Inggris), termasuk bagian [Privasi](../mediawiki/README.md#privacy), yang perlu dibaca lebih dulu.
+Sebelum ekspor pertama, atur juga di `LocalSettings.php` ruang nama mana yang memuat usulan, properti mana yang memuat setiap kolom usulan, mode persetujuannya, dan siapa yang memerlukan [catatan wali](#catatan-wali). Semua itu dijelaskan di [README ekstensi](../mediawiki/README.md#configuration) (bahasa Inggris), termasuk bagian [Privasi](../mediawiki/README.md#privacy), yang perlu dibaca lebih dulu.
 
 Lalu jalankan `update.php`, yang membuat tiga tabel ekstensi: satu tempat Benang Merah mencatat jawaban setiap revisi baru sebuah usulan saat revisi itu disimpan, satu untuk temuan pemeriksaan mesin, yang hanya dilihat kurator, dan satu yang memberi tahu kotak bacaan hasil mana saja yang menyebut sebuah usulan. Setelah itu, catat jawaban revisi yang disimpan sebelumnya, sekali saja, sebelum ada yang mengubah templat respons:
 
@@ -319,7 +319,7 @@ Pesan dari `round.sh` sendiri berbahasa Inggris. Pesan dari langkah-langkahnya d
 | `The lock … cannot be made` | `round.lock` di folder kerja bukan berkas yang boleh ditulisi `www-data`. Ulangi langkah 5 pemasangan. |
 | `Settings: …` | Ada yang salah di berkas pengaturan; pesannya menyebut baris dan pengaturan mana. Perbaiki di `/etc/benang-merah/round.conf`. |
 | `There is no maintenance/run.php in …` | `WIKI` bukan folder MediaWiki. Isi dengan folder yang memuat `LocalSettings.php`. |
-| `PHP is not found as "php".` | PHP untuk baris perintah belum terpasang, atau ada di tempat lain. Pasang, atau isi `PHP` dengan jalur lengkapnya. |
+| `PHP is not found as "php".` | PHP untuk baris perintah belum terpasang, atau ada di tempat lain. Pasang PHP, atau isi `PHP` dengan jalur lengkapnya. |
 | `The engine is not found at …` atau `The engine at … does not start.` | Mesin belum terpasang, atau perlu dipasang ulang. Ulangi langkah 3 pemasangan. |
 | `QUESTION is …, but that file cannot be read.` | Berkas itu tidak ada, atau `www-data` tidak boleh membacanya. Begitu juga untuk `DICTIONARY` dan `NEEDS_CARE`. |
 | `The work folder … cannot be created or written to by this user.` | Ulangi langkah 5 pemasangan. |
@@ -402,7 +402,7 @@ Benang Merah menyimpan lebih dari sekadar halamannya di wiki: tiga tabel, log ya
    sudo -u www-data php maintenance/run.php BenangMerah:removeData
    ```
 
-   Perintah ini tidak mengubah apa pun. Skrip itu menghitung halaman hasil dan halaman pembicaraannya beserta revisinya, revisi yang sudah dihapus, entri daftar pantauan, entri log persetujuan, tag perubahan, dan tabelnya, lalu mencantumkan halaman yang menampilkan hasil dengan `{{#benangmerah:}}`, misalnya halaman isu sebuah Wikithon. Tanpa ekstensinya, halaman-halaman itu menampilkan kode tersebut sebagai teks biasa, jadi suntinglah sesuai keinginan komunitas.
+   Perintah ini tidak mengubah apa pun. Skrip ini menghitung halaman hasil dan halaman pembicaraannya beserta revisinya, revisi yang sudah dihapus, entri daftar pantauan, entri log persetujuan, tag perubahan, dan tabelnya, lalu mencantumkan halaman yang menampilkan hasil dengan `{{#benangmerah:}}`, misalnya halaman isu sebuah Wikithon. Tanpa ekstensinya, halaman-halaman itu menampilkan kode tersebut sebagai teks biasa, jadi suntinglah sesuai keinginan komunitas.
 
 4. **Hapus yang disimpan ekstensinya**, selagi ekstensinya masih terpasang:
 
