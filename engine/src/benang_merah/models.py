@@ -595,6 +595,8 @@ MODELS: dict[str, ModelSpec] = {
             group_floor=0.20,
             raw_group_floor=0.55,
             neighbour_floor=0.20,
+            chance_shares=ChanceShares(same_language=0.0232, cross_language=0.0100),
+            raw_chance_shares=ChanceShares(same_language=0.0924, cross_language=0.0083),
         ),
         ModelSpec(
             name="granite-97m",
