@@ -136,7 +136,7 @@ The page then says what was recorded and, for a single page, links to "See the r
 
 ### The waiting list
 
-Under the form, "Waiting for a parent's or guardian's agreement" lists the proposals that wait only for that record: their writers already said yes (or, on a wiki in opt-out mode, did not say no). Choose the Wikithon in "Wikithon:" and select **Show the proposals that wait**. The list gives the titles of the pages you may read, 100 at a time.
+Under the form, "Waiting for a parent's or guardian's agreement" lists the proposals that wait only for that record: their writers already said yes (or, on a wiki in opt-out mode, did not say no). Choose the Wikithon in "Wikithon:" and select **Show the proposals that wait**. The menu offers only Wikithons whose page you may read, and the list gives only the titles of proposals you may read, 100 at a time.
 
 Tick the proposals whose agreement came back and select **Put the ticked proposals in the form**, or take every proposal on that page of the list with **Put these 12 proposals in the form** (the button gives the number). They go into the field for several proposal pages. Choose what to record, give a reason and select **Record**. The list then shows the proposals that still wait.
 

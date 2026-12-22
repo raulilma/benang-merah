@@ -43,7 +43,9 @@ use MediaWiki\Title\TitleFactory;
  *
  * Under the form, where the wiki asks for a parent's or guardian's agreement,
  * the page lists the proposals of a Wikithon that wait only for that record
- * (see WaitingList), titles only, WaitingList::PER_PAGE at a time. The user
+ * (see WaitingList), titles only, WaitingList::PER_PAGE at a time. It offers
+ * only Wikithons whose page the user may read, as it lists only such proposals,
+ * and tells browsers and caches not to keep it. The user
  * ticks those whose agreement came back, or takes them all, and they are put
  * in the form, which records them at once. One whose agreement, or record of 18
  * or over, was withdrawn says so, and is put in the form only when it is
@@ -142,6 +144,9 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 		// The curator guide, which says how to keep the records, as on Special:BenangMerah;
 		// a user without the right finds there why the page is closed to them.
 		$this->addHelpLink( $this->msg( 'benangmerah-guide-url' )->plain(), true );
+		// Which proposals wait for a guardian is only for users with the right, so neither
+		// a cache nor the browser of a computer that others use after them keeps the page.
+		$this->getOutput()->disableClientCache();
 		// The form keeps it, so that the list is there again once a record is saved.
 		$this->wikithon = trim( $this->getRequest()->getText( 'bm-wikithon' ) );
 		// This checks the right before anything is looked for.
@@ -406,13 +411,22 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 	}
 
 	/**
-	 * @return string[] The Wikithons to choose from
+	 * @return string[] The Wikithons to choose from: those whose page the user may read,
+	 *  so that the menu names no page that the list and the form would not
 	 */
 	private function getWikithons(): array {
 		if ( $this->wikithons === null ) {
 			$this->wikithons = [];
 			try {
-				$this->wikithons = $this->waitingList->getWikithons();
+				$this->wikithons = array_values( array_filter(
+					$this->waitingList->getWikithons(),
+					function ( string $wikithon ): bool {
+						$page = $this->titleFactory->newFromText( $wikithon );
+						// A name that no page can have hides no page.
+						return !$page || !$page->canExist()
+							|| $this->getAuthority()->definitelyCan( 'read', $page );
+					}
+				) );
 			} catch ( ExportException $e ) {
 				$this->failed( $e );
 			}

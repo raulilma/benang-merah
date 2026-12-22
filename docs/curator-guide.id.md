@@ -136,7 +136,7 @@ Setelah itu, halaman menyebut apa yang dicatat dan, untuk satu halaman saja, men
 
 ### Daftar tunggu
 
-Di bawah formulir, "Menunggu persetujuan orang tua atau wali" mencantumkan usulan yang tinggal menunggu catatan itu: penulisnya sudah menyatakan "ya" (atau, di wiki dengan mode *opt-out*, tidak menyatakan "tidak"). Pilih Wikithon-nya di "Wikithon:", lalu pilih **Tampilkan usulan yang menunggu**. Daftar itu hanya memuat judul halaman yang boleh Anda baca, 100 sekaligus.
+Di bawah formulir, "Menunggu persetujuan orang tua atau wali" mencantumkan usulan yang tinggal menunggu catatan itu: penulisnya sudah menyatakan "ya" (atau, di wiki dengan mode *opt-out*, tidak menyatakan "tidak"). Pilih Wikithon-nya di "Wikithon:", lalu pilih **Tampilkan usulan yang menunggu**. Menu itu hanya memuat Wikithon yang halamannya boleh Anda baca, dan daftarnya hanya memuat judul usulan yang boleh Anda baca, 100 sekaligus.
 
 Centang usulan yang persetujuannya sudah kembali, lalu pilih **Masukkan usulan yang dicentang ke formulir**, atau ambil semua usulan di halaman daftar itu dengan **Masukkan 12 usulan ini ke formulir** (tombolnya menyebut jumlahnya). Usulan itu masuk ke kolom untuk beberapa halaman usulan. Pilih yang dicatat, tulis alasannya, lalu pilih **Catat**. Setelah itu, daftarnya menampilkan usulan yang masih menunggu.
 

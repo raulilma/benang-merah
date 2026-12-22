@@ -62,7 +62,8 @@ class WaitingList {
 
 	/**
 	 * @return string[] The Wikithons that response pages answer, as the export
-	 *  names them, sorted; none without Semantic MediaWiki
+	 *  names them, sorted, whoever may read their pages; none without Semantic
+	 *  MediaWiki
 	 * @throws ExportException When the Wikithon property in the field map is not usable
 	 */
 	public function getWikithons(): array {
