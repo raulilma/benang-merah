@@ -46,7 +46,7 @@ Kalau Anda belum berusia 18 tahun, bicarakan dulu dengan orang tua atau wali seb
 | [`site/`](site/) | Situs demo publik |
 | [`data/synthetic/`](data/synthetic/) | Wikithon sintetis untuk pengujian dan demo |
 | [`schema/`](schema/) | JSON Schema untuk masukan dan hasil |
-| [`docs/`](docs/) | [Format data](docs/data-format.md), [prinsip](docs/principles.id.md), [peta jalan](docs/roadmap.id.md), [catatan keputusan](docs/decisions/README.id.md), [evaluasi](docs/evaluation.id.md), [karya terkait](docs/related-work.id.md), [daftar periksa untuk wiki tuan rumah](docs/compatibility.id.md), [panduan menjalankan di wiki](docs/runbook.id.md) |
+| [`docs/`](docs/) | [Format data](docs/data-format.md), [prinsip](docs/principles.id.md), [peta jalan](docs/roadmap.id.md), [catatan keputusan](docs/decisions/README.id.md), [evaluasi](docs/evaluation.id.md), [karya terkait](docs/related-work.id.md), [daftar periksa untuk wiki tuan rumah](docs/compatibility.id.md), [panduan menjalankan di wiki](docs/runbook.id.md), [panduan kurator](docs/curator-guide.id.md) |
 | [`tools/`](tools/) | Pemeriksaan repositori, [pemeriksaan situs](tools/site-check/), dan skrip yang mengambil gambar situs demo di [README](README.id.md) |
 
 ## Pemeriksaan

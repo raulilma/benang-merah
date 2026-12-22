@@ -46,7 +46,7 @@ If you are under 18, please talk to a parent or guardian before you write, and c
 | [`site/`](site/) | Public demo site |
 | [`data/synthetic/`](data/synthetic/) | Synthetic Wikithon for tests and the demo |
 | [`schema/`](schema/) | JSON Schemas for the input and the result |
-| [`docs/`](docs/) | [Data format](docs/data-format.md), [principles](docs/principles.md), [roadmap](docs/roadmap.md), [decision records](docs/decisions/README.md), [evaluation](docs/evaluation.md), [related work](docs/related-work.md), [checklist for a host wiki](docs/compatibility.md), [runbook for the wiki's team](docs/runbook.md) |
+| [`docs/`](docs/) | [Data format](docs/data-format.md), [principles](docs/principles.md), [roadmap](docs/roadmap.md), [decision records](docs/decisions/README.md), [evaluation](docs/evaluation.md), [related work](docs/related-work.md), [checklist for a host wiki](docs/compatibility.md), [runbook for the wiki's team](docs/runbook.md), [guide for curators](docs/curator-guide.md) |
 | [`tools/`](tools/) | Repository checks, the [site check](tools/site-check/) and the script that takes the picture of the demo in the [README](README.md) |
 
 ## Checks

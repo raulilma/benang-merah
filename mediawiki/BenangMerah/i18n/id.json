@@ -7,6 +7,7 @@
 	"benangmerah": "Benang Merah",
 	"benangmerah-desc": "Menyarankan sedikit kelompok di antara usulan kebijakan yang ditulis untuk sebuah Wikithon, menyimpan suara yang berdiri sendiri, dan memungkinkan kurator meninjau serta menata ulang kelompok lewat suntingan wiki biasa",
 	"benangmerah-summary": "Benang Merah menyarankan sedikit kelompok di antara usulan kebijakan yang ditulis untuk sebuah Wikithon, menyimpan suara yang berdiri sendiri, dan menandai usulan yang perlu dicek. Pada data uji sintetis, kelompok yang disarankannya kebanyakan tepat, tetapi sebagian besar usulan yang bergagasan sama dibiarkannya terpisah, jadi sebagian besar pengelompokan dikerjakan kurator. Setiap keputusan kurator adalah suntingan biasa pada halaman hasil, jadi tercatat di riwayat halaman dan bisa dibatalkan.",
+	"benangmerah-guide-url": "https://github.com/raulilma/benang-merah/blob/main/docs/curator-guide.id.md",
 	"right-benangmerah-curate": "Meninjau kelompok Benang Merah: mengganti nama, mengonfirmasi, menolak, memprioritaskan, memberi catatan, dan menggabungkan",
 	"action-benangmerah-curate": "meninjau kelompok Benang Merah",
 	"right-benangmerah-consent": "Mengelola catatan persetujuan Benang Merah: mencatat persetujuan yang diberikan di luar wiki, persetujuan orang tua atau wali, dan bahwa penulis sudah berusia 18 tahun ke atas, membaca log persetujuan, serta melihat usulan mana yang ditahan dari kutipan dan alasannya",

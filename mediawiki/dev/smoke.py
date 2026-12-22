@@ -971,6 +971,40 @@ def check_reader_views(anon: Session, curator: Session, smw: bool) -> None:
         )
 
 
+# Where the Help link of Special:BenangMerah and Special:BenangMerahConsent
+# leads, by the language of the interface: the curator guide in Indonesian for
+# Indonesian and for Javanese, Balinese and Banjar, which fall back to it, and
+# in English for English and for French, which has no guide of its own.
+GUIDE_EN = "https://github.com/raulilma/benang-merah/blob/main/docs/curator-guide.md"
+GUIDE_ID = "https://github.com/raulilma/benang-merah/blob/main/docs/curator-guide.id.md"
+GUIDES = {
+    "en": GUIDE_EN,
+    "id": GUIDE_ID,
+    "jv": GUIDE_ID,
+    "ban": GUIDE_ID,
+    "bjn": GUIDE_ID,
+    "fr": GUIDE_EN,
+}
+
+
+def check_help_links(anon: Session, curator: Session) -> None:
+    """The Help link at the top of each special page opens the curator guide in
+    the reader's language, or in the one that language falls back to."""
+    for page, session in (("Special:BenangMerah", anon), ("Special:BenangMerahConsent", curator)):
+        found = {}
+        for lang in GUIDES:
+            _, _, html = session.get("index.php", title=page, uselang=lang)
+            tag = re.search(r'<a\b[^>]*\bclass="mw-helplink"[^>]*>', html)
+            href = re.search(r'\bhref="([^"]*)"', tag.group(0)) if tag else None
+            found[lang] = unescape(href.group(1)) if href else None
+        check(
+            found == GUIDES,
+            f"the Help link of {page} opens the curator guide in Indonesian for Indonesian,"
+            " Javanese, Balinese and Banjar, and in English for English and French",
+            json.dumps(found),
+        )
+
+
 def check_scroll_boxes(anon: Session) -> None:
     """Each wide table scrolls in its own box, which has a name and takes keyboard focus."""
     # A result page parsed before the boxes existed keeps that HTML in the
@@ -7368,6 +7402,7 @@ def main() -> None:
     curator = Session(args.base)
     curator.login(credentials["CURATOR_USER"], credentials["CURATOR_PASS"])
     check_reader_views(Session(args.base), curator, args.smw)
+    check_help_links(Session(args.base), curator)
     check_scroll_boxes(Session(args.base))
     check_pointers_only(args.base, args.mw, args.root, args.work, credentials)
     check_curation(args.base, args.mw, credentials)
