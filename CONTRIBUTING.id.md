@@ -36,6 +36,19 @@ Kalau Anda belum berusia 18 tahun, bicarakan dulu dengan orang tua atau wali seb
 - Tanpa tanda pisah em, tanda pisah en, atau tanda pisah lainnya, dan tanpa tanda hubung berspasi yang dipakai sebagai tanda pisah. Pakai koma, titik dua, tanda kurung, atau "sampai" untuk rentang. Tanda hubung di dalam kata majemuk atau kata ulang boleh.
 - Kode bahasa mengikuti BCP 47: `id`, `en`, `jv`, `ban`, `bjn`, `bug`, `sas`, `mak`, dan seterusnya (lihat [docs/data-format.md](docs/data-format.md#language-codes), bahasa Inggris).
 
+## Isi setiap folder
+
+| Lokasi | Isi |
+|---|---|
+| [`engine/`](engine/) | Mesin pengelompokan dan alat baris perintah (Python, ONNX Runtime di CPU) |
+| [`eval/`](eval/) | Evaluasi lintas bahasa dengan NusaX dan LoraxBench, dan waktu proses di CPU ([ringkasan temuan](docs/evaluation.id.md)) |
+| [`mediawiki/`](mediawiki/) | Ekstensi MediaWiki dan wiki pengembangan |
+| [`site/`](site/) | Situs demo publik |
+| [`data/synthetic/`](data/synthetic/) | Wikithon sintetis untuk pengujian dan demo |
+| [`schema/`](schema/) | JSON Schema untuk masukan dan hasil |
+| [`docs/`](docs/) | [Format data](docs/data-format.md), [prinsip](docs/principles.id.md), [peta jalan](docs/roadmap.id.md), [catatan keputusan](docs/decisions/README.id.md), [evaluasi](docs/evaluation.id.md), [karya terkait](docs/related-work.id.md), [daftar periksa untuk wiki tuan rumah](docs/compatibility.id.md), [panduan menjalankan di wiki](docs/runbook.id.md) |
+| [`tools/`](tools/) | Pemeriksaan repositori, [pemeriksaan situs](tools/site-check/), dan skrip yang mengambil gambar situs demo di [README](README.id.md) |
+
 ## Pemeriksaan
 
 Setiap bagian punya workflow sendiri, yang berjalan ketika sebuah pull request menyentuh bagian itu:
