@@ -128,7 +128,7 @@ So `responses_total` equals `responses_grouped + responses_unique` plus the numb
 | Field | Meaning |
 |---|---|
 | `id` | `g1`, `g2`, and so on. Stable once written, so curator edits can refer to it. |
-| `label` | A short label per language. `source` is `auto` when the engine suggested it from the authors' words, `curator` once a person has changed it. The engine suggests a label only for a group of three or more whose members share words; otherwise `text` is empty until a curator names the group. |
+| `label` | A short label per language. `source` is `auto` when the engine suggested it from the authors' words, `curator` once a person has changed it. The engine suggests a label only for a group of three or more whose members share words other than the question's own; otherwise `text` is empty until a curator names the group. |
 | `keywords` | Words and phrases that are frequent in this group and rare in others. Each is used by at least two members. Proposals flagged `duplicate`, `personal_data`, `link`, `needs_care`, `unscreened_script` or `too_long` give no words, and words written like names are left out. |
 | `keyword_langs` | The language of each keyword, one per keyword in the same order: the language that most of the members using the keyword wrote it in, where an author's own Indonesian version, or the dictionary's Indonesian rendering of a proposal in a local language, counts as Indonesian, as for the label. On a tie, Indonesian, then the code that sorts first. The wiki marks each keyword with it, so that a screen reader reads it in that language. Written by the engine since schema 1.1; without it, keywords carry no language. |
 | `size`, `languages` | Number of members, and members per original language. |

@@ -20,11 +20,13 @@ from benang_merah.models import MODELS
 from benang_merah.pipeline import (
     EXCERPT_CHARS,
     Options,
+    asked_words,
     build_document,
     closest_groups,
     dictionary_gloss,
     excerpt,
     keyword_text,
+    label_keywords,
     member_details,
     pick_representatives,
 )
@@ -769,6 +771,59 @@ def test_a_classmates_name_never_labels_a_group(probe):
     }
     shown = " ".join([*group["keywords"], *group["label"]["text"].values()]).casefold()
     assert "andi" not in shown and "pratama" not in shown
+
+
+def test_a_label_leaves_out_keywords_made_only_of_the_question_words():
+    asked = asked_words(
+        {
+            "id": "W",
+            "question": {
+                "id": "Apa yang bisa dilakukan sekolah supaya siswa berani bercerita?",
+                "jv": "Apa sing isa ditindakake sekolah ben siswa wani crita?",
+                "en": "What can schools do so that students feel able to speak up?",
+            },
+        }
+    )
+    assert label_keywords(["sekolah", "siswa"], 3, asked) == []
+    keywords = ["Sekolah", "ruang BK", "wani crita", "students", "siswa baru", "curhat"]
+    assert label_keywords(keywords, 3, asked) == ["ruang BK", "siswa baru", "curhat"]
+    assert label_keywords(keywords, 2, asked) == []
+
+
+NAMED = ["berani menindak", "melindungi korban", "menindak perundung", "sekolah", "kelas"]
+
+
+@pytest.mark.parametrize(
+    ("question", "label"),
+    [
+        pytest.param({"id": "Apa usulmu?"}, NAMED[:3], id="no word of the question"),
+        pytest.param(
+            {
+                "id": "Apa usulmu?",
+                "jv": "Piye sekolah wani menindak perundung lan melindungi korban?",
+            },
+            ["berani menindak", "kelas"],
+            id="words of the question in Javanese",
+        ),
+        pytest.param(
+            {"id": "Bagaimana sekolah dan kelas berani menindak perundung dan melindungi korban?"},
+            [],
+            id="only words of the question",
+        ),
+    ],
+)
+def test_the_question_words_never_label_a_group(hash_embedder, question, label):
+    """In the synthetic Wikithon, which asks what schools can do so that
+    students speak up, a group of three was labelled "sekolah, siswa": the
+    question's own words, which tell no group from another."""
+    responses = proposals(*BK, *SPAM, *NAME, *PAIR, *COPY)
+    wikithon = {**W, "question": question}
+    doc = build_document(
+        responses, wikithon, hash_embedder, Options(threshold=0.3), generated_at=FIXED_TIME
+    )
+    group = members(doc, "r6")
+    assert group["label"] == {"text": {"id": ", ".join(label)} if label else {}, "source": "auto"}
+    assert group["keywords"] == NAMED
 
 
 def test_groups_of_two_get_no_label_from_their_words(probe):
