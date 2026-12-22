@@ -340,9 +340,13 @@ class ClustersRenderer {
 		$facts = [
 			$this->msg( 'benangmerah-group-size' )->numParams( $counts->size( $group ) )->escaped(),
 			$this->msg( 'benangmerah-group-id' )->plaintextParams( $id )->escaped(),
-			$this->msg( ClustersDocument::isCuratorLabel( $group )
-				? 'benangmerah-label-curator' : 'benangmerah-label-auto' )->escaped(),
 		];
+		// Who gave the label, only when there is one: a group without one shows by its id.
+		$labelSource = ClustersDocument::getLabelSource( $group );
+		if ( $labelSource !== null ) {
+			// Messages: benangmerah-label-auto, benangmerah-label-curator
+			$facts[] = $this->msg( "benangmerah-label-$labelSource" )->escaped();
+		}
 		if ( isset( $group->cohesion ) && is_numeric( $group->cohesion ) ) {
 			$facts[] = $this->msg( 'benangmerah-group-cohesion' )
 				->plaintextParams( $this->language->formatNum( round( (float)$group->cohesion, 2 ) ) )->escaped();

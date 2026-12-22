@@ -11,7 +11,10 @@ namespace MediaWiki\Extension\BenangMerah;
  * Special:BenangMerahConsent, reading the consent log, and seeing which
  * proposals were held back from quotes and why. The host decides who holds
  * which, so that, for example, young volunteers can group proposals without
- * seeing the consent records of writers under 18.
+ * seeing the consent records of writers under 18. CURATE comes with the
+ * editpage grant, and CONSENT with a grant of its own (extension.json), so a
+ * bot password or an OAuth consumer holds CONSENT only when it was given that
+ * grant.
  *
  * Before CONSENT existed, CURATE covered both. So that a wiki set up before
  * then works as it did, the groups that get CURATE by default (DEFAULT_GROUPS)

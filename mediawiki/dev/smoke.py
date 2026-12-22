@@ -1360,6 +1360,27 @@ def check_merge(base: str, root: Path, work: Path, credentials: dict[str, str]) 
         status == 200 and all(section(html, g["id"]) for g in groups),
         "the result view shows every group of the engine's result",
     )
+    # A group says who gave its label only when it has one: one that the engine
+    # left without, such as a group of two, shows by its plain name alone.
+    sources = ("label suggested by the engine", "label set by a curator")
+    controls = dict.fromkeys(map(ord, DIRECTION_CONTROLS))
+    named = {
+        g["id"]: any(
+            isinstance(text, str) and text.translate(controls).strip()
+            for text in g.get("label", {}).get("text", {}).values()
+        )
+        for g in groups
+    }
+    unnamed = [gid for gid, has_label in named.items() if not has_label]
+    check(
+        bool(unnamed)
+        and all(
+            any(source in section(html, gid) for source in sources) == has_label
+            for gid, has_label in named.items()
+        ),
+        f"a group says who gave its label only when it has one, not {', '.join(unnamed[:3])},"
+        " which have none",
+    )
     check(
         "Cohesion is how close the proposals of a group are, on average, to the centre" in html
         and "It is a hint, not a score or a percentage." in html
@@ -6526,6 +6547,10 @@ LARGE_RESULT_SIZE = 1000
 LARGE_PREFIX = "Wikithon:Besar_"
 # How many bytes of results a page of the list reads at most (WikithonPages::LIST_BYTES).
 LIST_BYTES = 2 * 2**20
+# The result whose curator's page of a group's proposals is timed with the most
+# close proposals in other languages under each one (#356): its proposals, all
+# grouped ones in one group, which lists 500 of them on a page.
+CLOSE_SIZE = 1000
 # PHP stops a request of the measurements after this many seconds.
 BENCH_TIME_LIMIT = 120
 # For this many seconds after a result changes, MediaWiki's object cache holds
@@ -6615,6 +6640,7 @@ def measure(
                 "problem": "no answer",
                 "quotes": 0,
                 "listed": 0,
+                "close": 0,
             }
         times.append(time.perf_counter() - start)
         if status != 200 or times[-1] > 10:
@@ -6627,6 +6653,7 @@ def measure(
         "problem": "" if status == 200 else php_problem(body) or f"HTTP {status}",
         "quotes": body.count('class="ext-benangmerah-original"'),
         "listed": body.count('class="ext-benangmerah-list-name"'),
+        "close": body.count("ext-benangmerah-member-close"),
     }
 
 
@@ -6686,9 +6713,11 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
     page of a group's proposals and the result page are viewed, and one curator
     action is timed; then g1 becomes a priority, and the Wikithon's own page,
     which embeds the result, is viewed. Then the list of results, the first page
-    of a list of 50 results of 1,000 proposals each, and an import of a result
-    above the page size limit. The table is printed, kept as bench.md in the work
-    folder, and added to the summary of a GitHub Actions run.
+    of a list of 50 results of 1,000 proposals each, a curator's page of 500
+    proposals of one group with and without close proposals in other languages
+    (measure_close), and an import of a result above the page size limit. The
+    table is printed, kept as bench.md in the work folder, and added to the
+    summary of a GitHub Actions run.
 
     The views are timed once the object cache serves what they keep of a result,
     12 seconds after its import, and the first of them decides and keeps it. The
@@ -6807,6 +6836,7 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
             anon, "Special:BenangMerah", before=lambda: forget_decisions(work)
         )
         large = measure_large_list(mw, work, scale, anon, pins)
+        close = measure_close(mw, work, scale, curator, pins)
 
         over = make_scale.result(SCALE_OVER_LIMIT)
         over_page = f"BenangMerah:{over['wikithon']['id']}"
@@ -6828,6 +6858,7 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
             rows,
             listing,
             large,
+            close,
             over,
             "refused it" if refused else "saved anyway",
         )
@@ -6846,6 +6877,17 @@ def bench_scale(mw: Path, work: Path, credentials: dict[str, str], smw: bool) ->
             f"the first page of a list of {LARGE_RESULTS} results of {LARGE_RESULT_SIZE:,}"
             f" proposals each answers, and lists only as many as fit in {LIST_BYTES // 2**20} MiB",
             view_cell(large) + f", {large['listed']} listed",
+        )
+        check(
+            all(view["status"] == 200 and view["bytes"] < 1e6 for view in close.values())
+            and close["without"]["close"] == 0
+            and close["with"]["close"] > 0,
+            f"a curator's page of 500 proposals of one group of a result of {CLOSE_SIZE:,} answers,"
+            " under 1 MB, as without close proposals in other languages, and with three for each,"
+            " which it then shows",
+            json.dumps(
+                {name: f"{view_cell(view)}, {view['close']} lists" for name, view in close.items()}
+            ),
         )
         check(
             refused
@@ -6914,6 +6956,32 @@ def scale_pins(session: Session) -> dict[str, dict[str, int]]:
         params.update(answer["continue"])
 
 
+def measure_close(mw: Path, work: Path, scale: Path, curator: Session, pins: dict) -> dict:
+    """Time a curator's page of the first 500 proposals of a group, under each of
+    which the page lists the close proposals in other languages that the result
+    gives (#356). The result places CLOSE_SIZE proposals and puts every grouped
+    one in that group; it names each proposal's page and revision, as a result
+    made from an export does. It is imported without close proposals, then again
+    with three for each proposal it places, spread over the whole result, the
+    most the page can show and look up. Each is timed once the object cache
+    serves what the views keep, and again with that removed before each run."""
+    views = {}
+    for name, neighbours in (("without", False), ("with", True)):
+        data = make_scale.one_group(CLOSE_SIZE, pins, neighbours=neighbours)
+        path = scale / f"clusters-{CLOSE_SIZE}-one-group-{name}-close.json"
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        run_maintenance(mw, "BenangMerah:importClusters", "--force", str(path))
+        settle(time.monotonic())
+        title = f"Special:BenangMerah/{data['wikithon']['id']}"
+        view = measure(curator, title, **{"bm-members": "g1"})
+        view["again"] = measure(
+            curator, title, before=lambda: forget_decisions(work), **{"bm-members": "g1"}
+        )
+        view["members"] = data["groups"][0]["size"]
+        views[name] = view
+    return views
+
+
 def measure_large_list(
     mw: Path, work: Path, scale: Path, anon: Session, pins: dict[str, dict[str, int]]
 ) -> dict:
@@ -6943,6 +7011,7 @@ def report(
     rows: list[dict],
     listing: dict,
     large: dict,
+    close: dict,
     over: dict,
     outcome: str,
 ) -> None:
@@ -7009,6 +7078,16 @@ def report(
             f" {large['listed']} results on the page."
         ),
         (
+            f"A curator's page of the first 500 of the {close['without']['members']:,} proposals"
+            f" in one group of a result of {CLOSE_SIZE:,}: {view_cell(close['without'])} without"
+            f" close proposals in other languages, first run {duration(close['without']['first'])},"
+            f" deciding again {duration(close['without']['again']['seconds'])}; with three for each"
+            f" proposal of the result, {view_cell(close['with'])}, first run"
+            f" {duration(close['with']['first'])}, deciding again"
+            f" {duration(close['with']['again']['seconds'])}, with {close['with']['close']}"
+            " lists of them on the page."
+        ),
+        (
             f"A result of {SCALE_OVER_LIMIT:,} proposals ({amount(stored(over))}, above the "
             f"default limit of 2 MiB): importClusters.php {outcome}."
         ),
@@ -7019,7 +7098,13 @@ def report(
     (work / "bench.md").write_text(table, encoding="utf-8")
     (work / "bench.json").write_text(
         json.dumps(
-            {"rows": rows, "list": listing, "large_list": large, "over_limit": outcome},
+            {
+                "rows": rows,
+                "list": listing,
+                "large_list": large,
+                "close": close,
+                "over_limit": outcome,
+            },
             indent=1,
         ),
         encoding="utf-8",
