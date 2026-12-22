@@ -575,6 +575,152 @@
           ]
         }
       }
+    },
+    "bge-reranker": {
+      "model": {
+        "name": "bge-reranker",
+        "kind": "reranker",
+        "licence": "Apache-2.0",
+        "upstream": "BAAI/bge-reranker-v2-m3",
+        "upstream_revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+        "max_tokens": 512,
+        "tokenizer": {
+          "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+          "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+          "path": "tokenizer.json",
+          "bytes": 17082900,
+          "sha256": "8bf8afbfd11306bd872018c53bfdf2e160a56f8edbcf49933324404791c148d3"
+        },
+        "onnx": {
+          "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+          "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+          "path": "onnx/model_quantized.onnx",
+          "bytes": 570727094,
+          "sha256": "912fc1215c2dbff6499700534bd8d31253af01573861abbfc43afd1fab6cce5d",
+          "bits": 8
+        },
+        "download_bytes": 587809994
+      },
+      "environment": {
+        "measured_at": "2026-12-22T18:54:29+00:00",
+        "repository_commit": "d8460bd0c56ed78fe300b4b26326bf00756b283e",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759398400,
+          "system": "Linux 7.0.0-1024-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.3.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "limits": {
+          "seconds": 600,
+          "peak_memory_bytes": 1000000000
+        },
+        "threads": 2,
+        "shipped": {
+          "seconds": 12.1618,
+          "peak_memory_bytes": 660877312,
+          "under_1_gb": true,
+          "under_10_minutes": true,
+          "runs": [
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 1.2018,
+                "first_model": 10.9601,
+                "total": 12.1618
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 136380416,
+                "first_model": 660877312
+              },
+              "peak_memory_bytes": 660877312
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 1.162,
+                "first_model": 11.0483,
+                "total": 12.2104
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 136454144,
+                "first_model": 661094400
+              },
+              "peak_memory_bytes": 661094400
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 1.1772,
+                "first_model": 10.8387,
+                "total": 12.0159
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135376896,
+                "first_model": 659648512
+              },
+              "peak_memory_bytes": 659648512
+            }
+          ]
+        },
+        "second_look": {
+          "seconds": 2620.9422,
+          "peak_memory_bytes": 1137913856,
+          "under_1_gb": false,
+          "under_10_minutes": false,
+          "runs": [
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "memory_after_release_bytes": 195215360,
+              "pairs_read": 6345,
+              "model_calls": 17148,
+              "mean_tokens": 72.5931,
+              "groups": 126,
+              "seconds": {
+                "start": 1.1385,
+                "first_model": 10.937,
+                "release": 0.2416,
+                "second_model_load": 1.4954,
+                "reading": 2607.0743,
+                "grouping": 0.0554,
+                "total": 2620.9422
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135634944,
+                "first_model": 659968000,
+                "release": 615473152,
+                "second_model_load": 1085734912,
+                "reading": 1106825216,
+                "grouping": 1137913856
+              },
+              "peak_memory_bytes": 1137913856
+            }
+          ]
+        }
+      }
     }
   }
 }
