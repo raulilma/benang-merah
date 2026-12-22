@@ -342,7 +342,7 @@ Each form names the group it acts on, for a screen reader too, and after an acti
 
 ### When the engine runs again
 
-During a Wikithon the engine can run every night ([`round/round.sh`](round/round.sh)), while curators work on the result. So an import keeps their work: it carries the curation of the result on the wiki over to the engine's new result, proposal by proposal, by these rules.
+During a Wikithon the engine can run every night ([`round/round.sh`](round/round.sh)), while curators work on the result. So an import keeps their work: it carries the curation of the result on the wiki over to the engine's new result, proposal by proposal, by these rules. A [unit test](#development-wiki-and-tests) plays random orders of imports and curators' actions, and checks the rules after every step.
 
 - **Kept groups.** A group that curators confirmed, rejected or merged into another, a group that another is merged into, and a group that a curator moved a proposal into or made keep their id, their proposals and every decision about them, whatever the engine's new result says about those proposals. Only a proposal's language follows the new result, since its author can correct it. A rejected group stays rejected.
 - **Moves.** A proposal a curator moved stays where they put it: in its kept group, or among the unique voices.
@@ -614,6 +614,13 @@ The extension's own checks run from its folder, on PHP 8.1 or newer like the ext
 cd mediawiki/BenangMerah
 composer install
 composer test   # php -l, MediaWiki code style, file modes, unit tests
+```
+
+One of the unit tests, `CuratorsWorkTest`, looks for orders of events that nobody thought of. It plays 500 random sequences of imports and curators' actions, 25 steps each: proposals arrive, change language and are withdrawn, the engine groups them differently and numbers its groups anew, and some curators act on a page they opened a few steps earlier. After every step it checks the promises of [When the engine runs again](#when-the-engine-runs-again) and [Review the groups](#4-review-the-groups), which [`Promises.php`](BenangMerah/tests/phpunit/CuratorsWork/Promises.php) works out from this README and not from the code. When one breaks, it prints the seed and a shortened sequence, with the page after each step. The seeds are fixed, so every run plays the same sequences; to play more, or one of them again:
+
+```sh
+BENANG_MERAH_SEQUENCES=20000 vendor/bin/phpunit --filter CuratorsWorkTest
+BENANG_MERAH_SEQUENCES=1 BENANG_MERAH_SEED=4 vendor/bin/phpunit --filter CuratorsWorkTest
 ```
 
 `composer install` takes the development tools, and everything they need, from `composer.lock`, which is resolved for PHP 8.1 (`config.platform.php` in `composer.json`), so every PHP from 8.1 on gets the same versions.
