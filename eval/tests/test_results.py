@@ -2,14 +2,29 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+import numpy as np
 import pytest
 from benang_merah import models as registry
+from sklearn.metrics import average_precision_score
 
-from benang_merah_eval import aksara, engine, loraxbench, report, summary
+from benang_merah_eval import (
+    aksara,
+    engine,
+    loraxbench,
+    report,
+    second_look,
+    second_look_cost,
+    second_look_parity,
+    second_models,
+    summary,
+    synthetic,
+)
 from benang_merah_eval.jsonio import read_json, rounded
 from benang_merah_eval.metrics import CONFIDENCE, RESAMPLES
 from benang_merah_eval.paths import EVAL_ROOT, RESULTS_DIR
-from benang_merah_eval.run import SEED
+from benang_merah_eval.run import SECOND_REFERENCE, SEED
 
 
 def test_fill_replaces_only_the_marked_tables() -> None:
@@ -141,6 +156,86 @@ def test_the_rule_comparison_starts_from_the_engines_own_results() -> None:
     verdict = measured[default]["result"]["verdict"]
     assert verdict["chosen"] == "floor"
     assert verdict["engine_changes"] is False
+
+
+def second_look_entries(step: str) -> dict[str, Any]:
+    """The entries of a step of #367, made by committed code."""
+    found: dict[str, Any] = read_json(RESULTS_DIR / f"{step}.json")["models"]
+    for name, entry in found.items():
+        assert entry["environment"]["code_changed_since_commit"] is False, name
+    return found
+
+
+def test_each_second_model_runs_from_the_file_that_the_check_chose() -> None:
+    upstream = read_json(RESULTS_DIR / "second_look_upstream.json")["models"]
+    checked = second_look_entries("second_look_parity")
+    assert set(checked) == set(upstream) == set(second_models.SECOND_MODELS)
+    for name, model in second_models.SECOND_MODELS.items():
+        scored = upstream[name]
+        assert (scored["upstream"], scored["revision"]) == (model.upstream, model.upstream_revision)
+        if model.kind == "entailment":
+            assert len(scored["labels"]) == 3
+            assert scored["labels"][second_models.ENTAILMENT] == "entailment"
+        else:
+            assert len(scored["labels"]) == 1
+        found = checked[name]["result"]
+        assert second_look_parity.choose(name, found["runs"]) == found["chosen"] == model.chosen
+        # An 8-bit file has to match on more than one CPU, and on one without VNNI.
+        if model.export.bits == 8:
+            vnni = [any("vnni" in item for item in run["cpu_features"]) for run in found["runs"]]
+            assert set(vnni) == {True, False}, name
+
+
+def test_the_second_look_scores_follow_from_what_each_model_said() -> None:
+    ideas = synthetic.load()[2]
+    measured = second_look_entries("second_look")
+    references = {engine.default_model(), SECOND_REFERENCE}
+    assert set(measured) == {*second_models.SECOND_MODELS, *references}
+    scored = measured[engine.default_model()]["result"]["scored"]
+    left, right = np.triu_indices(len(scored), k=1)
+    same = np.array(
+        [ideas[scored[a]] == ideas[scored[b]] for a, b in zip(left, right, strict=True)]
+    )
+    assert (len(same), int(same.sum())) == (1953, 180)
+    for name, entry in measured.items():
+        found = entry["result"]
+        for model, scores in found["scores"].items():
+            value = found["ranking"]["average_precision"][model]["all"]["value"]
+            assert average_precision_score(same, scores) == pytest.approx(value, abs=1e-3), name
+        if name in references:
+            assert entry["model"] == engine.model_card(name)
+            assert found["scored"] == scored
+            continue
+        assert entry["model"] == second_models.model_card(name)
+        assert found["file_on_this_machine"]["passes"], name
+        assert found["synthetic"]["scored"] == scored
+        for rule in found["synthetic"]["rules"].values():
+            labels = np.array(rule["labels"])
+            linked = labels[left] == labels[right]
+            assert rule["precision"] == pytest.approx(
+                (linked & same).sum() / linked.sum(), abs=1e-3
+            )
+            assert rule["recall"] == pytest.approx((linked & same).sum() / same.sum(), abs=1e-3)
+
+
+def test_the_second_look_is_judged_by_the_criteria_of_its_issue() -> None:
+    measured = second_look_entries("second_look")
+    spent = second_look_entries("second_look_cost")
+    assert set(spent) == set(second_models.SECOND_MODELS)
+    for name in second_models.SECOND_MODELS:
+        found = measured[name]["result"]
+        judged = [found[key] for key in ("synthetic", "unrelated", "copies", "nusax")]
+        assert second_look.verdict(*judged) == found["verdict"], name
+        assert rounded(second_look.unrelated_summary(found["no_structure"])) == found["unrelated"]
+        assert spent[name]["model"] == second_models.model_card(name)
+        cost = spent[name]["result"]
+        assert cost["threads"] == second_look_cost.THREADS == 2
+        assert cost["limits"] == {"seconds": 600, "peak_memory_bytes": 1_000_000_000}
+        for key in ("shipped", "second_look"):
+            again = second_look_cost.summarise(cost[key]["runs"])
+            for part in ("under_1_gb", "under_10_minutes"):
+                assert cost[key][part] is again[part], name
+            assert all(run["proposals"] == 1000 for run in cost[key]["runs"])
 
 
 def test_summary_and_explorer_name_the_translation_threshold() -> None:

@@ -89,7 +89,7 @@ jobs:
     name: Steps with ${{ matrix.model }}
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
@@ -126,9 +126,11 @@ jobs:
         if: inputs.parity && steps.files.outputs.second == 'true'
         run: |
           uv venv -q --python 3.12 "$RUNNER_TEMP/reference"
-          uv pip install -q --python "$RUNNER_TEMP/reference" --torch-backend cpu transformers sentencepiece protobuf
+          uv pip install -q --python "$RUNNER_TEMP/reference" --torch-backend cpu torch transformers sentencepiece protobuf
           "$RUNNER_TEMP/reference/bin/python" scripts/upstream_scores.py --models "$MODEL"
+      # A limit below the job's, so that the results of the steps that finished are kept.
       - name: Run the steps
+        timeout-minutes: 335
         run: |
           for step in ${STEPS//,/ }; do
             uv run benang-merah-eval "$step" --models "$MODEL" --cache-dir "$RUNNER_TEMP/models" --keep-models
@@ -164,6 +166,7 @@ jobs:
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     env:
+      MODELS: ${{ needs.plan.outputs.models }}
       STEPS: ${{ inputs.steps }}
     defaults:
       run:
@@ -184,6 +187,7 @@ jobs:
       - name: Keep each model's new entries
         run: |
           uv run python - "$RUNNER_TEMP/runs" <<'EOF'
+          import json
           import os
           import sys
           from pathlib import Path
@@ -197,8 +201,13 @@ jobs:
           steps = [step.strip() for step in os.environ["STEPS"].split(",") if step.strip()]
           if "second_look_parity" in steps:
               steps.append("second_look_upstream")
-          for folder in sorted(Path(sys.argv[1]).glob("results-*")):
-              model = folder.name.removeprefix("results-")
+          root = Path(sys.argv[1])
+          runs = {f.name.removeprefix("results-"): f for f in sorted(root.glob("results-*"))}
+          if not runs:
+              # The only artifact is unpacked without a folder of its own. Entries of the
+              # other models in it are the committed ones, so keeping them changes nothing.
+              runs = {model: root for model in json.loads(os.environ["MODELS"])}
+          for model, folder in runs.items():
               # One file uploaded keeps its name; with the fixture, the paths are kept.
               results = folder / "eval" / "results"
               results = results if results.is_dir() else folder

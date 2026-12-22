@@ -1,0 +1,726 @@
+{
+  "experiment": "Second look: CPU cost",
+  "description": "Grouping the 1,000 recombined proposals of engine/scripts/benchmark.py in a fresh process with 2 threads, as shipped and with the second model reading the nearest pairs after e5-small is released: time from the start of the process, and peak resident memory. The median of three runs, or one run when the first takes over 20 minutes.",
+  "split": "data/synthetic",
+  "seed": 20261203,
+  "data": {
+    "nusax_commit": "75b0be5d982348332509f296e10d9bf9cb66d60f",
+    "sha256": {
+      "test.csv": "0082161de28a0a17a85fc6e02fc07a2e2514d8dd7f344ead95a88aa86dc706cc",
+      "valid.csv": "fd148ce931676460bb89ce94205f5cea3fb0fbd1fc4b561a016dc25ceb8e049a",
+      "lexicon/acehnese.csv": "48ba2911df2a131bc2fb13d5cf6399b875e7bdb06fc5367867c73f02db7da55e",
+      "lexicon/balinese.csv": "843fea727186b4d58cfabec72bd40c9ad270e15272a1817f610fcd58d4cab629",
+      "lexicon/banjarese.csv": "7f2af3264e3601e2a5ea6089b5b03afab1c6c2c7332bf0dd205850dcf49535c0",
+      "lexicon/buginese.csv": "fc1e0de2e2ebae91705b6698ee51ccb9f9c3154d3a5455d746c8a2e065621ba8",
+      "lexicon/javanese.csv": "6a849835e3ed31ad69163ca54f32d13c3c6e2bb3c2150e7897ac972584fcc153",
+      "lexicon/madurese.csv": "409ddc815de53dc0c4966bd69a9e69e771c9f07e666515f4aeceeef03deebd20",
+      "lexicon/minangkabau.csv": "35329fe72757766f40458542c0e76d60a848a04dc2ecdfaa7c24120b85381aed",
+      "lexicon/ngaju.csv": "46fc3d86b3aca9c33869d36906249fa72b9d6c33b518e5227781a65bf45ca61a",
+      "lexicon/sundanese.csv": "43e86c4a28b1cf51712fb80018edd631ca44c17718751df8ff9a1e726c173f2f",
+      "lexicon/toba_batak.csv": "1939848cf0d69398e0f6b31aa6f26891bfca75583e26ecb76bc0ef9ffeccc20b",
+      "sentiment/indonesian/test.csv": "43b612ed6fde972c752ab9fa8b2ce290d9ffa06b176b732fcef2a947cb94a161"
+    }
+  },
+  "models": {
+    "mmarco-minilm": {
+      "model": {
+        "name": "mmarco-minilm",
+        "kind": "reranker",
+        "licence": "Apache-2.0",
+        "upstream": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+        "upstream_revision": "1427fd652930e4ba29e8149678df786c240d8825",
+        "max_tokens": 512,
+        "tokenizer": {
+          "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+          "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+          "path": "tokenizer.json",
+          "bytes": 17082660,
+          "sha256": "62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626"
+        },
+        "onnx": {
+          "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+          "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+          "path": "onnx/model_qint8_avx512_vnni.onnx",
+          "bytes": 118620017,
+          "sha256": "1825907d6c1a9001ff78124780bbde20a614a8c3df3b63409cf3c72c6fe5c8b4",
+          "bits": 8
+        },
+        "download_bytes": 135702677
+      },
+      "environment": {
+        "measured_at": "2026-12-22T14:56:52+00:00",
+        "repository_commit": "42fa633879cf61407a3e3442d49865251127ef31",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 9V45 96-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759398400,
+          "system": "Linux 7.0.0-1024-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.3.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "limits": {
+          "seconds": 600,
+          "peak_memory_bytes": 1000000000
+        },
+        "threads": 2,
+        "shipped": {
+          "seconds": 6.0255,
+          "peak_memory_bytes": 665931776,
+          "under_1_gb": true,
+          "under_10_minutes": true,
+          "runs": [
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 0.9323,
+                "first_model": 5.0932,
+                "total": 6.0255
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 136519680,
+                "first_model": 665931776
+              },
+              "peak_memory_bytes": 665931776
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 0.9434,
+                "first_model": 4.8969,
+                "total": 5.8403
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 136613888,
+                "first_model": 666312704
+              },
+              "peak_memory_bytes": 666312704
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 0.9251,
+                "first_model": 5.4243,
+                "total": 6.3493
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135704576,
+                "first_model": 665235456
+              },
+              "peak_memory_bytes": 665235456
+            }
+          ]
+        },
+        "second_look": {
+          "seconds": 122.0538,
+          "peak_memory_bytes": 674222080,
+          "under_1_gb": true,
+          "under_10_minutes": true,
+          "runs": [
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "memory_after_release_bytes": 200454144,
+              "pairs_read": 6352,
+              "model_calls": 17192,
+              "mean_tokens": 72.6386,
+              "groups": 190,
+              "seconds": {
+                "start": 1.0142,
+                "first_model": 5.3557,
+                "release": 0.268,
+                "second_model_load": 0.7272,
+                "reading": 115.5767,
+                "grouping": 0.0608,
+                "total": 123.0026
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135606272,
+                "first_model": 665174016,
+                "release": 620642304,
+                "second_model_load": 644898816,
+                "reading": 654761984,
+                "grouping": 682303488
+              },
+              "peak_memory_bytes": 682303488
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "memory_after_release_bytes": 200413184,
+              "pairs_read": 6352,
+              "model_calls": 17192,
+              "mean_tokens": 72.6386,
+              "groups": 190,
+              "seconds": {
+                "start": 0.9522,
+                "first_model": 5.2344,
+                "release": 0.2857,
+                "second_model_load": 0.7332,
+                "reading": 112.6268,
+                "grouping": 0.0538,
+                "total": 119.886
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135704576,
+                "first_model": 665223168,
+                "release": 620695552,
+                "second_model_load": 636563456,
+                "reading": 646557696,
+                "grouping": 674099200
+              },
+              "peak_memory_bytes": 674099200
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "memory_after_release_bytes": 200675328,
+              "pairs_read": 6352,
+              "model_calls": 17192,
+              "mean_tokens": 72.6386,
+              "groups": 190,
+              "seconds": {
+                "start": 0.9209,
+                "first_model": 5.1226,
+                "release": 0.2858,
+                "second_model_load": 0.7235,
+                "reading": 114.9505,
+                "grouping": 0.0506,
+                "total": 122.0538
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135847936,
+                "first_model": 665489408,
+                "release": 620859392,
+                "second_model_load": 636796928,
+                "reading": 646680576,
+                "grouping": 674222080
+              },
+              "peak_memory_bytes": 674222080
+            }
+          ]
+        }
+      }
+    },
+    "mdeberta-nli": {
+      "model": {
+        "name": "mdeberta-nli",
+        "kind": "entailment",
+        "licence": "MIT",
+        "upstream": "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7",
+        "upstream_revision": "b5113eb38ab63efdd7f280f8c144ea8b13f978ce",
+        "max_tokens": 512,
+        "tokenizer": {
+          "repo": "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7",
+          "revision": "b5113eb38ab63efdd7f280f8c144ea8b13f978ce",
+          "path": "tokenizer.json",
+          "bytes": 16316151,
+          "sha256": "e23095eb61ba944c7be3a5d3e8ec19e37ce7ced0daa03550bde03e83c21b3f8a"
+        },
+        "onnx": {
+          "repo": "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7",
+          "revision": "b5113eb38ab63efdd7f280f8c144ea8b13f978ce",
+          "path": "onnx/model.onnx",
+          "bytes": 1116115065,
+          "sha256": "e9238a33e07411eae1d1cef1d5f22e5f556717ce586c827581bb59598a45fe37",
+          "bits": 32
+        },
+        "download_bytes": 1132431216
+      },
+      "environment": {
+        "measured_at": "2026-12-22T15:48:09+00:00",
+        "repository_commit": "b58367b1be7f22774bb97334a3063b81d9069444",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 9V45 96-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759398400,
+          "system": "Linux 7.0.0-1024-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.3.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "limits": {
+          "seconds": 600,
+          "peak_memory_bytes": 1000000000
+        },
+        "threads": 2,
+        "shipped": {
+          "seconds": 4.8353,
+          "peak_memory_bytes": 665247744,
+          "under_1_gb": true,
+          "under_10_minutes": true,
+          "runs": [
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 0.7544,
+                "first_model": 4.0809,
+                "total": 4.8353
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 136523776,
+                "first_model": 666120192
+              },
+              "peak_memory_bytes": 666120192
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 0.7326,
+                "first_model": 4.2112,
+                "total": 4.9438
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135815168,
+                "first_model": 665247744
+              },
+              "peak_memory_bytes": 665247744
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 0.7228,
+                "first_model": 4.1022,
+                "total": 4.825
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135471104,
+                "first_model": 665202688
+              },
+              "peak_memory_bytes": 665202688
+            }
+          ]
+        },
+        "second_look": {
+          "seconds": 875.851,
+          "peak_memory_bytes": 2101633024,
+          "under_1_gb": false,
+          "under_10_minutes": false,
+          "runs": [
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "memory_after_release_bytes": 200654848,
+              "pairs_read": 6352,
+              "model_calls": 17192,
+              "mean_tokens": 88.5899,
+              "groups": 316,
+              "seconds": {
+                "start": 0.7621,
+                "first_model": 4.1329,
+                "release": 0.2616,
+                "second_model_load": 1.6595,
+                "reading": 867.9541,
+                "grouping": 0.0527,
+                "total": 874.8229
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135663616,
+                "first_model": 665460736,
+                "release": 621002752,
+                "second_model_load": 2100830208,
+                "reading": 1900077056,
+                "grouping": 1901355008
+              },
+              "peak_memory_bytes": 2100830208
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "memory_after_release_bytes": 201555968,
+              "pairs_read": 6352,
+              "model_calls": 17192,
+              "mean_tokens": 88.5899,
+              "groups": 316,
+              "seconds": {
+                "start": 0.7723,
+                "first_model": 4.2022,
+                "release": 0.2459,
+                "second_model_load": 1.6839,
+                "reading": 868.8896,
+                "grouping": 0.0571,
+                "total": 875.851
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 136540160,
+                "first_model": 666132480,
+                "release": 621527040,
+                "second_model_load": 2101690368,
+                "reading": 1889468416,
+                "grouping": 1891110912
+              },
+              "peak_memory_bytes": 2101690368
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "memory_after_release_bytes": 201646080,
+              "pairs_read": 6352,
+              "model_calls": 17192,
+              "mean_tokens": 88.5899,
+              "groups": 316,
+              "seconds": {
+                "start": 0.7385,
+                "first_model": 4.3399,
+                "release": 0.2547,
+                "second_model_load": 1.7061,
+                "reading": 874.4871,
+                "grouping": 0.0566,
+                "total": 881.5828
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 136720384,
+                "first_model": 666021888,
+                "release": 621506560,
+                "second_model_load": 2101633024,
+                "reading": 1888075776,
+                "grouping": 1889353728
+              },
+              "peak_memory_bytes": 2101633024
+            }
+          ]
+        }
+      }
+    },
+    "gte-reranker": {
+      "model": {
+        "name": "gte-reranker",
+        "kind": "reranker",
+        "licence": "Apache-2.0",
+        "upstream": "Alibaba-NLP/gte-multilingual-reranker-base",
+        "upstream_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+        "max_tokens": 512,
+        "tokenizer": {
+          "repo": "onnx-community/gte-multilingual-reranker-base",
+          "revision": "ee64367e35a2db0da46bb6497e13a18f8bd585cb",
+          "path": "tokenizer.json",
+          "bytes": 17082999,
+          "sha256": "3ffb37461c391f096759f4a9bbbc329da0f36952f88bab061fcf84940c022e98"
+        },
+        "onnx": {
+          "repo": "onnx-community/gte-multilingual-reranker-base",
+          "revision": "ee64367e35a2db0da46bb6497e13a18f8bd585cb",
+          "path": "onnx/model_fp16.onnx",
+          "bytes": 629118152,
+          "sha256": "baba50ee1c61dfc47601ca54518d325eab03560fd06c4b45685cc4ecc4514df4",
+          "bits": 16
+        },
+        "download_bytes": 646201151
+      },
+      "environment": {
+        "measured_at": "2026-12-22T17:24:53+00:00",
+        "repository_commit": "b58367b1be7f22774bb97334a3063b81d9069444",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759398400,
+          "system": "Linux 7.0.0-1024-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.3.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "limits": {
+          "seconds": 600,
+          "peak_memory_bytes": 1000000000
+        },
+        "threads": 2,
+        "shipped": {
+          "seconds": 11.3675,
+          "peak_memory_bytes": 659898368,
+          "under_1_gb": true,
+          "under_10_minutes": true,
+          "runs": [
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 1.1441,
+                "first_model": 10.2369,
+                "total": 11.381
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135475200,
+                "first_model": 659898368
+              },
+              "peak_memory_bytes": 659898368
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 1.1275,
+                "first_model": 10.2172,
+                "total": 11.3447
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135385088,
+                "first_model": 659898368
+              },
+              "peak_memory_bytes": 659898368
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 1.1446,
+                "first_model": 10.2228,
+                "total": 11.3675
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135401472,
+                "first_model": 659689472
+              },
+              "peak_memory_bytes": 659689472
+            }
+          ]
+        },
+        "second_look": {
+          "seconds": 1846.1872,
+          "peak_memory_bytes": 1523552256,
+          "under_1_gb": false,
+          "under_10_minutes": false,
+          "runs": [
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "memory_after_release_bytes": 195461120,
+              "pairs_read": 6345,
+              "model_calls": 17148,
+              "mean_tokens": 72.5931,
+              "groups": 225,
+              "seconds": {
+                "start": 1.1431,
+                "first_model": 10.2184,
+                "release": 0.217,
+                "second_model_load": 1.8226,
+                "reading": 1832.713,
+                "grouping": 0.0731,
+                "total": 1846.1872
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135639040,
+                "first_model": 660340736,
+                "release": 615747584,
+                "second_model_load": 1470304256,
+                "reading": 1499934720,
+                "grouping": 1523552256
+              },
+              "peak_memory_bytes": 1523552256
+            }
+          ]
+        }
+      }
+    },
+    "bge-reranker": {
+      "model": {
+        "name": "bge-reranker",
+        "kind": "reranker",
+        "licence": "Apache-2.0",
+        "upstream": "BAAI/bge-reranker-v2-m3",
+        "upstream_revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+        "max_tokens": 512,
+        "tokenizer": {
+          "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+          "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+          "path": "tokenizer.json",
+          "bytes": 17082900,
+          "sha256": "8bf8afbfd11306bd872018c53bfdf2e160a56f8edbcf49933324404791c148d3"
+        },
+        "onnx": {
+          "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+          "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+          "path": "onnx/model_quantized.onnx",
+          "bytes": 570727094,
+          "sha256": "912fc1215c2dbff6499700534bd8d31253af01573861abbfc43afd1fab6cce5d",
+          "bits": 8
+        },
+        "download_bytes": 587809994
+      },
+      "environment": {
+        "measured_at": "2026-12-22T18:54:29+00:00",
+        "repository_commit": "d8460bd0c56ed78fe300b4b26326bf00756b283e",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "logical_cpus": 4,
+          "memory_bytes": 16759398400,
+          "system": "Linux 7.0.0-1024-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.3.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "limits": {
+          "seconds": 600,
+          "peak_memory_bytes": 1000000000
+        },
+        "threads": 2,
+        "shipped": {
+          "seconds": 12.1618,
+          "peak_memory_bytes": 660877312,
+          "under_1_gb": true,
+          "under_10_minutes": true,
+          "runs": [
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 1.2018,
+                "first_model": 10.9601,
+                "total": 12.1618
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 136380416,
+                "first_model": 660877312
+              },
+              "peak_memory_bytes": 660877312
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 1.162,
+                "first_model": 11.0483,
+                "total": 12.2104
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 136454144,
+                "first_model": 661094400
+              },
+              "peak_memory_bytes": 661094400
+            },
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "seconds": {
+                "start": 1.1772,
+                "first_model": 10.8387,
+                "total": 12.0159
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135376896,
+                "first_model": 659648512
+              },
+              "peak_memory_bytes": 659648512
+            }
+          ]
+        },
+        "second_look": {
+          "seconds": 2620.9422,
+          "peak_memory_bytes": 1137913856,
+          "under_1_gb": false,
+          "under_10_minutes": false,
+          "runs": [
+            {
+              "threads": 2,
+              "proposals": 1000,
+              "compared": 992,
+              "groups_as_shipped": 153,
+              "memory_after_release_bytes": 195215360,
+              "pairs_read": 6345,
+              "model_calls": 17148,
+              "mean_tokens": 72.5931,
+              "groups": 126,
+              "seconds": {
+                "start": 1.1385,
+                "first_model": 10.937,
+                "release": 0.2416,
+                "second_model_load": 1.4954,
+                "reading": 2607.0743,
+                "grouping": 0.0554,
+                "total": 2620.9422
+              },
+              "peak_memory_by_stage_bytes": {
+                "start": 135634944,
+                "first_model": 659968000,
+                "release": 615473152,
+                "second_model_load": 1085734912,
+                "reading": 1106825216,
+                "grouping": 1137913856
+              },
+              "peak_memory_bytes": 1137913856
+            }
+          ]
+        }
+      }
+    }
+  }
+}
