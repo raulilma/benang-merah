@@ -284,6 +284,31 @@
   color: var(--ink-soft);
 }
 
+/*
+  The extension as a curator sees it, in step 5: a real screenshot, as tall as
+  a wiki page, so it stays narrow and links to itself at full size. It loads
+  only when the reader comes near it (tools/site_how.mjs).
+*/
+.how-shot {
+  max-width: 22rem;
+  margin: var(--space-s) 0 0;
+}
+
+.how-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.how-shot figcaption {
+  margin-top: var(--space-2xs);
+  font: var(--step--1)/1.55 var(--font-sans);
+  color: var(--ink-soft);
+}
+
 /* At the server's edge: the model comes in once, and nothing goes out to another service. */
 .how-gate {
   display: grid;

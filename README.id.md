@@ -46,7 +46,7 @@ uv run benang-merah report synthetic.clusters.json > laporan.md
 
 Bisa tidaknya sebuah wiki menjalankannya, dan apa yang dibutuhkan, ada di [daftar periksa](docs/compatibility.id.md) yang diisi bersama tuan rumah.
 
-![Situs demo: apa yang dilakukan Benang Merah, bahwa ini prototipe awal dengan data sintetis, pertanyaannya, catatan tentang kebetulan, dan tenunan usulan sebagai benang, dengan simpul merah untuk kelompoknya](docs/img/site-id.png)
+![Situs demo: apa yang dilakukan Benang Merah, apa yang sudah bisa dilakukan kurator di wiki, bahwa ini prototipe awal dengan data sintetis, pertanyaannya, catatan tentang kebetulan, dan tenunan usulan sebagai benang, dengan simpul merah untuk kelompoknya](docs/img/site-id.png)
 
 ## Kenapa
 

@@ -34,6 +34,7 @@
   margin-top: var(--space-s);
 }
 
+.reader__where,
 .reader__floor {
   max-width: 46rem;
   margin-top: var(--space-s);
@@ -43,6 +44,7 @@
   color: var(--ink-soft);
 }
 
+.reader__where b,
 .reader__floor b {
   font-weight: 600;
   color: var(--ink);
