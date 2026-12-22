@@ -162,6 +162,7 @@ SECOND_MODELS: dict[str, SecondModel] = {
                     bits=32,
                 ),
             ),
+            chosen="onnx/model_qint8_avx512_vnni.onnx",
         ),
         SecondModel(
             name="gte-reranker",
