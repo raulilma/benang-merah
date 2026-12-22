@@ -1,6 +1,6 @@
 {
   "experiment": "Second look: which ONNX file",
-  "description": "The exports of each second model, tried in the order of issue #367, against the scores of the model its authors published (second_look_upstream.json), on 400 pairs of NusaX validation sentences; one run for each kind of CPU met. The file used is the first that reaches a Pearson correlation of 0.98 in every run that checked it.",
+  "description": "The exports of each second model, tried in the order of issue #367, against the scores of the model its authors published (second_look_upstream.json), on 400 pairs of NusaX validation sentences; every run is kept, with its CPU. The file used is the first that reaches a Pearson correlation of 0.98 in every run that checked it.",
   "split": "valid",
   "seed": 20261203,
   "data": {
@@ -39,13 +39,13 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-22T14:38:19+00:00",
-        "repository_commit": "20af68ac93d71b2a0225e1dd162137fc2bee25f6",
+        "measured_at": "2026-12-22T14:43:02+00:00",
+        "repository_commit": "b58367b1be7f22774bb97334a3063b81d9069444",
         "code_changed_since_commit": false,
         "machine": {
-          "cpu": "AMD EPYC 9V74 80-Core Processor",
+          "cpu": "AMD EPYC 9V45 96-Core Processor",
           "logical_cpus": 4,
-          "memory_bytes": 16759394304,
+          "memory_bytes": 16759398400,
           "system": "Linux 7.0.0-1024-azure",
           "python_architecture": "x86_64",
           "rosetta": false
@@ -90,6 +90,40 @@
                 "bits": 8,
                 "graph_optimization": "all",
                 "milliseconds_per_pair": 188.8932,
+                "pearson": 0.998,
+                "largest_difference": 1.4836,
+                "passes": true
+              }
+            ]
+          },
+          {
+            "cpu": "AMD EPYC 9V45 96-Core Processor",
+            "cpu_features": ["avx", "avx2", "fma", "f16c", "avx512f", "avx512bw", "avx512vl", "avx512_vnni", "avx512_bf16", "avx_vnni"],
+            "onnxruntime": "1.32.0",
+            "threads": 4,
+            "checks": [
+              {
+                "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+                "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+                "path": "onnx/model_quantized.onnx",
+                "bytes": 570727094,
+                "sha256": "912fc1215c2dbff6499700534bd8d31253af01573861abbfc43afd1fab6cce5d",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 51.7826,
+                "pearson": 0.9982,
+                "largest_difference": 1.4581,
+                "passes": true
+              },
+              {
+                "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+                "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+                "path": "onnx/model_uint8.onnx",
+                "bytes": 570727094,
+                "sha256": "753fd4a83b13c66f06c3cdc8734397399b7301274900f34a36afa68589a4c1f9",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 91.3706,
                 "pearson": 0.998,
                 "largest_difference": 1.4836,
                 "passes": true
@@ -310,11 +344,11 @@
         }
       },
       "environment": {
-        "measured_at": "2026-12-22T14:35:23+00:00",
-        "repository_commit": "20af68ac93d71b2a0225e1dd162137fc2bee25f6",
+        "measured_at": "2026-12-22T14:42:55+00:00",
+        "repository_commit": "b58367b1be7f22774bb97334a3063b81d9069444",
         "code_changed_since_commit": false,
         "machine": {
-          "cpu": "AMD EPYC 9V45 96-Core Processor",
+          "cpu": "AMD EPYC 9V74 80-Core Processor",
           "logical_cpus": 4,
           "memory_bytes": 16759398400,
           "system": "Linux 7.0.0-1024-azure",
@@ -361,6 +395,40 @@
                 "bits": 8,
                 "graph_optimization": "all",
                 "milliseconds_per_pair": 9.6619,
+                "pearson": 0.9974,
+                "largest_difference": 0.8586,
+                "passes": true
+              }
+            ]
+          },
+          {
+            "cpu": "AMD EPYC 9V74 80-Core Processor",
+            "cpu_features": ["avx", "avx2", "fma", "f16c", "avx512f", "avx512bw", "avx512vl", "avx512_vnni", "avx512_bf16"],
+            "onnxruntime": "1.32.0",
+            "threads": 4,
+            "checks": [
+              {
+                "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+                "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+                "path": "onnx/model_qint8_avx512_vnni.onnx",
+                "bytes": 118620017,
+                "sha256": "1825907d6c1a9001ff78124780bbde20a614a8c3df3b63409cf3c72c6fe5c8b4",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 12.2111,
+                "pearson": 0.9977,
+                "largest_difference": 1.2037,
+                "passes": true
+              },
+              {
+                "repo": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+                "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+                "path": "onnx/model_quint8_avx2.onnx",
+                "bytes": 118620016,
+                "sha256": "6c2513767fb63d008a4377bef7a7a3555433d9436342bb53e35a3a72ffc52d4b",
+                "bits": 8,
+                "graph_optimization": "all",
+                "milliseconds_per_pair": 19.7317,
                 "pearson": 0.9974,
                 "largest_difference": 0.8586,
                 "passes": true
