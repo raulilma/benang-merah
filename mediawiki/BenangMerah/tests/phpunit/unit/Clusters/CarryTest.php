@@ -7,6 +7,7 @@ use MediaWiki\Extension\BenangMerah\Clusters\Carried;
 use MediaWiki\Extension\BenangMerah\Clusters\Carry;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersDocument;
 use MediaWiki\Extension\BenangMerah\Clusters\ClustersValidator;
+use MediaWiki\Extension\BenangMerah\Clusters\Curation;
 use MediaWiki\Extension\BenangMerah\Clusters\SchemaValidator;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -292,6 +293,42 @@ class CarryTest extends TestCase {
 		self::assertValid( $back );
 	}
 
+	public function testWhatWasTurnedDownFollowsAGroupThatIsKeptNoLonger() {
+		// g1 was kept only because g2 was merged into it, until a curator undid the merge.
+		$worked = Curation::apply( self::result( [
+			'g1' => [ 'AB', [ 'declined' => self::ids( 'C' ) ] ],
+			'g2' => [ 'DE', [ 'status' => 'merged', 'merged_into' => 'g1' ] ],
+		], 'C' ), 'unmerge', 'g2' )->data;
+		$next = self::result( [ 'g1' => [ 'DE' ], 'g2' => [ 'AB' ] ], 'C' );
+		$carried = Carry::carry( $worked, $next );
+		$this->assertSame( [], $carried->kept );
+		$this->assertSame( [ 'g1' => 'AB', 'g2' => 'DE' ], self::groups( $carried ) );
+		$this->assertSame( self::ids( 'C' ), ClustersDocument::getDeclined( self::group( $carried, 'g1' ) ) );
+		self::assertValid( $carried );
+		self::assertSameAgain( $carried, $next );
+
+		// So once a curator confirms g1 and the engine puts C with its proposals, nobody is asked again.
+		$confirmed = Curation::apply( $carried->data, 'confirm', 'g1' )->data;
+		$later = Carry::carry( $confirmed, self::result( [ 'g1' => [ 'ABC' ], 'g2' => [ 'DE' ] ], '' ) );
+		$this->assertSame( [], ClustersDocument::getSuggested( self::group( $later, 'g1' ) ) );
+		self::assertValid( $later );
+	}
+
+	public function testWhatWasTurnedDownForARemovedGroupStaysTurnedDownForTheGroupItWasMergedInto() {
+		$worked = self::result( [
+			'g1' => [ 'AB', [ 'status' => 'confirmed' ] ],
+			'g2' => [ 'CD', [ 'status' => 'merged', 'merged_into' => 'g1', 'declined' => self::ids( 'E' ) ] ],
+		], 'E' );
+		// D is withdrawn, so g2 is removed and C joins g1. The engine still puts E with C.
+		$next = self::result( [ 'g1' => [ 'AB' ], 'g2' => [ 'CE' ] ], '' );
+		$carried = Carry::carry( $worked, $next );
+		$this->assertSame( [ 'g1' => 'ABC' ], self::groups( $carried ) );
+		$this->assertSame( [], ClustersDocument::getSuggested( self::group( $carried, 'g1' ) ) );
+		$this->assertSame( self::ids( 'E' ), ClustersDocument::getDeclined( self::group( $carried, 'g1' ) ) );
+		self::assertValid( $carried );
+		self::assertSameAgain( $carried, $next );
+	}
+
 	public function testRejectedGroupsStayRejected() {
 		$worked = self::result( [ 'g1' => [ 'ABC', [ 'status' => 'rejected' ] ] ], 'D' );
 		$carried = Carry::carry( $worked, self::result( [ 'g1' => [ 'ABCD' ] ], '' ) );
@@ -418,6 +455,46 @@ class CarryTest extends TestCase {
 		$this->assertSame( [ [ 'lama g4', 'id' ] ], ClustersDocument::getKeywordLanguages( $g4 ),
 			'a kept group that lost no proposal keeps its words' );
 		$this->assertSame( [ 'id' => 'lama g4' ], ClustersDocument::getLabels( $g4 ) );
+		self::assertValid( $carried );
+		self::assertSameAgain( $carried, $next );
+	}
+
+	public function testAGroupThatTakesInTheLastOfAnotherTakesTheWordsOfTheSameNewGroup() {
+		$worked = self::result( [
+			'g1' => [ 'ABC', [ 'status' => 'confirmed' ] ],
+			'g2' => [ 'DE', [ 'status' => 'merged', 'merged_into' => 'g1' ] ],
+		], '' );
+		self::setWords( $worked, 'g1', 'lama' );
+		// C and E are withdrawn, so D joins A and B, which the engine now groups with it too.
+		$next = self::result( [ 'g1' => [ 'ABD' ] ], '' );
+		self::setWords( $next, 'g1', 'baru' );
+		$carried = Carry::carry( $worked, $next );
+		$this->assertSame( [ 'g1' => 'ABD' ], self::groups( $carried ) );
+		$g1 = self::group( $carried, 'g1' );
+		$this->assertSame( [ [ 'baru', 'id' ] ], ClustersDocument::getKeywordLanguages( $g1 ) );
+		$this->assertSame( [ 'id' => 'baru' ], ClustersDocument::getLabels( $g1 ) );
+		self::assertValid( $carried );
+		self::assertSameAgain( $carried, $next );
+	}
+
+	public function testKeptProposalsCountInTheLanguageTheirAuthorsCorrected() {
+		$worked = self::result( [ 'g1' => [ 'ABC', [ 'status' => 'confirmed' ] ] ], 'D', [
+			'moved' => [ self::P . 'D' => 'unique' ],
+		] );
+		// A and D are in Javanese: their authors had chosen Indonesian by mistake.
+		$next = self::result( [ 'g1' => [ 'BACD' ] ], '' );
+		foreach ( self::ids( 'AD' ) as $member ) {
+			$next->groups[0]->member_details->$member->lang = 'jv';
+		}
+		$next->groups[0]->languages = $next->summary->languages = (object)[ 'id' => 2, 'jv' => 2 ];
+		$carried = Carry::carry( $worked, $next );
+		$g1 = self::group( $carried, 'g1' );
+		$this->assertEquals( (object)[ 'id' => 2, 'jv' => 1 ], $g1->languages );
+		$this->assertSame( 'jv', $g1->member_details->{self::P . 'A'}->lang );
+		$this->assertSame( 'jv', $g1->representatives[0]->lang );
+		$this->assertSame( 0.5, $g1->cohesion, 'its proposals are the same' );
+		$this->assertSame( 'D', self::unique( $carried ) );
+		$this->assertSame( 'jv', $carried->data->unique[0]->lang );
 		self::assertValid( $carried );
 		self::assertSameAgain( $carried, $next );
 	}

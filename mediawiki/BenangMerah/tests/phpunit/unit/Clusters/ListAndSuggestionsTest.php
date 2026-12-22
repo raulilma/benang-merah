@@ -280,6 +280,22 @@ class ListAndSuggestionsTest extends TestCase {
 		self::assertStillValid( $in );
 	}
 
+	public function testWhatWasTurnedDownForAGroupThatAMoveRemovesStaysTurnedDownForTheGroupItWasMergedInto() {
+		$declined = Curation::apply( self::fixture(), 'decline', 'g1', [ 'proposals' => self::ids( '08' ) ] )->data;
+		$merged = Curation::apply( $declined, 'merge', 'g1', [ 'into' => 'g3' ] )->data;
+		( new ClustersDocument( $merged ) )->getGroup( 'g3' )->curation->suggested = self::ids( '08', '04' );
+		// One proposal left in g1, which joins g3, or none.
+		foreach ( [ [ '01', '02' ], [ '01', '02', '03' ] ] as $numbers ) {
+			$change = Curation::apply( $merged, 'move', 'g3',
+				[ 'proposals' => self::ids( ...$numbers ), 'into' => 'g2' ] );
+			$this->assertNull( ( new ClustersDocument( $change->data ) )->getGroup( 'g1' ) );
+			$group = self::group( $change, 'g3' );
+			$this->assertSame( self::ids( '08' ), $group->curation->declined );
+			$this->assertSame( self::ids( '04' ), $group->curation->suggested, 'a proposal is never both' );
+			self::assertStillValid( $change );
+		}
+	}
+
 	public function testUndeclineTakesTheRecordBackAndLeavesTheProposalWhereItIs() {
 		$declined = Curation::apply( self::fixture(), 'decline', 'g1', [ 'proposals' => self::ids( '08', '04' ) ] )
 			->data;

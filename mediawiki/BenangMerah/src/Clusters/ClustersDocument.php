@@ -530,6 +530,27 @@ class ClustersDocument {
 	}
 
 	/**
+	 * @return bool Whether curators worked on the result, so that an import has
+	 *  their work to carry over (see Carry) instead of replacing the page
+	 */
+	public function hasCuration(): bool {
+		if ( $this->getMoved() || $this->getUncarried() ) {
+			return true;
+		}
+		foreach ( $this->getGroups() as $group ) {
+			if ( self::isCuratorLabel( $group )
+				|| self::getStatus( $group ) !== 'auto'
+				|| ( $group->curation->priority ?? false ) === true
+				|| self::getNote( $group ) !== ''
+				|| self::getDeclined( $group )
+			) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * @param string $groupId
 	 * @return stdClass|null The entry on the list of decisions an import could
 	 *  not carry over that gives this group id, if there is one

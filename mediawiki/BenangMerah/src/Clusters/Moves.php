@@ -337,17 +337,8 @@ final class Moves {
 		$group->size = count( $group->members );
 		// A proposal suggested for the group, or turned down for it, is neither
 		// once it is in.
-		foreach ( [ 'suggested', 'declined' ] as $field ) {
-			$listed = self::stringList( $group->curation->$field ?? [] );
-			if ( in_array( $responseId, $listed, true ) ) {
-				$listed = array_values( array_diff( $listed, [ $responseId ] ) );
-				if ( $listed ) {
-					$group->curation->$field = $listed;
-				} else {
-					unset( $group->curation->$field );
-				}
-			}
-		}
+		self::setRecord( $group, 'suggested', array_diff( ClustersDocument::getSuggested( $group ), [ $responseId ] ) );
+		self::setRecord( $group, 'declined', array_diff( ClustersDocument::getDeclined( $group ), [ $responseId ] ) );
 		// A result that gives no details for the group's members gets none for this one either.
 		if ( isset( $group->member_details ) && $group->member_details instanceof stdClass ) {
 			$group->member_details->$responseId = (object)[ 'lang' => $lang ];
@@ -419,6 +410,18 @@ final class Moves {
 			$this->data->groups, static fn ( stdClass $other ) => $other !== $group
 		) );
 		$this->removed[$id] = true;
+		$target = ClustersDocument::getStatus( $group ) === 'merged'
+			? (string)$group->curation->merged_into
+			: ClustersDocument::UNIQUE;
+		$into = $this->group( $target );
+		if ( $into ) {
+			// What was turned down for it stays turned down for the group it was merged into.
+			$declined = array_diff( array_unique( array_merge(
+				ClustersDocument::getDeclined( $into ), ClustersDocument::getDeclined( $group )
+			) ), $into->members );
+			self::setRecord( $into, 'declined', $declined );
+			self::setRecord( $into, 'suggested', array_diff( ClustersDocument::getSuggested( $into ), $declined ) );
+		}
 		$last = $group->members[0] ?? null;
 		if ( $last === null ) {
 			$this->more[] = [ 'benangmerah-editsummary-removed-empty', [ $id ] ];
@@ -428,9 +431,6 @@ final class Moves {
 		if ( $lang === null ) {
 			throw new CurationException( 'benangmerah-error-move-nolang', [ $last ] );
 		}
-		$target = ClustersDocument::getStatus( $group ) === 'merged'
-			? (string)$group->curation->merged_into
-			: ClustersDocument::UNIQUE;
 		$this->putIn( $last, $lang, $target );
 		// No curator chose where it went, so the record of moves leaves it out.
 		$this->recordMove( $last, null );
@@ -511,11 +511,16 @@ final class Moves {
 	}
 
 	/**
-	 * @param mixed $value
-	 * @return string[]
+	 * @param stdClass $group
+	 * @param string $field suggested or declined
+	 * @param string[] $proposals None takes the field away
 	 */
-	private static function stringList( $value ): array {
-		return is_array( $value ) ? array_values( array_filter( $value, 'is_string' ) ) : [];
+	private static function setRecord( stdClass $group, string $field, array $proposals ): void {
+		if ( $proposals ) {
+			$group->curation->$field = array_values( $proposals );
+		} else {
+			unset( $group->curation->$field );
+		}
 	}
 
 	/**
