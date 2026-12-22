@@ -559,6 +559,9 @@ MODELS: dict[str, ModelSpec] = {
             # accepts 8192 tokens; 512 keeps memory bounded, as for BGE M3.
             max_tokens=512,
             graph_optimization="basic",
+            group_floor=0.29,
+            raw_group_floor=0.66,
+            neighbour_floor=0.29,
         ),
         ModelSpec(
             name="arctic-m-v2",
