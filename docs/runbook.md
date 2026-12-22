@@ -62,7 +62,7 @@ COMMIT=$(git -C /opt/benang-merah rev-parse HEAD)
 echo "$COMMIT"
 ```
 
-The first `echo` prints the number of the release, such as `0.3.0`, and the second the commit your copy holds. Git says the copy is in "detached HEAD" state, which is as it should be for a release.
+The first `echo` prints the number of the release, such as `0.3.1`, and the second the commit your copy holds. Git says the copy is in "detached HEAD" state, which is as it should be for a release.
 
 Check the copy before anything in it runs. GitHub built the files of each release from its tag and signed a record of the commit they were built from, the build provenance attestation that [CHANGELOG.md](../CHANGELOG.md) describes. When that record names the commit your copy holds, your copy is exactly the code of the release: nothing changed it on the way, and nobody has moved the tag since.
 
