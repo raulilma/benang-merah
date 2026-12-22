@@ -303,7 +303,10 @@ def test_only_the_pairs_read_change(
     read = np.zeros_like(before, dtype=bool)
     read[pairs[:, 0], pairs[:, 1]] = read[pairs[:, 1], pairs[:, 0]] = True
     assert np.array_equal(sims[~read], before[~read])
-    assert np.array_equal(sims, sims.T)
+    # A score counts both ways round. The rest is the engine's own product, which on some
+    # CPUs differs from its transpose in the last bit.
+    assert np.array_equal(sims[read], sims.T[read])
+    assert np.allclose(sims, sims.T, rtol=0, atol=1e-12)
     assert np.abs(sims).max() <= 1.0
     a, b = pairs[0]
     texts = second_look.texts_read(case)
