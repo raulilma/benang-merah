@@ -36,7 +36,7 @@ Contoh-contoh di panduan ini memakai tempat-tempat berikut. Kalau server Anda be
 | Apa | Contoh di panduan ini |
 |---|---|
 | Kode Benang Merah | `/opt/benang-merah` |
-| Folder MediaWiki, tempat `LocalSettings.php` | `/var/www/mediawiki` |
+| Folder MediaWiki, yang memuat `LocalSettings.php` | `/var/www/mediawiki` |
 | Pengguna server web, yang menjalankan putaran | `www-data` (Debian dan Ubuntu) |
 | Pengaturan putaran | `/etc/benang-merah/round.conf` |
 | Folder kerja: log, model, berkas putaran | `/var/lib/benang-merah` |
@@ -68,7 +68,7 @@ wfLoadExtension( 'BenangMerah' );
 
 Sebelum ekspor pertama, atur juga di `LocalSettings.php`: ruang nama mana yang memuat usulan, properti mana yang memuat setiap kolom usulan, mode persetujuannya, dan siapa yang memerlukan [catatan wali](#catatan-wali). Semua itu dijelaskan di [README ekstensi](../mediawiki/README.md#configuration) (bahasa Inggris), termasuk bagian [Privasi](../mediawiki/README.md#privacy), yang perlu dibaca lebih dulu.
 
-Lalu jalankan `update.php`, yang membuat tiga tabel ekstensi: satu tempat Benang Merah mencatat jawaban setiap revisi baru sebuah usulan saat revisi itu disimpan, satu untuk temuan pemeriksaan mesin, yang hanya dilihat kurator, dan satu yang memberi tahu kotak bacaan hasil mana saja yang menyebut sebuah usulan. Setelah itu, catat jawaban revisi yang disimpan sebelumnya, sekali saja, sebelum ada yang mengubah templat tanggapan:
+Lalu jalankan `update.php`, yang membuat tiga tabel ekstensi: satu tempat Benang Merah mencatat jawaban setiap revisi baru sebuah usulan saat revisi itu disimpan, satu untuk temuan pemeriksaan mesin, yang hanya dilihat kurator, dan satu yang memberi tahu kotak bacaan hasil mana saja yang menyebut sebuah usulan. Setelah itu, catat jawaban revisi yang disimpan sebelumnya, sekali saja, sebelum ada yang mengubah templat respons:
 
 ```sh
 cd /var/www/mediawiki
@@ -119,7 +119,7 @@ Satu pengaturan per baris, ditulis `NAMA=nilai`. Baris yang diawali `#` hanya ca
 | `ENGINE` | Program mesin, `/opt/benang-merah/engine/.venv/bin/benang-merah`. |
 | `OFFLINE` | `yes`: putaran tidak pernah memakai jaringan, jadi model harus sudah diunduh (langkah 6). `no`: kalau model belum ada, putaran pertama mengunduhnya sendiri. |
 | `QUESTION` | Tidak wajib. Berkas pertanyaan yang ditulis sendiri, dipakai sebagai ganti yang ditulis ekspor (lihat [Pertanyaan Wikithon](#pertanyaan-wikithon)). |
-| `DICTIONARY`, `NEEDS_CARE` | Tidak wajib. Daftar kata komunitas untuk bantuan membaca dan kata kunci, dan daftar kata yang perlu perhatian ([README mesin, dalam bahasa Inggris](../engine/README.md#group-proposals)). |
+| `DICTIONARY`, `NEEDS_CARE` | Tidak wajib. Daftar kata komunitas untuk alat bantu baca dan kata kunci, serta daftar kata komunitas yang perlu perhatian ([README mesin, dalam bahasa Inggris](../engine/README.md#group-proposals)). |
 | `SAVE_AS` | Tidak wajib. Pengguna wiki yang tercatat menyimpan hasil. Bawaannya `Maintenance script`. |
 | `TIME_LIMIT` | Tidak wajib. Berapa lama tiap langkah putaran boleh berjalan sebelum dihentikan, bersama putarannya: dalam detik, atau dalam menit atau jam dengan `m` atau `h`, misalnya `45m`. Bawaannya `1h`. Unduhan pertama model ikut dihitung dalam langkah pengelompokan. |
 | `PHP`, `MODEL`, `MODELS` | Tidak wajib. Program PHP (bawaan `php`), model mesin (bawaan `e5-small`; `e5-small-fp32` memberi kelompok yang sama di komputer mana pun, dengan unduhan lebih besar dan memori lebih banyak, lihat [tempat mesin berjalan](compatibility.id.md#6-tempat-mesin-berjalan)), dan folder modelnya (bawaan `models` di dalam `WORK`). |
@@ -154,7 +154,7 @@ Perintah di panduan ini tidak menyebut `--config`, karena `round.sh` membaca `/e
 
 ## Pertanyaan Wikithon
 
-Mesin perlu tahu pertanyaan Wikithon, dalam setiap bahasa yang dipakai untuk menanyakannya, supaya hasilnya bisa menampilkannya. Ekspor menuliskannya sendiri dari halaman Wikithon, kalau halaman itu menyimpan pertanyaannya sebagai properti Semantic MediaWiki. Bawaannya, properti itu bernama `Wikithon question id`, `Wikithon question ban`, dan `Wikithon question en`. Contohnya, di halaman `Wikithon:Sampah_Upacara`:
+Mesin perlu tahu pertanyaan Wikithon, dalam setiap bahasa yang dipakai untuk menanyakannya, supaya hasilnya bisa menampilkannya. Ekspor menuliskannya sendiri dari halaman Wikithon, kalau halaman itu menyimpan pertanyaannya sebagai properti Semantic MediaWiki. Secara bawaan, properti itu bernama `Wikithon question id`, `Wikithon question ban`, dan `Wikithon question en`. Contohnya, di halaman `Wikithon:Sampah_Upacara`:
 
 ```
 {{#set:Wikithon question id=Bagaimana sampah upacara bisa dikurangi?
@@ -190,9 +190,9 @@ Banyak penulis dalam sebuah Wikithon belum berusia 18 tahun. Bagi mereka, "ya" d
 
 Tentukan bersama tuan rumah usulan mana yang memerlukan catatan itu, dengan `$wgBenangMerahGuardianRecord` di `LocalSettings.php`:
 
-- `'under18'`, bawaannya: setiap usulan yang halamannya pernah memuat rentang usia di bawah 18 tahun, atau pernah tidak memuat rentang usia apa pun. Bila `$wgBenangMerahAgeBandProperty` tidak diisi, seperti bawaannya, itu berarti setiap usulan.
+- `'under18'`, yang menjadi bawaan: setiap usulan yang halamannya pernah memuat rentang usia di bawah 18 tahun, atau pernah tidak memuat rentang usia apa pun. Bila `$wgBenangMerahAgeBandProperty` tidak diisi, seperti bawaannya, itu berarti setiap usulan.
 - `'all'`: setiap usulan. Pilih ini untuk Wikithon pelajar sekolah.
-- `'none'`: tidak ada usulan. Pilih ini hanya untuk Wikithon yang semua penulisnya sudah 18 tahun atau lebih, atau bila proses tuan rumah sendiri sudah mendapat persetujuan setiap wali sebelum ada yang menulis.
+- `'none'`: tidak ada usulan. Pilih ini hanya untuk Wikithon yang semua penulisnya sudah berusia 18 tahun ke atas, atau bila proses tuan rumah sendiri sudah mendapat persetujuan setiap wali sebelum ada yang menulis.
 
 **Jauhkan usia dari wiki.** Rentang usia di formulir bersifat publik: siapa pun bisa membacanya di teks halaman, riwayatnya, kueri Semantic MediaWiki, dan API. Untuk Wikithon apa pun yang terbuka bagi pelajar sekolah, jangan taruh di halaman: biarkan `$wgBenangMerahAgeBandProperty` tidak diisi, seperti bawaannya, dan ambil usia setiap penulis dari pendaftaran tuan rumah sendiri. Setiap usulan lalu menunggu salah satu dari dua catatan kurator: bahwa orang tua atau wali setuju, atau bahwa penulisnya sudah berusia 18 tahun ke atas. Ini disengaja: tidak ada yang dipakai berdasarkan tebakan. Bila rentang usia tetap ada di halaman, sebutkan propertinya di `$wgBenangMerahAgeBandProperty` (Semantic MediaWiki yang membacanya) dan tanyakan hanya "di bawah 18" atau "18 ke atas". Meski begitu, rentang usia hanya dihitung bila pembuat halaman mengisi 18 ke atas di setiap revisi: satu revisi saja yang di bawah 18, atau kosong, termasuk suntingan orang lain, membuat usulan itu tetap menunggu sampai kurator mencatatnya.
 
@@ -368,7 +368,7 @@ sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
 
 - `git pull` memperbarui ekstensi, mesin, dan `round.sh` sekaligus, karena wiki memakai ekstensi lewat tautan ke folder ini. Baca dulu perubahan di [README ekstensi](../mediawiki/README.md) (bahasa Inggris), terutama bagian Configuration dan Privacy.
 - `uv sync --locked` menyesuaikan paket Python mesin dengan versi barunya.
-- Jalankan `update.php` setiap kali memperbarui, seperti untuk ekstensi apa pun: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. Pembaruan yang pertama kali mencatat jawaban persetujuan setiap revisi saat disimpan membuat tabel untuk itu; tepat setelah pembaruan tersebut, jalankan `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` sekali, sebelum ada yang mengubah templat tanggapan. Jalankan lagi tepat setelah pembaruan yang pertama kali mencatat rentang usia setiap revisi, yang menambah satu kolom ke tabel itu: perintah ini mengisi rentang usia revisi yang dicatat sebelumnya. Kalau dijalankan lagi, perintah ini hanya mencatat yang masih kurang. Revisi yang disimpan sejak jawaban mulai dicatat tidak pernah dibacanya sekarang, kecuali revisi itu disebut dengan `--pages` atau `--revisions`.
+- Jalankan `update.php` setiap kali memperbarui, seperti untuk ekstensi apa pun: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. Pembaruan yang pertama kali mencatat jawaban persetujuan setiap revisi saat disimpan membuat tabel untuk itu; tepat setelah pembaruan tersebut, jalankan `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` sekali, sebelum ada yang mengubah templat respons. Jalankan lagi tepat setelah pembaruan yang pertama kali mencatat rentang usia setiap revisi, yang menambah satu kolom ke tabel itu: perintah ini mengisi rentang usia revisi yang dicatat sebelumnya. Kalau dijalankan lagi, perintah ini hanya mencatat yang masih kurang. Revisi yang disimpan sejak jawaban mulai dicatat tidak pernah dibacanya sekarang, kecuali revisi itu disebut dengan `--pages` atau `--revisions`.
 - Kalau `--check` menyebutkan bahwa modelnya belum diunduh, berarti versi baru memakai model lain: jalankan `--fetch-model` sekali lagi.
 - Kalau `benang-merah-round.service` atau `.timer` di folder `mediawiki/round` berubah, salin lagi ke `/etc/systemd/system/` dan jalankan `sudo systemctl daemon-reload`.
 
@@ -430,8 +430,8 @@ Benang Merah menyimpan lebih dari sekadar halamannya di wiki: tiga tabel, log ya
 
 7. **Bersihkan cache uv**, dengan akun yang memasangnya: `uv cache clean`. Untuk menghapus uv sendiri, ikuti [panduannya](https://docs.astral.sh/uv/getting-started/installation/#uninstallation).
 
-Yang tetap ada di wiki: halaman-halaman usulan, persis seperti ditulis penulisnya, beserta kategori persetujuan dan pilihan keluar; log MediaWiki sendiri tentang halaman hasil, yang menyebut nama Wikithon dan siapa yang membuat, mengimpor, memindahkan, melindungi, atau menghapus setiap halaman, seperti untuk halaman apa pun; log persetujuan, kalau tuan rumah menyimpannya; ringkasan suntingan dan alasan yang juga dipakai di tempat lain di wiki, karena MediaWiki menyimpan setiap teks sekali saja untuk semua yang memakainya; dan catatan MediaWiki tentang siapa yang pernah menjadi kurator. Cache MediaWiki membuang isinya tentang hasil begitu kedaluwarsa, dan entri milik ekstensi di sana kedaluwarsa dalam seminggu, kecuali catatan kapan tiap hasil terakhir berubah, yang hanya berisi waktu dan nomor halaman dan disimpan setahun. Kalau cache objek menolak pembersihan entri itu, pembersihannya menunggu di antrean pekerjaan sampai dijalankan, sebagai pekerjaan yang hanya berisi nomor halaman; yang masih menunggu setelah ekstensi dicabut tetap ada sampai dihapus dengan `sudo -u www-data php maintenance/run.php manageJobs --type=benangMerahPurgeDecisions --action=delete`. Cadangan yang dibuat sebelumnya masih memuat semuanya: hapuslah sesuai aturan tuan rumah tentang cadangan.
+Yang tetap ada di wiki: halaman-halaman usulan, persis seperti ditulis penulisnya, beserta kategori persetujuan dan kategori pilihan keluar; log MediaWiki sendiri tentang halaman hasil, yang menyebut nama Wikithon dan siapa yang membuat, mengimpor, memindahkan, melindungi, atau menghapus setiap halaman, seperti untuk halaman apa pun; log persetujuan, kalau tuan rumah menyimpannya; ringkasan suntingan dan alasan yang juga dipakai di tempat lain di wiki, karena MediaWiki menyimpan setiap teks sekali saja untuk semua yang memakainya; dan catatan MediaWiki tentang siapa yang pernah menjadi kurator. Cache MediaWiki membuang isinya tentang hasil begitu kedaluwarsa, dan entri milik ekstensi di sana kedaluwarsa dalam seminggu, kecuali catatan kapan tiap hasil terakhir berubah, yang hanya berisi waktu dan nomor halaman dan disimpan setahun. Kalau cache objek menolak pembersihan entri itu, pembersihannya menunggu di antrean pekerjaan sampai dijalankan, sebagai pekerjaan yang hanya berisi nomor halaman; yang masih menunggu setelah ekstensi dilepas tetap ada sampai dihapus dengan `sudo -u www-data php maintenance/run.php manageJobs --type=benangMerahPurgeDecisions --action=delete`. Cadangan yang dibuat sebelumnya masih memuat semuanya: hapuslah sesuai aturan tuan rumah tentang cadangan.
 
 ## Lisensi
 
-Dokumen ini dilisensikan dengan [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt).
+Dokumen ini berlisensi [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt).
