@@ -617,6 +617,9 @@ MODELS: dict[str, ModelSpec] = {
             # The card's prompts for queries and documents are empty. The model
             # accepts 32768 tokens; 512 keeps memory bounded.
             max_tokens=512,
+            group_floor=0.29,
+            raw_group_floor=0.88,
+            neighbour_floor=0.29,
         ),
         ModelSpec(
             name="mpnet-base",
@@ -644,6 +647,9 @@ MODELS: dict[str, ModelSpec] = {
             pooling="mean",
             # As its sentence-transformers configuration sets.
             max_tokens=128,
+            group_floor=0.45,
+            raw_group_floor=0.76,
+            neighbour_floor=0.45,
         ),
         ModelSpec(
             name="hash",

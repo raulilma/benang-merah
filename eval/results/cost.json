@@ -1700,6 +1700,448 @@
           }
         }
       }
+    },
+    "granite-97m": {
+      "model": {
+        "name": "granite-97m",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Granite Embedding 97M multilingual R2: 12 layers, 384 dimensions, CLS pooling.",
+        "licence": "Apache-2.0",
+        "upstream": "ibm-granite/granite-embedding-97m-multilingual-r2",
+        "upstream_revision": "d0638e6c9b1f30388df3fd3187951b547c422883",
+        "dim": 384,
+        "pooling": "cls",
+        "prefix": "",
+        "max_tokens": 512,
+        "download_bytes": 415306280,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "ibm-granite/granite-embedding-97m-multilingual-r2",
+          "revision": "d0638e6c9b1f30388df3fd3187951b547c422883",
+          "path": "onnx/model.onnx",
+          "bytes": 390004608,
+          "sha256": "68e592b160673d30250824c1116bc6ab33f70efb22b97c9e1d7ce1e69c1c9d70"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-22T03:37:01+00:00",
+        "repository_commit": "22bfd0637366fd73edfc136a67a45a26db73635e",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+          "logical_cpus": 4,
+          "memory_bytes": 16758362112,
+          "system": "Linux 7.0.0-1024-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.2.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "onnx_bytes": 390004608,
+        "download_bytes": 415306280,
+        "threads": {
+          "1": {
+            "workload": "sentences",
+            "threads": 1,
+            "texts": 1000,
+            "batch_size": 1,
+            "mean_characters": 150.658,
+            "mean_tokens": 45.942,
+            "load_seconds": 1.1633,
+            "encode_seconds": [16.556, 16.8893, 16.7941],
+            "encode_seconds_median": 16.7941,
+            "texts_per_second": 59.5447,
+            "baseline_memory_bytes": 166432768,
+            "memory_after_load_bytes": 791351296,
+            "peak_memory_bytes": 791351296,
+            "peak_rss_bytes": 791351296,
+            "load_average_1min": {
+              "before": 4.9971,
+              "after": 2.6284
+            }
+          },
+          "2": {
+            "workload": "sentences",
+            "threads": 2,
+            "texts": 1000,
+            "batch_size": 1,
+            "mean_characters": 150.658,
+            "mean_tokens": 45.942,
+            "load_seconds": 1.1491,
+            "encode_seconds": [10.7582, 10.8635, 10.6762],
+            "encode_seconds_median": 10.7582,
+            "texts_per_second": 92.9521,
+            "baseline_memory_bytes": 166432768,
+            "memory_after_load_bytes": 791293952,
+            "peak_memory_bytes": 791293952,
+            "peak_rss_bytes": 791293952,
+            "load_average_1min": {
+              "before": 2.6284,
+              "after": 2.3486
+            }
+          }
+        },
+        "paragraphs": {
+          "1": {
+            "workload": "paragraphs",
+            "threads": 2,
+            "texts": 100,
+            "batch_size": 1,
+            "mean_characters": 1261.82,
+            "mean_tokens": 369.51,
+            "load_seconds": 1.1412,
+            "encode_seconds": [10.3329],
+            "encode_seconds_median": 10.3329,
+            "texts_per_second": 9.6778,
+            "baseline_memory_bytes": 166432768,
+            "memory_after_load_bytes": 790245376,
+            "peak_memory_bytes": 790245376,
+            "peak_rss_bytes": 790245376,
+            "load_average_1min": {
+              "before": 2.3486,
+              "after": 2.2705
+            }
+          },
+          "32": {
+            "workload": "paragraphs",
+            "threads": 2,
+            "texts": 100,
+            "batch_size": 32,
+            "mean_characters": 1261.82,
+            "mean_tokens": 369.51,
+            "load_seconds": 1.1502,
+            "encode_seconds": [14.5376],
+            "encode_seconds_median": 14.5376,
+            "texts_per_second": 6.8787,
+            "baseline_memory_bytes": 166432768,
+            "memory_after_load_bytes": 790384640,
+            "peak_memory_bytes": 3269046272,
+            "peak_rss_bytes": 3269046272,
+            "load_average_1min": {
+              "before": 2.2705,
+              "after": 2.416
+            }
+          }
+        },
+        "default_on_this_machine": {
+          "model": "e5-small",
+          "onnx_bytes": 118308185,
+          "download_bytes": 135390915,
+          "threads": {
+            "1": {
+              "workload": "sentences",
+              "threads": 1,
+              "texts": 1000,
+              "batch_size": 1,
+              "mean_characters": 150.658,
+              "mean_tokens": 47.712,
+              "load_seconds": 2.1062,
+              "encode_seconds": [4.6171, 4.5812, 4.5726],
+              "encode_seconds_median": 4.5812,
+              "texts_per_second": 218.282,
+              "baseline_memory_bytes": 166432768,
+              "memory_after_load_bytes": 543817728,
+              "peak_memory_bytes": 552804352,
+              "peak_rss_bytes": 552804352,
+              "load_average_1min": {
+                "before": 2.3022,
+                "after": 2.0132
+              }
+            },
+            "2": {
+              "workload": "sentences",
+              "threads": 2,
+              "texts": 1000,
+              "batch_size": 1,
+              "mean_characters": 150.658,
+              "mean_tokens": 47.712,
+              "load_seconds": 0.5699,
+              "encode_seconds": [4.248, 4.2344, 4.2054],
+              "encode_seconds_median": 4.2344,
+              "texts_per_second": 236.1622,
+              "baseline_memory_bytes": 166432768,
+              "memory_after_load_bytes": 541212672,
+              "peak_memory_bytes": 551305216,
+              "peak_rss_bytes": 551305216,
+              "load_average_1min": {
+                "before": 2.0132,
+                "after": 2.0098
+              }
+            }
+          },
+          "paragraphs": {
+            "1": {
+              "workload": "paragraphs",
+              "threads": 2,
+              "texts": 100,
+              "batch_size": 1,
+              "mean_characters": 1261.82,
+              "mean_tokens": 362.18,
+              "load_seconds": 0.5657,
+              "encode_seconds": [2.9557],
+              "encode_seconds_median": 2.9557,
+              "texts_per_second": 33.833,
+              "baseline_memory_bytes": 166432768,
+              "memory_after_load_bytes": 540323840,
+              "peak_memory_bytes": 603246592,
+              "peak_rss_bytes": 603246592,
+              "load_average_1min": {
+                "before": 2.0098,
+                "after": 2.0088
+              }
+            },
+            "32": {
+              "workload": "paragraphs",
+              "threads": 2,
+              "texts": 100,
+              "batch_size": 32,
+              "mean_characters": 1261.82,
+              "mean_tokens": 362.18,
+              "load_seconds": 0.5597,
+              "encode_seconds": [5.0545],
+              "encode_seconds_median": 5.0545,
+              "texts_per_second": 19.7845,
+              "baseline_memory_bytes": 166432768,
+              "memory_after_load_bytes": 540200960,
+              "peak_memory_bytes": 1594605568,
+              "peak_rss_bytes": 1594605568,
+              "load_average_1min": {
+                "before": 2.0088,
+                "after": 2.0068
+              }
+            }
+          }
+        }
+      }
+    },
+    "mpnet-base": {
+      "model": {
+        "name": "mpnet-base",
+        "backend": "onnx",
+        "baseline": false,
+        "description": "Paraphrase multilingual MPNet base v2: 12 layers, 768 dimensions, mean pooling.",
+        "licence": "Apache-2.0",
+        "upstream": "sentence-transformers/paraphrase-multilingual-mpnet-base-v2",
+        "upstream_revision": "4328cf26390c98c5e3c738b4460a05b95f4911f5",
+        "dim": 768,
+        "pooling": "mean",
+        "prefix": "",
+        "max_tokens": 128,
+        "download_bytes": 287801077,
+        "registry_threshold": null,
+        "onnx": {
+          "repo": "sentence-transformers/paraphrase-multilingual-mpnet-base-v2",
+          "revision": "4328cf26390c98c5e3c738b4460a05b95f4911f5",
+          "path": "onnx/model_qint8_avx512_vnni.onnx",
+          "bytes": 278719559,
+          "sha256": "88784a4b95fd6a28e3b3b307578e2c4d12d8d550bf55d68257c8e2283f1ee901"
+        }
+      },
+      "environment": {
+        "measured_at": "2026-12-22T03:36:32+00:00",
+        "repository_commit": "22bfd0637366fd73edfc136a67a45a26db73635e",
+        "code_changed_since_commit": false,
+        "machine": {
+          "cpu": "Intel(R) Xeon(R) 6973P-C",
+          "logical_cpus": 4,
+          "memory_bytes": 16758362112,
+          "system": "Linux 7.0.0-1024-azure",
+          "python_architecture": "x86_64",
+          "rosetta": false
+        },
+        "software": {
+          "python": "3.12.16",
+          "benang-merah": "0.2.0",
+          "numpy": "2.5.5",
+          "onnxruntime": "1.32.0",
+          "tokenizers": "0.23.3"
+        }
+      },
+      "result": {
+        "onnx_bytes": 278719559,
+        "download_bytes": 287801077,
+        "threads": {
+          "1": {
+            "workload": "sentences",
+            "threads": 1,
+            "texts": 1000,
+            "batch_size": 1,
+            "mean_characters": 150.658,
+            "mean_tokens": 44.654,
+            "load_seconds": 0.7975,
+            "encode_seconds": [13.5054, 13.1576, 12.6836],
+            "encode_seconds_median": 13.1576,
+            "texts_per_second": 76.0018,
+            "baseline_memory_bytes": 166469632,
+            "memory_after_load_bytes": 693878784,
+            "peak_memory_bytes": 715452416,
+            "peak_rss_bytes": 715452416,
+            "load_average_1min": {
+              "before": 5.3276,
+              "after": 3.2183
+            }
+          },
+          "2": {
+            "workload": "sentences",
+            "threads": 2,
+            "texts": 1000,
+            "batch_size": 1,
+            "mean_characters": 150.658,
+            "mean_tokens": 44.654,
+            "load_seconds": 0.803,
+            "encode_seconds": [9.9015, 9.4731, 9.3082],
+            "encode_seconds_median": 9.4731,
+            "texts_per_second": 105.5625,
+            "baseline_memory_bytes": 166469632,
+            "memory_after_load_bytes": 694759424,
+            "peak_memory_bytes": 717774848,
+            "peak_rss_bytes": 717774848,
+            "load_average_1min": {
+              "before": 3.2183,
+              "after": 2.7373
+            }
+          }
+        },
+        "paragraphs": {
+          "1": {
+            "workload": "paragraphs",
+            "threads": 2,
+            "texts": 100,
+            "batch_size": 1,
+            "mean_characters": 1261.82,
+            "mean_tokens": 128.0,
+            "load_seconds": 0.7884,
+            "encode_seconds": [2.1571],
+            "encode_seconds_median": 2.1571,
+            "texts_per_second": 46.3586,
+            "baseline_memory_bytes": 166469632,
+            "memory_after_load_bytes": 693776384,
+            "peak_memory_bytes": 706564096,
+            "peak_rss_bytes": 706564096,
+            "load_average_1min": {
+              "before": 2.7373,
+              "after": 2.999
+            }
+          },
+          "32": {
+            "workload": "paragraphs",
+            "threads": 2,
+            "texts": 100,
+            "batch_size": 32,
+            "mean_characters": 1261.82,
+            "mean_tokens": 128.0,
+            "load_seconds": 0.7788,
+            "encode_seconds": [1.8823],
+            "encode_seconds_median": 1.8823,
+            "texts_per_second": 53.1272,
+            "baseline_memory_bytes": 166469632,
+            "memory_after_load_bytes": 693809152,
+            "peak_memory_bytes": 1024233472,
+            "peak_rss_bytes": 1024233472,
+            "load_average_1min": {
+              "before": 2.999,
+              "after": 2.9995
+            }
+          }
+        },
+        "default_on_this_machine": {
+          "model": "e5-small",
+          "onnx_bytes": 118308185,
+          "download_bytes": 135390915,
+          "threads": {
+            "1": {
+              "workload": "sentences",
+              "threads": 1,
+              "texts": 1000,
+              "batch_size": 1,
+              "mean_characters": 150.658,
+              "mean_tokens": 47.712,
+              "load_seconds": 1.1782,
+              "encode_seconds": [4.8253, 4.2677, 4.5835],
+              "encode_seconds_median": 4.5835,
+              "texts_per_second": 218.1715,
+              "baseline_memory_bytes": 166469632,
+              "memory_after_load_bytes": 543248384,
+              "peak_memory_bytes": 552108032,
+              "peak_rss_bytes": 552108032,
+              "load_average_1min": {
+                "before": 2.9995,
+                "after": 2.6978
+              }
+            },
+            "2": {
+              "workload": "sentences",
+              "threads": 2,
+              "texts": 1000,
+              "batch_size": 1,
+              "mean_characters": 150.658,
+              "mean_tokens": 47.712,
+              "load_seconds": 0.557,
+              "encode_seconds": [4.2783, 4.3454, 4.2631],
+              "encode_seconds_median": 4.2783,
+              "texts_per_second": 233.74,
+              "baseline_memory_bytes": 166469632,
+              "memory_after_load_bytes": 540315648,
+              "peak_memory_bytes": 552181760,
+              "peak_rss_bytes": 552181760,
+              "load_average_1min": {
+                "before": 2.5615,
+                "after": 2.4746
+              }
+            }
+          },
+          "paragraphs": {
+            "1": {
+              "workload": "paragraphs",
+              "threads": 2,
+              "texts": 100,
+              "batch_size": 1,
+              "mean_characters": 1261.82,
+              "mean_tokens": 362.18,
+              "load_seconds": 0.56,
+              "encode_seconds": [2.9228],
+              "encode_seconds_median": 2.9228,
+              "texts_per_second": 34.2132,
+              "baseline_memory_bytes": 166469632,
+              "memory_after_load_bytes": 540663808,
+              "peak_memory_bytes": 603709440,
+              "peak_rss_bytes": 603709440,
+              "load_average_1min": {
+                "before": 2.6772,
+                "after": 2.8633
+              }
+            },
+            "32": {
+              "workload": "paragraphs",
+              "threads": 2,
+              "texts": 100,
+              "batch_size": 32,
+              "mean_characters": 1261.82,
+              "mean_tokens": 362.18,
+              "load_seconds": 0.5546,
+              "encode_seconds": [5.8137],
+              "encode_seconds_median": 5.8137,
+              "texts_per_second": 17.2006,
+              "baseline_memory_bytes": 166469632,
+              "memory_after_load_bytes": 540291072,
+              "peak_memory_bytes": 1594650624,
+              "peak_rss_bytes": 1594650624,
+              "load_average_1min": {
+                "before": 2.8633,
+                "after": 2.73
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
