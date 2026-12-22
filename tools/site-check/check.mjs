@@ -16,7 +16,9 @@
     text (24 px, or 18.66 px bold),
   - the page logs a console error or throws an error,
   - the page requests anything from outside the site,
-  - the page is wider than the window, so it scrolls sideways,
+  - the page is wider than the window, so it scrolls sideways, also at
+    320 px with the browser's text size set to 150%, as a reader with low
+    vision may set it,
   - a part that loads on scrolling never gets ready, or
   - a page carries a noindex robots tag, or weighs more on first load than
     its budget: 250 KB in all and 40 KB of scripts, gzipped as GitHub Pages
@@ -62,6 +64,8 @@ const WIDTHS = [320, 1280];
 const HEIGHT = 900;
 /* The explorer's picture changes size up to 480 px, so its names are checked at the widths of common phones as well. */
 const LABEL_WIDTHS = [320, 360, 375, 390, 414, 768, 1280];
+/* A larger text size, set in the browser, in place of its usual 16 px: 150%, at the narrowest width. */
+const LARGE_TEXT = { width: 320, size: 24 };
 
 /* Serve site/ on a free port of 127.0.0.1, and resolve once the server listens. */
 function serve(root) {
@@ -224,6 +228,34 @@ async function checkPage(browser, origin, path, scheme, width) {
 
 
 /*
+  A page with the browser's text size raised, as a reader with low vision may
+  set it: the text grows with it, the window does not, and nothing may stick
+  out sideways, as loaded or with the disclosures open.
+*/
+async function checkLargeText(browser, origin, path) {
+  const context = await browser.newContext({ viewport: { width: LARGE_TEXT.width, height: HEIGHT }, reducedMotion: "reduce" });
+  await context.route((url) => url.origin !== origin, (route) => route.abort("blockedbyclient"));
+  const page = await context.newPage();
+  const problems = [];
+  try {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Page.enable");
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: LARGE_TEXT.size } });
+    await page.goto(origin + path, { waitUntil: "networkidle" });
+    for (const opened of [false, true]) {
+      if (opened) problems.push(...(await openDisclosures(page)));
+      await settle(page);
+      problems.push(...(await overflowProblems(page)).map((problem) => `${opened ? "opened" : "as loaded"}: ${problem}`));
+    }
+  } catch (error) {
+    problems.push(`could not check: ${error.message.split("\n")[0]}`);
+  } finally {
+    await context.close();
+  }
+  return problems;
+}
+
+/*
   An address of the pages while they were built: it must stay out of search
   engines, name the page's new address as canonical, and move the reader
   there with a meta refresh, which needs no script.
@@ -351,6 +383,7 @@ async function main() {
     console.log("(axe for WCAG 2.0, 2.1 and 2.2 at levels A and AA, and the contrast of all text;");
     console.log("each page as loaded, then scrolled through, with its disclosures open and a toggle pressed;");
     console.log(`also no noindex, a first load under ${BUDGET.total} KB, ${BUDGET.scripts} KB of it scripts, gzipped, the old /next/ addresses leading on,`);
+    console.log(`no sideways scrolling at ${LARGE_TEXT.width} px with the browser's text at ${LARGE_TEXT.size} px instead of 16,`);
     console.log(`and in the explorer's picture, every sentence at ${LABEL_WIDTHS.join(", ")} px, no name closer than 1 px to another name, a dot or the scale)\n`);
     let runs = 0;
     let failed = 0;
@@ -369,6 +402,14 @@ async function main() {
           }
         }
       }
+    }
+    for (const path of PAGES) {
+      const large = await checkLargeText(browser, server.origin, path);
+      console.log(`${large.length ? "FAIL" : "ok  "}  ${path.padEnd(9)} text at ${LARGE_TEXT.size} px, ${LARGE_TEXT.width} px wide`);
+      for (const problem of large) console.log(`      ${problem}`);
+      runs += 1;
+      if (large.length) failed += 1;
+      problems += large.length;
     }
     for (const [from, to] of MOVED) {
       const moved = await checkMoved(browser, server.origin, from, to);

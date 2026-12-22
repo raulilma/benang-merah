@@ -166,7 +166,7 @@ Then open http://localhost:8000/ for Indonesian or http://localhost:8000/en/ for
 - text has less contrast than WCAG AA asks for: 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold);
 - a page logs a console error or throws an error;
 - a page requests anything from outside the site;
-- a page is wider than the window, so it scrolls sideways;
+- a page is wider than the window, so it scrolls sideways, also at 320 px with the browser's text size at 150%, as a reader with low vision may set it;
 - a part that loads on scrolling never gets ready;
 - a page has a `noindex` robots tag, or loads more than 250 KB on first load, or more than 40 KB of scripts, gzipped as GitHub Pages serves them;
 - /next/ or /next/en/ no longer sends a visitor on to its page with a meta refresh, names that page as canonical and keeps out of search engines;
