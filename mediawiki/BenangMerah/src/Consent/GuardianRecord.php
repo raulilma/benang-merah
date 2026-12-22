@@ -10,9 +10,8 @@ use Wikimedia\Message\MessageValue;
  * A parent's or guardian's agreement, which a curator records on
  * Special:BenangMerahConsent, for the proposals of writers under 18. Where
  * $wgBenangMerahGuardianRecord asks for it, a proposal is used only once a
- * curator recorded it, in addition to the consent ConsentRule asks for, and
- * a recorded withdrawal of it takes the proposal out again. A curator can
- * record instead that the writer is 18 or over, as the host's own
+ * curator recorded it, in addition to the consent ConsentRule asks for. A
+ * curator can record instead that the writer is 18 or over, as the host's own
  * registration shows, which spares the proposal the same way, so that no age
  * band needs to be on the wiki at all.
  *
@@ -25,6 +24,10 @@ use Wikimedia\Message\MessageValue;
  * - "all": for every proposal, as for a Wikithon of school pupils that asks
  *   no age.
  * - "none": for no proposal, as for a Wikithon of adults only.
+ *
+ * A recorded withdrawal of either takes the proposal out again, and is a no,
+ * which always wins: it counts whatever the setting asks for and whatever age
+ * band the page gives, until a curator records one of the two again.
  *
  * Benang Merah only records that a guardian agreed, or that a writer is 18 or
  * over. The wording a guardian agrees to is the host's and the youth panel's
@@ -48,6 +51,8 @@ class GuardianRecord {
 
 	/** Left out: it needs a guardian's agreement, and none is recorded */
 	public const LEFT_NO_GUARDIAN = 'no-guardian';
+	/** Left out: the latest record says that the agreement, or 18 or over, was withdrawn */
+	public const LEFT_WITHDRAWN = 'guardian-withdrawn';
 
 	/** The youngest age that counts as an adult's */
 	public const ADULT = 18;
@@ -204,17 +209,21 @@ class GuardianRecord {
 
 	/**
 	 * @param ConsentDecision $decision What consent alone decided
-	 * @param bool $needed Whether the proposal needs a curator's record
+	 * @param bool $needed Whether the proposal needs a curator's record. A recorded
+	 *  withdrawal counts also when it does not.
 	 * @param string|null $record The latest of the curators' records for the page that
 	 *  answer it: self::RECORD, self::RECORD_ADULT, self::RECORD_WITHDRAW, or null when
 	 *  there is none
 	 * @return ConsentDecision
 	 */
 	public static function decide( ConsentDecision $decision, bool $needed, ?string $record ): ConsentDecision {
-		if ( !$decision->used || !$needed || self::spares( $record ) ) {
+		if ( !$decision->used || self::spares( $record ) ) {
 			return $decision;
 		}
-		return new ConsentDecision( false, self::LEFT_NO_GUARDIAN );
+		if ( $record === self::RECORD_WITHDRAW ) {
+			return new ConsentDecision( false, self::LEFT_WITHDRAWN );
+		}
+		return $needed ? new ConsentDecision( false, self::LEFT_NO_GUARDIAN ) : $decision;
 	}
 
 	/**
@@ -228,7 +237,8 @@ class GuardianRecord {
 	}
 
 	/**
-	 * Take out each proposal that needs a curator's record and has none.
+	 * Take out each proposal that needs a curator's record and has none, and
+	 * each whose latest record is a withdrawal.
 	 *
 	 * @param array<int,ConsentDecision> $decisions What consent decided, by page id
 	 * @param array<int,Title> $pages The proposal pages, by page id
@@ -238,7 +248,7 @@ class GuardianRecord {
 	 */
 	public function apply( array $decisions, array $pages, array $pending ): array {
 		$mode = $this->getMode();
-		if ( $mode === null || $mode === self::NONE ) {
+		if ( $mode === null ) {
 			return $decisions;
 		}
 		$used = [];
@@ -251,11 +261,11 @@ class GuardianRecord {
 			return $decisions;
 		}
 		$records = $this->log->getLatestGuardian( $used );
-		// The age band matters only for a proposal without a curator's record that spares it.
+		// The age band matters only for a proposal without a curator's record.
 		$unknown = [];
 		$revisions = [];
 		foreach ( $used as $id ) {
-			if ( $mode === self::UNDER18 && !self::spares( $records[$id] ?? null ) ) {
+			if ( $mode === self::UNDER18 && !isset( $records[$id] ) ) {
 				$unknown[$id] = $pages[$id];
 				$revisions[$id] = $pending[$id] ?? $pages[$id]->getLatestRevID();
 			}

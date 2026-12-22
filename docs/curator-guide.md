@@ -115,6 +115,8 @@ By default, Benang Merah uses a proposal only when both of these hold:
 
 A no always wins, and so does a record that consent was withdrawn, even when the page says yes. If consent is recorded again later, the latest record counts: for each proposal, the latest about the writer's consent, and the latest about the guardian's agreement or the writer's age. A record counts from the next view and the next export.
 
+A no on the page also ends a consent you recorded before it. If someone other than the page's author takes that no off, the proposal stays out until the author says yes on the page, or you record consent again. Do that only when the writer has told you so. When a writer tells you no outside the wiki, record "Consent was withdrawn": nobody can undo that by editing the page.
+
 ### The form
 
 On `Special:BenangMerahConsent` ("Record consent for a proposal"):
@@ -137,7 +139,9 @@ Under the form, "Waiting for a parent's or guardian's agreement" lists the propo
 
 Tick the proposals whose agreement came back and select **Put the ticked proposals in the form**, or take every proposal on that page of the list with **Put these 12 proposals in the form** (the button gives the number). They go into the field for several proposal pages. Choose what to record, give a reason and select **Record**. The list then shows the proposals that still wait.
 
-If the wiki does not ask for a guardian's agreement, the page says so, and no proposal waits.
+A proposal marked "The agreement, or the record of 18 or over, was withdrawn." waits too, but a guardian may have said no. Read its records first, with the link next to it. It goes into the form only when you tick it, never with the button for the whole page.
+
+If the wiki does not ask for a guardian's agreement, the page says so, and no proposal waits. A proposal whose agreement you recorded as withdrawn is still left out.
 
 ## Read more
 

@@ -353,6 +353,8 @@ NO_SUCH_PAGE = "WikithonResponse:Smoke_test_page_that_was_never_written"
 NOT_READABLE = "this title does not name a page you may read: {}."
 GUARDIAN_NOTE = "is shown only once a curator also recorded that a parent or guardian agreed"
 NO_GUARDIAN = "no parent's or guardian's agreement recorded"
+GUARDIAN_WITHDRAWN = "parent's or guardian's agreement withdrawn"
+RECORD_WITHDRAWN = "The agreement, or the record of 18 or over, was withdrawn."
 WAITING_SECTION = 'class="ext-benangmerah ext-benangmerah-waiting"'
 NOT_ASKED = "This wiki does not ask for a parent's or guardian's agreement"
 NEEDS_SMW = "the list needs Semantic MediaWiki, as the export does"
@@ -1988,7 +1990,7 @@ def kept_decisions(work: Path, page_id: int | None = None) -> list[str]:
                 "SELECT keyname FROM objectcache WHERE keyname LIKE ?", ("%:benangmerah-used:%",)
             )
         ]
-    return [key for key in keys if page_id is None or f":benangmerah-used:1:{page_id}:" in key]
+    return [key for key in keys if page_id is None or f":benangmerah-used:2:{page_id}:" in key]
 
 
 def views_across_a_purge(mw: Path, result_page: str) -> tuple[list | None, str]:
@@ -2420,6 +2422,32 @@ def check_consent(
         write(writer, WRITER_PAGE, "yes", "Smoke test: say yes again")
         shown(WRITER_PAGE, "back in opt-in mode, once its author says yes again")
 
+        # A no ends the yes it stands next to: when someone else takes that no off
+        # again, the yes still on the page is no longer the author's own.
+        answer = writer.api(
+            action="edit",
+            title=WRITER_PAGE,
+            appendtext="\n[[Category:Benang Merah opt-out]]",
+            summary="Smoke test: say no, and leave the yes on the page",
+            token=writer.token(),
+        )
+        if answer.get("edit", {}).get("result") != "Success":
+            raise SystemExit(f"FAILED: could not say no next to the yes: {answer}")
+        withdrawn("once its author adds the opt-out category and leaves the yes")
+        write(classmate, WRITER_PAGE, "yes", "Smoke test: take someone else's no off")
+        withdrawn("and still, when another user takes that category off again")
+        if smw:
+            answer = export("--verbose")
+            check(
+                "Exported responses: 0 (" in answer.stderr
+                and f"consent not given by the author: {WRITER_PAGE}" in answer.stderr,
+                "exportResponses.php leaves it out too, as consent not given by the author",
+                answer.stderr.strip()[-300:],
+            )
+        write(writer, WRITER_PAGE, "no", "Smoke test: say no once more")
+        write(writer, WRITER_PAGE, "yes", "Smoke test: say yes once more")
+        shown(WRITER_PAGE, "until its author says yes again themself")
+
         # Only a curator with the consent right records consent given outside the wiki.
         write(classmate, WRITER_PAGE, "", "Smoke test: take someone else's yes away")
         withdrawn("once another user takes the author's yes away")
@@ -2464,6 +2492,8 @@ def check_consent(
         # The author's no wins over any record; a recorded withdrawal over any yes.
         write(writer, RENAMED_PAGE, "no", "Smoke test: say no")
         withdrawn("once its author says no, whatever a curator recorded")
+        write(classmate, RENAMED_PAGE, "", "Smoke test: take someone else's no off")
+        withdrawn("and still once another user takes that no off, whatever a curator recorded")
         write(writer, RENAMED_PAGE, "yes", "Smoke test: say yes again")
         shown(RENAMED_PAGE, "once its author says yes again")
 
@@ -3019,15 +3049,63 @@ def check_guardian(
         record("guardian-withdraw", [YOUNG_PAGE], "Smoke test: a guardian withdrew")
         html = view()
         check(young_out(html), "a recorded withdrawal takes the proposal out again")
-        if smw:
-            check(
-                waiting(consent_page()) == {YOUNG_PAGE},
-                "and back into the list of proposals that wait",
-            )
         check(
             counted(html) == ["1", "1"],
             "and at once out of the counts of the result view and the result page",
             json.dumps(counted(html)),
+        )
+        exported("once it is withdrawn", f"{GUARDIAN_WITHDRAWN}: {YOUNG_PAGE}")
+        if smw:
+            html = consent_page()
+            check(
+                waiting(html) == {YOUNG_PAGE} and RECORD_WITHDRAWN in text_of(waiting_part(html)),
+                "and back into the list of proposals that wait, which says it was withdrawn",
+                text_of(waiting_part(html))[:600],
+            )
+            check(
+                not in_form(consent_page(**{"bm-fill": "all"})),
+                "where only a tick puts it in the form again, not the button for all of them",
+            )
+            page_id = str(page_info(admin, YOUNG_PAGE)[0]["pageid"])
+            html = consent_page(**{"bm-fill": "ticked", "bm-pick[]": page_id})
+            check(
+                in_form(html) == [YOUNG_PAGE.replace("_", " ")],
+                "and a tick does",
+                json.dumps(in_form(html)),
+            )
+
+        # A withdrawal is a no, and a no always wins: it counts also for a proposal
+        # that would need no such record, until a curator records one again.
+        record("guardian-withdraw", [ADULT_PAGE], "Smoke test: the writer is not 18 after all")
+        for values, when in (
+            (under18, "whose page gives an age band of 18 or over"),
+            (None, "on a wiki that asks for no such record"),
+        ):
+            other_settings(work, values)
+            html = view()
+            check(
+                young_out(html) and not names(html, ADULT_PAGE),
+                f"a recorded withdrawal also takes out a proposal {when}",
+            )
+            check(
+                not exported(
+                    "for a proposal " + when,
+                    f"{GUARDIAN_WITHDRAWN}: {YOUNG_PAGE}",
+                    f"{GUARDIAN_WITHDRAWN}: {ADULT_PAGE}",
+                ),
+                "and out of the export",
+            )
+        reason = "Smoke test: the registration was right, the writer is 18 or over"
+        record("adult", [ADULT_PAGE], reason)
+        html = view()
+        check(
+            names(html, ADULT_PAGE) and young_out(html),
+            "and until a curator records one again, for that proposal only",
+        )
+        other_settings(work, no_bands)
+        check(
+            names(view(), ADULT_PAGE),
+            "which counts on a wiki that asks for the record as well",
         )
 
         other_settings(work, {"BenangMerahGuardianRecord": "sometimes"})
@@ -3632,6 +3710,8 @@ def check_reviewed(
     admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
     writer = Session(base)
     writer.login(credentials["WRITER_USER"], credentials["WRITER_PASS"])
+    classmate = Session(base)
+    classmate.login(credentials["CLASSMATE_USER"], credentials["CLASSMATE_PASS"])
     anon = Session(base)
     path = f"Special:BenangMerah/{REVIEW_WIKITHON}"
 
@@ -3641,8 +3721,12 @@ def check_reviewed(
                 action="delete", title=title, reason="Smoke test: clean up", token=admin.token()
             )
 
-    def write(words: str, summary: str, consent: str = "yes") -> int:
-        return write_proposal(writer, REVIEWED_PAGE, REVIEW_WIKITHON, words, summary, consent)
+    def write(
+        words: str, summary: str, consent: str = "yes", session: Session | None = None
+    ) -> int:
+        return write_proposal(
+            session or writer, REVIEWED_PAGE, REVIEW_WIKITHON, words, summary, consent
+        )
 
     def approve(revision: int) -> None:
         """Admin, who has the approverevisions right, approves a revision."""
@@ -3757,6 +3841,14 @@ def check_reviewed(
         withdrawn("as soon as its author says no in a change that waits for a reviewer")
         if smw:
             left_out("opted out", "while the author's no waits for a reviewer")
+        # And it stays: only the author gives the yes again, in an edit that waits too.
+        write(SECOND_WORDS, "Smoke test: say yes on someone else's page", session=classmate)
+        withdrawn("when another user then says yes in another change that waits")
+        if smw:
+            left_out(
+                "consent not given by the author", "while another user's yes waits for a reviewer"
+            )
+        write(SECOND_WORDS, "Smoke test: say no again", consent="no")
 
         write(FIRST_WORDS, "Smoke test: undo the changes")
         run_maintenance(mw, "runJobs")

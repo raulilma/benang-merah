@@ -11,6 +11,8 @@ Since [#191](https://github.com/raulilma/benang-merah/pull/191), the consent a c
 
 Since [#346](https://github.com/raulilma/benang-merah/pull/346), the consent records sit in a log that only users with the `benangmerah-consent` right can read, a right the host gives apart from the right to group ([rights](../../mediawiki/README.md#rights)). So the last consequence below now reads that way, and the host answers who may record a guardian's consent by giving that right.
 
+Since [#368](https://github.com/raulilma/benang-merah/issues/368), a no in opt-in mode also holds when someone else edits the page next: only the page's author, or a curator's newer record, gives the consent again. A curator's record that a guardian's agreement was withdrawn holds the same way, whatever the setting for guardians or an age band says.
+
 ## Context
 
 The [safety floor](../principles.md#the-floor-that-stays-fixed) says that no real writing by young people is used without their consent, or without a parent's or guardian's when they are under 18. Yet the extension exported, grouped and quoted every proposal unless its page was in an opt-out category ([#90](https://github.com/raulilma/benang-merah/issues/90)). Anyone who could edit a page could take that category off, a moved page left it behind on a redirect, and a typo in the setting named an empty category while the export went on.

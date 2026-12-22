@@ -45,7 +45,9 @@ use MediaWiki\Title\TitleFactory;
  * the page lists the proposals of a Wikithon that wait only for that record
  * (see WaitingList), titles only, WaitingList::PER_PAGE at a time. The user
  * ticks those whose agreement came back, or takes them all, and they are put
- * in the form, which records them at once.
+ * in the form, which records them at once. One whose agreement, or record of 18
+ * or over, was withdrawn says so, and is put in the form only when it is
+ * ticked, since a guardian may have said no.
  *
  * Special:BenangMerahConsent/<page> fills in the page.
  */
@@ -88,7 +90,10 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 	/** @var string[]|null The Wikithons to choose from, once looked for */
 	private ?array $wikithons = null;
 
-	/** @var Title[]|null The proposals of that Wikithon that wait, once looked for */
+	/**
+	 * @var array<array{0:Title,1:bool}>|null The proposals of that Wikithon that wait, each
+	 *  with whether its record was withdrawn, once looked for
+	 */
 	private ?array $waiting = null;
 
 	/** @var bool Whether they could not be looked for */
@@ -314,12 +319,7 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 			->numParams( count( $links ) )
 			->escaped();
 		if ( count( $this->pages ) === 1 ) {
-			$html .= ' ' . $linkRenderer->makeKnownLink(
-				SpecialPage::getTitleFor( 'Log', ConsentLog::TYPE ),
-				$this->msg( 'benangmerah-consent-log-link' )->text(),
-				[],
-				[ 'page' => $this->pages[0]->getPrefixedText() ]
-			);
+			$html .= ' ' . $this->logLink( $this->pages[0] );
 		}
 		$this->getOutput()->addHTML( Html::successBox( $html, 'ext-benangmerah-consent-saved' ) );
 		if ( $this->skipped ) {
@@ -334,9 +334,22 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 	}
 
 	/**
+	 * @param Title $page
+	 * @return string HTML link to the records for that page in the consent log
+	 */
+	private function logLink( Title $page ): string {
+		return $this->getLinkRenderer()->makeKnownLink(
+			SpecialPage::getTitleFor( 'Log', ConsentLog::TYPE ),
+			$this->msg( 'benangmerah-consent-log-link' )->text(),
+			[],
+			[ 'page' => $page->getPrefixedText() ]
+		);
+	}
+
+	/**
 	 * The proposals put in the form from the list: the ones ticked that still
-	 * wait, or every one on the page of the list, at most as many as one record
-	 * can be for.
+	 * wait, or every one on the page of the list but those whose record was
+	 * withdrawn, at most as many as one record can be for.
 	 *
 	 * @return Title[]|null Null when none were asked for
 	 */
@@ -351,20 +364,30 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 		}
 		$waiting = $this->getWaiting();
 		if ( $fill === 'all' ) {
-			$this->filled = $this->slice( count( $waiting ) )->items( $waiting );
+			$chosen = self::neverWithdrawn( $this->slice( count( $waiting ) )->items( $waiting ) );
 		} else {
 			$ticked = array_flip( $request->getIntArray( 'bm-pick' ) ?? [] );
-			$this->filled = array_values( array_filter(
-				$waiting, static fn ( Title $page ) => isset( $ticked[$page->getArticleID()] )
-			) );
+			$chosen = array_filter(
+				$waiting, static fn ( array $entry ) => isset( $ticked[$entry[0]->getArticleID()] )
+			);
 		}
-		$this->filled = array_slice( $this->filled, 0, self::PAGES_MAX );
+		$this->filled = array_slice( array_column( $chosen, 0 ), 0, self::PAGES_MAX );
 		return $this->filled;
 	}
 
 	/**
-	 * @return Title[] The proposals of the chosen Wikithon that wait, which the user may
-	 *  read; none when no Wikithon is chosen or they could not be looked for
+	 * @param array<array{0:Title,1:bool}> $waiting Proposals that wait
+	 * @return array<array{0:Title,1:bool}> Those without a withdrawn record, which one
+	 *  button puts in the form together
+	 */
+	private static function neverWithdrawn( array $waiting ): array {
+		return array_filter( $waiting, static fn ( array $entry ) => !$entry[1] );
+	}
+
+	/**
+	 * @return array<array{0:Title,1:bool}> The proposals of the chosen Wikithon that wait,
+	 *  which the user may read, each with whether its record was withdrawn; none when no
+	 *  Wikithon is chosen or they could not be looked for
 	 */
 	private function getWaiting(): array {
 		if ( $this->waiting !== null ) {
@@ -486,7 +509,8 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 	}
 
 	/**
-	 * @param Title[] $waiting The proposals of the chosen Wikithon that wait
+	 * @param array<array{0:Title,1:bool}> $waiting The proposals of the chosen Wikithon
+	 *  that wait, each with whether its record was withdrawn
 	 * @return string HTML: a page of them, each with a box to tick, and buttons that
 	 *  put them in the form above
 	 */
@@ -497,12 +521,14 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 				$this->msg( 'benangmerah-waiting-none' )->plaintextParams( $name )->text() );
 		}
 		$slice = $this->slice( count( $waiting ) );
+		$listed = $slice->items( $waiting );
+		$together = count( self::neverWithdrawn( $listed ) );
 		$ticked = [];
 		foreach ( $this->getFilled() ?? [] as $page ) {
 			$ticked[$page->getArticleID()] = true;
 		}
 		$items = '';
-		foreach ( $slice->items( $waiting ) as $page ) {
+		foreach ( $listed as [ $page, $withdrawn ] ) {
 			$id = $page->getArticleID();
 			$boxId = "bm-waiting-$id";
 			$items .= Html::rawElement( 'li', [],
@@ -513,9 +539,14 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 					'id' => $boxId,
 					'class' => 'ext-benangmerah-choose-box',
 					'aria-labelledby' => "$boxId-name",
-				] + ( isset( $ticked[$id] ) ? [ 'checked' => '' ] : [] ) ) .
+				] + ( $withdrawn ? [ 'aria-describedby' => "$boxId-note" ] : [] ) +
+					( isset( $ticked[$id] ) ? [ 'checked' => '' ] : [] ) ) .
 				Html::rawElement( 'span', [ 'id' => "$boxId-name" ],
-					ClustersRenderer::pageLink( $this->getLinkRenderer(), $page ) )
+					ClustersRenderer::pageLink( $this->getLinkRenderer(), $page ) ) .
+				( $withdrawn
+					? Html::rawElement( 'div', [ 'id' => "$boxId-note", 'class' => 'ext-benangmerah-member-note' ],
+						$this->msg( 'benangmerah-waiting-withdrawn' )->escaped() . ' ' . $this->logLink( $page ) )
+					: '' )
 			);
 		}
 		$renderer = new ClustersRenderer(
@@ -523,7 +554,9 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 		);
 		$pager = $renderer->pager( $slice, 'waiting', $this->getPageTitle(),
 			[ 'bm-wikithon' => $this->wikithon ], 'bm-offset', self::WAITING_ID );
-		return $pager . $this->reloadForm( '',
+		return ( $together < count( $listed ) ? Html::element( 'p', [ 'class' => 'ext-benangmerah-help' ],
+			$this->msg( 'benangmerah-waiting-withdrawn-help' )->text() ) : '' ) .
+		$pager . $this->reloadForm( '',
 			Html::hidden( 'bm-wikithon', $this->wikithon ) .
 			( $slice->offset > 0 ? Html::hidden( 'bm-offset', (string)$slice->offset ) : '' ) .
 			Html::rawElement( 'fieldset', [ 'class' => 'ext-benangmerah-choose' ],
@@ -536,10 +569,12 @@ class SpecialBenangMerahConsent extends FormSpecialPage {
 				$this->button( $this->msg( 'benangmerah-waiting-fill' )->text(),
 					[ 'name' => 'bm-fill', 'value' => 'ticked' ],
 					'cdx-button--action-progressive cdx-button--weight-primary' ) .
-				$this->button(
-					$this->msg( 'benangmerah-waiting-fill-all' )->numParams( $slice->count() )->text(),
-					[ 'name' => 'bm-fill', 'value' => 'all' ]
-				)
+				( $together > 0
+					? $this->button(
+						$this->msg( 'benangmerah-waiting-fill-all' )->numParams( $together )->text(),
+						[ 'name' => 'bm-fill', 'value' => 'all' ]
+					)
+					: '' )
 			)
 		) . $pager;
 	}
