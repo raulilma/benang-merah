@@ -311,6 +311,39 @@ class ClustersDocumentTest extends TestCase {
 		$this->assertSame( 'auto', ClustersDocument::getStatus( $g1 ), 'an unknown status reads as auto' );
 	}
 
+	public static function provideCuratorsWork(): array {
+		$id = 'WikithonResponse:Uji_08';
+		$entry = (object)[ 'group' => 'g9', 'proposals' => [] ];
+		return [
+			'a group confirmed' => [ true, [ 'status' => 'confirmed' ] ],
+			'a priority' => [ true, [ 'priority' => true ] ],
+			'a note' => [ true, [ 'note' => 'Catatan sintetis.' ] ],
+			'a suggestion turned down' => [ true, [ 'declined' => [ $id ] ] ],
+			'a proposal moved' => [ true, [], [ 'moved' => (object)[ $id => 'unique' ] ] ],
+			'decisions on the list' => [ true, [], [ 'uncarried' => [ $entry ] ] ],
+			'only what an import wrote' => [ false, [ 'suggested' => [ $id ] ], [ 'new' => [ $id ] ] ],
+		];
+	}
+
+	/**
+	 * An import carries over the smallest thing a curator did.
+	 *
+	 * @dataProvider provideCuratorsWork
+	 */
+	public function testHasCuration( bool $expected, array $ofGroup, array $ofResult = [] ) {
+		$doc = self::fixture();
+		$this->assertFalse( $doc->hasCuration() );
+		$doc->getGroup( 'g1' )->curation = (object)( $ofGroup + [ 'status' => 'auto' ] );
+		$doc->getData()->curation = (object)$ofResult;
+		$this->assertSame( $expected, $doc->hasCuration() );
+	}
+
+	public function testACuratorsLabelIsCuratorsWork() {
+		$doc = self::fixture();
+		$doc->getGroup( 'g1' )->label = (object)[ 'text' => (object)[ 'id' => 'Air bersih' ], 'source' => 'curator' ];
+		$this->assertTrue( $doc->hasCuration() );
+	}
+
 	public static function provideBorderline(): array {
 		return [
 			'split only' => [ [ 'split' => true, 'join' => false ], [ 'split' ] ],
