@@ -199,6 +199,36 @@ _E5_LARGE_INSTRUCT = (
 _ARCTIC_L = ("Snowflake/snowflake-arctic-embed-l-v2.0", "ac6544c8a46e00af67e330e85a9028c66b8cfd9a")
 _QWEN3 = ("onnx-community/Qwen3-Embedding-0.6B-ONNX", "c25a394dd583836952667c12f008335071b3f43d")
 _QWEN3_UPSTREAM = ("Qwen/Qwen3-Embedding-0.6B", "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3")
+_GTE_BASE = ("onnx-community/gte-multilingual-base", "2edbf5e672aab465f9ed4c154a8b61791c082c69")
+_GTE_BASE_UPSTREAM = (
+    "Alibaba-NLP/gte-multilingual-base",
+    "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+)
+_ARCTIC_M = ("Snowflake/snowflake-arctic-embed-m-v2.0", "95c2741480856aa9666782eb4afe11959938017f")
+_GRANITE_97M = (
+    "ibm-granite/granite-embedding-97m-multilingual-r2",
+    "d0638e6c9b1f30388df3fd3187951b547c422883",
+)
+_GRANITE_97M_ONNX = (
+    "onnx-community/granite-embedding-97m-multilingual-r2-ONNX",
+    "536a9f241cb3f02a9c5995a1e708c784bd274859",
+)
+_MPNET = (
+    "sentence-transformers/paraphrase-multilingual-mpnet-base-v2",
+    "4328cf26390c98c5e3c738b4460a05b95f4911f5",
+)
+_MPNET_XENOVA = (
+    "Xenova/paraphrase-multilingual-mpnet-base-v2",
+    "e5d116277351513fd260955ece953ecddde7046e",
+)
+_EMBEDDINGGEMMA_2 = (
+    "onnx-community/embeddinggemma-2-ONNX",
+    "daa72c51243991dfcaf9f9137d2c573d8f7790c0",
+)
+_EMBEDDINGGEMMA_2_UPSTREAM = ("google/embeddinggemma-2", "f9972ac22e696a105c482202646979e33e4b5a1e")
+CLUSTERING_PREFIX = "task: clustering | query: "
+"""EmbeddingGemma 2's task prefix for clustering, fixed in issue #302 before any run: its
+card puts the same task prefix before every text of a symmetric task."""
 
 MODELS: dict[str, ModelSpec] = {
     spec.name: spec
@@ -513,6 +543,289 @@ MODELS: dict[str, ModelSpec] = {
             neighbour_floor=0.27,
             chance_shares=ChanceShares(same_language=0.0168, cross_language=0.0101),
             raw_chance_shares=ChanceShares(same_language=0.0397, cross_language=0.0111),
+        ),
+        ModelSpec(
+            name="gte-base",
+            backend="onnx",
+            dim=768,
+            description="GTE multilingual base: 12 layers, 768 dimensions, CLS pooling.",
+            licence="Apache-2.0",
+            upstream=_GTE_BASE_UPSTREAM[0],
+            upstream_revision=_GTE_BASE_UPSTREAM[1],
+            onnx=_onnx(
+                *_GTE_BASE,
+                340318797,
+                "ab2bd164ebd8ca9003dc49a981b611e849b5d326f504c8873ba76e07fa6c0082",
+            ),
+            tokenizer=_tokenizer(
+                *_GTE_BASE,
+                17082734,
+                "3a56def25aa40facc030ea8b0b87f3688e4b3c39eb8b45d5702b3a1300fe2a20",
+            ),
+            pooling="cls",
+            # The card puts no prefix before queries or documents. The model
+            # accepts 8192 tokens; 512 keeps memory bounded, as for BGE M3.
+            max_tokens=512,
+        ),
+        ModelSpec(
+            name="arctic-m-v2",
+            backend="onnx",
+            dim=768,
+            description="Snowflake Arctic Embed M 2.0: 12 layers, 768 dimensions, CLS pooling.",
+            licence="Apache-2.0",
+            upstream=_ARCTIC_M[0],
+            upstream_revision=_ARCTIC_M[1],
+            onnx=_onnx(
+                *_ARCTIC_M,
+                310916060,
+                "03d923bb1850ebdccb068e2f3abd8aa43fe81c50d07d037ef103fe3d0fb78e3b",
+            ),
+            tokenizer=_tokenizer(
+                *_ARCTIC_M,
+                17083009,
+                "f1cc44ad7faaeec47241864835473fd5403f2da94673f3f764a77ebcb0a803ec",
+            ),
+            pooling="cls",
+            # As for Arctic Embed L 2.0, the card asks for a prefix on search
+            # queries only, so neither of two proposals gets it. The model
+            # accepts 8192 tokens; 512 keeps memory bounded.
+            max_tokens=512,
+        ),
+        ModelSpec(
+            name="granite-97m",
+            backend="onnx",
+            dim=384,
+            description=(
+                "Granite Embedding 97M multilingual R2: 12 layers, 384 dimensions, CLS pooling."
+            ),
+            licence="Apache-2.0",
+            upstream=_GRANITE_97M[0],
+            upstream_revision=_GRANITE_97M[1],
+            onnx=_onnx(
+                *_GRANITE_97M,
+                98247878,
+                "a6022dd8220ea6f6595562a1328ee216f4a94faa55362f2f4747c80f1e78772e",
+                "onnx/model_quint8_avx2.onnx",
+            ),
+            tokenizer=_tokenizer(
+                *_GRANITE_97M,
+                25301672,
+                "4f2842d568e2724370aec203652a42ac783c7937f8347a1a2cc7506d71f1582f",
+            ),
+            pooling="cls",
+            # The card's prompts for queries and documents are empty. The model
+            # accepts 32768 tokens; 512 keeps memory bounded.
+            max_tokens=512,
+        ),
+        ModelSpec(
+            name="mpnet-base",
+            backend="onnx",
+            dim=768,
+            description=(
+                "Paraphrase multilingual MPNet base v2: 12 layers, 768 dimensions, mean pooling."
+            ),
+            licence="Apache-2.0",
+            upstream=_MPNET[0],
+            upstream_revision=_MPNET[1],
+            onnx=_onnx(
+                *_MPNET,
+                278719559,
+                "88784a4b95fd6a28e3b3b307578e2c4d12d8d550bf55d68257c8e2283f1ee901",
+                "onnx/model_qint8_avx512_vnni.onnx",
+            ),
+            tokenizer=_tokenizer(
+                *_MPNET,
+                9081518,
+                "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8",
+            ),
+            pooling="mean",
+            # As its sentence-transformers configuration sets.
+            max_tokens=128,
+        ),
+        ModelSpec(
+            name="embeddinggemma-2",
+            backend="onnx",
+            dim=768,
+            description=(
+                "EmbeddingGemma 2, text model: 24 layers, 768 dimensions, mean pooling, "
+                "with a task prefix."
+            ),
+            licence="Apache-2.0",
+            upstream=_EMBEDDINGGEMMA_2_UPSTREAM[0],
+            upstream_revision=_EMBEDDINGGEMMA_2_UPSTREAM[1],
+            onnx=_onnx(
+                *_EMBEDDINGGEMMA_2,
+                495165,
+                "d06edd601f851c633a2519304cbeb8dc6170d7ceb61b436625c17fb9b6e74953",
+            ),
+            onnx_data=RemoteFile(
+                *_EMBEDDINGGEMMA_2,
+                "onnx/model_quantized.onnx_data",
+                313724928,
+                "278a7ff1248c3618e4bd11a607fc54f7bdc7778854230f3956d3f86bd9db4f3b",
+            ),
+            tokenizer=_tokenizer(
+                *_EMBEDDINGGEMMA_2,
+                32170510,
+                "4d777ef5bdc1aa36227abdfb77c3e49e7b9c892d16e1b6bda41c393504828be4",
+            ),
+            pooling="mean",
+            prefix=CLUSTERING_PREFIX,
+            # The model accepts 8192 tokens; 512 keeps memory bounded.
+            max_tokens=512,
+        ),
+        # Parity probes for issue #302, removed once each model's file is chosen.
+        ModelSpec(
+            name="gte-base-u8",
+            backend="onnx",
+            dim=768,
+            description="Probe.",
+            licence="Apache-2.0",
+            upstream=_GTE_BASE_UPSTREAM[0],
+            upstream_revision=_GTE_BASE_UPSTREAM[1],
+            onnx=_onnx(
+                *_GTE_BASE,
+                340318797,
+                "9524e1fc6afb876b2fe3578f7dc174770865fce4d5d0d22d3d5e03617e0e73cc",
+                "onnx/model_uint8.onnx",
+            ),
+            tokenizer=_tokenizer(
+                *_GTE_BASE,
+                17082734,
+                "3a56def25aa40facc030ea8b0b87f3688e4b3c39eb8b45d5702b3a1300fe2a20",
+            ),
+            pooling="cls",
+            max_tokens=512,
+        ),
+        ModelSpec(
+            name="arctic-m-v2-u8",
+            backend="onnx",
+            dim=768,
+            description="Probe.",
+            licence="Apache-2.0",
+            upstream=_ARCTIC_M[0],
+            upstream_revision=_ARCTIC_M[1],
+            onnx=_onnx(
+                *_ARCTIC_M,
+                310916060,
+                "22299d6d7d9ce6969a3b6bea9e0c828b92b7f4124c3ecb401ad6291f7171f406",
+                "onnx/model_uint8.onnx",
+            ),
+            tokenizer=_tokenizer(
+                *_ARCTIC_M,
+                17083009,
+                "f1cc44ad7faaeec47241864835473fd5403f2da94673f3f764a77ebcb0a803ec",
+            ),
+            pooling="cls",
+            max_tokens=512,
+        ),
+        ModelSpec(
+            name="granite-97m-q8",
+            backend="onnx",
+            dim=384,
+            description="Probe.",
+            licence="Apache-2.0",
+            upstream=_GRANITE_97M[0],
+            upstream_revision=_GRANITE_97M[1],
+            onnx=_onnx(
+                *_GRANITE_97M_ONNX,
+                97858099,
+                "704c1ebca5fbb7cd83ced41827658ac4c9990c64f7f2874d22b78044e5022e22",
+            ),
+            tokenizer=_tokenizer(
+                *_GRANITE_97M_ONNX,
+                25301671,
+                "51947676cae1f991fa51c6b9a24e14ee5460e5f0b9f692f13bb3159829d1592a",
+            ),
+            pooling="cls",
+            max_tokens=512,
+        ),
+        ModelSpec(
+            name="granite-97m-u8",
+            backend="onnx",
+            dim=384,
+            description="Probe.",
+            licence="Apache-2.0",
+            upstream=_GRANITE_97M[0],
+            upstream_revision=_GRANITE_97M[1],
+            onnx=_onnx(
+                *_GRANITE_97M_ONNX,
+                97858133,
+                "dea067870822c093be74a60fbd8be86bbc78e5edb0cfe164724323ef92122df2",
+                "onnx/model_uint8.onnx",
+            ),
+            tokenizer=_tokenizer(
+                *_GRANITE_97M_ONNX,
+                25301671,
+                "51947676cae1f991fa51c6b9a24e14ee5460e5f0b9f692f13bb3159829d1592a",
+            ),
+            pooling="cls",
+            max_tokens=512,
+        ),
+        ModelSpec(
+            name="mpnet-base-u8",
+            backend="onnx",
+            dim=768,
+            description="Probe.",
+            licence="Apache-2.0",
+            upstream=_MPNET[0],
+            upstream_revision=_MPNET[1],
+            onnx=_onnx(
+                *_MPNET,
+                278802503,
+                "82f6b58b509e6f87a3c181fd08a94376499faa6c344eea0b36214d47d3943e61",
+                "onnx/model_quint8_avx2.onnx",
+            ),
+            tokenizer=_tokenizer(
+                *_MPNET,
+                9081518,
+                "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8",
+            ),
+            pooling="mean",
+            max_tokens=128,
+        ),
+        ModelSpec(
+            name="mpnet-base-xq8",
+            backend="onnx",
+            dim=768,
+            description="Probe.",
+            licence="Apache-2.0",
+            upstream=_MPNET[0],
+            upstream_revision=_MPNET[1],
+            onnx=_onnx(
+                *_MPNET_XENOVA,
+                278647663,
+                "280b5fe103cc79d891d672f47826067835b7feed8b0b1865e34ed38f21719b49",
+            ),
+            tokenizer=_tokenizer(
+                *_MPNET_XENOVA,
+                17082913,
+                "b60b6b43406a48bf3638526314f3d232d97058bc93472ff2de930d43686fa441",
+            ),
+            pooling="mean",
+            max_tokens=128,
+        ),
+        ModelSpec(
+            name="mpnet-base-xu8",
+            backend="onnx",
+            dim=768,
+            description="Probe.",
+            licence="Apache-2.0",
+            upstream=_MPNET[0],
+            upstream_revision=_MPNET[1],
+            onnx=_onnx(
+                *_MPNET_XENOVA,
+                278184188,
+                "734a9c2a74e27ffbbf84f112856c5b2ae61d554d2c2dc56b89a8891b0cd89102",
+                "onnx/model_uint8.onnx",
+            ),
+            tokenizer=_tokenizer(
+                *_MPNET_XENOVA,
+                17082913,
+                "b60b6b43406a48bf3638526314f3d232d97058bc93472ff2de930d43686fa441",
+            ),
+            pooling="mean",
+            max_tokens=128,
         ),
         ModelSpec(
             name="hash",
