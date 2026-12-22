@@ -73,8 +73,10 @@ smoke.sh starts the web server and runs this script. It checks, over HTTP:
   Special:BenangMerah shows that it was withdrawn, without its words or its
   name, and counts it nowhere: neither its summary, its group, the result page
   nor the embed, at once; that no new revision, raw view, diff or API answer
-  carries the words; then that the words and the counts come back when it is
-  restored, and that no revision of either result page ever held them; that
+  carries the words; that it stays so when someone other than its author takes
+  the opt-out off; then that the words and the counts come back when a curator
+  records its author's consent, and when its page is restored, and that no
+  revision of either result page ever held them; that
   the views keep which proposals of a result are used, a maintenance script
   keeps nothing it decides, and a purge of what they keep that the object
   cache refuses is logged and made again by a job;
@@ -1677,7 +1679,8 @@ def check_withdrawal(
     once: no view quotes, names or counts it. So it is for a result that names the
     page and revision of each proposal, of which the views keep which proposals are
     used: a change to a proposal's page drops what they keep of every result that
-    names it."""
+    names it. A proposal that was opted out stays withdrawn when someone other than
+    its author takes that off again, until a curator records its author's consent."""
     admin = Session(base)
     admin.login(credentials["ADMIN_USER"], credentials["ADMIN_PASS"])
     curator = Session(base)
@@ -1867,9 +1870,10 @@ def check_withdrawal(
         if undone.get("edit", {}).get("result") != "Success":
             raise SystemExit(f"FAILED: could not take the note back: {undone}")
 
-    # The author opts out, while the object cache refuses each purge of what the
-    # views keep, as when its database is busy: the extension logs that, and a
-    # job purges again once the object cache takes it.
+    # The proposal is opted out, while the object cache refuses each purge of what
+    # the views keep, as when its database is busy: the extension logs that, and a
+    # job purges again once the object cache takes it. Admin does it, since the
+    # example's author is an account of the import, which nobody can log in to.
     size = log_size(work)
     with purges_refused(work):
         edit = admin.api(
@@ -1898,7 +1902,7 @@ def check_withdrawal(
         logged[-300:] + json.dumps(ran)[:300],
     )
     run_maintenance(mw, "runJobs")
-    withdrawn("once its author opts out")
+    withdrawn("once it is opted out")
     html = view("id")
     check(
         "Usulan ini sudah ditarik" in html and "Semua 1 usulan dalam kelompok ini" in html,
@@ -1908,11 +1912,27 @@ def check_withdrawal(
         action="edit",
         title=QUOTED_RESPONSE,
         undo=str(edit["newrevid"]),
-        summary="Smoke test: opt back in",
+        summary="Smoke test: take the opt-out off",
         token=admin.token(),
     )
     run_maintenance(mw, "runJobs")
-    shown("once its author opts back in")
+    # The yes is on the page again, but its author is not who took the no off.
+    withdrawn("and still, once someone other than its author takes the opt-out off")
+    _, _, html = curator.post(
+        "index.php",
+        {
+            "title": "Special:BenangMerahConsent",
+            "wpPage": QUOTED_RESPONSE,
+            "wpRecord": "consent",
+            "wpReason": "Smoke test: the author said yes again, outside the wiki",
+            "wpEditToken": curator.token(),
+        },
+    )
+    check(
+        "ext-benangmerah-consent-saved" in html,
+        "a curator records the consent that its author gave outside the wiki",
+    )
+    shown("once a curator records its author's consent")
 
     # An admin deletes the proposal, as for safeguarding, then restores it.
     answer = admin.api(
