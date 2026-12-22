@@ -221,9 +221,11 @@ function chart(page, data, c, lorax) {
         ["span", { class: "ev-fig ev-fig--base" }, mark("ring"), S.share(r.base.top1)],
         r.caution ? ["span", { class: "ev-row__note" }, R.caution(r.base.top1)] : null])),
   ]);
+  /* A note read out within a row is a sentence of its own, ended by the row's own stop, so no stop is doubled. */
+  const clause = (sentence) => sentence.replace(/\.$/, "");
   const spoken = R.spoken(c.title, scale.low || null, c.groups.map((group) => R.spokenGroup(R.groups[group], rowsOf(group).map((r) => (r.none
-    ? `${name(r.code)}. ${R.notMeasured(name(r.code), r.none.other && name(r.none.other))}`
-    : `${R.spokenRow(name(r.code), r.model.top1, r.model.interval, r.base.top1)}${r.caution ? ` ${R.caution(r.base.top1)}` : ""}`)))));
+    ? `${name(r.code)}. ${clause(R.notMeasured(name(r.code), r.none.other && name(r.none.other)))}`
+    : `${R.spokenRow(name(r.code), r.model.top1, r.model.interval, r.base.top1)}${r.caution ? `. ${clause(R.caution(r.base.top1))}` : ""}`)))));
 
   /* The caption: how it was measured, and what the numbers say, decided from the numbers. */
   const measured = c.rows.filter((r) => r.model);
