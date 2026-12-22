@@ -21,7 +21,7 @@ Keputusan ini sekarang bagian dari [batas aman](../principles.id.md#batas-aman-y
 
 ## Akibatnya
 
-- Usulan yang memilih keluar, atau yang halamannya dihapus atau disembunyikan, langsung hilang dari semua tampilan, dan tidak ada revisi hasil yang menyimpan kata-katanya.
+- Usulan yang memilih keluar, atau yang halamannya dihapus atau disembunyikan, langsung hilang dari semua tampilan, dan tidak ada revisi hasil yang menyimpan teksnya. Yang tetap ada di riwayat adalah kata kunci setiap kelompok, dan label yang disarankan mesin dari kata kunci itu: kata yang dipakai sedikitnya dua usulan dalam kelompok itu ([prinsip 10](../principles.id.md#10-apa-yang-disimpan)).
 - Riwayat menunjukkan usulan mana yang menjadi pokok sebuah keputusan, tetapi tidak menunjukkan isinya saat itu. Kutipan menampilkan usulan seperti bunyi halamannya sekarang, yaitu yang sudah diperiksa mesin: begitu halamannya berubah setelah putaran, tampilan menautkannya dengan catatan bahwa usulan itu berubah, tanpa kata-katanya, sampai putaran berikutnya.
 - Di wiki tanpa Semantic MediaWiki, tampilan itu menautkan ke setiap usulan, bukan mengutipnya. Usulan yang halamannya dipindahkan dihitung sebagai sudah ditarik.
 - Hasil yang disimpan oleh versi sebelumnya masih memuat kata-kata di riwayatnya sampai pengurus menyembunyikan revisi-revisi itu ([caranya](../../mediawiki/README.md#results-saved-by-earlier-versions), bahasa Inggris).
