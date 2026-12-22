@@ -14,10 +14,11 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 | 4 | Are edits reviewed before readers see them, with FlaggedRevs or Approved Revs? | Either: no review, or one of the two | |
 | 5 | Who can install an extension and run maintenance scripts on the wiki server? | A named person, at each Wikithon | |
 | 6 | Where can the engine run: on the wiki server, or on another machine the host controls? | A machine the host controls, with Python 3.11 or newer | |
-| 7 | How much memory and disk are free there? | 1 GB of memory while the engine runs, and room for a 135 MB model (`e5-small-fp32`: more than 1 GB, and 487 MB) | |
+| 7 | How much memory and disk are free there? | 1 GB of memory while the engine runs, and 0.7 GB of disk (`e5-small-fp32`: more than 1 GB of memory, and 1.0 GB of disk) | |
 | 8 | Can that machine reach the internet once, or will a copy of the model be brought in? | Either | |
 | 9 | Which consent mode fits the Wikithon, and who writes the consent texts? | Opt-in, with texts by the host and the youth panel | |
 | 10 | How many proposals does a Wikithon get? | Up to 1,000 for the engine and 3,000 for the wiki, as measured | |
+| 11 | Does every writer write with an account of their own, logged in? | Yes | |
 
 ## Notes
 
@@ -59,7 +60,7 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 
 ### 7. Free memory and disk
 
-- **Why it matters.** With the default model a whole run peaked at 534 to 826 MB of memory on every machine measured: at most 617 MB on Linux, and more on macOS, which counts memory differently. The evaluation's budget for a small server is less than 1 GB ([the smallest server](#the-smallest-server-for-the-engine)). The full precision file of note 6 peaked at 956 to 983 MB on Linux, too close to 1 GB to fit that budget. The memory is needed only while the engine runs, which takes seconds. On disk, the default model takes 135 MB, or 487 MB for `e5-small-fp32`, plus the Python environment that `uv sync` makes. The size of that environment is not published; after `uv sync`, `du -sh engine/.venv` shows it.
+- **Why it matters.** With the default model a whole run peaked at 534 to 826 MB of memory on every machine measured: at most 617 MB on Linux, and more on macOS, which counts memory differently. The evaluation's budget for a small server is less than 1 GB ([the smallest server](#the-smallest-server-for-the-engine)). The full precision file of note 6 peaked at 956 to 983 MB on Linux, too close to 1 GB to fit that budget. The memory is needed only while the engine runs, which takes seconds. On disk, the default model takes 135 MB, or 487 MB for `e5-small-fp32`. The Python environment that the runbook installs took 384 MB on Linux x86_64 and 390 MB on arm64, the Python that uv downloads when the server has no 3.13 another 105 MB or 88 MB, uv 39 MB or 33 MB, and the code 28 MB: about 0.7 GB in all with the default model ([the smallest server](#the-smallest-server-for-the-engine) says how it was measured). While it installs, uv's cache in the installing account's home holds the same packages. On the same disk as `/opt/benang-merah`, uv links them, which adds about 5 MB; on another disk it copies them, which adds about as much as the environment until `uv cache clean`.
 - **Without it.** Nothing smaller has been measured.
 - **Workaround.** Run the engine on another machine the host controls (note 6).
 
@@ -73,13 +74,19 @@ Benang Merah is meant to run inside the wiki a community already uses, but wheth
 
 - **Why it matters.** Benang Merah uses a proposal only with consent ([privacy](../mediawiki/README.md#privacy)). In opt-in mode, the default, that is the author's own yes, saved in an edit of their own, or given outside the wiki, such as on paper, and recorded by a curator on `Special:BenangMerahConsent`. By default a writer under 18, or one who gives no age band, also needs a curator's record that a parent or guardian agreed, in addition to their own yes, never instead of it ([the guardian's record](runbook.md#the-guardians-record)). A no always wins. Opt-out mode is only for a Wikithon where every writer is an adult and knew before writing that their words are grouped and quoted unless they say no ([consent mode](../mediawiki/README.md#wgbenangmerahconsentmode)). The host and the youth panel write the consent texts, in Indonesian and the local language ([principle 7](principles.md#7-consent-and-the-right-to-be-left-out)). The wording on the development wiki is a placeholder, marked as a draft.
 - **Without it.** With no consent question, no author can say yes, so opt-in mode uses only the proposals whose consent a curator recorded. A consent or opt-out category without a page, or a mode the extension does not know, stops the export and keeps every proposal out of `Special:BenangMerah`, with an error that names the setting.
-- **Workaround.** For proposals written before the question was asked, their authors add the yes in an edit of their own, or a curator records consent given outside the wiki. A page typed in by someone else, such as a teacher, needs a curator's record too, because the author is the account that created the page. Protect the template, so that only administrators can change which answer adds which category.
+- **Workaround.** For proposals written before the question was asked, their authors add the yes in an edit of their own, or a curator records consent given outside the wiki. A page typed in by someone else, such as a teacher, needs a curator's record too, because the author is the account that created the page (note 11). Protect the template, so that only administrators can change which answer adds which category.
 
 ### 10. How many proposals
 
 - **Why it matters.** A result is one wiki page, of about 460 to 840 bytes per proposal, and MediaWiki caps a page at `$wgMaxArticleSize`, 2 MiB by default: roughly 2,500 to 4,600 proposals ([import the result](../mediawiki/README.md#3-import-the-result)). The export reads at most `$smwgQMaxLimit` proposals in one run, 10,000 by default. The wiki's views were measured up to 3,000 proposals and show long lists 50 at a time, the flagged proposals and the table of groups on the result page included since [#137](https://github.com/raulilma/benang-merah/pull/137), and fewer results a page on the list of results when they are large since [#217](https://github.com/raulilma/benang-merah/pull/217) ([measured at scale](../mediawiki/README.md#measured-at-scale)). The engine was measured up to 1,000.
 - **Without it.** A result over the limit is refused, even with `--force`, and nothing is saved; the script says how large it would be and what the limit is. With more proposals than `$smwgQMaxLimit`, the export says so.
 - **Workaround.** Raise `$wgMaxArticleSize`, which raises it for every page of the wiki, or `$smwgQMaxLimit`.
+
+### 11. Writers' own accounts
+
+- **Why it matters.** In opt-in mode a writer's yes counts only when the account that created the proposal's page saved it ([privacy](../mediawiki/README.md#privacy)). A yes saved logged out does not count, since a school's shared IP address says nothing about who wrote it, and neither does one saved with a temporary account, which belongs to a browser that a whole class may share. A page that someone else typed in for a writer, such as a teacher, has that person as its author. So the answer to this line sets how much consent curators record by hand.
+- **Without it.** A proposal whose yes does not count is used only once a curator records on `Special:BenangMerahConsent`, with a reason, that its writer gave consent outside the wiki, such as on paper. Until then it is left out of the export and of every view.
+- **Workaround.** Collect each writer's yes the way the host's own process allows, such as on paper, and have a curator record them: the form takes up to 100 pages at once, one per line, as for a class whose forms came back together. This comes in addition to the record that a parent or guardian agreed, or that the writer is 18 or over, which by default every proposal needs too, on the same form ([the guardian's record](runbook.md#the-guardians-record)). Accounts are among the [decisions for the host and the youth panel](before-real-data.md#decisions-for-the-host-and-the-youth-panel) before real proposals.
 
 ## The smallest server for the engine
 
@@ -89,8 +96,8 @@ The engine has not run on a small dedicated server yet. These are the published 
 |---|---|---|
 | Processor | 2 CPU threads, no GPU | Every run used 2 threads: on an Apple M3 Pro (arm64), on GitHub's x86_64 runners with AMD EPYC and Intel Xeon CPUs, and on its Apple M1 and Linux arm64 runners ([speed and memory](../engine/README.md#speed-and-memory), [on x86](../engine/README.md#on-x86), [the same groups on any CPU](../engine/README.md#the-same-groups-on-any-cpu)) |
 | Memory | 1 GB free while it runs | With the default model, peaks of 534 to 617 MB on Linux and 626 to 826 MB on macOS for a whole run, with 72 or 1,000 proposals. The [evaluation](evaluation.md#choosing-the-default-model) sets less than 1 GB as the budget for a server with 2 vCPUs |
-| Disk | 135 MB for the default model, plus the Python environment | The model's download ([embedding models](../engine/README.md#embedding-models)); the environment is not measured |
-| Software | Python 3.11 or newer, and uv | [Install](../engine/README.md#install) |
+| Disk | About 0.7 GB: 135 MB for the default model, 384 to 390 MB for the Python environment, up to 105 MB for a Python of uv's own, up to 39 MB for uv and 28 MB for the code | The model's download ([embedding models](../engine/README.md#embedding-models)). The rest measured on 22 December 2026, on GitHub's ubuntu-24.04 (x86_64) and ubuntu-24.04-arm (arm64) runners, installed as the [runbook](runbook.md#3-install-the-engine) does, `uv sync --locked --python 3.13`, with uv 0.14.0, Python 3.13.18 and the lock file of 0.2.0, which holds the engine's development tools too ([engine-size.yml](../.github/workflows/engine-size.yml), which measures again whenever the lock file changes) |
+| Software | uv, and Python 3.13, which uv downloads when the server has none | [Install](../engine/README.md#install), and the runbook's [install step 3](runbook.md#3-install-the-engine) |
 | Time | Seconds | With the default model, 1,000 proposals in 4.0 to 12.5 s on the x86 runners, 12.6 to 12.8 s on the Arm runners and 7.6 to 13.0 s on Apple silicon; the 72 synthetic ones in 0.9 to 2.5 s |
 
 So the measurements point to a server with 2 vCPUs and 1 GB of memory free for the engine, or more than that for `e5-small-fp32` (note 6), which peaked at up to 983 MB on Linux. What they do not cover:
@@ -104,7 +111,7 @@ The first run on the host's own machine is the real test, and `generator.setting
 ## Reading the answers
 
 - Lines 1, 2 and 5 decide whether the wiki can run the extension, and lines 6, 7 and 8 whether the host can run the engine on a machine of its own.
-- Line 9 is settled before any real proposal is exported. The first pilot on a real Wikithon waits until the host has agreed to it and the youth panel has reviewed the consent and opt-out text ([governance](../GOVERNANCE.md#what-holds-today-while-there-is-no-panel)).
+- Lines 9 and 11 are settled before any real proposal is exported, since line 11 says how much consent curators record by hand. The first pilot on a real Wikithon waits until the host has agreed to it and the youth panel has reviewed the consent and opt-out text ([governance](../GOVERNANCE.md#what-holds-today-while-there-is-no-panel)).
 - Once every line fits, [Before real proposals](before-real-data.md) is the checklist to go through before the first real round: the decisions for the host and the youth panel, the safe settings, what to protect and how to run rounds.
 - A line that does not fit yet, and has no workaround the host can accept, is worth an issue in this repository.
 

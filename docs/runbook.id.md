@@ -30,6 +30,7 @@ Satu perintah, `round.sh`, menjalankan ketiganya. Perintah ini berhenti di langk
 - Perintah `flock` dan `timeout`, dari util-linux dan GNU coreutils, yang selalu ada di Debian, Ubuntu, dan kebanyakan sistem Linux lain.
 - Memori kosong sekitar 1 GB selama mesin berjalan, dan ruang disk untuk model mesin (135 MB) serta lingkungan Python-nya ([angka hasil pengukuran](compatibility.id.md#server-terkecil-untuk-mesin)).
 - Internet sekali saja, saat memasang: untuk mengambil kode, uv, paket Python mesin, dan modelnya. Sesudah itu, putaran tidak memakai jaringan sama sekali.
+- Untuk memeriksa rilis yang Anda pasang: GitHub CLI, `gh`, yang sudah masuk log ke akun GitHub, akun apa saja, di server ini atau di komputer Anda sendiri ([langkah 1 pemasangan](#1-ambil-rilisnya-lalu-periksa)).
 
 Contoh-contoh di panduan ini memakai tempat-tempat berikut. Kalau server Anda berbeda, ganti saja di setiap perintah dan di pengaturan:
 
@@ -46,13 +47,36 @@ Selalu jalankan putaran sebagai pengguna server web (`sudo -u www-data ...`), sa
 
 ## Memasang
 
-### 1. Ambil kodenya
+### 1. Ambil rilisnya, lalu periksa
+
+Wiki tempat anak muda menulis menjalankan sebuah rilis, bukan apa pun yang terakhir digabungkan ke main: rilis tidak berubah, catatannya menjelaskan apa yang berubah, dan rilis bisa diperiksa. [Daftar rilis](https://github.com/raulilma/benang-merah/releases) memuat rilis terbaru paling atas. Perintah-perintah ini mencari rilis terbaru dan mengambil kodenya:
 
 ```sh
+VERSION=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/raulilma/benang-merah/releases/latest)
+VERSION=${VERSION##*/v}
+echo "$VERSION"
 sudo mkdir /opt/benang-merah
 sudo chown "$USER" /opt/benang-merah
-git clone https://github.com/raulilma/benang-merah.git /opt/benang-merah
+git clone --branch "v$VERSION" https://github.com/raulilma/benang-merah.git /opt/benang-merah
+COMMIT=$(git -C /opt/benang-merah rev-parse HEAD)
+echo "$COMMIT"
 ```
+
+Perintah `echo` yang pertama mencetak nomor rilisnya, misalnya `0.2.0`, dan yang kedua mencetak commit yang ada di salinan Anda. Git menyebut salinan itu dalam keadaan "detached HEAD", dan memang begitulah seharusnya untuk sebuah rilis.
+
+Periksa salinan itu sebelum ada isinya yang dijalankan. GitHub membangun berkas setiap rilis dari tag-nya dan menandatangani catatan tentang commit asal berkas itu, yaitu atestasi asal usul build (*build provenance*) yang dijelaskan [CHANGELOG.md](../CHANGELOG.md). Bila catatan itu menyebut commit yang ada di salinan Anda, berarti salinan Anda sama persis dengan kode rilis itu: tidak ada yang mengubahnya di perjalanan, dan tidak ada yang memindahkan tag-nya sejak itu.
+
+```sh
+curl -fsSLO "https://github.com/raulilma/benang-merah/releases/download/v$VERSION/BenangMerah-$VERSION.tar.gz"
+gh attestation verify "BenangMerah-$VERSION.tar.gz" --repo raulilma/benang-merah \
+  --signer-workflow raulilma/benang-merah/.github/workflows/release.yml \
+  --source-ref "refs/tags/v$VERSION" --source-digest "$COMMIT"
+rm "BenangMerah-$VERSION.tar.gz"
+```
+
+`gh` harus sudah masuk log ke akun GitHub, akun apa saja ([cara memasangnya](https://github.com/cli/cli#installation), dalam bahasa Inggris). Kalau tidak ingin ada akun GitHub yang masuk log di server wiki, jalankan ketiga perintah ini di komputer Anda sendiri, setelah mengisi `VERSION` dan `COMMIT` di sana dengan dua nilai yang dicetak di atas. Pemeriksaannya lolos bila perintah itu mencetak `Verification succeeded!`. Pesan lain, misalnya `Policy verification failed`, berarti salinan Anda bukan rilis itu: jangan dipasang, hapus `/opt/benang-merah`, dan laporkan seperti yang dijelaskan [SECURITY.id.md](../SECURITY.id.md).
+
+Panduan ini menjelaskan kode di main, yang bisa lebih baru daripada rilis terbaru. Bila sebuah langkah tidak cocok dengan salinan Anda, ikuti panduan di dalamnya, `/opt/benang-merah/docs/runbook.id.md`, yang menjelaskan kode di salinan itu.
 
 ### 2. Pasang ekstensinya di wiki
 
@@ -92,10 +116,10 @@ Lalu, di folder mesin:
 
 ```sh
 cd /opt/benang-merah/engine
-UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
+UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked --python 3.13
 ```
 
-Perintah ini mengunduh paket-paket Python yang dibutuhkan mesin, sekali saja. Kalau server belum punya Python 3.11 atau yang lebih baru, uv mengunduhnya juga, ke `/opt/benang-merah/python`, supaya pengguna `www-data` juga bisa memakainya. Untuk memeriksa:
+Perintah ini mengunduh paket-paket Python yang dibutuhkan mesin, sekali saja, untuk Python 3.13, versi terbaru yang dipakai dalam pengujian mesin. Kalau server belum punya Python 3.13, uv mengunduhnya juga, ke `/opt/benang-merah/python`, supaya pengguna `www-data` juga bisa memakainya. Jangan hilangkan `--python 3.13`: kalau dibiarkan memilih sendiri, uv mengunduh Python terbaru, yang pada 22 Desember 2026 adalah 3.15, dan ONNX Runtime yang dipakai mesin belum punya paket untuknya, jadi pemasangan berhenti. Saat memperbarui, lingkungan itu tetap memakai Python yang sudah ada. Untuk memeriksa:
 
 ```sh
 /opt/benang-merah/engine/.venv/bin/benang-merah --version
@@ -355,22 +379,62 @@ Pesan dari `round.sh` sendiri berbahasa Inggris. Pesan dari langkah-langkahnya d
 
 ## Memperbarui
 
-Perbarui di luar jam putaran, atau hentikan dulu jadwalnya.
+Perbarui dengan pindah ke rilis yang lebih baru setelah membaca catatannya, dan kembali ke rilis sebelumnya kalau rilis baru itu tidak berjalan baik. Perbarui di luar jam putaran, atau hentikan dulu jadwalnya. Sebelum mulai, buat cadangan basis data wiki, seperti sebelum setiap kali menjalankan `update.php` ([panduan MediaWiki](https://www.mediawiki.org/wiki/Manual:Backing_up_a_wiki/id)): perubahan yang dibuat pembaruan di basis data hanya bisa dikembalikan dengan cadangan itu.
+
+1. **Catat rilis yang sedang berjalan, lalu baca apa saja yang datang sesudahnya.**
+
+   ```sh
+   PREVIOUS=$(git -C /opt/benang-merah describe --tags)
+   echo "$PREVIOUS"
+   ```
+
+   Perintah ini mencetak rilis yang sedang berjalan, misalnya `v0.2.0`. Catatlah: kembali ke rilis sebelumnya berarti kembali ke rilis ini. Lalu baca catatan setiap rilis sesudahnya, di halaman [daftar rilis](https://github.com/raulilma/benang-merah/releases) atau di [CHANGELOG.md](../CHANGELOG.md), keduanya dalam bahasa Inggris. Bagian tentang pembaruan di catatan itu (*Upgrading*) menyebutkan apa yang dibutuhkan setiap rilis di luar langkah-langkah di sini; ikuti secara berurutan.
+
+2. **Ambil rilis yang lebih baru, lalu periksa.**
+
+   ```sh
+   VERSION=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/raulilma/benang-merah/releases/latest)
+   VERSION=${VERSION##*/v}
+   echo "$VERSION"
+   git -C /opt/benang-merah fetch --tags origin
+   git -C /opt/benang-merah checkout "v$VERSION"
+   COMMIT=$(git -C /opt/benang-merah rev-parse HEAD)
+   echo "$COMMIT"
+   ```
+
+   Perintah ini mengambil rilis terbaru. Untuk pindah dulu ke rilis di antaranya, lewati dua baris pertama dan isi `VERSION` dengan nomor rilis itu. Lalu periksa dengan tiga perintah pemeriksaan salinan di [langkah 1 pemasangan](#1-ambil-rilisnya-lalu-periksa), dan lanjutkan hanya bila pemeriksaannya lolos.
+
+3. **Selaraskan sisanya dengan rilis itu.**
+
+   ```sh
+   cd /opt/benang-merah/engine
+   UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
+   sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --check
+   sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
+   ```
+
+   - Pindah ke sebuah rilis memperbarui ekstensi, mesin, dan `round.sh` sekaligus, karena wiki memakai ekstensi lewat tautan ke folder ini.
+   - `uv sync --locked` menyesuaikan paket Python mesin dengan versi barunya.
+   - Jalankan `update.php` setiap kali memperbarui, seperti untuk ekstensi apa pun: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. Pembaruan yang pertama kali mencatat jawaban persetujuan setiap revisi saat disimpan membuat tabel untuk itu; tepat setelah pembaruan tersebut, jalankan `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` sekali, sebelum ada yang mengubah templat respons. Jalankan lagi tepat setelah pembaruan yang pertama kali mencatat rentang usia setiap revisi, yang menambah satu kolom ke tabel itu: perintah ini mengisi rentang usia revisi yang dicatat sebelumnya. Kalau dijalankan lagi, perintah ini hanya mencatat yang masih kurang. Revisi yang disimpan sejak jawaban mulai dicatat tidak pernah dibacanya sekarang, kecuali revisi itu disebut dengan `--pages` atau `--revisions`.
+   - Kalau `--check` menyebutkan bahwa modelnya belum diunduh, berarti versi baru memakai model lain: jalankan `--fetch-model` sekali lagi.
+   - Kalau `benang-merah-round.service` atau `.timer` di folder `mediawiki/round` berubah, salin lagi ke `/etc/systemd/system/` dan jalankan `sudo systemctl daemon-reload`.
+
+### Kembali ke rilis sebelumnya
+
+Kalau rilis baru tidak berjalan baik di wiki, kembalilah ke rilis yang Anda catat di langkah 1. Di shell baru, isi dulu `PREVIOUS` dengan rilis itu.
 
 ```sh
-cd /opt/benang-merah
-git pull
-cd engine
+git -C /opt/benang-merah checkout "$PREVIOUS"
+cd /opt/benang-merah/engine
 UV_PYTHON_INSTALL_DIR=/opt/benang-merah/python uv sync --locked
 sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --check
-sudo -u www-data sh /opt/benang-merah/mediawiki/round/round.sh --dry-run
 ```
 
-- `git pull` memperbarui ekstensi, mesin, dan `round.sh` sekaligus, karena wiki memakai ekstensi lewat tautan ke folder ini. Baca dulu perubahan di [README ekstensi](../mediawiki/README.md) (bahasa Inggris), terutama bagian Configuration dan Privacy.
-- `uv sync --locked` menyesuaikan paket Python mesin dengan versi barunya.
-- Jalankan `update.php` setiap kali memperbarui, seperti untuk ekstensi apa pun: `cd /var/www/mediawiki && sudo -u www-data php maintenance/run.php update --quick`. Pembaruan yang pertama kali mencatat jawaban persetujuan setiap revisi saat disimpan membuat tabel untuk itu; tepat setelah pembaruan tersebut, jalankan `sudo -u www-data php maintenance/run.php BenangMerah:recordConsentAnswers` sekali, sebelum ada yang mengubah templat respons. Jalankan lagi tepat setelah pembaruan yang pertama kali mencatat rentang usia setiap revisi, yang menambah satu kolom ke tabel itu: perintah ini mengisi rentang usia revisi yang dicatat sebelumnya. Kalau dijalankan lagi, perintah ini hanya mencatat yang masih kurang. Revisi yang disimpan sejak jawaban mulai dicatat tidak pernah dibacanya sekarang, kecuali revisi itu disebut dengan `--pages` atau `--revisions`.
-- Kalau `--check` menyebutkan bahwa modelnya belum diunduh, berarti versi baru memakai model lain: jalankan `--fetch-model` sekali lagi.
-- Kalau `benang-merah-round.service` atau `.timer` di folder `mediawiki/round` berubah, salin lagi ke `/etc/systemd/system/` dan jalankan `sudo systemctl daemon-reload`.
+Seperti setelah memperbarui, salin lagi berkas systemd kalau berubah. Kembali ke rilis sebelumnya hanya mengubah kodenya, bukan wikinya: apa yang ditambahkan `update.php` ke basis data tetap ada. Hasil yang disimpan rilis yang lebih baru dalam format yang tidak dibaca rilis lama tidak ditampilkan di `Special:BenangMerah`, yang menyebutkan sebabnya, dan putaran berikutnya berhenti di langkah 3 dengan pesan `… does not hold a grouping result that this wiki can read:` (`… tidak berisi hasil pengelompokan yang dapat dibaca wiki ini:`), yang dijelaskan di [pesan dari langkah-langkahnya](#pesan-dari-langkah-langkahnya). Untuk mengembalikan semuanya, pulihkan cadangan yang dibuat sebelum pembaruan. Kembalilah hanya ke rilis yang pernah dijalankan wiki ini, dan jangan pernah ke 0.1.0: berkasnya tidak punya atestasi, dan rilis itu memakai setiap usulan yang penulisnya tidak memilih keluar.
+
+### Di wiki percobaan
+
+Wiki percobaan, yang tidak memuat usulan asli, boleh mengikuti main, untuk mencoba apa yang akan datang sebelum dirilis. Di langkah 1 pemasangan, hilangkan `--branch "v$VERSION"` dan pemeriksaannya, karena main bukan rilis. Untuk memperbarui, jalankan `git -C /opt/benang-merah pull` sebagai ganti langkah 1 dan 2 di atas. Salinan sebuah rilis tidak bisa menjalankan `pull`, karena tidak berada di cabang mana pun.
 
 ## Menghapus semuanya
 

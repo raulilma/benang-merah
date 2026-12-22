@@ -157,9 +157,10 @@ class ConsentPolicy {
 		$optOutKey = $optOut ? $optOut->getDBkey() : '';
 
 		// What the latest revision of each page said when it was saved. Its no
-		// counts, and so do the category links when they say no now.
+		// counts, and so do the category links when they say no now, also on a
+		// page with an edit that waits for review.
 		$latestOf = array_intersect_key( $latest, $current );
-		$linkedNo = $this->optOutCategory->getMembersAmong( $current );
+		$linkedNo = $this->optOutCategory->getMembersAmong( $ids );
 		$optedOut = $linkedNo;
 		foreach ( $this->history->latestInCategory( $latestOf, $optOutKey, static fn () => $linkedNo ) as $id => $no ) {
 			if ( $no === true ) {

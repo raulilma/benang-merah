@@ -561,6 +561,11 @@
   white-space: normal;
 }
 
+/* A tag keeps to one line elsewhere; in a label it wraps when the line is too narrow for it, as on a zoomed phone. */
+.sk-label .tag {
+  white-space: normal;
+}
+
 .sk-meta,
 .sk-lang,
 .sk-count,
